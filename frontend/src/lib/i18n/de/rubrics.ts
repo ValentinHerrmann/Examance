@@ -88,6 +88,7 @@ export const rubrics = {
             emptyTitle: 'Jede Note und jede Zeile braucht eine Bezeichnung.',
             levels: 'Die Stufen müssen aufsteigende Zahlen sein.',
             levelTexts: 'Es gibt mehr Stufenbeschreibungen als Stufen.',
+            weight: 'Jedes Gewicht muss größer als 0 sein.',
         },
     },
     defaults: {

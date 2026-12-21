@@ -9,7 +9,7 @@ Under **Courses** (in the navigation bar) you manage your classes and courses wi
 ## Create a course and add students {#create}
 
 - **New course** creates a course: name (for example *10a Maths*), subject, school year, grade and notes.
-- **Use a class list** works as on an [exam's Students page](students.md#student-data): a Mebis list, a pasted list or an Artemis course. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name.
+- **Use a class list** works as on an [exam's Students page](students.md#student-data): a Mebis list, a pasted list or an Artemis course. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name. If a name fits several students (or the list holds a name twice), Examance does not guess: pick who each such row means, or add it as a new student.
 - **Add student** adds a single student by hand.
 - **Edit** changes name, student number, Mebis ID, Artemis ID, e-mail address, [time extension and large print (A3)](students.md#special-needs), for one row or several ticked ones at once. Time extension and large print then apply to every exam you take the students into.
 - **Order** and the arrows in a row set the numbers in the course list; exams take them over and print them on the stickers.
@@ -27,7 +27,7 @@ Before every sync Examance shows who is added, what changes for whom and who lef
 
 **For this exam only.** The exam's list is a copy: what you change in an exam does not change the course, and a course never changes an exam on its own.
 - If you change something for a course student on the exam's Students page (say a time extension for this exam only, or the order), the row is marked *this exam only*. The sync leaves those values alone and lists them under "Changed for this exam only"; a tick there takes the course values again. In the table, a small ↺ beside each changed value takes the course value of just that field back at once.
-- You can add or remove single students in the exam. When someone from the course is missing at a sync, Examance offers to add them: ticked if they joined the course on or after the day the exam was created, otherwise unticked, since you probably removed them on purpose.
+- You can add or remove single students in the exam. When someone from the course is missing at a sync, Examance offers to add them: ticked if they joined the course on or after the day the exam was created, otherwise unticked, since you probably removed them on purpose. Students who left the course are listed too; they leave the exam only if you tick them (scanned ones always stay).
 
 ![A course with its students and exams](../screenshots/pitch/23-course-roster.jpg)
 
@@ -42,7 +42,7 @@ When a student leaves the course during the school year (change of school, dropp
 
 ## A new school year {#years}
 
-**Next school year** creates a new course: Examance suggests the name and school year (*10a* → *11a*, *2025/26* → *2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along.
+**Next school year** creates a new course: Examance suggests the name and school year (the last number in the name goes up: *10a* → *11a*, *Maths 2025/26* → *Maths 2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along. If the connection drops halfway, the dialog stays open: **Continue** finishes the same new course and adds only the students still missing. If you closed the dialog or reloaded the page before it finished, open **Next school year** again: it offers **Continue this course** for the new course that is already there, so you do not end up with a second one.
 
 A course over two school years (the upper secondary template in the [gradebook](gradebook.md#scheme)) has no **Next school year**: it already holds both years and ends with them. It shows both school years (for example *2025/26–2026/27*); its school year field is the first one.
 

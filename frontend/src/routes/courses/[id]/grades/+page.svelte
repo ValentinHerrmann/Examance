@@ -14,6 +14,7 @@
   import Gradebook from "#lib/components/gradebook/Gradebook.svelte";
   import StudentInsight from "#lib/components/gradebook/StudentInsight.svelte";
   import ExamCategoryPrompt from "#lib/components/gradebook/ExamCategoryPrompt.svelte";
+  import ExamRowPickDialog from "#lib/components/gradebook/ExamRowPickDialog.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
   import GradeImportDialog from "#lib/components/gradebook/GradeImportDialog.svelte";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
@@ -23,7 +24,7 @@
   import { classOrder, isActive } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import { courseYearsText } from "#lib/courses/rollover";
-  import type { ExamGrades } from "#lib/gradebook/examGrades";
+  import { openConflicts, type ExamGrades } from "#lib/gradebook/examGrades";
   import { yearReportTerm } from "#lib/gradebook/gradebookView";
   import { courseStartYear, orderedTerms } from "#lib/gradebook/schemes";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
@@ -96,6 +97,10 @@
   /** New grade offers criterion sheets and participation only with their app modules (issue #219). */
   let methods = $derived((["direct", "sheet", "participation", "collected", "import"] as const).filter((m) => (m !== "sheet" || $moduleOn("criterion_sheets")) && (m !== "participation" || $moduleOn("participation")) && (m !== "collected" || $moduleOn("collected_grades"))));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
+  /** Students with several graded papers in one exam (#467): all of them, and those still without the teacher's pick. */
+  let conflicts = $derived([...examGrades.values()].reduce((n, g) => n + g.conflicts.size, 0));
+  let unpicked = $derived(data ? openConflicts(data.items, examGrades) : 0);
+  let pickOpen = $state(false);
 
   /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
   async function loadNotes(id: string, items: readonly GradeItemRecord[]) {
@@ -370,6 +375,12 @@
       {#if unlinked > 0}
         <Alert severity="info" class="mb-4">{$t("gradebook.unlinked", { count: unlinked })}</Alert>
       {/if}
+      {#if conflicts > 0}
+        <Alert severity={unpicked > 0 ? "warning" : "info"} class="mb-4">
+          {unpicked > 0 ? $t("gradebook.examPick.open", { count: unpicked }) : $t("gradebook.examPick.done", { count: conflicts })}
+          {#if !readonly}<Button size="sm" variant="text" onClick={() => (pickOpen = true)}>{$t("gradebook.examPick.action")}</Button>{/if}
+        </Alert>
+      {/if}
 
       {#if members.length === 0}
         <Card variant="bordered" padded={false}>
@@ -399,6 +410,9 @@
 
 {#if newExamItems.length && scheme && !schemeOpen && !examPromptLater}
   <ExamCategoryPrompt items={newExamItems} {scheme} key={key()} onSaved={() => void reload()} onClose={() => (examPromptLater = true)} />
+{/if}
+{#if pickOpen && data}
+  <ExamRowPickDialog items={data.items.filter((i) => i.type === "exam")} {examGrades} nameOf={(sid) => members.find((m) => m.student.id === sid)?.student.studentName ?? ""} key={key()} onSaved={() => ((pickOpen = false), void reload())} onClose={() => (pickOpen = false)} />
 {/if}
 {#if schemeOpen && course}
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />

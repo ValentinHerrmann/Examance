@@ -69,7 +69,7 @@
   function setNumber(row: RubricRow, field: "factor" | "weight", raw: string) {
     const n = parseDecimal(raw.replace("−", "-"));
     if (onWeight) {
-      if (n !== null && (field === "factor" || n >= 0)) onWeight(row, n);
+      if (n !== null && (field === "factor" || n > 0)) onWeight(row, n);
       return;
     }
     row[field] = n === null || n === 1 ? undefined : n;

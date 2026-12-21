@@ -194,7 +194,7 @@ async function importGradebook(payload: Record<string, any>, key: CryptoKey, cou
   // Exam items carry no grades (those come from the exam), only settings keyed by the exam's id.
   const pending = all.flatMap((item) => {
     const courseId = courses.get(item.courseId);
-    return item.type === 'exam' && item.examId && courseId ? [{ item, courseId }] : [];
+    return item.type === 'exam' && item.examId && courseId ? [{ item: { ...item, examRowPicks: remapRowPicks(item.examRowPicks, students, (pick) => pick) }, courseId }] : [];
   });
   const items = all.filter((i) => i.type !== 'exam');
   if (items.length) {
@@ -204,8 +204,8 @@ async function importGradebook(payload: Record<string, any>, key: CryptoKey, cou
   return pending;
 }
 
-/** Writes the exams' gradebook settings under the exam ids the import gave them; settings already present stay. */
-export async function importExamGradeItems(pending: readonly PendingExamItem[], key: CryptoKey, examIdOf: (archived: string) => string, errors: string[]): Promise<void> {
+/** Writes the exams' gradebook settings under the exam ids the import gave them; settings already present stay. `pickOf` gives a picked exam row's pseudonym as written (the import re-keys them), undefined when that row did not arrive. */
+export async function importExamGradeItems(pending: readonly PendingExamItem[], key: CryptoKey, examIdOf: (archived: string) => string, pickOf: (archivedExamId: string, pseudonym: string) => string | undefined, errors: string[]): Promise<void> {
   if (!pending.length) return;
   const ids = new Set((await gradeItemRepository.getAll(key)).map((i) => i.id));
   for (const { item, courseId } of pending) {
@@ -213,7 +213,8 @@ export async function importExamGradeItems(pending: readonly PendingExamItem[], 
     const id = await examItemId(courseId, examId); // NOSONAR: one at a time, in archive order
     if (ids.has(id)) continue;
     try {
-      await gradeItemRepository.save({ ...item, id, courseId, examId, payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
+      const examRowPicks = remapRowPicks(item.examRowPicks, null, (pick) => pickOf(item.examId ?? '', pick));
+      await gradeItemRepository.save({ ...item, id, courseId, examId, examRowPicks, payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
       ids.add(id);
     } catch (err) {
       errors.push(`Grade item: ${errorText(err)}`);
@@ -227,6 +228,17 @@ export function remapTeams(teams: GradeItemRecord['teams'], students: ReadonlyMa
   return teams
     .map((team) => ({ ...team, memberIds: team.memberIds.flatMap((id) => (students.has(id) ? [students.get(id)!] : [])) }))
     .filter((team) => team.memberIds.length > 0);
+}
+
+/** An exam item's row picks on the student ids written (`students`, null keeps the keys) and the rows' pseudonyms as written (`valueOf`); a pick whose student or row did not arrive is dropped. */
+export function remapRowPicks(picks: GradeItemRecord['examRowPicks'], students: ReadonlyMap<string, string> | null, valueOf: (pseudonym: string) => string | undefined): GradeItemRecord['examRowPicks'] {
+  if (!picks) return picks;
+  const out = Object.fromEntries(Object.entries(picks).flatMap(([studentId, pick]) => {
+    const sid = students ? students.get(studentId) : studentId;
+    const value = valueOf(pick);
+    return sid && value ? [[sid, value]] : [];
+  }));
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** Writes the grade items and returns the archive's item ids mapped to the ones written. */

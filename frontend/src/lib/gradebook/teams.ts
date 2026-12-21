@@ -41,8 +41,15 @@ export function teamEntries(
 /** The team of a student on an item, if any. */
 export const teamOf = (teams: readonly GradeTeam[] | undefined, studentId: string): GradeTeam | undefined => teams?.find((t) => t.memberIds.includes(studentId));
 
-/** The item without *studentId* in any team (GDPR erasure), or null when no team holds them. */
+/** The item without *studentId* in any team or exam-row pick (GDPR erasure), or null when nothing holds them. */
 export function withoutTeamMember(item: GradeItemRecord, studentId: string): GradeItemRecord | null {
-  if (item.decryptFailed || !item.teams?.some((t) => t.memberIds.includes(studentId))) return null;
-  return { ...item, teams: item.teams.map((t) => ({ ...t, memberIds: t.memberIds.filter((id) => id !== studentId) })) };
+  const inTeam = !!item.teams?.some((t) => t.memberIds.includes(studentId));
+  const picked = !!item.examRowPicks && studentId in item.examRowPicks;
+  if (item.decryptFailed || (!inTeam && !picked)) return null;
+  const picks = Object.fromEntries(Object.entries(item.examRowPicks ?? {}).filter(([sid]) => sid !== studentId));
+  return {
+    ...item,
+    teams: item.teams?.map((t) => ({ ...t, memberIds: t.memberIds.filter((id) => id !== studentId) })),
+    examRowPicks: Object.keys(picks).length ? picks : undefined,
+  };
 }

@@ -93,6 +93,10 @@ export const courses: Translations['courses'] = {
         archiveOld: 'Archive the current course',
         confirm: 'Create new course',
         failed: 'The new course could not be created.',
+        resume: 'Continue',
+        resumeHint: 'The new course already exists. Continue enrols the students still missing without creating a second course.',
+        successorHint: 'A follow-up course “{title}” already exists, perhaps from an earlier run that was not finished. Continue it to enrol only the students still missing, or create another course.',
+        continueSuccessor: 'Continue this course',
     },
     history: {
         title: 'History: {name}',

@@ -70,6 +70,14 @@ describe('criterion sheets', () => {
     expect(validateRubric(dup)).toBe('duplicateId');
   });
 
+  it('refuses a weight of 0 or below on a grades sheet, never a negative factor (#467)', () => {
+    const grades = (weight: number): RubricContent => ({ mode: 'grades', grades: [{ id: 'g', title: 'N', sections: [{ id: 's', title: '', rows: [{ id: 'x', kind: 'criterion', title: 'X', weight }] }] }] });
+    expect(validateRubric(grades(0.5))).toBeNull();
+    expect(validateRubric(grades(0))).toBe('weight');
+    expect(validateRubric(grades(-1))).toBe('weight');
+    expect(validateRubric(points)).toBeNull();
+  });
+
   it('copies team values to members by mode', () => {
     const modes = new Map([['common', 'common'], ['dev', 'commonDeviation'], ['ind', 'individual']] as const);
     const patch = { common: { value: 2 }, dev: { value: 2 }, ind: { value: 2 } };

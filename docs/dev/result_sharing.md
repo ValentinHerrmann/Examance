@@ -91,7 +91,7 @@ Issue #209 adds e-mail and Artemis next to the slips, and file-based Mebis suppo
   - a Mebis grading worksheet or participant CSV (`contactsFromMebisCsv`);
   - pasted lines (`contactsFromLines`);
   - Artemis course members (`fetchArtemisStudents`).
-- `matchContacts` pairs contacts with students by sticker id first, then by unambiguous name. Only the Students page imports (see [Student data](#student-data-class-list)); the Share page shows each student's LMS id and address and links to the page.
+- `matchContacts` pairs contacts with students by sticker id first, then by name where exactly one student and one row share it; any other mix of a name lands in `ambiguous`, and `StudentImport` asks the teacher per row (`resolveImport`, #468). Only the Students page imports (see [Student data](#student-data-class-list)); the Share page shows each student's LMS id and address and links to the page.
 
 **Preview.** Before an e-mail or Artemis run, `DeliveryPreview.svelte` shows:
 - every student with their recipient and what they get;

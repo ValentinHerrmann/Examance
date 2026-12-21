@@ -154,23 +154,25 @@ export function rubricProgress(
 }
 
 /** Why a sheet's content is not usable, as a stable code; null when it is. */
-export type RubricProblem = 'noGrades' | 'noRows' | 'duplicateId' | 'emptyTitle' | 'levels' | 'levelTexts';
+export type RubricProblem = 'noGrades' | 'noRows' | 'duplicateId' | 'emptyTitle' | 'levels' | 'levelTexts' | 'weight';
 
 const levelsBroken = (levels: readonly number[]) => levels.some((l, i) => !Number.isFinite(l) || (i > 0 && l <= levels[i - 1]));
 
-function rowProblem(row: RubricRow, levelCount: number): RubricProblem | null {
+function rowProblem(row: RubricRow, levelCount: number, weighted: boolean): RubricProblem | null {
   if (!row.title.trim()) return 'emptyTitle';
+  // A zero or negative weight would push the weighted mean off the scale (#467); factors may be negative (deductions).
+  if (weighted && row.weight !== undefined && row.weight <= 0) return 'weight';
   return (row.levelTexts?.length ?? 0) > levelCount ? 'levelTexts' : null;
 }
 
-function gradeProblem(grade: RubricGrade, fresh: (id: string) => boolean, levelCount: number): RubricProblem | null {
+function gradeProblem(grade: RubricGrade, fresh: (id: string) => boolean, levelCount: number, weighted: boolean): RubricProblem | null {
   if (!fresh(grade.id)) return 'duplicateId';
   if (!grade.title.trim()) return 'emptyTitle';
   if (rowsOf(grade).length === 0) return 'noRows';
   for (const section of grade.sections) {
     if (!fresh(section.id)) return 'duplicateId';
     for (const row of section.rows) {
-      const problem = fresh(row.id) ? rowProblem(row, levelCount) : 'duplicateId';
+      const problem = fresh(row.id) ? rowProblem(row, levelCount, weighted) : 'duplicateId';
       if (problem) return problem;
     }
   }
@@ -188,7 +190,7 @@ export function validateRubric(content: RubricContent): RubricProblem | null {
   };
   const levelCount = levelsOf(content).length;
   for (const grade of content.grades) {
-    const problem = gradeProblem(grade, fresh, levelCount);
+    const problem = gradeProblem(grade, fresh, levelCount, content.mode === 'grades');
     if (problem) return problem;
   }
   return null;
