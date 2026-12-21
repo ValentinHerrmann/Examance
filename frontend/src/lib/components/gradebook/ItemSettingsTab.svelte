@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText, failureText } from "#lib/utils/errorText";
   /** The gradebook settings of an item with its own page: each column of a presentation or project (issue #387) or a collected grade (issue #443) through the one item form (`GradeItemDialog inline`), the page's own settings in `children`, and deleting the whole thing. */
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
@@ -47,7 +48,7 @@
         try {
           await revokeSheetUse(items[0]);
         } catch (err) {
-          throw new Error(`${$t("sharing.errors.revoke")} ${err instanceof Error ? err.message : ""}`.trim(), { cause: err });
+          throw new Error(failureText($t("sharing.errors.revoke"), err), { cause: err });
         }
       }
       const group = newTrashGroup();
@@ -55,7 +56,7 @@
       confirm = false;
       onDeleted();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

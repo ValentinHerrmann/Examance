@@ -9,7 +9,7 @@ import { reviewRepository } from '../src/lib/repositories/reviewRepository';
 import { loadReviewSources } from '../src/lib/sharing/reviewService';
 
 vi.mock('../src/lib/api/client', () => ({ api: { get: vi.fn() } }));
-vi.mock('../src/lib/utils/serverBacked', () => ({ isServerBacked: () => true }));
+vi.mock('../src/lib/stores/session', async (importOriginal) => ({ ...(await importOriginal<object>()), isAuthenticated: (await import('svelte/store')).readable(true) }));
 vi.mock('../src/lib/stores/storagePolicy', async (importOriginal) => ({ ...(await importOriginal<object>()), resultsAreLocal: () => false }));
 vi.mock('../src/lib/courses/courseRoster', async (importOriginal) => ({
   ...(await importOriginal<object>()),

@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Edits one criterion sheet of the library (issue #387) on the whole screen, each section a table like the printed sheet (`RubricSectionTable`): name, marking mode, levels, grades, sections and rows. Saves itself (`createAutosave`); an invalid sheet is never written. Grade items keep their own snapshot, so edits never change grades given. */
   import { onDestroy, untrack } from "svelte";
+  import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
   import { askConfirm } from "#lib/stores/appDialogs";
   import { Button, Checkbox, Field, Modal, OptionTile, SaveStatus, TextInput, Textarea, actionIcons } from "#lib/components/ui";
@@ -28,10 +29,14 @@
   let problem = $derived(validateRubric(content));
   let nameMissing = $derived(!name.trim());
 
+  // The sheet as last read or saved here: an edit from another tab or the agent since then is refused, never overwritten (#465).
+  let savedAt = start.updatedAt;
   const autosave = createAutosave({
     run: async () => {
       if (validateRubric(content) || !name.trim()) return;
-      onSaved(await updateCriterionSheet(start.id, { name: name.trim(), content: $state.snapshot(content) }));
+      const saved = await updateCriterionSheet(start.id, { name: name.trim(), content: $state.snapshot(content) }, savedAt);
+      savedAt = saved.updatedAt;
+      onSaved(saved);
     },
   });
   const saveState = autosave;
@@ -41,6 +46,8 @@
     // Autosave skips an invalid sheet, so closing would drop the edits since the last valid state (#467).
     if ((problem || nameMissing) && !(await askConfirm(translate("rubrics.editor.closeInvalid"), { severity: "danger" }))) return;
     await autosave.flush();
+    // A refused save (changed elsewhere, offline), or an edit made during it and still waiting, would otherwise vanish with the dialog.
+    if ((get(autosave).state === "error" || autosave.busy) && !(await askConfirm(translate("rubrics.editor.closeUnsaved"), { severity: "danger" }))) return;
     onClose();
   }
 

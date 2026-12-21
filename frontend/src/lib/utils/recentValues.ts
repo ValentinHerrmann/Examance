@@ -2,10 +2,6 @@ import { safeLocalStorage } from './storage';
 
 const PREFIX = 'bg_recent:';
 
-function cleanRecentValue(_fieldKey: string, val: string): string {
-  return val.trim();
-}
-
 /**
  * Retrieves the stored list of recent values for a given field key.
  */
@@ -27,7 +23,7 @@ export function getRecentValues(fieldKey: string): string[] {
 /** Adds a new value to the top of recent values for a given field key. Removes duplicate occurrences, caps array at maxItems, and persists to localStorage. */
 export function recordValue(fieldKey: string, value: string, maxItems = 15): string[] {
   if (!fieldKey) return [];
-  const cleaned = cleanRecentValue(fieldKey, value);
+  const cleaned = value.trim();
   if (!cleaned) {
     return getRecentValues(fieldKey);
   }
@@ -46,7 +42,7 @@ export function recordValue(fieldKey: string, value: string, maxItems = 15): str
  */
 export function removeValue(fieldKey: string, value: string): string[] {
   if (!fieldKey) return [];
-  const cleaned = cleanRecentValue(fieldKey, value);
+  const cleaned = value.trim();
   if (!cleaned) {
     return getRecentValues(fieldKey);
   }

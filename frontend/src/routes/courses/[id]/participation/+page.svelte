@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A course's participation (issue #389, docs/dev/participation.md): a tap on a student in the class list or the seating plan opens the quick sheet, the rows show the logged marks, counts and suggestions, the list sets the period's final grade, the seating plan always fills the screen (`SeatingFullscreen`, left through Back), and symbols, periods, each student's log and the seating plans are edited here. Notes write through one page-owned `NoteWriter`, grades through a `MarkWriter`, both with Undo. */
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
@@ -89,7 +90,6 @@
 
   const statsOf = (id: string): StudentStats => stats.get(id) ?? studentStats([], scheme ?? { symbols: [], scale: "grades", tendencies: false }, period?.participation);
   const nameOf = (id: string) => members.find((m) => m.student.id === id)?.student.studentName ?? "";
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
   const day = (iso: string) => $fmt.date(`${iso}T00:00`);
 
   async function load(id: string, clear = true) {
@@ -382,7 +382,7 @@
 {/if}
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} onExport={exportPlan} />
-  <SeatingExportDialog bind:this={exporter} courseTitle={course.title} {names} />
+  <SeatingExportDialog bind:this={exporter} courseId={course.id} courseTitle={course.title} {names} />
 {/if}
 {#if !(course && scheme && view === "seating" && activeMembers.length)}
   <FloatingNotice bind:this={notice} placement="bottom" />

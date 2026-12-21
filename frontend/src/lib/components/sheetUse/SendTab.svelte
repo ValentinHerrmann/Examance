@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Sending the filled criterion sheets to students (issue #427, docs/dev/criterion_sheets.md): the exam send page's four steps (`SendSteps`) with the options that apply to a sheet (protection, code in the message, expiry); objections, solution, grading key and class statistics are exam-only and not offered. Fully graded students are preselected. */
+  import { failureText } from "#lib/utils/errorText";
   import { onDestroy, untrack } from "svelte";
   import { t } from "#lib/i18n";
   import { Alert, Spinner } from "#lib/components/ui";
@@ -44,7 +45,7 @@
       listing = await loadSheetShareListing(source());
       if (!form.selected.size) form.selected = gradedKeys(listing);
     } catch (err) {
-      error = `${$t("sharing.errors.load")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.load"), err);
     } finally {
       loading = false;
     }
@@ -59,7 +60,7 @@
       await reload();
       if (outcome.channel === "email" && listing) void form.waitForBounces(listing.deliveries, (deliveries) => listing && (listing = withDeliveries(listing, deliveries)));
     } catch (err) {
-      error = `${$t("sharing.errors.share")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.share"), err);
     }
   }
 
@@ -71,7 +72,7 @@
       else await revokeAllResultShares(listing.owner);
       await reload();
     } catch (err) {
-      error = `${$t("sharing.errors.revoke")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.revoke"), err);
     }
   }
 

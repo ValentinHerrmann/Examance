@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The course's grading structure (issue #375): a template, the scale, categories with weights, terms and symbol values. `focus="participation"` shows only the symbols (sign → grade) and how participation suggests a grade, for the participation tab (issue #389). A multi-row form, so it keeps a Save button. */
   import { onMount } from "svelte";
   import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
@@ -43,7 +44,7 @@
     }
     symbolsInUse(course.id, key).then(
       (used) => (inUse = used),
-      (err) => (error = translate("gradebook.scheme.symbolUseFailed", { message: err instanceof Error ? err.message : String(err) }))
+      (err) => (error = translate("gradebook.scheme.symbolUseFailed", { message: errorText(err) }))
     );
   });
 
@@ -155,7 +156,7 @@
       symbolFrom = next.symbols.map((s) => s.symbol);
       onSaved(saved, renames.size > 0);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

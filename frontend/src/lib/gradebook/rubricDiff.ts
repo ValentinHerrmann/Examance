@@ -1,7 +1,8 @@
 /** Selective resync of a sheet use with its library sheet (issue #437, docs/dev/criterion_sheets.md): what changed, the snapshot with only the chosen changes, and what that does to given grades. Pure. */
-import type { GradeEntryRecord, GradeItemRecord, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection } from '#lib/db/schema';
+import type { CourseScale, GradeEntryRecord, GradeItemRecord, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection } from '#lib/db/schema';
 import { levelsOf, rubricMax, sleepCells } from './rubrics';
 import { rubricEntryValue } from './sheetUse';
+import { plainCopy } from '#lib/utils/plainCopy';
 
 export type RubricChangeKind =
   | 'mode' | 'levels' | 'intro' | 'showTeamModes'
@@ -31,7 +32,6 @@ export interface RubricChange {
 const ROW_FIELDS: readonly RowField[] = ['title', 'description', 'levelTexts', 'kind', 'scored', 'teamMode', 'maxLevel'];
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // JSON on purpose: drops `undefined` fields, and inputs may be Svelte proxies, which structuredClone rejects.
-const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T; // NOSONAR
 const weightOf = (content: RubricContent, row: RubricRow) => (content.mode === 'points' ? (row.factor ?? 1) : (row.weight ?? 1));
 
 /** Ids of *b* that keep their relative order against *a* (longest common subsequence); the others moved. */
@@ -152,7 +152,7 @@ function mergeSections(grade: RubricGrade, lib: RubricGrade, picked: (key: strin
     const idx = grade.sections.findIndex((x) => x.id === s.id);
     if (idx >= 0 && picked(`sectionMoved:${s.id}`)) insertByOrder(grade.sections, grade.sections.splice(idx, 1)[0], order);
     // Only the new rows: a row that was elsewhere comes with its own move.
-    if (idx < 0 && picked(`sectionAdded:${s.id}`)) insertByOrder(grade.sections, { ...copy(s), rows: copy(s.rows.filter((r) => !snapRowIds.has(r.id))) } as RubricSection, order);
+    if (idx < 0 && picked(`sectionAdded:${s.id}`)) insertByOrder(grade.sections, { ...plainCopy(s), rows: plainCopy(s.rows.filter((r) => !snapRowIds.has(r.id))) } as RubricSection, order);
   }
 }
 
@@ -170,7 +170,7 @@ function mergeRow(grade: RubricGrade, row: RubricRow, target: RubricSection | un
 }
 
 function mergeGrade(snap: RubricGrade, lib: RubricGrade, libContent: RubricContent, picked: (key: string) => boolean): RubricGrade {
-  const grade: RubricGrade = { ...copy(snap), title: picked(`gradeRenamed:${lib.id}`) ? lib.title : snap.title };
+  const grade: RubricGrade = { ...plainCopy(snap), title: picked(`gradeRenamed:${lib.id}`) ? lib.title : snap.title };
   const libRows = rowIndex(lib);
   const snapRowIds = new Set(rowIndex(snap).keys());
   mergeSections(grade, lib, picked, snapRowIds);
@@ -179,22 +179,22 @@ function mergeGrade(snap: RubricGrade, lib: RubricGrade, libContent: RubricConte
     const order = lib.sections.find((s) => s.id === sectionId)?.rows.map((r) => r.id) ?? [];
     const target = grade.sections.find((s) => s.id === sectionId);
     if (snapRowIds.has(rowId)) mergeRow(grade, row, target, order, libContent.mode === 'points', picked);
-    else if (picked(`rowAdded:${rowId}`) && target && !target.rows.some((r) => r.id === rowId)) insertByOrder(target.rows, copy(row), order);
+    else if (picked(`rowAdded:${rowId}`) && target && !target.rows.some((r) => r.id === rowId)) insertByOrder(target.rows, plainCopy(row), order);
   }
   return grade;
 }
 
 function setField<K extends keyof RubricRow>(row: RubricRow, field: K, value: RubricRow[K]): void {
   if (value === undefined) delete row[field];
-  else row[field] = copy(value);
+  else row[field] = plainCopy(value);
 }
 
 /** The snapshot with only the *selected* changes of `diffRubric`; a mode switch takes the whole library sheet. */
 export function mergeRubric(snapshot: RubricContent, library: RubricContent, selected: ReadonlySet<string>): RubricContent {
-  if (snapshot.mode !== library.mode && selected.has('mode:')) return copy(library);
+  if (snapshot.mode !== library.mode && selected.has('mode:')) return plainCopy(library);
   const picked = (key: string) => selected.has(key);
-  const out: RubricContent = copy(snapshot);
-  if (picked('levels:')) out.levels = copy(library.levels);
+  const out: RubricContent = plainCopy(snapshot);
+  if (picked('levels:')) out.levels = plainCopy(library.levels);
   if (picked('intro:')) {
     if (library.intro) out.intro = library.intro;
     else delete out.intro;
@@ -208,9 +208,9 @@ export function mergeRubric(snapshot: RubricContent, library: RubricContent, sel
     .filter((g) => library.grades.some((l) => l.id === g.id) || !picked(`gradeRemoved:${g.id}`))
     .map((g) => {
       const lib = library.grades.find((l) => l.id === g.id);
-      return lib ? mergeGrade(g, lib, library, picked) : copy(g);
+      return lib ? mergeGrade(g, lib, library, picked) : plainCopy(g);
     });
-  for (const g of library.grades) if (!out.grades.some((x) => x.id === g.id) && picked(`gradeAdded:${g.id}`)) insertByOrder(out.grades, copy(g), libOrder);
+  for (const g of library.grades) if (!out.grades.some((x) => x.id === g.id) && picked(`gradeAdded:${g.id}`)) insertByOrder(out.grades, plainCopy(g), libOrder);
   return out;
 }
 
@@ -256,21 +256,21 @@ function entryLosses(entry: GradeEntryRecord, rows: ReadonlySet<string>, modeSwi
 
 const hasGrade = (e: GradeEntryRecord) => e.value !== undefined || Object.values(e.criteria ?? {}).some(filled);
 
-/** What putting *content* on the use's *items* does to *entries*: columns of grades no longer in it, rows gone, levels gone, a mode switch. */
-export function resyncImpact(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], content: RubricContent): ResyncImpact {
+/** What putting *content* on the use's *items* does to *entries* (results as whole grades on the course *scale*): columns of grades no longer in it, rows gone, levels gone, a mode switch. */
+export function resyncImpact(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], content: RubricContent, scale: CourseScale | undefined): ResyncImpact {
   const impact: ResyncImpact = { lost: [], dormant: new Map(), changed: [] };
   for (const item of items) {
     const old = item.rubric;
     if (!old) continue;
     const mine = entries.filter((e) => e.itemId === item.id);
     const grade = content.grades.find((g) => g.id === old.gradeId);
-    if (grade) columnImpact(impact, item, mine, content, new Set(rowIndex(grade).keys()));
+    if (grade) columnImpact(impact, item, mine, content, new Set(rowIndex(grade).keys()), scale);
     else for (const e of mine.filter(hasGrade)) impact.lost.push({ itemId: item.id, studentId: e.studentId, reason: 'column', rowIds: [] });
   }
   return impact;
 }
 
-function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: readonly GradeEntryRecord[], content: RubricContent, rows: ReadonlySet<string>): void {
+function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: readonly GradeEntryRecord[], content: RubricContent, rows: ReadonlySet<string>, scale: CourseScale | undefined): void {
   const old = item.rubric as NonNullable<GradeItemRecord['rubric']>;
   const modeSwitch = old.content.mode !== content.mode;
   const next: GradeItemRecord = { ...item, rubric: { ...old, content } };
@@ -287,7 +287,7 @@ function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: read
       impact.dormant.set(item.id, forItem);
     }
     if (e.override || !e.criteria) continue;
-    const to = rubricEntryValue(next, sleepCells(e.criteria, toSleep), undefined);
+    const to = rubricEntryValue(next, sleepCells(e.criteria, toSleep), undefined, scale);
     if (to !== e.value) impact.changed.push({ itemId: item.id, studentId: e.studentId, from: e.value, to });
   }
 }
@@ -296,7 +296,7 @@ function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: read
 export function withRowWeights(items: readonly GradeItemRecord[], weights: Readonly<Record<string, number>>, reset: readonly string[] = [], library?: RubricContent): GradeItemRecord[] {
   return items.map((item) => {
     if (!item.rubric) return item;
-    const content = copy(item.rubric.content);
+    const content = plainCopy(item.rubric.content);
     const points = content.mode === 'points';
     const libRows = library ? new Map(library.grades.flatMap((g) => g.sections.flatMap((s) => s.rows.map((r) => [r.id, r] as const)))) : new Map<string, RubricRow>();
     for (const row of content.grades.flatMap((g) => g.sections.flatMap((s) => s.rows))) {

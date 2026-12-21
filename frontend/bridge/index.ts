@@ -28,6 +28,9 @@ import { UpdateWatch } from './updates';
 import { registerStatusTool } from './tools/status';
 import type { ToolContext } from './tools/common';
 import { DEFAULT_RETENTION_WINDOW } from '#lib/exam/retention';
+import { errorText } from '#lib/utils/errorText';
+import { isNewerCore, majorOf } from '#lib/utils/version';
+import { STUDENT_SCOPES } from './scopes';
 
 interface Whoami {
   email: string;
@@ -44,21 +47,6 @@ interface Whoami {
   retention_max_days?: number;
 }
 
-
-function major(version: string): number | null {
-  const m = /^v?(\d+)\./.exec(version);
-  return m ? Number(m[1]) : null;
-}
-
-function newer(a: string, b: string): boolean {
-  const pa = a.split(/[.+-]/).slice(0, 3).map(Number);
-  const pb = b.split(/[.+-]/).slice(0, 3).map(Number);
-  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
-  return false;
-}
-
-const STUDENT_SCOPES = new Set(['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write', 'gradebook:read', 'gradebook:write', 'grades:suggest', 'seating:read', 'seating:write', 'participation:read']);
-
 /** The instructions line about student tools: why they are missing (with the exact fix, which the teacher copies from Settings), or the rules for using them. */
 function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
   const wanted = requested.some((s) => STUDENT_SCOPES.has(s));
@@ -73,12 +61,12 @@ async function main(): Promise<void> {
   const config = readConfig(process.env, process.argv.slice(2), __BRIDGE_VERSION__);
   const api = new Api(config);
   const me = await api.get<Whoami>('/agent/whoami');
-  const serverMajor = major(me.server_version);
-  if (config.version !== '0.0.0' && serverMajor !== null && serverMajor > 0 && major(config.version) !== serverMajor) {
+  const serverMajor = majorOf(me.server_version);
+  if (config.version !== '0.0.0' && serverMajor !== null && serverMajor > 0 && majorOf(config.version) !== serverMajor) {
     throw new ConfigError(`This connector (${config.version}) does not fit Examance ${me.server_version}. Download the current one in Settings → AI agents (MCP).`);
   }
   // Under the launcher this connector is the instance's own build; only a stand-alone copy can fall behind.
-  const outdated = !globalThis.__EXAMANCE_LAUNCHER__ && config.version !== '0.0.0' && newer(me.server_version, config.version);
+  const outdated = !globalThis.__EXAMANCE_LAUNCHER__ && config.version !== '0.0.0' && isNewerCore(me.server_version, config.version);
   const startNotice = outdated ? `Note: this Examance connector (${config.version}) is older than the server (${me.server_version}); download the current one in Settings.` : '';
   if (startNotice) log(startNotice);
   const updates = new UpdateWatch(config);
@@ -144,6 +132,6 @@ try {
   await main();
 } catch (err: unknown) {
   if (err instanceof ConfigError || err instanceof ApiError) log(err.message);
-  else log(`failed to start: ${err instanceof Error ? err.message : String(err)}`);
+  else log(`failed to start: ${errorText(err)}`);
   process.exit(1);
 }

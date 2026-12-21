@@ -7,6 +7,8 @@ import { en } from '#lib/i18n/en';
 const BACKEND_APP = resolve(__dirname, '../../backend/app');
 /** Raised client-side only, so the backend never sends it. */
 const CLIENT_ONLY = new Set(['ERR_NETWORK']);
+/** The server's own detail is the useful message here (TeX log, rejected file, field errors), so they keep it. */
+const SERVER_DETAIL = new Set(['ERR_COMPILE_FAILED', 'ERR_EXAM_SHARE_WITHHELD', 'ERR_LOGO_INVALID', 'ERR_PSEUDONYM_PAIRS', 'ERR_RESOURCE_INVALID', 'ERR_VALIDATION']);
 
 function pyFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -22,6 +24,11 @@ describe('errors.code texts', () => {
   it.each([['de', de], ['en', en]] as const)('%s has no text for a code the backend never sends', (_lang, catalog) => {
     const stale = Object.keys(catalog.errors.code).filter((c) => !backendCodes.has(c) && !CLIENT_ONLY.has(c));
     expect(stale).toEqual([]);
+  });
+
+  it('every code the backend sends has a text, unless its server detail is the message', () => {
+    const missing = [...backendCodes].filter((c) => !(c in en.errors.code) && !SERVER_DETAIL.has(c));
+    expect(missing).toEqual([]);
   });
 
   it('de and en translate the same codes', () => {

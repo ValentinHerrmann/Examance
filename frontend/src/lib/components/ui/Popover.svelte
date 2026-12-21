@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clampToViewport } from "#lib/utils/floating";
   import type { Snippet } from "svelte";
   import { tick } from "svelte";
 
@@ -41,16 +42,12 @@
     if (!root || !panel) return;
     const t = point ? new DOMRect(point.x, point.y, 0, 0) : root.getBoundingClientRect();
     const p = panel.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
     let top = placement === "top-start" ? t.top - p.height - 4 : t.bottom + 4;
     if (placement === "right-start" || placement === "left-start") top = t.top;
     let left = placement === "bottom-end" ? t.right - p.width : t.left;
     if (placement === "right-start") left = t.right + 4;
     if (placement === "left-start") left = t.left - p.width - 4;
-    left = Math.max(MARGIN, Math.min(left, vw - p.width - MARGIN));
-    top = Math.max(MARGIN, Math.min(top, vh - p.height - MARGIN));
-    pos = { top, left };
+    pos = { top: clampToViewport(top, p.height, window.innerHeight, MARGIN), left: clampToViewport(left, p.width, window.innerWidth, MARGIN) };
   }
 
   function onPointerDown(event: PointerEvent) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { examBaseMinutes, extensionFrom, extensionLabel, extensionMinutes, printedExtension, sameExtension } from '../src/lib/students/timeExtension';
-import { mergeScannedStudent } from '../src/lib/scan/ingest';
+import { mergeScannedStudent } from '../src/lib/scan/saveBooklet';
 import { studentsStamp } from '../src/lib/exam/examChecks';
 import type { StudentRecord } from '../src/lib/db/schema';
 

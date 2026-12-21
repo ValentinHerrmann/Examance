@@ -6,11 +6,12 @@ import { sessionStore } from "#lib/stores/session";
 import { askAboutConflicts } from "#lib/stores/conflictPrompt";
 import { showArchiveReport } from "#lib/stores/archiveReport";
 import { askConfirm, askText, tellUser } from "#lib/stores/appDialogs";
-import { collectHttpErrors, type CollectedHttpError } from "#lib/stores/httpErrorStore";
+import { collectHttpErrors, describeHttpErrors } from "#lib/stores/httpErrorStore";
 import { bump, newReport, type ArchiveReport, type ReportKind } from "#lib/archive/report";
 import { packProject, type PackOptions } from "#lib/archive/packer";
 import { applyArchive, decryptArchive, type ImportResult } from "#lib/archive/unpacker";
 import { isZip, readZipExport } from "#lib/archive/zipImport";
+import { inferLatexTitles } from "#lib/archive/latexTitles";
 import {
   applyResolutions,
   detectConflicts,
@@ -31,14 +32,6 @@ const KIND_TO_REPORT: Record<ConflictKind, ReportKind> = {
   student: "students",
   submission: "submissions",
 };
-
-/** HTTP errors a batch run collected instead of showing, as report details. */
-function describeHttpErrors(errors: CollectedHttpError[]): string[] {
-  return errors.map((e) => {
-    const code = e.code ? ` ${e.code}` : "";
-    return `HTTP ${e.status}${code}: ${e.message}`;
-  });
-}
 
 /**
  * Imports an encrypted archive, merging with the workspace: decrypt (touches nothing), ask about every collision, then write
@@ -64,6 +57,8 @@ async function importPayload(payload: Record<string, any>, filename: string, res
   if (!key) throw new Error(translate("workspace.archive.lockedCannotImport"));
 
   const report = newReport("import", filename);
+  // Before the conflict check, so an old archive of an unchanged exam still compares as identical.
+  inferLatexTitles(payload);
   const { result, errors } = await collectHttpErrors(async () => {
     const scan = await detectConflicts(payload, key);
     const decisions = scan.conflicts.length > 0 ? await resolve(scan.conflicts, scan.identicalCount) : new Map();

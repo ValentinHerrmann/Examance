@@ -10,9 +10,9 @@ export interface HardwareProfile {
 }
 
 /** Check WebAssembly SIMD support via short probe. */
-export function checkSimdSupport(): boolean {
+function checkSimdSupport(): boolean {
   try {
-    // 11-byte WASM SIMD probe module bytes
+    // 15-byte WASM SIMD probe module bytes
     const simdProbeBytes = new Uint8Array([
       0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123,
     ]);

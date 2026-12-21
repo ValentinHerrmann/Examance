@@ -2065,7 +2065,7 @@
           "exams"
         ],
         "summary": "Update Exam",
-        "description": "Update exam details and exercise links.",
+        "description": "Update exam details and exercise links; a stale `expected_updated_at` answers 412 `ERR_SEALED_ROW_STALE`.",
         "operationId": "update_exam_api_v1_exams__exam_id__patch",
         "parameters": [
           {
@@ -21021,6 +21021,18 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
           "retention_until": {
             "type": "string",
             "format": "date",
@@ -21858,6 +21870,18 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
           "retention_until": {
             "type": "string",
             "format": "date",
@@ -22597,6 +22621,18 @@
               }
             ],
             "title": "Versions"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "type": "object",

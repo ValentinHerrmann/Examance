@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The criterion sheet of a presentation or project (issues #387, #437): the sheet as printed, a quick link to edit it in the library, another sheet while nothing is graded, library changes taken over one by one, and weights set for this use only. */
   import { faPen, faRightLeft, faScaleBalanced } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Alert, Button, ConfirmDialog } from "#lib/components/ui";
   import { getCriterionSheet, listCriterionSheets, createCriterionSheet, type CriterionSheet } from "#lib/api/criterionSheets";
   import type { CourseMember } from "#lib/courses/courseRoster";
-  import type { GradeEntryRecord, GradeItemRecord, RubricRow } from "#lib/db/schema";
+  import type { CourseScale, GradeEntryRecord, GradeItemRecord, RubricRow } from "#lib/db/schema";
   import { emptyRubric, gradeOf, levelsOf, rowsOf } from "#lib/gradebook/rubrics";
   import { resyncImpact, rowWeight, withRowWeights, type RubricChange } from "#lib/gradebook/rubricDiff";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
@@ -25,6 +26,8 @@
     changes: readonly RubricChange[];
     entries: readonly GradeEntryRecord[];
     members: readonly CourseMember[];
+    /** The course scale results are whole grades on; unknown while loading. */
+    scale: CourseScale | undefined;
     /** The library sheet was saved in the editor. */
     onLibrary: (sheet: CriterionSheet) => void;
     /** Puts *sheet* into the use's columns (recalculating given results); *dormant* rows stop counting. */
@@ -33,7 +36,7 @@
     onWeights: (items: GradeItemRecord[]) => Promise<void>;
   }
 
-  let { items, graded, readonly = false, library, changes, entries, members, onLibrary, onApply, onWeights }: Props = $props();
+  let { items, graded, readonly = false, library, changes, entries, members, scale, onLibrary, onApply, onWeights }: Props = $props();
 
   let snapshot = $derived(items[0]?.rubric);
   let editing = $state.raw<CriterionSheet | null>(null);
@@ -51,7 +54,6 @@
   let resets = $state.raw<string[]>([]);
   let confirmWeights = $state(false);
 
-  const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   async function edit() {
     if (!snapshot) return;
@@ -59,7 +61,7 @@
     try {
       editing = await getCriterionSheet(snapshot.sheetId);
     } catch (err) {
-      error = $t("gradebook.sheetUse.sheetGone", { error: message(err) });
+      error = $t("gradebook.sheetUse.sheetGone", { error: errorText(err) });
     }
   }
 
@@ -85,7 +87,7 @@
       await onApply(sheet);
       picking = false;
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }
@@ -98,7 +100,7 @@
       sheets = await listCriterionSheets();
       chosen = snapshot?.sheetId ?? "";
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     }
   }
 
@@ -109,7 +111,7 @@
       editing = await createCriterionSheet($t("rubrics.defaults.name"), content);
       picking = false;
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       creating = false;
     }
@@ -146,7 +148,7 @@
       await onWeights(preview);
       stopWeighing();
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       busy = false;
       confirmWeights = false;
@@ -160,7 +162,7 @@
   let preview = $derived(weighing ? withRowWeights(items, pending, resets, library?.content) : [...items]);
   let previewSnapshot = $derived(preview[0]?.rubric);
   let weightsDirty = $derived(Object.keys(pending).length > 0 || resets.length > 0);
-  let weightChanges = $derived(weighing && previewSnapshot ? resyncImpact(items, entries, previewSnapshot.content).changed.length : 0);
+  let weightChanges = $derived(weighing && previewSnapshot ? resyncImpact(items, entries, previewSnapshot.content, scale).changed.length : 0);
   /** Rows set for this use, with the sheet's own value when the library still has the row. */
   let adjustedRows = $derived.by(() => {
     const r = previewSnapshot;
@@ -193,7 +195,7 @@
     </Alert>
   {/if}
   {#if reviewing && library && changes.length && !readonly}
-    <ResyncPanel {items} {entries} {members} {library} {changes} onApply={(sheet, dormant) => onApply(sheet, dormant)} onClose={() => (reviewing = false)} />
+    <ResyncPanel {items} {entries} {members} {library} {changes} {scale} onApply={(sheet, dormant) => onApply(sheet, dormant)} onClose={() => (reviewing = false)} />
   {/if}
   {#if picking}
     <section class="rounded-xl border border-line p-3">

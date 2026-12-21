@@ -1,6 +1,7 @@
 <script lang="ts">
   /** A grade column's slim caption, in the table header and on the phone chips: the type icon over the short date (struck through when the grade doesn't count). With `onInfo` the caption itself opens the item's details (phones, where a separate info icon costs too much room). */
   import { t } from "#lib/i18n";
+  import { fmt } from "#lib/utils/format";
   import { Icon } from "#lib/components/ui";
   import type { GradeItemRecord } from "#lib/db/schema";
   import { ITEM_TYPE_ICONS } from "#lib/gradebook/itemTypeIcons";
@@ -12,7 +13,7 @@
 
   let { item, onInfo = undefined }: Props = $props();
 
-  let date = $derived(item.date ? new Date(item.date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
+  let date = $derived(item.date ? $fmt.date(item.date, { day: "2-digit", month: "2-digit" }) : "");
   let tip = $derived($t("gradebook.table.aboutItem", { item: item.title ?? "" }));
 </script>
 

@@ -671,7 +671,7 @@ export interface paths {
         head?: never;
         /**
          * Update Exam
-         * @description Update exam details and exercise links.
+         * @description Update exam details and exercise links; a stale `expected_updated_at` answers 412 `ERR_SEALED_ROW_STALE`.
          */
         patch: operations["update_exam_api_v1_exams__exam_id__patch"];
         trace?: never;
@@ -6461,6 +6461,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
             /**
              * Retention Until
              * Format: date
@@ -6867,6 +6869,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
             /**
              * Retention Until
              * Format: date
@@ -7066,6 +7070,8 @@ export interface components {
             mc_groups?: components["schemas"]["ExamMcGroupCreate"][] | null;
             /** Versions */
             versions?: components["schemas"]["ExamVersionIn"][] | null;
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
         };
         /** ExamUsageItem */
         ExamUsageItem: {

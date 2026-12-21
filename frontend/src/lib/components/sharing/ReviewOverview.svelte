@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The objections overview of an exam (Results tab, issue #226): open and answered objections with their conversations, pseudonymous until the teacher reveals names. Read only: nothing here locks an objection.
   import { faCommentDots } from "@fortawesome/free-solid-svg-icons";
   import { untrack } from "svelte";
@@ -31,7 +32,7 @@
       const loaded = await loadReviewOverview(id);
       if (mine === seq) rows = loaded;
     } catch (err) {
-      if (mine === seq) error = err instanceof Error ? err.message : String(err);
+      if (mine === seq) error = errorText(err);
     }
   }
 

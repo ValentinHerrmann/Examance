@@ -3,16 +3,18 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 
 vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, enrolmentRepository: {}, rosterStudentRepository: {} }));
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
+vi.mock('#lib/students/classList', () => ({ listedStudent: vi.fn() }));
 vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn(async () => undefined) }));
 
 const { applyRollover, courseSectionYear, courseSpan, courseYearsText, nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
 const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
-const { planExamSync, resetOverrides } = await import('#lib/courses/examSync');
+const { applyExamSync, planExamSync, resetOverrides } = await import('#lib/courses/examSync');
 const { asListRow, deleteStudents, isActive, newRosterStudent, runRosterAction } = await import('#lib/courses/courseRoster');
 const { eraseRosterStudent } = await import('#lib/gdpr/rosterSubject');
 const { courseExamFields, courseKlasse, courseLinkFields } = await import('#lib/courses/courseExamFields');
 const rosterRepos = (await import('#lib/repositories/rosterRepository')) as unknown as Record<string, Record<string, unknown>>;
+const examRows = (await import('#lib/repositories/studentRepository')).studentRepository as unknown as Record<string, unknown>;
 
 const student = (id: string, extra: Partial<RosterStudentRecord> = {}): RosterStudentRecord => ({ id, studentName: `Muster, ${id}`, stickerRaw: `Muster, ${id}_${id}`, ...extra });
 const enrolment = (studentId: string, extra: Partial<EnrolmentRecord> = {}): EnrolmentRecord => ({ id: `e-${studentId}`, courseId: 'c1', studentId, ...extra });
@@ -139,13 +141,35 @@ describe('planExamSync', () => {
     expect(plan.update).toEqual([]);
   });
 
-  it('keeps exam-only changes and offers their reset', () => {
+  /** Rows as stored when the sync is applied; returns what it saved. */
+  async function apply(stored: StudentRecord[], plan: ReturnType<typeof planExamSync>, reset: string[] = []): Promise<StudentRecord[]> {
+    const saved: StudentRecord[] = [];
+    examRows.getByExamId = vi.fn(async () => stored);
+    examRows.save = vi.fn(async (r: StudentRecord) => {
+      saved.push(r);
+    });
+    examRows.delete = vi.fn(async () => undefined);
+    await applyExamSync('x', plan, { add: new Set(), reset: new Set(reset), removeLeft: new Set() }, null);
+    return saved;
+  }
+
+  it('keeps exam-only changes and offers their reset', async () => {
     const rows = [row('Muster, a_a', { studentName: 'Muster, a', classPosition: 1, rosterStudentId: 'a', fromList: true, examOverrides: ['timeExtension'] })];
     const plan = planExamSync(rows, members.slice(0, 1), () => false, '2026-12-02');
     expect(plan.update).toEqual([]);
     expect(plan.kept[0].fields).toEqual(['timeExtension']);
-    expect(plan.kept[0].reset.timeExtension).toEqual({ value: 25, unit: '%' });
-    expect(plan.kept[0].reset.examOverrides).toBeUndefined();
+    const [reset] = await apply(rows, plan, ['h:Muster, a_a']);
+    expect(reset.timeExtension).toEqual({ value: 25, unit: '%' });
+    expect(reset.examOverrides).toBeUndefined();
+  });
+
+  it('merges updates onto the row as stored now, not the copy the preview read (#465)', async () => {
+    const rows = [row('Muster, a_a', { studentName: 'Muster, a', classPosition: 1 })];
+    const plan = planExamSync(rows, members.slice(0, 1), () => false, '2026-12-02');
+    const edited = { ...rows[0], versionId: 'v2' };
+    const [saved] = await apply([edited], plan);
+    expect(saved).toMatchObject({ versionId: 'v2', rosterStudentId: 'a', timeExtension: { value: 25, unit: '%' } });
+    expect(await apply([], plan)).toEqual([]);
   });
 
   it('resets one exam-only field to the course value and keeps the others', () => {

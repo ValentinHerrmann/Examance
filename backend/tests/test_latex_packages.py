@@ -12,6 +12,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import latex_assets
 from app.services.latex_packages import (
     LAZY_PACKAGES,
     PackageEntry,
@@ -237,3 +238,18 @@ async def test_template_overview_marks_subject_packages_as_lazy(
     lazy = {p["name"] for p in packages if p["lazy"]}
     assert {"chemfig", "mhchem", "listings", "tikz-uml"} <= lazy
     assert not any(p["lazy"] for p in packages if p["name"] == "tikz")
+
+
+def test_exercise_entries_skip_a_comment_after_a_line_break() -> None:
+    """Regression (#470): `\\\\%` is a line break and a comment, `\\%` a printed percent."""
+    assert exercise_entries("a\\\\% \\usepackage{hidden}") == []
+    assert exercise_entries("5\\% \\usepackage{shown}") == [PackageEntry("package", "shown", "")]
+
+
+def test_template_packages_skip_a_comment_after_a_line_break(tmp_path: Path) -> None:
+    """Regression (#470): the template scan read `\\\\% \\RequirePackage{x}` as a package load."""
+    sty = tmp_path / "packages.sty"
+    sty.write_text("a\\\\% \\RequirePackage{hidden}\n5\\% \\RequirePackage{shown}\n", encoding="utf-8")
+    packages: dict[str, dict[str, str | bool | None]] = {}
+    latex_assets._read_template_file(sty, packages, {})
+    assert list(packages) == ["shown"]

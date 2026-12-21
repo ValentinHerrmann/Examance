@@ -148,7 +148,7 @@ async def test_exam_duplicate_copies_every_header_field(
     assert copy["id"] != exam["id"]
     assert copy["title"] == "Original (Kopie)"
     # Versions get fresh ids on purpose (a copy never shares them); everything else about them is copied.
-    skipped = {"id", "title", "created_at", "exercises", "mc_groups", "versions"}
+    skipped = {"id", "title", "created_at", "updated_at", "exercises", "mc_groups", "versions"}
     assert {k: v for k, v in copy.items() if k not in skipped} == {
         k: v for k, v in exam.items() if k not in skipped
     }

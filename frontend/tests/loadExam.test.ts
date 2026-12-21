@@ -34,7 +34,7 @@ describe('loadExamData', () => {
     (api.get as any).mockResolvedValue({ id: 'e1', title: 'Exam', exercises: [], mc_groups: [] });
     const target: ExamLoadTarget = { exam: null, allExercises: [], allMcGroups: [], isLocalFallback: false, errorMsg: '' };
 
-    expect(await loadExamData('e1', { key: null, authenticated: true, isStale: () => false }, target)).toBe(true);
+    expect(await loadExamData('e1', { key: null, isStale: () => false }, target)).toBe(true);
 
     expect(target.allExercises).toEqual([]);
     expect(linkDelete).toHaveBeenCalled();

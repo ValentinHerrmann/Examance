@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { formatBytes } from "#lib/utils/format";
   import { faBug } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
@@ -57,7 +58,7 @@
       files = await collectFiles();
     } catch (err) {
       collectError = translate("layoutReport.dialog.attachmentsFailed", {
-        message: err instanceof Error ? err.message : String(err),
+        message: errorText(err),
       });
     } finally {
       collecting = false;
@@ -91,7 +92,7 @@
       });
       sent = true;
     } catch (err) {
-      error = translate("layoutReport.dialog.failed", { message: err instanceof Error ? err.message : String(err) });
+      error = translate("layoutReport.dialog.failed", { message: errorText(err) });
     } finally {
       sending = false;
     }

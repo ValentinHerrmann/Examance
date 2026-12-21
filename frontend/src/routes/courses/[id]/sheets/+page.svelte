@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A course's criterion-sheet uses (issue #219, docs/dev/criterion_sheets.md): presentations and projects graded with a sheet, without the gradebook; New starts one from the library, `?use=<sheet>` preselects a sheet and `?sheet=<scope>` (bounce forward) opens a use's Send tab. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -6,7 +7,7 @@
   import { page } from "$app/state";
   import { faChevronRight, faClipboardList, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, EmptyState, Icon, Panel, actionIcons } from "#lib/components/ui";
+  import { Button, EmptyState, Icon, Card, actionIcons } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
@@ -61,7 +62,7 @@
       if (loaded) data = loaded;
       else missing = true;
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -87,7 +88,7 @@
       for (const item of items) await gradeItemRepository.save(item, key()); // NOSONAR: one item at a time
       await goto(sheetUseHref(courseId, items[0].rubricGroup ?? items[0].id, { tab: "plan" }));
     } catch (err) {
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
     }
   }
 
@@ -139,9 +140,9 @@
         {/snippet}
       </EmptyState>
     {:else if !activeIds.length}
-      <Panel bare>
+      <Card variant="bordered" padded={false}>
         <p class="m-4 text-muted">{$t("gradebook.noStudents")} <a href={courseHref(courseId)} class="text-accent">{$t("gradebook.toStudents")}</a></p>
-      </Panel>
+      </Card>
     {:else if !uses.length}
       <EmptyState icon={faClipboardList} title={$t("gradebook.sheetList.emptyTitle")} description={$t("gradebook.sheetList.emptyBody")}>
         {#snippet actions()}
@@ -149,7 +150,7 @@
         {/snippet}
       </EmptyState>
     {:else}
-      <Panel bare>
+      <Card variant="bordered" padded={false}>
         <ul class="m-0 flex list-none flex-col p-0">
           {#each uses as use (use.group)}
             <li class="border-b border-line last:border-b-0">
@@ -164,7 +165,7 @@
             </li>
           {/each}
         </ul>
-      </Panel>
+      </Card>
     {/if}
   {/if}
 </CoursePageFrame>

@@ -42,7 +42,7 @@ interface Tfm {
 }
 
 /** TeX's scaling of a TFM fix_word to a font at size `z` (tex.web §571-575), so advances match the XDV to the sp. */
-export function scaleFixWord(fw: number, z: number): number {
+function scaleFixWord(fw: number, z: number): number {
   let alpha = 16;
   while (z >= 0x800000) {
     z = Math.floor(z / 2);

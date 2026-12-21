@@ -4,13 +4,14 @@ import { z } from 'zod';
 import type { GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent, RubricRow } from '#lib/db/schema';
 import { agentEntryBlocked, isUnconfirmedAgentEntry } from '#lib/gradebook/agentGrades';
 import { countsRow, gradeOf, rowsOf, usableLevels, rubricProgress, teamCells, teamModes, DEFAULT_TEAM_MODE } from '#lib/gradebook/rubrics';
-import { formatEntry } from '#lib/gradebook/scales';
+import { formatEntry, itemCourseScale } from '#lib/gradebook/scales';
 import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuffled, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
 import { RUBRIC_TYPES, activeIds, entryOf, isMember, loadCourseBook, loadCourses, loadMembers, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
 import { answer, idPart, READ_TOOL } from './common';
 import { registerSheetUseTools, saveColumns } from './sheetUses';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
+import { errorText } from '#lib/utils/errorText';
 
 const nameOf = (book: CourseBook, sid: string) => book.members.find((m) => m.student.id === sid)?.student.studentName ?? `Student ${sid.slice(0, 8)}`;
 
@@ -204,7 +205,7 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
     const criteria = team ? teamCells(team.id, modes, patch, current?.criteria) : { ...current?.criteria, ...patch };
     if (blocked) skipped.push({ student: nameOf(book, sid), reason: blocked });
     if (blocked || !criteria) continue;
-    const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
+    const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined, itemCourseScale(item, scheme));
     writes.push({
       entry: { ...(current ?? { id: randomUUID(), itemId: item.id, studentId: sid }), criteria, value, agent: { note: s.note, at: now } },
       expected: current?.updatedAt,
@@ -319,7 +320,7 @@ function registerWriteTools(ctx: StudentContext): void {
           try {
             plan = applyOp(plan, active, op);
           } catch (err: unknown) {
-            throw new Error(`change ${i + 1} (${op.op}): ${err instanceof Error ? err.message : String(err)}; nothing was saved`);
+            throw new Error(`change ${i + 1} (${op.op}): ${errorText(err)}; nothing was saved`);
           }
         });
         const next = items.map((item) => withPlan(item, plan));
@@ -332,7 +333,6 @@ function registerWriteTools(ctx: StudentContext): void {
 }
 
 type Skip = { suggestion: number; student?: string; reason: string };
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Stores one suggestion's grades; a refused write (a stale row: 412) is skipped with its reason, the rest still go in. */
 async function writeSuggestion(ctx: StudentContext, book: CourseBook, plan: ReturnType<typeof planSuggestion>, n: number, written: string[], skipped: Skip[]): Promise<void> {
@@ -342,7 +342,7 @@ async function writeSuggestion(ctx: StudentContext, book: CourseBook, plan: Retu
       book.entries = [...book.entries.filter((e) => e.id !== saved.id), saved];
       written.push(nameOf(book, w.entry.studentId));
     } catch (err: unknown) {
-      skipped.push({ suggestion: n, student: nameOf(book, w.entry.studentId), reason: messageOf(err) });
+      skipped.push({ suggestion: n, student: nameOf(book, w.entry.studentId), reason: errorText(err) });
     }
   }
   skipped.push(...plan.skipped.map((x) => ({ suggestion: n, ...x })));
@@ -372,7 +372,7 @@ function registerSuggestTool(ctx: StudentContext): void {
           try {
             await writeSuggestion(ctx, book, planSuggestion(book, items, rows, scheme, s, now), i + 1, written, skipped); // NOSONAR: in order, each builds on the last
           } catch (err: unknown) {
-            skipped.push({ suggestion: i + 1, reason: messageOf(err) });
+            skipped.push({ suggestion: i + 1, reason: errorText(err) });
           }
         }
         return {

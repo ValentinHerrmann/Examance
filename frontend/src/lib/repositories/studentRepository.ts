@@ -35,7 +35,7 @@ export async function studentServerPayload(student: StudentRecord, key: CryptoKe
 }
 
 /** A version-1 record as its version-2 form, for this browser's store; the raw value moves into the sealed payload. */
-async function asKeyed(student: StudentRecord): Promise<StudentRecord> {
+export async function asKeyed(student: StudentRecord): Promise<StudentRecord> {
   if (student.pseudonymVersion === 2) return student;
   const stored = student.pseudonymHmac;
   return {

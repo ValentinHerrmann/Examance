@@ -61,8 +61,10 @@ export async function createCriterionSheet(name: string, content: RubricContent,
   return toSheet(await api.post<RawSheet>(BASE, { id, name, content }, quiet));
 }
 
-export async function updateCriterionSheet(id: string, changes: { name?: string; content?: RubricContent }): Promise<CriterionSheet> {
-  return toSheet(await api.patch<RawSheet>(`${BASE}/${id}`, changes, quiet));
+/** With *expectedUpdatedAt* (the `updatedAt` last read or saved) a sheet changed elsewhere since answers 412 `ERR_SEALED_ROW_STALE` instead of being overwritten. */
+export async function updateCriterionSheet(id: string, changes: { name?: string; content?: RubricContent }, expectedUpdatedAt?: string): Promise<CriterionSheet> {
+  const body = expectedUpdatedAt ? { ...changes, expected_updated_at: expectedUpdatedAt } : changes;
+  return toSheet(await api.patch<RawSheet>(`${BASE}/${id}`, body, quiet));
 }
 
 export async function deleteCriterionSheet(id: string, opts: DeleteOptions = {}): Promise<void> {

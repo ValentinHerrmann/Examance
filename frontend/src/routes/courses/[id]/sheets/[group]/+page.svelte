@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** One presentation or project (issue #387, docs/dev/criterion_sheets.md): the items of one use of a criterion sheet on their own page, with tabs for the sheet, the plan (groups, order, dates, topics), grading, results and settings. Planned before the first grade, graded on the day. Lives in the course's Criterion sheets tab (issue #219), not in the gradebook. */
   import { moduleOn } from "#lib/modules/modules";
   import { untrack } from "svelte";
@@ -87,7 +88,7 @@
       data = loaded;
       writer.reset(loaded.entries, loaded.stored);
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -230,7 +231,7 @@
 
     <div class="@container flex min-h-0 flex-1 flex-col">
       {#if tab === "sheet"}
-        <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
+        <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} scale={scheme?.scale} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
       {:else if tab === "plan"}
         {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
         {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={$moduleOn("seating_plans") ? activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId) : undefined} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}

@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import logging
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -58,6 +59,26 @@ _AFTER_DUMP = (
 
 # Lines the format wrapper inserts before the document body: SyncTeX counts them, the client subtracts them (issue #347).
 FORMAT_LINE_SHIFT = (_BEFORE_DUMP + _AFTER_DUMP).count("\n")
+_LOG_LINE = re.compile(r"^l\.(\d+)(?: (.*))?$", re.MULTILINE)
+
+
+def document_log(log: str, shift: int, tex: str) -> str:
+    """The log with the `l.<n>` lines of the wrapped *tex* numbered as in the document sent, not the format wrapper TeX read (#470)."""
+    if not shift:
+        return log
+    source = tex.split("\n")
+
+    def renumber(m: re.Match[str]) -> str:
+        n = int(m[1])
+        # Same probe as the client's sourceMap.mapLine: lines TeX reports for \input files or packages keep their number.
+        probe = (m[2] or "").strip()[-40:]
+        if n <= shift or n > len(source) or (probe and probe not in source[n - 1]):
+            return m[0]
+        return f"l.{n - shift}" + (f" {m[2]}" if m[2] is not None else "")
+
+    return _LOG_LINE.sub(renumber, log)
+
+
 # A gzipped SyncTeX file of a long exam is a few hundred KB; anything far beyond that is dropped, not shipped.
 MAX_SYNCTEX_BYTES = 4 * 1024 * 1024
 
@@ -436,7 +457,12 @@ async def run_tex(
             (tmpdir / "main.tex").write_text(main_tex, encoding="utf-8")
             format_ready = time.monotonic()
             tex_args = [*fmt_args, "-synctex=1"] if synctex else fmt_args
-            passes = await _run_passes_or_unseeded(tmpdir, tex_args, bool(seed_aux), deadline)
+            try:
+                passes = await _run_passes_or_unseeded(tmpdir, tex_args, bool(seed_aux), deadline)
+            except CompilationError as err:
+                if fmt_args and err.log:
+                    err.log = document_log(err.log, FORMAT_LINE_SHIFT, main_tex)
+                raise
             returncode, stderr = await _run(
                 ["xdvipdfmx", "-q", "-E", "-o", _PDF_NAME, "main.xdv"], tmpdir, deadline, "xdvipdfmx",
             )

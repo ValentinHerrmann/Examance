@@ -1,4 +1,4 @@
-import { stepDisabledReason, stepHidden, stepsBranch, visibleExamSteps, type ExamStep, type ModuleLookup } from '#lib/components/layout/examNavItems';
+import { stepDisabledReason, stepHidden, stepsBranch, visibleExamSteps, type ExamStep, type ModuleLookup } from '#lib/exam/steps';
 
 /** One step's badge; an absent field is unknown (a failed or skipped read) and shows nothing, never a 0. */
 export interface StepStatus {

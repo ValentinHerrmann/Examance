@@ -1,12 +1,10 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { onDestroy, untrack } from "svelte";
-  import { get } from "svelte/store";
-  import { api } from "#lib/api/client";
   import { cutoffsValid, getPresetCutoffs } from "#lib/analytics/gradingKey";
-  import { saveExamEncrypted } from "#lib/db/dbEncryption";
   import type { ExamRecord, GradingKeyConfig } from "#lib/db/schema";
-  import { isAuthenticated, sessionStore } from "#lib/stores/session";
+  import { saveExamLayout } from "#lib/exam/saveExamLayout";
   import { t, translate } from "#lib/i18n";
   import GradingKeyEditor from "#lib/components/GradingKeyEditor.svelte";
   import { Card, SaveStatus } from "#lib/components/ui";
@@ -41,14 +39,13 @@
     const json = JSON.stringify(gradingKey);
     // An unordered or out-of-range key would grade wrongly: it waits until the editor's hint is resolved.
     if (json === initial || !cutoffsValid(gradingKey.cutoffs)) return;
-    if (get(isAuthenticated)) await api.patch(`/exams/${exam.id}`, { grading_key: gradingKey }, { silentError: true });
-    const updated: ExamRecord = { ...exam, gradingKey };
-    await saveExamEncrypted(updated, get(sessionStore).sessionKey);
+    // Only the key goes to the server; the local copy takes the server's whole record, never this page's older one (#465).
+    const updated = await saveExamLayout(exam, { gradingKey });
     initial = json;
     onSaved(updated);
   }
 
-  const autosave = createAutosave({ run: save, message: (err: any) => translate("exam.page.metadata.saveFailed", { message: err?.message ?? String(err) }) });
+  const autosave = createAutosave({ run: save, message: (err: unknown) => translate("exam.page.metadata.saveFailed", { message: errorText(err) }) });
 
   // Leaving the page still saves the last edit.
   onDestroy(() => autosave.dispose());

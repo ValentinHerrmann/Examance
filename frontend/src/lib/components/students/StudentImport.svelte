@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { failureText } from "#lib/utils/errorText";
   import { faCheck, faFileCsv, faPaste } from "@fortawesome/free-solid-svg-icons";
   /** Imports a class list into the exam's students (issue #209): a Mebis CSV, a pasted or typed list, or an Artemis course. Shows what changes before anything is written. */
   import { t } from "#lib/i18n";
-  import { Button, Panel, Tabs, actionIcons } from "#lib/components/ui";
+  import { Button, Card, TabPanel, Tabs, actionIcons } from "#lib/components/ui";
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
   import type { ArtemisStudent } from "#lib/api/integrations";
@@ -22,6 +23,7 @@
   }
 
   let { students, onImported, apply: applyPlan, intro, storedNote }: Props = $props();
+  const panelId = $props.id();
 
   let pending = $state.raw<{ plan: ImportPlan; source: string } | null>(null);
   let source = $state<"file" | "paste" | "artemis">("file");
@@ -49,26 +51,28 @@
       pending = null;
       onImported();
     } catch (err) {
-      error = `${$t("lms.students.import.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.import.failed"), err);
     } finally {
       saving = false;
     }
   }
 </script>
 
-<Panel title={$t("lms.students.import.title")}>
+<Card variant="bordered" title={$t("lms.students.import.title")}>
   <div class="flex min-w-0 flex-col gap-4">
     <p class="m-0 text-sm text-muted">{intro}</p>
     <!-- Three ways to the same result: one choice, one panel (issue #212). -->
-    <Tabs compact items={sources} value={source} label={$t("lms.students.import.title")} onChange={(id) => (source = id as typeof source)} />
-    {#if source === "file"}
-      <ClassListFile disabled={saving} onContacts={received} />
-    {:else if source === "paste"}
-      <ClassListFile mode="paste" disabled={saving} onContacts={received} />
-    {:else}
-      <!-- Reading a class list from Artemis needs no delivery switch (issue #443). -->
-      <ArtemisConnect disabled={saving} onLoaded={fromArtemis} />
-    {/if}
+    <Tabs compact items={sources} value={source} label={$t("lms.students.import.title")} {panelId} onChange={(id) => (source = id as typeof source)} />
+    <TabPanel id={panelId} value={source}>
+      {#if source === "file"}
+        <ClassListFile disabled={saving} onContacts={received} />
+      {:else if source === "paste"}
+        <ClassListFile mode="paste" disabled={saving} onContacts={received} />
+      {:else}
+        <!-- Reading a class list from Artemis needs no delivery switch (issue #443). -->
+        <ArtemisConnect disabled={saving} onLoaded={fromArtemis} />
+      {/if}
+    </TabPanel>
 
     {#if pending}
       {@const plan = pending.plan}
@@ -94,4 +98,4 @@
     {/if}
     {#if error}<p class="m-0 text-sm text-danger-fg" role="alert">{error}</p>{/if}
   </div>
-</Panel>
+</Card>

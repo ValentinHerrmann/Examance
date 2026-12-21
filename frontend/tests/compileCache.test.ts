@@ -5,7 +5,6 @@ import {
   getCached,
   getLatestForSlot,
   setCached,
-  invalidateSlot,
   invalidateOwner,
   clearCompileCache,
   getCompileCacheStats,
@@ -209,19 +208,6 @@ describe('compileCache', () => {
   });
 
   describe('invalidation and clearing', () => {
-    it('invalidateSlot removes only the targeted variant', () => {
-      const angabeKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'angabe' };
-      const loesungKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'loesung' };
-
-      setCached(angabeKey, 'hash-a', { pdfBytes: new Uint8Array([1]), usedFallback: false, engineUsed: 'local' });
-      setCached(loesungKey, 'hash-l', { pdfBytes: new Uint8Array([2]), usedFallback: false, engineUsed: 'local' });
-
-      invalidateSlot(angabeKey);
-
-      expect(getCached(angabeKey, 'hash-a')).toBeUndefined();
-      expect(getCached(loesungKey, 'hash-l')).toBeDefined();
-    });
-
     it('invalidateOwner removes all variants for the given owner', () => {
       const angabeKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'angabe' };
       const loesungKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'loesung' };
@@ -277,6 +263,21 @@ describe('compileCache', () => {
       // Third run with modified LaTeX: cache miss -> compiles again
       await compileWithCache(key, source + ' extra', true);
       expect(compileSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('runs one compile for the same document asked for twice at once (#470)', async () => {
+      let finish: (r: CompileResult) => void = () => {};
+      const compileSpy = vi
+        .spyOn(compilerModule, 'compileLatex')
+        .mockImplementation(() => new Promise<CompileResult>((resolve) => (finish = resolve)));
+      const key: CompileCacheKey = { kind: 'exercise', id: 'ex-twice', variant: 'angabe' };
+      const first = compileWithCache(key, 'same', true);
+      const second = compileWithCache(key, 'same', true);
+      await vi.waitFor(() => expect(compileSpy).toHaveBeenCalledTimes(1));
+      finish({ pdfBytes: new Uint8Array([0x25]), usedFallback: false, engineUsed: 'local' });
+      const [a, b] = await Promise.all([first, second]);
+      expect(compileSpy).toHaveBeenCalledTimes(1);
+      expect(b.pdfBytes).toEqual(a.pdfBytes);
     });
 
     it('compiles again on the server when an exercise file was replaced under the same name (#470)', async () => {

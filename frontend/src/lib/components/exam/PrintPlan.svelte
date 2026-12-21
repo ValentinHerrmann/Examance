@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { errorText } from "#lib/utils/errorText";
   /** The panes of the Print step's preview. */
   export interface PrintPreviews {
     angabe: boolean;
@@ -17,13 +18,15 @@
   import type { OmrPinSource } from "#lib/grading/omrTemplateChoice";
   import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
   import { downloadBlob } from "#lib/utils/download";
+  import { createPrintFiles, type SavedFile } from "#lib/exam/printFiles.svelte";
+  import { printReadiness } from "#lib/exam/printReadiness";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
   import { t, translate } from "#lib/i18n";
   import { compileExtraSheet } from "#lib/exam/examPreview";
   import { fmt } from "#lib/utils/format";
   import { contentHref, studentsHref } from "#lib/utils/links";
-  import { examStepHref } from "#lib/components/layout/examNavItems";
+  import { examStepHref } from "#lib/exam/steps";
   import { examChecksState } from "#lib/stores/shell";
   import { saveExamChecks } from "#lib/exam/examChecksService";
   import {
@@ -42,7 +45,7 @@
     type PrintPlan,
   } from "#lib/exam/examChecks";
   import type { StickerEntry } from "#lib/qr/stickerSheet";
-  import { bookletTestSheet, imposeBooklet } from "#lib/qr/booklet";
+  import { downloadBookletTestSheet, imposeBooklet } from "#lib/qr/booklet";
   import { slug } from "#lib/export/zip";
   import { pdfCollector } from "#lib/export/pdfCollector";
   import { examFileName, FILE_KIND, type ExamFileFields } from "#lib/export/fileName";
@@ -51,6 +54,7 @@
   import type { ExamPreviewStatus } from "#lib/components/exam/ExamPreviewPanel.svelte";
   import StickerSheetForm from "#lib/components/sharing/StickerSheetForm.svelte";
   import PrintSingleStudents from "#lib/components/exam/PrintSingleStudents.svelte";
+  import PrintJobRow from "#lib/components/exam/PrintJobRow.svelte";
   import { Alert, Badge, Button, Card, Checkbox, Field, Icon, OptionTile, SaveStatus, actionIcons, controlClass, controlCompactClass } from "#lib/components/ui";
   import { createAutosave } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
@@ -145,31 +149,15 @@
   let imposed = $derived(booklet === "impose");
   let studentCount = $derived(entries?.length ?? 0);
 
-  type Level = "ok" | "warn" | "info";
   // The made files a key, a pane or a download belongs to.
   type FileJob = "exam" | "solution" | "qr" | "copies" | "copiesA3";
-  let readiness = $derived.by(() => {
-    const rows: { level: Level; text: string; href?: string }[] = [];
-    rows.push(exerciseCount > 0 ? { level: "ok", text: $t("exam.print.ready.exercises", { count: exerciseCount }) } : { level: "warn", text: $t("exam.print.ready.noExercises"), href: contentHref(examId) });
-    if (entriesError) rows.push({ level: "warn", text: $t("exam.print.ready.studentsFailed") });
-    else if (entries) rows.push(studentCount > 0 ? { level: "ok", text: $t("exam.print.ready.students", { count: studentCount }) } : { level: "warn", text: $t("exam.print.ready.noStudents"), href: studentsHref(examId) });
-    if (multi && versionPlan) {
-      const total = versionsOf(versionPlan.exam).length;
-      rows.push({ level: versionsReadyCount === total ? "ok" : "warn", text: $t("versions.print.table.ready", { ready: versionsReadyCount, count: total }) });
-    }
-    if (preview && !multi) {
-      rows.push(preview.pdf === "current" ? { level: "ok", text: preview.timing ? `${$t("exam.print.ready.pdfCurrent")} (${preview.timing})` : $t("exam.print.ready.pdfCurrent") } : { level: preview.pdf === "stale" ? "warn" : "info", text: $t(preview.pdf === "stale" ? "exam.print.ready.pdfStale" : "exam.print.ready.pdfNone") });
-    }
-    if (preview && hasMc) {
-      const omr = { ready: "omrReady", stale: "omrStale", none: "omrNone", checking: "omrChecking" } as const;
-      const omrLevel = { ready: "ok", stale: "warn", none: "info", checking: "info" } as const;
-      rows.push({ level: omrLevel[preview.omr], text: $t(`exam.print.ready.${omr[preview.omr]}`) });
-    }
-    if (print.mode === "copies" && copiesUnavailable) rows.push({ level: "warn", text: copiesUnavailable });
-    const unplanned = print.mode === "copies" && entries && versionPlan ? unplannedStudents(entries, versionPlan.exam) : [];
-    if (unplanned.length) rows.push({ level: "warn", text: $t("versions.print.unplanned", { names: unplanned.join(", ") }), href: studentsHref(examId) });
-    return rows;
-  });
+  let readiness = $derived(
+    printReadiness(
+      { examId, exerciseCount, entries, entriesError, studentCount, multi, versionPlan: versionPlan?.exam, versionsReadyCount, preview, hasMc, mode: print.mode, copiesUnavailable },
+      $t,
+    ),
+  );
+
   const levelIcon = { ok: faCircleCheck, warn: faTriangleExclamation, info: faCircleInfo };
   const levelClass = { ok: "text-success-fg", warn: "text-warning-fg", info: "text-muted" };
 
@@ -211,9 +199,10 @@
     }
   }
 
-  // The made sticker or copies PDF, kept for its download; the page previews it.
-  type SavedFile = { bytes: Uint8Array; fileName: string; type: string };
-  let jobPdf = $state.raw<Partial<Record<PrintJobId, { url: string; bytes: Uint8Array; fileName: string; key: string; download?: SavedFile }>>>({});
+  // The made sheets, sticker and copies PDFs, kept for their download; the page previews them.
+  const files = createPrintFiles();
+  let jobPdf = $derived(files.jobPdf);
+  let extraSheet = $derived(files.extra);
   let creators = $state<Partial<Record<PrintJobId, () => Promise<void>>>>({});
 
   let preparing = $state(false);
@@ -228,15 +217,13 @@
   }
 
   // The extra sheet (issue #228): no exam content and no "printed" tick, it is printed in stock; current while made for the chosen paper.
-  let extraSheet = $state.raw<{ url: string; bytes: Uint8Array; key: string } | null>(null);
   let extraKey = $derived(printFileKey("extra", null, 0, print.paperStyle));
   let extraMade = $derived(extraSheet?.key === extraKey);
 
   async function makeExtraSheet() {
     const key = extraKey;
     const { pdfBytes } = await compileExtraSheet(print.paperStyle);
-    if (extraSheet) URL.revokeObjectURL(extraSheet.url);
-    extraSheet = { url: URL.createObjectURL(new Blob([pdfBytes as BlobPart], { type: "application/pdf" })), bytes: pdfBytes, key };
+    files.keepExtra(pdfBytes, key);
   }
 
   const extraFileName = () => examFileName(exam, [FILE_KIND.extraSheet, print.paperStyle], "pdf");
@@ -273,17 +260,14 @@
       }
       if (!extraMade) await makeExtraSheet();
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     } finally {
       preparing = false;
     }
   }
 
   function keep(job: FileJob, pdf: Uint8Array, fileName: string, download?: SavedFile, key = fileKey(job)) {
-    const old = jobPdf[job];
-    if (old) URL.revokeObjectURL(old.url);
-    const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
-    jobPdf = { ...jobPdf, [job]: { url, bytes: pdf, fileName, key, download } };
+    files.keep(job, pdf, fileName, key, download);
   }
 
   function gotPdf(job: "qr" | "copies" | "copiesA3", pdf: Uint8Array, fileName: string, download?: SavedFile) {
@@ -357,7 +341,7 @@
       }
       if (job === "exam") onPin?.("download", version.id);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     }
   }
 
@@ -368,23 +352,13 @@
     if (job === "exam") onPin?.("download");
   }
 
-  onDestroy(() => {
-    for (const made of Object.values(jobPdf)) if (made) URL.revokeObjectURL(made.url);
-    if (extraSheet) URL.revokeObjectURL(extraSheet.url);
-  });
+  onDestroy(() => files.dispose());
 
   let testing = $state(false);
-  /** The two-sided A3 sheet that shows how far off-centre the printer prints (`bookletTestSheet`). */
   async function downloadTestSheet() {
     testing = true;
     try {
-      const pdf = await bookletTestSheet({
-        title: translate("exam.print.booklet.testTitle"),
-        steps: [translate("exam.print.booklet.testStep1"), translate("exam.print.booklet.testStep2"), translate("exam.print.booklet.testStep3")],
-        front: translate("exam.print.booklet.testFront"),
-        back: translate("exam.print.booklet.testBack"),
-      });
-      downloadBlob(new Blob([pdf as BlobPart], { type: "application/pdf" }), `${slug(translate("exam.print.booklet.testTitle"))}.pdf`);
+      await downloadBookletTestSheet();
     } finally {
       testing = false;
     }
@@ -459,7 +433,7 @@
       if (!want || want === have || imposingFor === want) return;
       imposingFor = want;
       imposeSheet()
-        .catch((e) => (error = e instanceof Error ? e.message : String(e)))
+        .catch((e) => (error = errorText(e)))
         .finally(() => {
           if (imposingFor === want) imposingFor = "";
         });
@@ -562,77 +536,41 @@
   <ol class="m-0 flex list-none flex-col gap-3 p-0">
     {#each jobs as job, i (job)}
       {@const valid = !!stamps && printCheckValid(cs?.checks, job, stamps)}
-      {@const changed = !!stamps && printCheckChanged(cs?.checks, job, stamps)}
-      {@const canTick = valid || made(job)}
-      {@const sheet = job === "exam" || job === "solution"}
-      <li class="flex min-w-0 flex-col gap-3 rounded-xl border bg-surface-raised p-4 {valid ? 'border-success' : 'border-line'}">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0 flex-1">
-            <h3 class="m-0 text-base font-semibold"><span class="me-1.5 text-muted tabular-nums">{i + 1}.</span>{$t(`exam.print.job.${job}`)}</h3>
-            <p class="m-0 mt-0.5 text-sm text-muted">
-              {#if job === "exam"}{studentCount > 0 ? $t("exam.print.job.examHint", { count: studentCount }) : $t("exam.print.job.examHintNoCount")}{:else}{$t(`exam.print.job.${job}Hint`)}{/if}
-            </p>
-          </div>
-          <div class="flex shrink-0 items-center gap-1">
-            {#if sheet && multi}
-              <!-- Per version below. -->
-            {:else if sheet}
-              <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!made(job)} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadSheet(job === "exam" ? "exam" : "solution")} />
-            {:else}
-              {@const list = jobEntries(job)}
-              {#if list?.length && !((job === "copies" || job === "copiesA3") && copiesUnavailable)}
-                <Button size="sm" variant="outlined" severity="secondary" icon={faUser} disabled={busy} onClick={() => singles?.open(job === "copies" || job === "copiesA3" ? job : "qr", list)}>{$t("exam.print.job.single")}</Button>
-              {/if}
-              <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!jobPdf[job]} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadJob(job)} />
-            {/if}
-          </div>
-        </div>
-
-        {#if sheet && multi}
-          <ul class="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={$t("versions.print.table.perVersion")}>
-            {#each sheetVersions as v (v.id)}
-              {@const variant = job === "exam" ? "angabe" : "loesung"}
-              <li>
-                <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!versionCurrent(v.id, variant)} title={versionCurrent(v.id, variant) ? undefined : $t("versions.print.table.compileFirst", { label: v.label })} onClick={() => downloadVersionSheet(v, job === "exam" ? "exam" : "solution")}>
-                  {job === "exam" && versionCounts.get(v.id) ? $t("versions.print.table.copies", { label: v.label, count: versionCounts.get(v.id) ?? 0 }) : v.label}
-                </Button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-
-        {#if !sheet}
-          {#if (job === "copies" || job === "copiesA3") && copiesUnavailable}
-            <p class="m-0 text-sm text-warning-fg">{copiesUnavailable}</p>
-          {:else if entries}
-            <StickerSheetForm
-              {examId}
-              exam={sharedExam}
-              entries={jobEntries(job)}
-              output={job === "qr" ? "stickers" : "copies"}
-              largePrint={job === "copiesA3"}
-              loadExamPdf={job === "qr" ? undefined : loadExamPdf}
-              versionPlan={versionPlan && severalVersions && job !== "qr" ? { exam: versionPlan.exam, order: copiesOrder, loadPdf: versionPlan.loadPdf } : undefined}
-              booklet={job === "copies" ? booklet : null}
-              bookletOffsetMm={print.bookletOffsetMm}
-              stickersPerStudent={stickers}
-              bind:create={creators[job]}
-              onPdf={(pdf, _kind, fileName, download) => gotPdf(job === "copies" || job === "copiesA3" ? job : "qr", pdf, fileName, download)}
-            />
-          {/if}
-        {/if}
-
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
-          <Checkbox checked={valid} disabled={busy || !stamps || !canTick} onChange={(on) => setTick(job, on)} label={$t("exam.print.job.printed")} />
-          {#if valid}
-            <Badge size="xs" severity="success">{$t("exam.print.job.printedAt", { date: $fmt.dateTime(cs?.checks.print?.[job]?.at ?? "") })}</Badge>
-          {:else if changed}
-            <span class="text-xs text-warning-fg">{$t("exam.print.job.changed")}</span>
-          {:else if !canTick}
-            <span class="text-xs text-muted">{$t("exam.print.job.needsPdf")}</span>
-          {/if}
-        </div>
-      </li>
+      {@const isMade = made(job)}
+      <PrintJobRow
+        {job}
+        index={i + 1}
+        {isMade}
+        hasPdf={!!jobPdf[job]}
+        {valid}
+        changed={!!stamps && printCheckChanged(cs?.checks, job, stamps)}
+        canTick={valid || isMade}
+        hasStamps={!!stamps}
+        printedAt={cs?.checks.print?.[job]?.at ?? ""}
+        {busy}
+        {studentCount}
+        {multi}
+        {sheetVersions}
+        {versionCounts}
+        {versionCurrent}
+        {entries}
+        list={jobEntries(job)}
+        {copiesUnavailable}
+        {examId}
+        {sharedExam}
+        {loadExamPdf}
+        versionPlan={versionPlan && severalVersions ? { exam: versionPlan.exam, order: copiesOrder, loadPdf: versionPlan.loadPdf } : undefined}
+        booklet={job === "copies" ? booklet : null}
+        bookletOffsetMm={print.bookletOffsetMm}
+        {stickers}
+        bind:create={creators[job]}
+        onDownloadSheet={downloadSheet}
+        onDownload={() => downloadJob(job)}
+        onDownloadVersion={downloadVersionSheet}
+        onSingle={(list) => singles?.open(job === "copies" || job === "copiesA3" ? job : "qr", list)}
+        onPdf={(pdf, fileName, download) => gotPdf(job === "copies" || job === "copiesA3" ? job : "qr", pdf, fileName, download)}
+        onTick={(on) => setTick(job, on)}
+      />
     {/each}
     <PrintSingleStudents
       bind:this={singles}

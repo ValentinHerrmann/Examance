@@ -158,7 +158,12 @@ export class LazyTree implements Tree {
     for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) this.dirs.add(path.slice(0, i));
   }
 
-  /** Drops a file `add` put there (a format the engine refused). */
+  /** The paths `add` put there under `prefix`, oldest first. */
+  added(prefix: string): string[] {
+    return [...this.extra.keys()].filter((path) => path.startsWith(prefix));
+  }
+
+  /** Drops a file `add` put there (a format the engine refused, or one no session uses). */
   remove(path: string): void {
     this.extra.delete(path);
   }

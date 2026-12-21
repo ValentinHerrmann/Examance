@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Prints QR name stickers, optionally with personal key slips (issues #83, #207), or the QR codes directly onto personalised exam copies (issue #211). It prints the exam's students as entered on the Students page, chosen ones with `pick` (extra paper, a lost sticker, a spoiled copy), or only their key slips (reprint of lost keys). Shown inline on the Print page and inside `StickerSheetDialog` (issue #212). */
+  import { failureText } from "#lib/utils/errorText";
   import { onMount, untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
@@ -143,7 +144,7 @@
       examEntries = await loadStickerEntries(examId, key, examBaseMinutes(exam));
     } catch (err) {
       // A failed read is reported, never shown as "no students yet" (issue #212).
-      loadError = `${$t("sharing.stickers.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      loadError = failureText($t("sharing.stickers.loadFailed"), err);
     } finally {
       loading = false;
     }
@@ -240,7 +241,7 @@
       });
       deliver(pdf, onlyKeys ? "keys" : "stickers", examFileName(fileExam, [onlyKeys ? FILE_KIND.keys : FILE_KIND.qr, partLabel], "pdf"));
     } catch (err) {
-      error = `${$t("sharing.errors.stickers")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.stickers"), err);
     } finally {
       busy = false;
       progress = "";

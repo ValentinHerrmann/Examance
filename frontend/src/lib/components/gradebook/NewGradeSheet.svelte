@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** New grade in one tap (issue #375): pick how you grade (direct input, criterion sheet, participation log, collected grade (issue #443), import); the kinds of work under each are shortcuts that pick both, the method alone asks the kind. Title (the kind), date, term, category, scale and weight take defaults. A criterion sheet goes on to choose the sheet (issue #387) and its page opens on the plan; "More settings" opens the full item dialog instead. */
   import { untrack } from "svelte";
   import { faClipboardList, faComments, faLayerGroup, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
@@ -71,7 +72,6 @@
     return $t("gradebook.newGrade.title");
   });
 
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
   /** The muted shortcuts of a method; import lists file kinds as text instead. */
   function kindsOf(method: Method): readonly GradeItemType[] {
     if (method === "direct" || method === "sheet") return KINDS[method];

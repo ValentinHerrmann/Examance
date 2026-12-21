@@ -1,7 +1,3 @@
-<script module lang="ts">
-  let nextId = 0;
-</script>
-
 <script lang="ts">
   import { t } from "#lib/i18n";
   import { FilterPills, Select, TextInput } from "#lib/components/ui";
@@ -42,7 +38,8 @@
     sortKey = $bindable(""),
   }: Props = $props();
 
-  const id = `list-filter-${nextId++}`;
+  const uid = $props.id();
+  const id = `list-filter-${uid}`;
 
   // A chosen value stays listed after its last item is gone, or the filter would hide everything with no way back.
   const withSelected = (options: string[], selected: string) =>

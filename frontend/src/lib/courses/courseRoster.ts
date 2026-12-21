@@ -9,6 +9,7 @@ import { randomCode } from '#lib/utils/randomCode';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 import { newTrashGroup } from '#lib/trash/group';
 import { eraseRosterStudent } from '#lib/gdpr/rosterSubject';
+import { today } from './enrolment';
 
 export interface CourseMember {
   enrolment: EnrolmentRecord;
@@ -26,8 +27,6 @@ export async function loadRoster(key: CryptoKey | null): Promise<RosterData> {
   const [courses, students, enrolments] = await Promise.all([courseRepository.getAll(key), rosterStudentRepository.getAll(key), enrolmentRepository.getAll(key)]);
   return { courses, students, enrolments };
 }
-
-import { today } from './enrolment';
 
 export { isActive, today } from './enrolment';
 

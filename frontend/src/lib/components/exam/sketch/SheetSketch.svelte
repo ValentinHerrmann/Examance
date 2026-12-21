@@ -1,6 +1,7 @@
 <script lang="ts" module>
   import { compileLayoutSample, SAMPLE_MC_URI } from "#lib/exam/layoutSample";
   import { renderPdfPage, renderPdfPages, type RenderedPage } from "#lib/pdf/renderPages";
+  import { debounce } from "#lib/utils/debounce";
 
   interface Sample {
     bytes: Uint8Array;
@@ -106,24 +107,18 @@
   }
 
   // The large page is rendered at the width it is shown at, so it stays sharp; widths are bucketed to avoid re-rendering on every pixel.
-  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(([entry]) => {
-          clearTimeout(resizeTimer);
-          resizeTimer = setTimeout(() => {
-            const px = Math.round(((entry?.contentRect.width ?? 0) * (globalThis.devicePixelRatio || 1)) / 200) * 200;
-            if (px > 0 && px !== largeWidth) largeWidth = px;
-          }, 200);
-        });
+  const measure = debounce((entry: ResizeObserverEntry | undefined) => {
+    const px = Math.round(((entry?.contentRect.width ?? 0) * (globalThis.devicePixelRatio || 1)) / 200) * 200;
+    if (px > 0 && px !== largeWidth) largeWidth = px;
+  }, 200);
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(([entry]) => measure(entry));
   onMount(() => {
     void load();
     void readExamPages();
   });
   onDestroy(() => {
     observer?.disconnect();
-    clearTimeout(resizeTimer);
+    measure.cancel();
   });
 
   let examSheets = $derived(examPages === null ? null : Math.ceil(examPages / pagesPerSheet(model.layout)));
@@ -151,7 +146,7 @@
     untrack(() => {
       if (!box || !observer) return;
       // A pending measurement belongs to the old box.
-      clearTimeout(resizeTimer);
+      measure.cancel();
       observer.disconnect();
       observer.observe(box);
     });

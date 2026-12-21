@@ -8,7 +8,7 @@ import type { InheritWrite } from './teamRegrade';
 import { saveMark } from './gradebookData';
 import { rubricEntryValue } from './sheetUse';
 import { compactCells, sleepCells, teamCells, teamModes } from './rubrics';
-import type { Mark } from './scales';
+import { itemCourseScale, type Mark } from './scales';
 import { markIsEmpty, teamEntries, teamTargets } from './teams';
 import { confirmedAgent, isUnconfirmedAgentEntry } from './agentGrades';
 import { collectedValues, patchAbsences, patchParts } from './collected';
@@ -49,7 +49,7 @@ function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | un
   }
   if (!item.rubric) return { ...mark, note };
   const override = mark.value !== undefined;
-  const value = rubricEntryValue(item, current?.criteria, override ? mark.value : undefined);
+  const value = rubricEntryValue(item, current?.criteria, override ? mark.value : undefined, itemCourseScale(item, scheme));
   return { value, tendency: override ? mark.tendency : undefined, note, criteria: current?.criteria, override };
 }
 
@@ -156,7 +156,7 @@ export class MarkWriter {
   rubric(item: GradeItemRecord, studentId: string, patch: RubricPatch): Promise<Undo | null> {
     return this.#write(item, studentId, (current) => {
       const criteria = patched(current?.criteria, patch);
-      const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
+      const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined, itemCourseScale(item, this.#scheme()));
       return { value, tendency: current?.override ? current.tendency : undefined, note: current?.note, criteria, override: current?.override };
     });
   }
@@ -176,7 +176,7 @@ export class MarkWriter {
       for (const { item, studentId, cells } of inherit.filter(stillIn)) {
         const current = this.entryOf(item.id, studentId);
         const criteria = patched(current?.criteria, cells);
-        await this.#apply(item, studentId, { value: rubricEntryValue(item, criteria, undefined), criteria }, current); // NOSONAR: one grade at a time
+        await this.#apply(item, studentId, { value: rubricEntryValue(item, criteria, undefined, itemCourseScale(item, this.#scheme())), criteria }, current); // NOSONAR: one grade at a time
       }
       return true as const;
     });
@@ -189,7 +189,7 @@ export class MarkWriter {
         for (const current of this.entries.filter((e) => e.itemId === item.id && e.criteria)) {
           const rows = dormant.get(item.id)?.get(current.studentId) ?? [];
           const criteria = rows.length && current.criteria ? sleepCells(current.criteria, rows) : current.criteria;
-          const value = current.override ? current.value : rubricEntryValue(item, criteria, undefined);
+          const value = current.override ? current.value : rubricEntryValue(item, criteria, undefined, itemCourseScale(item, this.#scheme()));
           if (value === current.value && criteria === current.criteria) continue;
           await this.#apply(item, current.studentId, { ...kept(current), value, criteria }, current); // NOSONAR: one grade at a time
         }
@@ -253,7 +253,7 @@ export class MarkWriter {
         const criteria = teamCells(team.id, modes, cells, current?.criteria);
         if (!criteria) continue;
         before.push({ studentId, entry: current });
-        const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
+        const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined, itemCourseScale(item, this.#scheme()));
         await this.#apply(item, studentId, { value, tendency: current?.override ? current.tendency : undefined, note: current?.note, criteria, override: current?.override }, current); // NOSONAR: one member at a time
       }
       return before.length ? this.#undo(item, before) : null;

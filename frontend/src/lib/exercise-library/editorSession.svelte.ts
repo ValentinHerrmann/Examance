@@ -1,9 +1,9 @@
+import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { askToShare } from '#lib/exercise-library/askToShare';
 import {
   EDITOR_AUTOSAVE_MS,
-  cascadeGroupMetadata,
   reportAfterSave,
   resourceSyncError,
   writeExercise,
@@ -28,10 +28,7 @@ export interface EditorSessionDeps {
   rememberSuggestions: () => void;
 }
 
-const groupMeta = (ex: Pick<ExerciseRecord, 'name' | 'topicTag' | 'grade' | 'subject'> | null): string =>
-  JSON.stringify([ex?.name ?? '', ex?.topicTag ?? '', ex?.grade ?? '', ex?.subject ?? '']);
-
-/** One opening of the exercise editor: its staged resource files, the autosave of an existing exercise (issue #232) and the session end (group metadata copied once, the parent refreshed once, the share question). Files that did not upload never count as saved (issue #298). */
+/** One opening of the exercise editor: its staged resource files, the autosave of an existing exercise (issue #232) and the session end (the parent refreshed once, the share question; the server copies group metadata to the sisters). Files that did not upload never count as saved (issue #298). */
 export class EditorSession {
   /** Throwaway owner of the staged files: upload and preview work before the exercise exists. */
   stagingId = $state('');
@@ -47,14 +44,13 @@ export class EditorSession {
   private savedRecord: ExerciseRecord | null = null;
   private filesSaved = false;
   private committedFiles: Promise<string> = Promise.resolve('');
-  private cascadedMeta = '';
   private finishedFlag = false;
 
   constructor(private readonly deps: EditorSessionDeps) {
     this.autosave = createAutosave({
       run: () => this.run(),
       delayMs: EDITOR_AUTOSAVE_MS,
-      message: (err) => (err instanceof Error ? err.message : String(err)),
+      message: errorText,
     });
   }
 
@@ -69,7 +65,6 @@ export class EditorSession {
     this.filesSaved = false;
     this.finishedFlag = false;
     this.savedKey = editKey;
-    this.cascadedMeta = groupMeta(source);
     const stagingId = crypto.randomUUID();
     this.stagingId = stagingId;
     this.resourcesCommitted = false;
@@ -97,7 +92,7 @@ export class EditorSession {
     return reportAfterSave(() => this.commit(exerciseId, key), (status, message) => httpErrorStore.showError(status, message));
   }
 
-  /** The explicit save (a new exercise, or a new version of `versionBase`): writes it, copies group metadata to the sisters, then moves the staged set onto it, which for a new version is the base version's files plus anything added here. */
+  /** The explicit save (a new exercise, or a new version of `versionBase`): writes it, then moves the staged set onto it, which for a new version is the base version's files plus anything added here. */
   async save(draft: ExerciseDraft, versionBase: ExerciseRecord | null, key: CryptoKey | null): Promise<{ exercise: ExerciseRecord; isNewVersion: boolean }> {
     if (versionBase) {
       const exercise = await writeNewVersion(versionBase, draft);
@@ -105,7 +100,6 @@ export class EditorSession {
       return { exercise, isNewVersion: true };
     }
     const exercise = await writeExercise(this.deps.editing(), draft, { key });
-    await cascadeGroupMetadata(exercise, key);
     await this.commitAfterSave(exercise.id, key);
     return { exercise, isNewVersion: false };
   }
@@ -128,20 +122,11 @@ export class EditorSession {
     this.savedKey = key;
   }
 
-  /** Sister exercises share name, topic, grade and subject: copied once per session, not on every save. */
-  async runPendingCascade(): Promise<void> {
-    const record = this.savedRecord;
-    if (!record || groupMeta(record) === this.cascadedMeta) return;
-    this.cascadedMeta = groupMeta(record);
-    await cascadeGroupMetadata(record, get(sessionStore).sessionKey);
-  }
-
-  /** Once per autosaving session, whichever way it ends: the group copy, then one refresh of the parent and the share question. */
-  async finish(): Promise<void> {
+  /** Once per autosaving session, whichever way it ends: one refresh of the parent and the share question. */
+  finish(): void {
     if (this.finishedFlag) return;
     this.finishedFlag = true;
     const record = this.savedRecord;
-    await this.runPendingCascade();
     if (record) this.deps.rememberSuggestions();
     if (record || this.filesSaved) this.deps.onSave?.({ exercise: record ?? this.deps.editing()!, isNewVersion: false });
     if (record) void askToShare(record.id);

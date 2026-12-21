@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A course's seating plans on their own tab (issue #219, docs/dev/participation.md): show, choose, edit and export the plans without the participation log; seats show names only. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -56,7 +57,7 @@
       members = classOrder(membersOf(id, roster));
       loaded = true;
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -72,7 +73,7 @@
     try {
       course = await courseRepository.update(course, (stored) => ({ ...stored, activeSeatingPlanId: id }), key());
     } catch (err) {
-      actionError = err instanceof Error ? err.message : String(err);
+      actionError = errorText(err);
     }
   }
 
@@ -106,5 +107,5 @@
 
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={(next) => (course = next)} onRooms={(next) => (rooms = next)} onExport={exportPlan} />
-  <SeatingExportDialog bind:this={exporter} courseTitle={course.title} {names} />
+  <SeatingExportDialog bind:this={exporter} courseId={course.id} courseTitle={course.title} {names} />
 {/if}

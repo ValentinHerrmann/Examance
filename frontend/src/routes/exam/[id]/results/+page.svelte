@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from '#lib/utils/errorText';
   import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import { browser } from '$app/env';
@@ -127,7 +128,7 @@
       console.error('Failed to load exam statistics:', err);
       stats = null;
       submissions = [];
-      loadError = translate('stats.page.loadFailed', { message: err instanceof Error ? err.message : String(err) });
+      loadError = translate('stats.page.loadFailed', { message: errorText(err) });
     }
   }
 
@@ -155,7 +156,7 @@
       loadedExamId = '';
       startLoad();
     } catch (err) {
-      deleteStatsError = translate('stats.page.deleteStatisticsFailed', { message: err instanceof Error ? err.message : String(err) });
+      deleteStatsError = translate('stats.page.deleteStatisticsFailed', { message: errorText(err) });
     } finally {
       deleteStatsBusy = false;
     }
@@ -190,7 +191,7 @@
       const rows = buildGradeRows(exam, students, await buildSubmissionMap(submissions, students), computedAll);
       await exportGradesToCsv(examId, exam ?? {}, rows, key);
     } catch (err) {
-      exportError = translate("stats.page.exportFailed", { message: err instanceof Error ? err.message : String(err) });
+      exportError = translate("stats.page.exportFailed", { message: errorText(err) });
     }
   }
 

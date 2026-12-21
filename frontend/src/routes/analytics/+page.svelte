@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from '#lib/utils/errorText';
   import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { compareText } from "#lib/utils/listSort";
   import { t, translate } from '#lib/i18n';
@@ -125,7 +126,7 @@
       stored = await statisticsRepository.list(key);
     } catch (err) {
       // Live results still make a correct page, but it must say that the kept records are missing.
-      keptLoadError = translate('stats.analyticsPage.keptLoadFailed', { message: err instanceof Error ? err.message : String(err) });
+      keptLoadError = translate('stats.analyticsPage.keptLoadFailed', { message: errorText(err) });
     }
     const merged = mergeKeptStatistics(
       { exams: liveExams, exercises: Array.from(exerciseMap.values()), examExercises: liveLinks, submissions: liveSubmissions, scores: liveScores },
@@ -385,7 +386,7 @@
     scoreDistribution = await loadScoreDistribution(allSubmissions, key);
   } catch (err) {
     console.error('Failed to load analytics:', err);
-    loadError = translate('stats.analyticsPage.loadFailed', { message: err instanceof Error ? err.message : String(err) });
+    loadError = translate('stats.analyticsPage.loadFailed', { message: errorText(err) });
   }
 }
 
@@ -422,7 +423,7 @@
       deletingStats = null;
       await triggerAnalyticsLoad();
     } catch (err) {
-      deleteStatsError = translate('stats.page.deleteStatisticsFailed', { message: err instanceof Error ? err.message : String(err) });
+      deleteStatsError = translate('stats.page.deleteStatisticsFailed', { message: errorText(err) });
     } finally {
       deleteStatsBusy = false;
     }

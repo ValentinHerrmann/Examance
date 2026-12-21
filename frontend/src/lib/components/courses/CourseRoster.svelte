@@ -1,5 +1,6 @@
 <script lang="ts">
   /** A course's students (issue #374): the class-list table of the exam's Students page for persistent students, with leaving and history instead of scans. Selection actions are greyed out with their reason, never hidden. */
+  import { failureText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { faClockRotateLeft, faPen, faRightFromBracket, faRightToBracket, faTrash, faUsers, faUserXmark } from "@fortawesome/free-solid-svg-icons";
@@ -55,7 +56,7 @@
       await work();
       onChanged();
     } catch (err) {
-      error = `${$t("courses.roster.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("courses.roster.failed"), err);
     } finally {
       busy = false;
     }

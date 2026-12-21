@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from '#lib/utils/errorText';
   // Shown instead of the app while the signed-in account may not open this browser's workspace (lib/db/workspace.ts, owner binding). Nothing is read or written until the person decides. It names whose workspace this is and offers the way back in, plus a confirmed reset as the last resort.
   import { onMount } from 'svelte';
   import { t } from '#lib/i18n';
@@ -76,7 +77,7 @@
       await resetWorkspaceForCurrentSession();
       window.location.href = '/';
     } catch (err) {
-      errorMsg = (err as Error | undefined)?.message ?? String(err);
+      errorMsg = errorText(err);
     } finally {
       busy = false;
     }

@@ -1,4 +1,5 @@
 import type { ZipBuilder } from './zip';
+import { sleep } from '#lib/utils/sleep';
 
 /** Progress callback shared by every raw export and `ExportOptionsModal`. */
 export type ExportProgress = (step: string, done?: number, total?: number) => void;
@@ -23,6 +24,6 @@ export async function paceServerCompile(useLocal: boolean): Promise<void> {
     starts.push(now);
     return;
   }
-  await new Promise((r) => setTimeout(r, 60_000 - (now - starts[0]) + 50));
+  await sleep(60_000 - (now - starts[0]) + 50);
   return paceServerCompile(useLocal);
 }

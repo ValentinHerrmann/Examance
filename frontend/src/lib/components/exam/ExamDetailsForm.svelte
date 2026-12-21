@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import type { ExamApi } from "#lib/api/schemas";
   import { onDestroy, untrack } from "svelte";
   import { createAutosave, IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
@@ -101,7 +102,8 @@
         fach: values.fach,
         topic: values.topic,
         lehrernachname: values.lehrernachname,
-        retention_until: values.retentionUntil,
+        // Only a changed date: an already expired stored date sent back would be refused (422).
+        ...(values.retentionUntil === saved.retentionUntil ? {} : { retention_until: values.retentionUntil }),
       },
       { silentError: true },
     );
@@ -113,7 +115,7 @@
     onSaved(updated);
   }
 
-  const autosave = createAutosave({ run: save, message: (err: any) => translate("exam.page.metadata.saveFailed", { message: err?.message ?? String(err) }) });
+  const autosave = createAutosave({ run: save, message: (err: unknown) => translate("exam.page.metadata.saveFailed", { message: errorText(err) }) });
 
   // Leaving the page still saves what was typed.
   onDestroy(() => autosave.dispose());

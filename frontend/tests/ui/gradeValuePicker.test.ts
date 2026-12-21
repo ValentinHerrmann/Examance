@@ -30,4 +30,15 @@ describe('GradeValuePicker', () => {
     await fireEvent.click(minus);
     expect(onPick).toHaveBeenLastCalledWith({ value: 2, tendency: '-' });
   });
+
+  it('drops the optimistic mark when the write fails (#467)', async () => {
+    let fail!: () => void;
+    const onPick = vi.fn(() => new Promise<null>((resolve) => (fail = () => resolve(null))));
+    const { getByRole } = render(GradeValuePicker, { scale: 'grades', scheme: scheme(false), value: 3, label: 'Anna', onPick });
+    await fireEvent.click(getByRole('button', { name: '2' }));
+    expect(getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe('true');
+    fail();
+    await vi.waitFor(() => expect(getByRole('button', { name: '3' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe('false');
+  });
 });

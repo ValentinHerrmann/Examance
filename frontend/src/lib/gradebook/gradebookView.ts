@@ -11,6 +11,7 @@ import { itemCategory, itemTerm, orderedTerms } from './schemes';
 import { planRows, slotOf, type PlanRow } from './sheetPlan';
 import { compareText } from '#lib/utils/listSort';
 import { round2 } from '#lib/utils/decimals';
+import { meanOf } from '#lib/utils/mean';
 
 export interface YearColumn {
   item: GradeItemRecord;
@@ -105,12 +106,6 @@ export function buildRows(scheme: GradingScheme, items: readonly GradeItemRecord
     const head = headlineAverage(scheme, terms, year);
     return { member, sid, name: member.student.studentName ?? '', left: !isActive(member.enrolment), terms, year, headline: head.value, headlineTerm: head.termId };
   });
-}
-
-/** Mean of the values present, null without any. */
-export function meanOf(values: readonly (number | null)[]): number | null {
-  const present = values.filter((v): v is number => v !== null);
-  return present.length ? present.reduce((a, b) => a + b, 0) / present.length : null;
 }
 
 export type GradebookSort = { key: string; dir: SortDirection } | null;

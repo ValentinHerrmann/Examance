@@ -1,5 +1,6 @@
 /** Teacher side of grading reviews (issue #226, docs/dev/grading_review.md): read objections, mark them opened, answer them. Objections are opened with the content key unwrapped from the share, so only this account can read them; the grade page stays pseudonymous. */
 
+import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import { examOwner, listExamReviews, listResultShares, openShareReview, replyToShareReview, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
@@ -21,6 +22,7 @@ import { saveReviewRecord } from './reviewRecord';
 import { openReviewPart, sanitizeObjection, sanitizeReply, sealReviewPart, shareUrl, unwrapShareKey, type ReviewItem } from './shareCrypto';
 import { allAnswered, threadAnswerItems } from './reviewStatus';
 import { republishShare, type Republished } from './shareService';
+import { debounce } from '#lib/utils/debounce';
 
 /** The reply mail's language when the link went out without a message (slips): German, as on the send form; never the UI language. */
 const DEFAULT_MAIL_LANGUAGE: Locale = 'de';
@@ -79,7 +81,6 @@ export async function openThread(share: ResultShareInfo, row: ExamReviewInfo, it
   return thread;
 }
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** The exam's shares, server threads (still sealed), students and gradable items: what the grade page and the objections overview read. */
 export async function loadReviewSources(examId: string, key: CryptoKey) {
@@ -197,7 +198,7 @@ const trimmed = (drafts: Record<string, string>) => Object.fromEntries(Object.en
 /** Held reply texts are stored this long after the last keystroke. */
 const DRAFT_SAVE_MS = 1500;
 let pendingDrafts: { examId: string; submissionId: string; drafts: Record<string, string> } | null = null;
-let draftTimer: ReturnType<typeof setTimeout> | undefined;
+const saveDraftsSoon = debounce(() => void flushDrafts(), DRAFT_SAVE_MS);
 /** The draft save in flight: a reply waits for it, so the reply's record write lands last. */
 let draftWrite: Promise<void> = Promise.resolve();
 
@@ -207,13 +208,12 @@ export function holdDraft(itemKey: string, text: string): void {
   const { submissionId, drafts } = get(reviewStore);
   if (!loaded || !submissionId) return;
   pendingDrafts = { examId: loaded.examId, submissionId, drafts };
-  clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => void flushDrafts(), DRAFT_SAVE_MS);
+  saveDraftsSoon();
 }
 
 /** Stores the held texts now (a student switch, the end of the page); a record that does not exist yet holds only drafts, never items, so the first-recorded points stay those of the reply. */
 export function flushDrafts(): Promise<void> {
-  clearTimeout(draftTimer);
+  saveDraftsSoon.cancel();
   const pending = pendingDrafts;
   pendingDrafts = null;
   if (!pending) return draftWrite;
@@ -235,7 +235,7 @@ async function writeDrafts(pending: { examId: string; submissionId: string; draf
 /** A sent reply replaces the record without drafts: a held save still waiting must not bring them back. */
 function dropPendingDrafts(submissionId: string): void {
   if (pendingDrafts?.submissionId !== submissionId) return;
-  clearTimeout(draftTimer);
+  saveDraftsSoon.cancel();
   pendingDrafts = null;
 }
 

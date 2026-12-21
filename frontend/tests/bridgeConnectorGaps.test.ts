@@ -1,6 +1,7 @@
-/** Connector gaps of issue #480: compile_exam needs both read scopes, exam edits never drop graded exercises silently, requests time out, and scan tools read one submission. */
+/** Connector gaps of issue #480: compile_exam needs both read scopes, exam edits never drop graded exercises silently, requests time out, and per-submission tools read one submission. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Api, ApiError } from '../bridge/api';
+import { loadSubmission } from '../bridge/results';
 import { loadTarget } from '../bridge/scanAccess';
 import { registerCompileTools } from '../bridge/tools/compile';
 import { registerExamTools } from '../bridge/tools/exams';
@@ -84,6 +85,12 @@ describe('removing graded exercises from an exam', () => {
     expect(JSON.parse(res.text).warnings).toEqual([expect.stringMatching(/was not checked/)]);
     expect(calls.some((c) => c.path.endsWith('/scores'))).toBe(false);
   });
+
+  it('saves only onto the exam as read, so a teacher\'s edit since is refused instead of lost (#465)', async () => {
+    const { run, calls } = harness((call) => (call.method === 'GET' ? { ...remote, updated_at: 't1' } : remote), write);
+    expect((await run('exam_set_exercises', { exam_id: EXAM, items: [{ exercise_id: Q1 }] })).isError).toBe(false);
+    expect(calls.find((c) => c.method === 'PATCH')?.body.expected_updated_at).toBe('t1');
+  });
 });
 
 // Regression (#466): the bridge dated new exams with the built-in window, not the server's.
@@ -120,8 +127,38 @@ describe('loadTarget', () => {
         return path.includes('/submissions/') ? { id: SUB, exam_id: EXAM } : { id: EXAM, title: 'T', exercises: [] };
       },
     };
-    const { sub } = await loadTarget({ api } as never, EXAM, SUB);
+    const { sub } = await loadTarget({ api, scopes: new Set(['scans:read']) } as never, EXAM, SUB);
     expect(sub.id).toBe(SUB);
     expect(paths).toEqual([`/exams/${EXAM}`, `/exams/${EXAM}/submissions/${SUB}`]);
+  });
+});
+
+// Regression (#480): scores_suggest and results_get fetched the exam's whole submission list on every call.
+describe('loadSubmission', () => {
+  const OTHER = '77777777-7777-4777-8777-777777777777';
+  const harnessApi = () => {
+    const paths: string[] = [];
+    const api = {
+      get: async (path: string) => {
+        paths.push(path);
+        if (path.endsWith('/submissions')) return [{ id: OTHER, exam_id: EXAM }, { id: SUB, exam_id: EXAM }];
+        if (path.includes('/submissions/')) return { id: SUB, exam_id: EXAM };
+        throw new ApiError(404, 'ERR_NOT_FOUND', 'gone');
+      },
+    };
+    return { api, paths };
+  };
+
+  it('reads the one row with scans:read', async () => {
+    const { api, paths } = harnessApi();
+    expect((await loadSubmission({ api, scopes: new Set(['results:read', 'scans:read']) } as never, EXAM, SUB)).id).toBe(SUB);
+    expect(paths).toEqual([`/exams/${EXAM}/submissions/${SUB}`]);
+  });
+
+  it('picks it from the list when only results:read is in effect, since the single row needs scans:read', async () => {
+    const { api, paths } = harnessApi();
+    expect((await loadSubmission({ api, scopes: new Set(['results:read']) } as never, EXAM, SUB)).id).toBe(SUB);
+    expect(paths).toEqual([`/exams/${EXAM}/submissions`]);
+    await expect(loadSubmission({ api, scopes: new Set(['results:read']) } as never, EXAM, '88888888-8888-4888-8888-888888888888')).rejects.toThrow(/No submission/);
   });
 });

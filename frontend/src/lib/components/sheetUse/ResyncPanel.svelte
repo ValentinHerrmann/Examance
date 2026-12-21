@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Taking over library changes into a sheet use one by one (issue #437): every change has a checkbox, and grading that would stop counting is listed loudly and needs a confirmation. */
   import { t } from "#lib/i18n";
   import { Alert, Button, Checkbox } from "#lib/components/ui";
   import type { CriterionSheet } from "#lib/api/criterionSheets";
   import type { CourseMember } from "#lib/courses/courseRoster";
-  import type { GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
+  import type { CourseScale, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import { defaultSelection, mergeRubric, resyncImpact, type RubricChange } from "#lib/gradebook/rubricDiff";
   import { rowsOf } from "#lib/gradebook/rubrics";
 
@@ -14,11 +15,13 @@
     members: readonly CourseMember[];
     library: CriterionSheet;
     changes: readonly RubricChange[];
+    /** The course scale results are whole grades on; unknown while loading. */
+    scale: CourseScale | undefined;
     onApply: (sheet: CriterionSheet, dormant: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>) => Promise<void>;
     onClose: () => void;
   }
 
-  let { items, entries, members, library, changes, onApply, onClose }: Props = $props();
+  let { items, entries, members, library, changes, scale, onApply, onClose }: Props = $props();
 
   let selected = $state.raw<ReadonlySet<string>>(new Set());
   let acknowledged = $state(false);
@@ -29,7 +32,7 @@
   let snapshot = $derived(items[0]?.rubric);
   let modeSwitch = $derived(changes.some((c) => c.kind === "mode") && selected.has("mode:"));
   let merged = $derived(snapshot ? mergeRubric(snapshot.content, library.content, selected) : null);
-  let impact = $derived(merged ? resyncImpact(items, entries, merged) : null);
+  let impact = $derived(merged ? resyncImpact(items, entries, merged, scale) : null);
   let groups = $derived.by(() => {
     const titleOf = (gradeId: string) => library.content.grades.find((g) => g.id === gradeId)?.title ?? snapshot?.content.grades.find((g) => g.id === gradeId)?.title ?? "";
     const out: { id: string; title: string; changes: RubricChange[] }[] = [{ id: "", title: $t("gradebook.resync.sheetWide"), changes: [] }];
@@ -75,7 +78,7 @@
       await onApply({ ...library, content: merged }, impact.dormant);
       onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

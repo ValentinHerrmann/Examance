@@ -37,7 +37,6 @@ router = APIRouter(
 public_router = APIRouter(prefix="/shares", tags=["result-shares"])
 
 
-
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_result_share(
     body: ResultShareCreate,

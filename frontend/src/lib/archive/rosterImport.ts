@@ -1,5 +1,6 @@
 /** Imports an archive's courses, persistent students, enrolments, gradebook and participation notes (issues #374, #375, #389) before its exams, and rewrites the exams' course links and the exam students' links to the ids actually written. An id the account already holds is kept as it is; an id another account holds gets a fresh one. */
 import { ApiError } from '#lib/api/client';
+import { errorText } from '#lib/utils/errorText';
 import type { CourseRecord, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, ParticipationNoteRecord, RosterStudentRecord } from '#lib/db/schema';
 import { examItemId, finalItemId } from '#lib/gradebook/itemIds';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
@@ -39,7 +40,7 @@ async function importCourses(payload: Record<string, any>, key: CryptoKey, repor
       bump(report, 'courses', 'created');
     } catch (err) {
       if (!taken(err)) {
-        errors.push(`Course ${course.title}: ${(err as Error).message}`);
+        errors.push(`Course ${course.title}: ${errorText(err)}`);
         bump(report, 'courses', 'failed');
         continue;
       }
@@ -47,7 +48,7 @@ async function importCourses(payload: Record<string, any>, key: CryptoKey, repor
       try {
         await courseRepository.save(fresh, key, { isNew: true }); // NOSONAR: as above
       } catch (retryErr) {
-        errors.push(`Course ${course.title}: ${(retryErr as Error).message}`);
+        errors.push(`Course ${course.title}: ${errorText(retryErr)}`);
         bump(report, 'courses', 'failed');
         continue;
       }
@@ -69,7 +70,7 @@ async function remapCourseSeats(created: readonly CourseRecord[], students: Read
       // The course was just created from this record, so nothing newer can be lost.
       await courseRepository.save({ ...course, ...seating }, key); // NOSONAR: one at a time, in archive order
     } catch (err) {
-      errors.push(`Seating plan of ${course.title}: ${(err as Error).message}`);
+      errors.push(`Seating plan of ${course.title}: ${errorText(err)}`);
     }
   }
 }
@@ -97,7 +98,7 @@ async function importParticipationNotes(payload: Record<string, any>, key: Crypt
       await saveImportedNote(record, key, moved, report); // NOSONAR: one at a time, in archive order
       ids.add(record.id);
     } catch (err) {
-      errors.push(`Participation entry: ${(err as Error).message}`);
+      errors.push(`Participation entry: ${errorText(err)}`);
       bump(report, 'participationNotes', 'failed');
     }
   }
@@ -133,7 +134,7 @@ async function importStudents(payload: Record<string, any>, key: CryptoKey, repo
       bump(report, 'rosterStudents', 'created');
     } catch (err) {
       if (!taken(err)) {
-        errors.push(`Course student: ${(err as Error).message}`);
+        errors.push(`Course student: ${errorText(err)}`);
         bump(report, 'rosterStudents', 'failed');
         continue;
       }
@@ -141,7 +142,7 @@ async function importStudents(payload: Record<string, any>, key: CryptoKey, repo
       try {
         await rosterStudentRepository.save(fresh, key); // NOSONAR: as above
       } catch (retryErr) {
-        errors.push(`Course student: ${(retryErr as Error).message}`);
+        errors.push(`Course student: ${errorText(retryErr)}`);
         bump(report, 'rosterStudents', 'failed');
         continue;
       }
@@ -169,7 +170,7 @@ async function importEnrolments(payload: Record<string, any>, key: CryptoKey, co
       pairs.add(`${courseId}|${studentId}`);
       bump(report, 'enrolments', moved ? 'newId' : 'created');
     } catch (err) {
-      errors.push(`Course membership: ${(err as Error).message}`);
+      errors.push(`Course membership: ${errorText(err)}`);
       bump(report, 'enrolments', 'failed');
     }
   }
@@ -215,7 +216,7 @@ export async function importExamGradeItems(pending: readonly PendingExamItem[], 
       await gradeItemRepository.save({ ...item, id, courseId, examId, payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
       ids.add(id);
     } catch (err) {
-      errors.push(`Grade item: ${(err as Error).message}`);
+      errors.push(`Grade item: ${errorText(err)}`);
     }
   }
 }
@@ -243,7 +244,7 @@ async function importGradeItems(items: GradeItemRecord[], key: CryptoKey, course
       await gradeItemRepository.save({ ...item, id, courseId, teams: remapTeams(item.teams, students), payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
       ids.add(id);
     } catch (err) {
-      errors.push(`Grade item: ${(err as Error).message}`);
+      errors.push(`Grade item: ${errorText(err)}`);
       itemMap.delete(item.id);
     }
   }
@@ -271,7 +272,7 @@ async function importGradeEntries(payload: Record<string, any>, key: CryptoKey, 
       pairs.add(`${itemId}|${studentId}`);
       bump(report, 'grades', moved ? 'newId' : 'created');
     } catch (err) {
-      errors.push(`Grade: ${(err as Error).message}`);
+      errors.push(`Grade: ${errorText(err)}`);
       bump(report, 'grades', 'failed');
     }
   }

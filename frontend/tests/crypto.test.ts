@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encrypt, decrypt, toBase64url, fromBase64url, uint8ArrayToBase64, base64ToUint8Array, stripBase64Padding } from '../src/lib/crypto/aesGcm';
+import { encrypt, decrypt, toBase64url, uint8ArrayToBase64, base64ToUint8Array, stripBase64Padding } from '../src/lib/crypto/aesGcm';
 import { randomStrings, timeMs } from './helpers/randomStrings';
 import { joinKey, keyFromRaw, pseudonymBase } from '../src/lib/crypto/pseudonymKey';
 import { sessionStore } from '../src/lib/stores/session';
@@ -77,7 +77,7 @@ describe('AES-256-GCM Cryptography', () => {
   it('correctly encodes and decodes base64url', () => {
     const original = new Uint8Array([0, 255, 128, 64, 32, 16]);
     const b64 = toBase64url(original);
-    const decoded = fromBase64url(b64);
+    const decoded = base64ToUint8Array(b64);
     expect(decoded).toEqual(original);
   });
 

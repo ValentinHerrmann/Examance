@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. `inline` renders the form without a dialog (the settings tab of a presentation's or collected grade's page, issues #387, #443). */
   import { untrack } from "svelte";
   import { t } from "#lib/i18n";
@@ -63,6 +64,8 @@
     to: start.participation?.to ?? "",
     minEntries: start.participation?.minEntries ? String(start.participation.minEntries) : "",
   });
+  /** The key the form opened with: a sheet use takes the form's key only once it was changed here. */
+  const openedKey = untrack(() => JSON.stringify($state.snapshot(draft.gradingKey)));
   let teams = $state.raw<GradeTeam[]>(start.teams ?? []);
   let termTouched = $state(!!start.termId);
   let busy = $state(false);
@@ -127,19 +130,31 @@
       const range = collecting ? { from: d.from, to: d.to, minEntries: minEntries ?? undefined } : undefined;
       // The latest item, not the one the form opened with: a plan saved meanwhile (inline form) must survive.
       const base: GradeItemRecord = item ? $state.snapshot(item) : start;
+      // Date and term only when edited here: the plan tab may have moved them since the form opened (#465).
+      const dated = !item || !!range || d.date !== (start.date ?? "") || d.termId !== (itemTerm(start, initialScheme, initialStartYear) ?? "");
+      // An exam's date comes from the exam.
+      let date = dated ? (range?.from ?? d.date) || undefined : base.date;
+      if (isExam) date = undefined;
+      // A sheet use's scale and maximum follow its sheet and row weights, never this form; its key only when edited here.
+      const keyEdited = keyed && scheme.scale === "grades" && JSON.stringify(d.gradingKey) !== openedKey;
+      const scoring = fromSheet
+        ? { scale: base.scale, maxPoints: base.maxPoints, gradingKey: keyEdited ? d.gradingKey : base.gradingKey }
+        : {
+            scale: isExam ? undefined : d.scale,
+            maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
+            gradingKey: (d.scale === "raw" || isCollected) && scheme.scale === "grades" ? d.gradingKey : undefined,
+          };
       const next: GradeItemRecord = {
         ...base,
         title: isExam ? base.title : d.title.trim(),
         type: d.type,
         customType: d.type === "other" ? d.customType.trim() || undefined : undefined,
         categoryId: d.categoryId || undefined,
-        // An exam's date comes from the exam; its term only once chosen here, so moving the exam moves it.
-        date: isExam ? undefined : (range?.from ?? d.date) || undefined,
-        termId: termToSave(d.termId, range?.from),
+        // An exam's term only once chosen here, so moving the exam moves it.
+        date,
+        termId: isExam || dated ? termToSave(d.termId, range?.from) : base.termId,
         participation: range,
-        scale: isExam ? undefined : d.scale,
-        maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
-        gradingKey: (d.scale === "raw" || isCollected) && scheme.scale === "grades" ? d.gradingKey : undefined,
+        ...scoring,
         weight: weight ?? 1,
         excluded: d.excluded || undefined,
         // A sheet use's groups belong to its plan, written by `saveSheetPlan`.
@@ -147,7 +162,7 @@
       };
       onSaved(next, await saveGradeItem(next, item, scheme, entries, key));
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }
@@ -161,7 +176,7 @@
       confirmDelete = false;
       onDeleted?.(item.id);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

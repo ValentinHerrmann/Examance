@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { onMount } from "svelte";
   import { t } from "#lib/i18n";
   import { moduleOn } from "#lib/modules/modules";
@@ -96,7 +97,7 @@
       stored = await saveLayoutTemplates(withSlot(fresh, id, change));
       dialog = null;
     } catch (err) {
-      error = $t("exam.layout.presets.saveFailed", { message: err instanceof Error ? err.message : String(err) });
+      error = $t("exam.layout.presets.saveFailed", { message: errorText(err) });
     } finally {
       busy = false;
     }

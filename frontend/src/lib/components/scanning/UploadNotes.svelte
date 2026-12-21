@@ -2,7 +2,7 @@
   /** The last upload's notes (every page was kept, issue #220): files and pages it could not read, pages it could not place, scans with tilted pages and extra paper; missing and inferred pages link to "Arrange pages" (issue #381), tilted pages to the straighten dialog; the scan report downloads where every page went. */
   import { t, translate } from "#lib/i18n";
   import { Alert, Button } from "#lib/components/ui";
-  import type { IngestWarning } from "#lib/scan/ingest";
+  import type { IngestWarning } from "#lib/scan/ingestTypes";
 
   interface Props {
     warnings: readonly IngestWarning[];

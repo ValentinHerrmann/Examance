@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { moduleOn } from "#lib/modules/modules";
   // The Print step (issue #212): the print plan with its jobs and ticks beside the compiled exam (the Exam tab's compile card).
   import { page } from "$app/state";
@@ -97,7 +98,7 @@
       pinError = "";
     } catch (err) {
       if (ctx !== shown) return;
-      pinError = translate("exam.print.pins.loadFailed", { message: err instanceof Error ? err.message : String(err) });
+      pinError = translate("exam.print.pins.loadFailed", { message: errorText(err) });
     }
   }
 
@@ -118,7 +119,7 @@
       if (!(pinList ?? []).some((p) => p.hash === pinned.hash)) await loadPins();
     } catch (err) {
       if (ctx !== shown) return;
-      pinError = translate("exam.print.pins.pinFailed", { message: err instanceof Error ? err.message : String(err) });
+      pinError = translate("exam.print.pins.pinFailed", { message: errorText(err) });
     }
   }
 
@@ -155,14 +156,14 @@
       }
     } catch (err) {
       if (isStale()) return;
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
     }
     try {
       const found = await loadStickerEntries(id, key(), examBaseMinutes(loaded?.exam));
       if (!isStale()) entries = found;
     } catch (err) {
       // A failed read is reported, never shown as "no students yet".
-      if (!isStale()) entriesError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) entriesError = errorText(err);
     }
   }
 
@@ -225,7 +226,7 @@
         await compileOne(versionId);
         if (asked === viewAsked) showVersion(versionId);
       } catch (err) {
-        versionError = translate("versions.print.table.failed", { label: ctx ? findVersion(ctx.exam, versionId).label : "", message: err instanceof Error ? err.message : String(err) });
+        versionError = translate("versions.print.table.failed", { label: ctx ? findVersion(ctx.exam, versionId).label : "", message: errorText(err) });
       } finally {
         compiling = null;
       }
@@ -248,7 +249,7 @@
         await compileOne(id); // NOSONAR: one compile at a time
       }
     } catch (err) {
-      versionError = translate("versions.print.table.failed", { label: findVersion(shown.exam, current).label, message: err instanceof Error ? err.message : String(err) });
+      versionError = translate("versions.print.table.failed", { label: findVersion(shown.exam, current).label, message: errorText(err) });
       if (rethrow) throw err;
     } finally {
       compiling = null;

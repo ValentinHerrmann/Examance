@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { get } from "svelte/store";
+  import { errorText } from "#lib/utils/errorText";
   import { t, translate } from "#lib/i18n";
   import { sessionStore } from "#lib/stores/session";
-  import { loadExercisesEncrypted } from "#lib/db/dbEncryption";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { setExerciseSharing } from "#lib/api/exerciseSharing";
   import { loadExamUsage, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
@@ -90,7 +89,7 @@
       try {
         if ((await work(g)) !== false) done++; // NOSONAR: one group at a time, so a failure is reported per group
       } catch (err) {
-        failed.push(`${nameOf(g)} (${(err as Error)?.message ?? err})`);
+        failed.push(`${nameOf(g)} (${errorText(err)})`);
       }
     }
     busy = false;
@@ -102,10 +101,8 @@
   async function applyEdit(patch: Record<string, string>) {
     const meta: Partial<GroupMetadata> = {};
     for (const key of FIELD_KEYS) if (key in patch) meta[key] = patch[key];
-    const key = get(sessionStore).sessionKey;
-    const all = await loadExercisesEncrypted(key);
     const changed = new Set(items.filter((item) => FIELD_KEYS.some((k) => k in patch && (item.values[k] ?? "") !== patch[k])).map((i) => i.id));
-    const res = await run((g) => saveGroupMetadata(g, meta, key, all), (g) => !changed.has(g.groupId));
+    const res = await run((g) => saveGroupMetadata(g, meta), (g) => !changed.has(g.groupId));
     if (meta.topicTag) recordValue("exercise.topic", meta.topicTag);
     if (meta.grade) recordValue("exercise.grade", meta.grade);
     if (meta.subject) recordValue("exercise.subject", meta.subject);

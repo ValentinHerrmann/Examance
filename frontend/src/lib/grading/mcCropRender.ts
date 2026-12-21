@@ -1,4 +1,4 @@
-import { releaseCanvas } from '#lib/utils/canvas';
+import { releaseCanvas, renderPageToCanvas } from '#lib/utils/canvas';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { scanViewport } from '#lib/scan/scanViewport';
 import { drawOmrOverlayForPage } from '#lib/grading/omrOverlay';
@@ -46,13 +46,7 @@ export async function renderScanPage(
     const targetPageIndex = Math.max(0, Math.min(pdfDoc.numPages - 1, pageIndex));
     const pdfPage = await pdfDoc.getPage(targetPageIndex + 1);
     const viewport = scanViewport(pdfPage, scale);
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Failed to get 2d context for PDF rendering');
-    await pdfPage.render({ canvasContext: ctx, viewport } as any).promise;
-    return canvas;
+    return await renderPageToCanvas(pdfPage, viewport);
   } finally {
     await loadingTask.destroy();
   }

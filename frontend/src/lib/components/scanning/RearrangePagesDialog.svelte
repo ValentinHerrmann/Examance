@@ -9,6 +9,7 @@
   import { renderPdfPages } from "#lib/pdf/renderPages";
   import { loadScanForRearrange, rearrangeScan, SplitRefused } from "#lib/scan/scanActions";
   import { arrangementOf, movePage, sameArrangement, slotCountOf, type Arrangement } from "#lib/scan/pageArrangement";
+  import { errorText } from "#lib/utils/errorText";
 
   interface Props {
     examId: string;
@@ -28,7 +29,7 @@
   let picked = $state<number | null>(null);
   let loadSeq = 0;
 
-  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.rearrange.error", { message: err instanceof Error ? err.message : String(err) }));
+  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.rearrange.error", { message: errorText(err) }));
 
   /** Opens the dialog for submission *id*; *label* names the student in the title. */
   export async function open(id: string, label: string): Promise<void> {

@@ -39,7 +39,7 @@ function fromDto(dto: KeyEnvelopeDto): KeyEnvelope {
   };
 }
 
-export function toDto(envelope: KeyEnvelope): Record<string, unknown> {
+function toDto(envelope: KeyEnvelope): Record<string, unknown> {
   return {
     kind: envelope.kind,
     credential_id_b64: envelope.credentialIdB64,
@@ -66,15 +66,7 @@ export async function fetchEnvelopes(): Promise<EnvelopeSet | null> {
 /** Replace the whole envelope set. Wholesale on purpose: a merge could leave the password wrap on a new DEK and the recovery wrap on the old one, unnoticed until recovery is needed. */
 export async function saveEnvelopes(set: EnvelopeSet): Promise<void> {
   // Silent, like the fetch: callers report an envelope write failure in the dialog the teacher is looking at. The global HTTP modal on top of that is one error reported twice.
-  await api.put(
-    '/keys/envelopes',
-    {
-      key_id_b64: uint8ArrayToBase64(set.keyId),
-      envelope_version: 1,
-      envelopes: set.envelopes.map(toDto),
-    },
-    { silentError: true },
-  );
+  await api.put('/keys/envelopes', envelopeSetToDto(set), { silentError: true });
 }
 
 /** Wire shape of a whole envelope set. Exported because a password reset sends it inside the reset request: new password and matching key copy are written in one transaction. */

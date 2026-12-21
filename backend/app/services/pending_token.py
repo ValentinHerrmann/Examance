@@ -1,4 +1,4 @@
-"""Single-use tracking for sign-in tokens (`auth_pending`, `enroll`, `reset_pending`): the id is registered at issue and burned when spent, so each token is good for one step. Losing the store (Redis restart) degrades to the ten-minute expiry; see `ephemeral_store`."""
+"""Single-use tracking for sign-in tokens (`auth_pending`, `enroll`, `reset_pending`): the id is registered at issue and burned when spent, so each token is good for one step. Losing the store (Redis restart) fails closed: `consume` returns False, so the sign-in restarts; see `ephemeral_store`."""
 from __future__ import annotations
 
 from app.services import ephemeral_store

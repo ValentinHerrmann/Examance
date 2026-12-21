@@ -22,7 +22,7 @@ import {
 } from './format';
 import { deriveArgon2Key, generateSalt } from '#lib/crypto/keyDerivation';
 import { deriveSessionKey } from '#lib/crypto/sessionKey';
-import { encryptJson, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { encryptWithIv, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { archiveKeyId } from './pseudonyms';
 import { loadArchivedLibrary } from './libraryImport';
@@ -342,10 +342,9 @@ export async function packProject(
     ...sheetsAndRooms,
   };
 
-  // 5. Encrypt payload with fresh archive session key using header nonce as IV. Bytes are encoded
-  // explicitly (`binary.ts`): plain JSON turned every Uint8Array into an unreadable object.
+  // 5. Encrypt with a fresh archive key, header nonce as IV; bytes encoded explicitly (`binary.ts`) because plain JSON garbles Uint8Arrays.
   const archiveSessionKey = await deriveSessionKey(masterKey, nonce);
-  const encryptedPayload = await encryptJson(encodeBinary(archivePayload), archiveSessionKey, nonce);
+  const encryptedPayload = await encryptWithIv(archiveSessionKey, new TextEncoder().encode(JSON.stringify(encodeBinary(archivePayload))), nonce);
 
   onProgress?.({
     phase: 'packing',
@@ -354,11 +353,11 @@ export async function packProject(
     message: 'Writing archive binary header...',
   });
 
-  // 6. Build binary layout: Magic (7) + Version (1) + Salt (16) + Nonce (12) + Payload
+  // 6. Build binary layout: Magic (6) + Version (1) + Salt (16) + Nonce (12) + Length (4) + Reserved (2) + Payload
   const totalLength = HEADER_SIZE + encryptedPayload.ciphertext.byteLength;
   const fileBuffer = new Uint8Array(totalLength);
 
-  // Write magic bytes "BGPROJ\0"
+  // Magic "BGPROJ" plus the version byte (byte 6)
   fileBuffer.set(BGPROJ_MAGIC, 0);
   fileBuffer[6] = BGPROJ_VERSION;
   fileBuffer.set(salt, SALT_OFFSET);

@@ -1,8 +1,9 @@
 /** One-after-another writes with one save status (`ui/SaveStatus`): each write starts once the previous one ended, so it builds on what that one left. A failed write shows its error and resolves to null; the queue goes on. Used by `MarkWriter` and `NoteWriter`. */
-import type { AutosaveStatus } from '#lib/utils/autosave';
+import { errorText } from '#lib/utils/errorText';
+import { IDLE_SAVE, type AutosaveStatus } from '#lib/utils/autosave';
 
 export class WriteQueue {
-  status = $state<AutosaveStatus>({ state: 'idle', error: '' });
+  status = $state<AutosaveStatus>({ ...IDLE_SAVE });
   #queue: Promise<void> = Promise.resolve();
 
   /** Runs *work* after every earlier write; its result, or null when it threw. */
@@ -14,7 +15,7 @@ export class WriteQueue {
         this.status = { state: 'saved', error: '' };
         return result;
       } catch (err) {
-        this.status = { state: 'error', error: err instanceof Error ? err.message : String(err) };
+        this.status = { state: 'error', error: errorText(err) };
         return null;
       }
     });

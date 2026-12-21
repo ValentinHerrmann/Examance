@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** One student's history across courses and years (issue #374): the courses with their dates, and the exams their rows were taken over into. Skill charts come with the grading system (issue #375). */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -47,7 +48,7 @@
       const ids = new Set(rows.filter((r) => r.rosterStudentId === student.id).map((r) => r.examId));
       exams = (await examRepository.getAll(key)).filter((e) => ids.has(e.id)).sort((a, b) => compareText(b.createdAt ?? "", a.createdAt ?? ""));
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     }
   });
 
@@ -57,7 +58,7 @@
       const data = await exportRosterStudent(student.id);
       downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `${slug(formatStudentName(student.studentName), "student")}_courses.json`);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       exporting = false;
     }

@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
   import { examNavContext } from "#lib/stores/shell";
-  import { EXAM_STEPS, examStepHref, type ExamStep } from "#lib/components/layout/examNavItems";
+  import { EXAM_STEPS, examStepHref, type ExamStep } from "#lib/exam/steps";
   import { nextStep } from "#lib/exam/examProgress";
   import { Button, PageHeader, actionIcons } from "#lib/components/ui";
   import type { HelpTopicId } from "#lib/help/topics";

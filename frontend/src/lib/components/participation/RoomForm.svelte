@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** One room's name and tables (docs/dev/participation.md "Rooms"), saved explicitly: a room other plans use stays locked behind a warning until "Edit anyway", Save asks again when students would lose their table, Delete confirms. Reads its room once, so the caller remounts it (`{#key}`) for another room; inline in the seating editor's Room tab and in `RoomEditor`. */
   import { onMount, untrack } from "svelte";
   import { t } from "#lib/i18n";
@@ -54,7 +55,6 @@
   let locked = $derived(!loaded || (!isNew && usage.length > 0 && !unlocked));
   let dirty = $derived(JSON.stringify($state.snapshot(draft)) !== JSON.stringify(initial));
 
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
   const usageText = (uses: readonly RoomUse[]) => uses.map((u) => `${u.course.title} (${u.plans.map((p) => p.name).join(", ")})`).join("; ");
 
   onMount(() => {

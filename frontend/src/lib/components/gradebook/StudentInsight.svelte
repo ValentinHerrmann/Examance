@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { meanOf } from "#lib/utils/mean";
   /** One student's school year at a glance (docs/dev/gradebook.md "Visualisation"): every counting grade over the whole year against the class mean, term and category averages beside the class's, the student's quarter of the class and the risk note. Read-only; opened through `open(studentId)`. */
   import { t } from "#lib/i18n";
   import { Alert, Badge, Modal } from "#lib/components/ui";
@@ -6,11 +7,10 @@
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { studentAverages, type StudentAverages, type ValueOf } from "#lib/gradebook/averages";
-  import { headlineAverage } from "#lib/gradebook/gradebookView";
+  import { headlineAverage, valueFormatter } from "#lib/gradebook/gradebookView";
   import { atRisk, quartileOf, riskThresholdOf, termStarts, timeline } from "#lib/gradebook/insights";
-  import { formatAverage, formatGrade } from "#lib/gradebook/scales";
+  import { formatAverage } from "#lib/gradebook/scales";
   import GradeLineChart from "./GradeLineChart.svelte";
-  import { round2 } from "#lib/utils/decimals";
 
   interface Props {
     scheme: GradingScheme;
@@ -30,18 +30,14 @@
     studentId = id;
   }
 
-  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(round2(v)));
-  const mean = (values: (number | null)[]) => {
-    const present = values.filter((v): v is number => v !== null);
-    return present.length ? present.reduce((a, b) => a + b, 0) / present.length : null;
-  };
+  let formatValue = $derived(valueFormatter(scheme));
 
   let student = $derived(members.find((m) => m.student.id === studentId));
   let ids = $derived(members.filter((m) => isActive(m.enrolment)).map((m) => m.student.id));
   let ordered = $derived(timeline(scheme, items, "year"));
   let chartRows = $derived(
     studentId
-      ? ordered.map((item) => ({ label: item.title ?? "", value: valueOf(item.id, studentId ?? ""), ref: mean(ids.map((id) => valueOf(item.id, id))) }))
+      ? ordered.map((item) => ({ label: item.title ?? "", value: valueOf(item.id, studentId ?? ""), ref: meanOf(ids.map((id) => valueOf(item.id, id))) }))
       : []
   );
   let boundaries = $derived(termStarts(scheme, ordered, startYear).map((s) => ({ at: s.at, label: scheme.terms.find((x) => x.id === s.termId)?.name ?? "" })));
@@ -59,8 +55,8 @@
         ownAverages: own,
         allAverages: all,
         own: own.overall,
-        cls: mean(all.map((a) => a.overall)),
-        categories: scheme.categories.map((cat) => ({ name: cat.name, own: own.categories.get(cat.id) ?? null, cls: mean(all.map((a) => a.categories.get(cat.id) ?? null)) })),
+        cls: meanOf(all.map((a) => a.overall)),
+        categories: scheme.categories.map((cat) => ({ name: cat.name, own: own.categories.get(cat.id) ?? null, cls: meanOf(all.map((a) => a.categories.get(cat.id) ?? null)) })),
       };
     });
   });

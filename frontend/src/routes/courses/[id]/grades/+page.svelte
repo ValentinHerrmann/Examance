@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A course's gradebook (issue #375, docs/dev/gradebook.md): the grading structure, graded items, one-tap New grade, grades edited in place at the tapped cell with Undo, the course's exams with their live grades and weighted averages per term. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -7,7 +8,7 @@
   import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { isPhone } from "#lib/stores/viewport";
-  import { Alert, Button, EmptyState, FloatingNotice, actionIcons, Panel } from "#lib/components/ui";
+  import { Alert, Button, EmptyState, FloatingNotice, actionIcons, Card } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import Gradebook from "#lib/components/gradebook/Gradebook.svelte";
@@ -144,7 +145,7 @@
       examGrades = result.grades;
       failedExams = result.failed;
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -221,7 +222,7 @@
       writer.reset(data.entries, data.stored);
       await openSheetUse(items[0], { tab: "plan" });
     } catch (err) {
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
     }
   }
 
@@ -371,9 +372,9 @@
       {/if}
 
       {#if members.length === 0}
-        <Panel bare>
+        <Card variant="bordered" padded={false}>
           <p class="m-4 text-muted">{$t("gradebook.noStudents")} <a href={courseHref(courseId)} class="text-accent">{$t("gradebook.toStudents")}</a></p>
-        </Panel>
+        </Card>
       {:else}
         <Gradebook
           {scheme}

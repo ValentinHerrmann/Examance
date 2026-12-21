@@ -189,7 +189,7 @@ export const enrolmentRepository = {
   },
 };
 
-/** Server-side writers used only by `services/resultsMover.ts` (sealed rows as stored, nothing re-encrypted). */
+/** Server-side writers for sealed rows as stored (nothing re-encrypted): used by `services/resultsMover.ts` and the roster erasure (`gdpr/rosterSubject.ts`). */
 export const rosterServerWriters = {
   async courseDetails(row: CourseRecord): Promise<void> {
     await api.patch(`/courses/${row.id}`, { details: sealedApi(row) }, { silentError: true });

@@ -1,4 +1,5 @@
 import type { CourseExamFields } from '#lib/courses/courseExamFields';
+import { errorStatus } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import type { ExamApi, ExamSummaryApi } from '#lib/api/schemas';
@@ -24,7 +25,6 @@ export interface ExamStructure {
 }
 
 /** The HTTP status of a thrown API error (undefined for anything else, e.g. a network failure). */
-const statusOf = (err: unknown): number | undefined => (err as { status?: number } | null)?.status;
 
 /** One create-only POST of an exam, queued on a transient failure. */
 async function postExam(created: Record<string, unknown>): Promise<void> {
@@ -41,28 +41,34 @@ function recreated(exam: ExamRecord, payload: Record<string, unknown>): Record<s
   return { ...payload, ...(expired ? { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()) } : {}), ...NEW_EXAM };
 }
 
+/** An exam's exercise links and MC groups as local rows, from a server exam (`GET /exams/{id}` or a `GET /exams` item). MC membership must be carried: a link rebuilt without `mcGroupId`/`subIndex` would overwrite the stored one and empty its group. */
+export function mapExamStructure(remote: Pick<ExamApi, 'id' | 'exercises' | 'mc_groups'>): ExamStructure {
+  const examId = remote.id;
+  return {
+    links: (remote.exercises ?? []).map((e, idx) => ({
+      examId,
+      versionId: e.version_id as string,
+      exerciseId: e.id,
+      orderIndex: e.order_index ?? idx + 1,
+      mcGroupId: e.mc_group_id ?? undefined,
+      subIndex: e.sub_index ?? undefined,
+    })),
+    mcGroups: (remote.mc_groups ?? []).map((g, idx) => ({
+      id: g.id,
+      examId,
+      versionId: g.version_id,
+      title: g.title,
+      scoringText: g.scoring_text,
+      orderIndex: g.order_index ?? idx + 1,
+    })),
+  };
+}
+
 export const examRepository = {
   /** An exam's exercise links and MC groups from the server; a failed read throws, since archive and export must never pack a stale or empty local mirror. */
   async getStructure(examId: string): Promise<ExamStructure> {
     const remote = await api.get<ExamApi>(`/exams/${examId}`, { silentError: true });
-    return {
-      links: (remote.exercises ?? []).map((e, idx) => ({
-        examId,
-        versionId: e.version_id as string,
-        exerciseId: e.id,
-        orderIndex: e.order_index ?? idx + 1,
-        mcGroupId: e.mc_group_id ?? undefined,
-        subIndex: e.sub_index ?? undefined,
-      })),
-      mcGroups: (remote.mc_groups ?? []).map((g, idx) => ({
-        id: g.id,
-        examId,
-        versionId: g.version_id,
-        title: g.title,
-        scoringText: g.scoring_text,
-        orderIndex: g.order_index ?? idx + 1,
-      })),
-    };
+    return mapExamStructure({ ...remote, id: examId });
   },
 
   async getAll(key: CryptoKey | null): Promise<ExamRecord[]> {
@@ -95,7 +101,7 @@ export const examRepository = {
       return mapApiToExamRecord(raw);
     } catch (err) {
       // Only "does not exist" is undefined; another failed read falls back to the local copy or throws.
-      if (statusOf(err) === 404) return undefined;
+      if (errorStatus(err) === 404) return undefined;
       const local = await this.getLocalById(id, key);
       if (local) return local;
       throw err;
@@ -108,7 +114,7 @@ export const examRepository = {
       const raw = await api.get<ExamApi>(`/exams/${id}`, { silentError: true });
       return { exam: mapApiToExamRecord(raw), exercises: mapExamExercises(raw.exercises ?? []), raw };
     } catch (err) {
-      if (statusOf(err) === 404) return { exam: undefined, exercises: [] };
+      if (errorStatus(err) === 404) return { exam: undefined, exercises: [] };
       throw err;
     }
   },
@@ -152,23 +158,17 @@ export const examRepository = {
     emitExamChanged(examId);
   },
 
-  /** Whether *exam* still carries its stored, now expired retention date (this browser's mirror of the server row), which an update leaves out (#466). */
-  async keepsExpiredDate(exam: ExamRecord, key: CryptoKey | null): Promise<boolean> {
-    if (!exam.retentionUntil || !retentionError(exam.retentionUntil, retentionWindow())) return false;
-    const stored = await this.getLocalById(exam.id, key).catch(() => undefined);
-    return stored?.retentionUntil === exam.retentionUntil;
-  },
-
-  async save(exam: ExamRecord, key: CryptoKey | null): Promise<void> {
+  /** Writes the exam; an update leaves out a retention date outside the server's window, which only the stored, expired date can be here (the editors refuse a typed one and show why, #466), so the server keeps it instead of answering 422. */
+  async save(exam: ExamRecord, _key: CryptoKey | null): Promise<void> {
     if (!db.exams) return;
     const payload = mapExamRecordToApi(exam);
     if (exam.id) {
-      // Only the stored expired date is left out (the server keeps it and would answer 422); a newly typed date goes, so its error shows (#466).
-      const patch = (await this.keepsExpiredDate(exam, key)) ? { ...payload, retention_until: undefined } : payload;
+      const outside = !!exam.retentionUntil && retentionError(exam.retentionUntil, retentionWindow()) !== null;
+      const patch = outside ? { ...payload, retention_until: undefined } : payload;
       try {
         await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
       } catch (err) {
-        if (statusOf(err) !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
+        if (errorStatus(err) !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
         else await postExam(recreated(exam, payload));
       }
     } else {

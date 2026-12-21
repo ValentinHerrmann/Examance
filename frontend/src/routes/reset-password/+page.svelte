@@ -6,15 +6,18 @@
   import { t, translate } from "#lib/i18n";
   import { startReset, submitBackupCode, submitTotp, type AuthStep } from "#lib/api/mfa";
   import { isSupported as passkeysSupported } from "#lib/webauthn/client";
-  import { codeFactorError, signInWithPasskey, type PasskeyUnwrap } from "#lib/services/secondFactor";
+  import {
+    codeFactorError,
+    openResetVault,
+    PasskeyKeyMissingError,
+    signInWithPasskey,
+    type PasskeyUnwrap,
+  } from "#lib/services/secondFactor";
   import { envelopeSetToDto } from "#lib/api/keyEnvelopes";
   import { prewarmArgon2 } from "#lib/crypto/keyDerivation";
   import {
     buildResetEnvelopeSet,
     EnvelopeChangedError,
-    openAcceptingChange,
-    openWithPasskey,
-    openWithRecoveryCode,
     pinEnvelopeSet,
   } from "#lib/services/keyEnvelopeService";
   import { EnvelopeChangedDialog, FactorChooser, SetupCodesDialog } from "#lib/components/security";
@@ -166,15 +169,7 @@
       let builtSet: Awaited<ReturnType<typeof buildResetEnvelopeSet>> | null = null;
 
       if (withRecovery) {
-        const teacherId = step.id;
-        const unwrap = passkeyUnwrap;
-        const vault = await openAcceptingChange(
-          () =>
-            unwrap
-              ? openWithPasskey(teacherId, unwrap.credentialIdB64, unwrap.prfOutput)
-              : openWithRecoveryCode(teacherId, recoveryCode),
-          () => envelopeDialog.open(),
-        );
+        const vault = await openResetVault(step.id, passkeyUnwrap, recoveryCode, () => envelopeDialog.open());
         builtSet = await buildResetEnvelopeSet(step.id, vault, newPassword);
         envelopeDto = envelopeSetToDto(builtSet.set);
         mintedCode = builtSet.recoveryCode;
@@ -197,10 +192,15 @@
       recoveryCode = "";
       issuedRecoveryCode = mintedCode;
     } catch (err: unknown) {
-      recoveryErrorMsg =
-        err instanceof EnvelopeChangedError
-          ? translate("security.envelope.changedBody")
-          : apiErrorMessage(err, translate("auth.resetPassword.errors.failed"));
+      if (err instanceof PasskeyKeyMissingError) {
+        // Drop the passkey so the recovery-code field shows; any other error keeps it for a retry.
+        passkeyUnwrap = null;
+        recoveryErrorMsg = translate("security.reset.passkeyNoKey");
+      } else
+        recoveryErrorMsg =
+          err instanceof EnvelopeChangedError
+            ? translate("security.envelope.changedBody")
+            : apiErrorMessage(err, translate("auth.resetPassword.errors.failed"));
     } finally {
       isSubmitting = false;
     }
@@ -223,7 +223,7 @@
       onTotp={handleSecondFactor}
       onPassword={async () => {}}
       onPasskey={handlePasskeyFactor}
-      errorMsg={factorErrorMsg}
+      bind:errorMsg={factorErrorMsg}
     />
   {:else if stage === "key"}
     <h2 class="m-0 text-lg font-semibold text-content">{$t("security.reset.keyTitle")}</h2>

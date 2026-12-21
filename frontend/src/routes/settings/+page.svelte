@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { downloadBlob } from "#lib/utils/download";
   import { apiHost } from "#lib/api/origin";
   import { goto } from "$app/navigation";
   import { db } from "#lib/db/db";
   import { eraseStudent } from "#lib/gdpr/erasure";
-  import { sessionStore, isUnlocked, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { askConfirm, tellUser } from "#lib/stores/appDialogs";
   import { examRepository } from "#lib/repositories/examRepository";
   import { studentRepository } from "#lib/repositories/studentRepository";
@@ -108,7 +109,7 @@
       // The table must not claim "no students stored" for a failed read.
       students = [];
       gdprLoadError = translate("admin.gdprErasureTable.loadFailed", {
-        message: err instanceof Error ? err.message : String(err),
+        message: errorText(err),
       });
     }
   });
@@ -150,7 +151,7 @@
         { id: result.pseudonymHmac.slice(0, 8) },
       );
     } catch (err) {
-      void tellUser(translate("settings.alerts.eraseFailed", { message: (err as Error).message }), { severity: "error" });
+      void tellUser(translate("settings.alerts.eraseFailed", { message: errorText(err) }), { severity: "error" });
     } finally {
       isErasing = false;
     }
@@ -180,7 +181,7 @@
     { id: "pen-input", label: $t("settings.penInput.heading") },
     ...(isAdmin || !$moduleOn("onscreen_grading") ? [] : [{ id: "grading-layout", label: $t("settings.gradingLayout.heading") }]),
     { id: "group-account", label: $t("settings.groups.account"), group: true },
-    ...accountSections(isAdmin, $isAuthenticated).map((id) => ({ id, label: accountSectionLabel(id) })),
+    ...accountSections(isAdmin).map((id) => ({ id, label: accountSectionLabel(id) })),
   ]);
 
   function accountSectionLabel(id: AccountSectionId): string {
@@ -200,7 +201,7 @@
       if (!(await confirmWorkspaceClear(translate("settings.hygiene.confirm")))) return;
       await clearWorkspace();
     } catch (err) {
-      void tellUser(translate("workspace.archive.clearFailed", { message: err instanceof Error ? err.message : String(err) }), { severity: "error" });
+      void tellUser(translate("workspace.archive.clearFailed", { message: errorText(err) }), { severity: "error" });
       return;
     }
     sessionStore.lock();
@@ -279,7 +280,6 @@
         <OmrDonationCard
           enabled={$trainingDonationStore.enabled}
           available={donationAvailable && $featuresStore.training_donation === true}
-          signedIn={$isAuthenticated}
           host={apiHost()}
           onChange={(enabled) => trainingDonationStore.setEnabled(enabled)}
         />
@@ -308,11 +308,9 @@
 
         <SettingsGroupHeading id="group-account" title={$t("settings.groups.account")} />
 
-        {#if $isAuthenticated}
-          <SecuritySection />
-        {/if}
+        <SecuritySection />
 
-        {#if $isAuthenticated && !isAdmin}
+        {#if !isAdmin}
           <AgentAccessCard />
         {/if}
 
@@ -336,14 +334,12 @@
         </div>
         {/if}
 
-        {#if $isAuthenticated}
-          <div id="account-data" class="scroll-mt-16 lg:scroll-mt-4">
-            <AccountDataCard admin={isAdmin} />
-          </div>
-          <div id="delete-account" class="scroll-mt-16 lg:scroll-mt-4">
-            <DeleteAccountCard email={$sessionStore.email ?? ""} />
-          </div>
-        {/if}
+        <div id="account-data" class="scroll-mt-16 lg:scroll-mt-4">
+          <AccountDataCard admin={isAdmin} />
+        </div>
+        <div id="delete-account" class="scroll-mt-16 lg:scroll-mt-4">
+          <DeleteAccountCard email={$sessionStore.email ?? ""} />
+        </div>
       </div>
     </div>
   </PageShell>

@@ -29,7 +29,7 @@ export interface RegionMap {
 }
 
 /** Page stride of the reading-order offset; larger than any page height in points. */
-const PAGE_STRIDE = 100_000;
+export const PAGE_STRIDE = 100_000;
 
 /** Reading-order offset of a template point: page by page, top to bottom (`yPt` from the bottom like PDF points). */
 export function offsetOf(map: RegionMap, page: number, yPt: number): number {

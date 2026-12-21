@@ -15,7 +15,6 @@ export const exam = {
             noExercisesError: 'Scan-Vorlage fehlgeschlagen: Diese Prüfung enthält keine Aufgaben.',
             invalidExercisesError: String.raw`OMR-Vorbereitung fehlgeschlagen: MC-Aufgabe(n) {names} enthalten keine \multi- oder \Lmulti-Antwortblasen im LaTeX-Code. Bitte die Aufgabenoptionen prüfen und bearbeiten.`,
             compilingBlank: 'Leere Prüfung wird kompiliert…',
-            loginRequired: 'Bitte melden Sie sich an, um LaTeX auf dem Server zu kompilieren.',
             loadingCompiler: 'Lokaler LaTeX-Compiler wird geladen… (Einmaliger Download von ca. 500 MB, Fortschritt siehe unten links)',
             extractingBubbles: 'Positionen der Antwortblasen werden extrahiert…',
             noBubblesError: 'OMR-Vorbereitung fehlgeschlagen: Die kompilierte Prüfung enthält überhaupt keine MC-Antwortblasen-Markierungen. Die LaTeX-MC/OMR-Makros wurden vermutlich nicht korrekt gerendert — bitte prüfen, ob die Prüfung tatsächlich MC-Aufgaben enthält und sty/Loesung.sty aktuell ist.',

@@ -22,8 +22,6 @@ export interface KeptChanges {
   row: StudentRecord;
   member: CourseMember;
   fields: string[];
-  /** The row with the course values again and no exam-only marks. */
-  reset: StudentRecord;
 }
 
 export interface SyncPlan {
@@ -118,7 +116,7 @@ export function planExamSync(rows: readonly StudentRecord[], members: readonly C
     const update = synced(row, member);
     if (update.fields.length) plan.update.push(update);
     else plan.unchanged++;
-    if (update.kept.length) plan.kept.push({ row, member, fields: update.kept, reset: synced(row, member, true).next });
+    if (update.kept.length) plan.kept.push({ row, member, fields: update.kept });
   }
   const present = new Set([...matched.values()].map((m) => m.student.id));
   plan.add = members.filter((m) => isActive(m.enrolment, on) && !present.has(m.student.id));
@@ -135,17 +133,29 @@ export interface SyncChoices {
   removeLeft: ReadonlySet<string>;
 }
 
-/** Writes a sync plan: the chosen new rows get the course's sticker payload (so stickers match across exams), updates are merged onto the stored row, chosen exam-only changes go back to the course, and the chosen left students without a scan go to the trash. */
-export async function applyExamSync(examId: string, plan: SyncPlan, choices: SyncChoices, key: CryptoKey | null): Promise<void> {
-  for (const member of plan.add) {
-    if (!choices.add.has(member.student.id)) continue;
+/** Adds the chosen new members with the course's sticker payload; a row taken over meanwhile (another tab) stays as stored. */
+async function addChosen(examId: string, members: SyncPlan["add"], stored: ReadonlyMap<string, unknown>, key: CryptoKey | null): Promise<void> {
+  for (const member of members) {
     const { student } = member;
     const row = await listedStudent(examId, contactOf(student), student.stickerRaw); // NOSONAR: one row at a time keeps the order
+    if (stored.has(row.pseudonymHmac)) continue;
     await studentRepository.save(synced({ ...row, mebisId: student.mebisId, artemisId: student.artemisId }, member).next, key); // NOSONAR: one row at a time keeps the order and the error report simple
   }
-  const reset = new Map(plan.kept.filter((k) => choices.reset.has(k.row.pseudonymHmac)).map((k) => [k.row.pseudonymHmac, k.reset]));
-  for (const update of plan.update) if (!reset.has(update.row.pseudonymHmac)) await studentRepository.save(update.next, key); // NOSONAR: as above
-  for (const row of reset.values()) await studentRepository.save(row, key); // NOSONAR: as above
+}
+
+/** Writes a sync plan: the chosen new rows get the course's sticker payload (so stickers match across exams), updates are merged onto the row as stored now (the plan was read when the preview opened, #465), chosen exam-only changes go back to the course, and the chosen left students without a scan go to the trash. */
+export async function applyExamSync(examId: string, plan: SyncPlan, choices: SyncChoices, key: CryptoKey | null): Promise<void> {
+  const stored = new Map((await studentRepository.getByExamId(examId, key)).map((r) => [r.pseudonymHmac, r]));
+  await addChosen(examId, plan.add.filter((m) => choices.add.has(m.student.id)), stored, key);
+  // A row gone since the preview stays gone.
+  for (const update of plan.update) {
+    const now = stored.get(update.row.pseudonymHmac);
+    if (now && !choices.reset.has(update.row.pseudonymHmac)) await studentRepository.save(synced(now, update.member).next, key); // NOSONAR: as above
+  }
+  for (const kept of plan.kept) {
+    const now = stored.get(kept.row.pseudonymHmac);
+    if (now && choices.reset.has(kept.row.pseudonymHmac)) await studentRepository.save(synced(now, kept.member, true).next, key); // NOSONAR: as above
+  }
   const group = newTrashGroup();
   for (const { row, scanned } of plan.left) {
     if (scanned || !choices.removeLeft.has(row.pseudonymHmac)) continue;
