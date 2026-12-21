@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exercise import Exercise
 from app.models.exercise_group import ExerciseGroup
+from app.services.exam_contributions import EXAM_ERASED_NOTE
 
 from .test_exam_sharing import API, EXAMS, RETENTION, _fork, _status, setup  # noqa: F401
 
@@ -338,6 +339,9 @@ async def test_an_original_erased_from_the_trash_closes_its_proposals(setup) -> 
 
     (mine,) = [p for p in (await b.get(PROPOSALS, params={"direction": "outgoing"})).json() if p["id"] == sent["id"]]
     assert (mine["status"], mine["target_gone"]) == ("rejected", True)
+    assert mine["decision_note"] == EXAM_ERASED_NOTE
+    assert mine["part_count"] == 2
     detail = (await b.get(f"{PROPOSALS}/{sent['id']}")).json()
     assert detail["header"] is None
-    assert all(p["status"] == "rejected" for p in detail["parts"])
+    assert [p["status"] for p in detail["parts"]] == ["rejected", "rejected"]
+    assert all(p["latex_body"] is None for p in detail["parts"])

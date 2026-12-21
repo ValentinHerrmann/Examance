@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ContributionSummary } from "#lib/api/exerciseContributions";
-  import type { ExamContributionSummary } from "#lib/api/examContributions";
+  import { EXAM_ERASED_NOTE, type ExamContributionSummary } from "#lib/api/examContributions";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { Badge, Button } from "#lib/components/ui";
@@ -110,10 +110,10 @@
       {#if item.message}
         <span class="min-w-0 break-words text-sm text-content">“{item.message}”</span>
       {/if}
-      {#if item.decisionNote}
-        <span class="min-w-0 break-words text-sm text-muted">{$t("exercises.contributions.note", { note: item.decisionNote })}</span>
-      {:else if isExam(item) && item.status === "rejected" && item.targetGone}
+      {#if item.decisionNote === EXAM_ERASED_NOTE}
         <span class="min-w-0 break-words text-sm text-muted">{$t("examSharing.proposals.erasedNote")}</span>
+      {:else if item.decisionNote}
+        <span class="min-w-0 break-words text-sm text-muted">{$t("exercises.contributions.note", { note: item.decisionNote })}</span>
       {/if}
     </div>
     <div class="flex shrink-0 flex-wrap gap-2">

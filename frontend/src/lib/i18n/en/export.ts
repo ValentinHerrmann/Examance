@@ -83,7 +83,7 @@ export const exportNs: Translations['export'] = {
             reply: 'Reply',
             truncated: '… (full text attached)',
             truncatedNoAttachment: '… (shortened)',
-            more: '{count} more, see last page',
+            more: '{count} more, see summary page',
         },
     },
     exam: {

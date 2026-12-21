@@ -470,5 +470,6 @@ async def test_an_erased_exam_closes_the_proposals_sent_to_it(retention_db) -> N
     row = await retention_db.get(ExamContribution, pending_id)
     assert row is not None
     assert (row.status, row.source_exam_id, row.header, row.structure) == ("rejected", None, None, None)
+    assert row.decision_note == "Closed automatically: the original exam was deleted for good."
     assert row.decided_at is not None
     assert await retention_db.get(Exam, exam_id) is None

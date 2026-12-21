@@ -398,26 +398,52 @@ async def _release_blobs(db: AsyncSession, refs: set[str], leaving: set[uuid.UUI
         blob_store.delete_after_commit(db, ref)
 
 
-async def _keep_proposal_records(db: AsyncSession, items: Sequence[TrashItem]) -> None:
-    """Proposals a trashed exam took along come back closed as rejected when it is erased for good, so their contributors keep the record (issue #475)."""
-    table = table_of("exam_contributions")
+async def _captured(db: AsyncSession, items: Sequence[TrashItem], name: str) -> list[dict[str, Any]]:
+    """The rows of table *name* the entries captured; callers load entries with the payload deferred."""
+    table = table_of(name)
     rows: list[dict[str, Any]] = []
     for item in items:
-        # Callers load entries with the payload deferred.
         payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
         if payload is not None:
-            rows += [decode_row(table, raw) for raw in decode_doc(payload).get("rows", {}).get(table.name, [])]
+            rows += [decode_row(table, raw) for raw in decode_doc(payload).get("rows", {}).get(name, [])]
+    return rows
+
+
+async def _insert_missing(db: AsyncSession, name: str, rows: Sequence[dict[str, Any]]) -> list[uuid.UUID]:
+    """Insert the *rows* whose id is not taken; returns their ids."""
+    table = table_of(name)
+    added: list[uuid.UUID] = []
+    for row in rows:
+        if not await _exists(db, table, {"id": row["id"]}):
+            await db.execute(insert(table).values(**row))
+            added.append(row["id"])
+    return added
+
+
+async def _keep_proposal_records(db: AsyncSession, items: Sequence[TrashItem]) -> None:
+    """Proposals a trashed exam took along come back closed as rejected, with their parts, when it is erased for good, so their contributors keep the record (issue #475)."""
+    rows = await _captured(db, items, "exam_contributions")
     if not rows:
         return
     people = {r[k] for r in rows for k in ("owner_id", "contributor_id")}
     alive = set(await db.scalars(select(Teacher.id).where(Teacher.id.in_(people))))
-    kept: list[uuid.UUID] = []
-    for row in rows:
-        if {row["owner_id"], row["contributor_id"]} <= alive and not await _exists(db, table, {"id": row["id"]}):
-            await db.execute(insert(table).values(**{**row, "source_exam_id": None}))
-            kept.append(row["id"])
-    if kept:
-        await exam_contributions.close_pending(db, (ExamContribution.id.in_(kept),), "rejected")
+    kept = await _insert_missing(
+        db,
+        "exam_contributions",
+        [{**r, "source_exam_id": None} for r in rows if {r["owner_id"], r["contributor_id"]} <= alive],
+    )
+    if not kept:
+        return
+    # Exam parts need no library group; one deleted meanwhile must not block the record.
+    parts = await _captured(db, items, "exercise_contributions")
+    await _insert_missing(
+        db,
+        "exercise_contributions",
+        [{**p, "source_group_id": None} for p in parts if p["exam_contribution_id"] in kept],
+    )
+    await exam_contributions.close_pending(
+        db, (ExamContribution.id.in_(kept),), "rejected", decision_note=exam_contributions.EXAM_ERASED_NOTE
+    )
 
 
 async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool = False) -> None:

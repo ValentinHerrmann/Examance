@@ -393,12 +393,16 @@ async def close_pending(
     return rowcount(res)
 
 
+# The system note of a proposal closed because its exam was erased for good; the frontend shows its own text for it (`EXAM_ERASED_NOTE`).
+EXAM_ERASED_NOTE = "Closed automatically: the original exam was deleted for good."
+
+
 async def close_for_erased_exams(db: AsyncSession, exam_ids: Sequence[uuid.UUID]) -> None:
     """Before exams are erased for good: their pending proposals close as rejected and every proposal lets go of its exam, so the contributor keeps the record (issue #475)."""
     ids = list(exam_ids)
     if not ids:
         return
-    await close_pending(db, (ExamContribution.source_exam_id.in_(ids),), "rejected")
+    await close_pending(db, (ExamContribution.source_exam_id.in_(ids),), "rejected", decision_note=EXAM_ERASED_NOTE)
     # The FK sets NULL too; done here as well because SQLite (tests) does not enforce it.
     await db.execute(
         update(ExamContribution)

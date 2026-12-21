@@ -174,9 +174,12 @@ def agent_scope_allowed(teacher: Teacher, scope: str) -> str | None:
 
 def agent_extra_scopes(teacher: Teacher, token_scopes: Collection[str]) -> frozenset[str]:
     """Grants on top of the effective scopes: `results:read` blocked only by hybrid mode still reads the anonymised statistics, which always live on the server (issue #480)."""
-    if RESULTS_READ in token_scopes and agent_scope_allowed(teacher, RESULTS_READ) == "storage_mode":
-        return frozenset({STATISTICS_ANONYMISED})
-    return frozenset()
+    if RESULTS_READ not in token_scopes or teacher.storage_mode != "hybrid":
+        return frozenset()
+    # Only the mode may block: the admin switches still apply.
+    if agent_scope_allowed(teacher, RESULTS_READ) != "storage_mode":
+        return frozenset()
+    return frozenset({STATISTICS_ANONYMISED})
 
 
 def ensure_module(teacher: Teacher, name: str) -> None:
