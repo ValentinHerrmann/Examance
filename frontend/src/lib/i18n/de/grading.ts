@@ -11,6 +11,7 @@ export const grading = {
     },
     header: {
         examFallback: 'Prüfung',
+        examTypeFallback: 'Prüfung',
         classLabel: 'Klasse:',
         subjectLabel: 'Fach:',
         anonymousStudent: 'Anonymer Schüler #{index} von {total}',

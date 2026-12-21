@@ -13,6 +13,7 @@ export const grading: Translations['grading'] = {
     },
     header: {
         examFallback: 'Exam',
+        examTypeFallback: 'Exam',
         classLabel: 'Class:',
         subjectLabel: 'Subject:',
         anonymousStudent: 'Anonymous student #{index} of {total}',

@@ -6,7 +6,7 @@
   import { get } from "svelte/store";
   import { api } from "#lib/api/client";
   import { saveExamEncrypted } from "#lib/db/dbEncryption";
-  import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
+  import { DEFAULT_EXAM_TYPE, type ExamRecord, type ExerciseRecord } from "#lib/db/schema";
   import { translate } from "#lib/i18n";
   import { sessionStore } from "#lib/stores/session";
   import { mapApiToExamRecord } from "#lib/exam/examMapping";
@@ -48,7 +48,7 @@
 
   const fromExam = (e: ExamRecord): Fields => ({
     title: e.title || "",
-    testart: e.testart || "Kurzarbeit",
+    testart: e.testart || DEFAULT_EXAM_TYPE,
     grade: e.grade || "",
     klasse: e.klasse || "",
     course: e.course || "",

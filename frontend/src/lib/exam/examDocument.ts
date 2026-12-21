@@ -1,6 +1,6 @@
 /** Pure exam document builders (issue #361): no stores, i18n, repositories or compile calls, so the agent bridge shares them; the account's packages are injected. */
 
-import { DEFAULT_EXTRA_NOTES, fillsLastPage, type ExamRecord, type ExerciseRecord, type ExtraNotes } from "#lib/db/schema";
+import { DEFAULT_EXAM_TYPE, DEFAULT_EXTRA_NOTES, fillsLastPage, type ExamRecord, type ExerciseRecord, type ExtraNotes } from "#lib/db/schema";
 import type { McGroup } from "#lib/db/dbEncryption";
 import type { ExamItemRef } from "#lib/exam/examContext";
 import { escapeLatex, formatExerciseLatex, formatMcGroupLatex, latexArgument } from "#lib/latex/scoreParser";
@@ -96,7 +96,7 @@ export function buildExamLatex(
 \neverindent
 \WarningsOff
 \begin{document}
-\Testart{${text(exam.testart || "Kurzarbeit")}}
+\Testart{${text(exam.testart || DEFAULT_EXAM_TYPE)}}
 \Klasse{${text(examCourse(exam))}}
 \Datum{${text(printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam))}}
 \Nr{${text(exam.nr || "1")}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}

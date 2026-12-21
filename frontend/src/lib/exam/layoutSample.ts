@@ -1,6 +1,6 @@
 /** The Layout step's sample exam (issue #272): a fixed exam with no teacher content, compiled once with as few layout features as possible; every layout option is drawn over its pages (`components/exam/sketch`). */
 
-import type { ExamRecord } from '#lib/db/schema';
+import { DEFAULT_EXAM_TYPE, type ExamRecord } from '#lib/db/schema';
 import { compileWithCache } from '#lib/latex/compileCache';
 import type { CompileResult } from '#lib/latex/compiler';
 import { formatExerciseLatex } from '#lib/latex/scoreParser';
@@ -22,7 +22,7 @@ const marker = (uri: string) => String.raw`\noindent\href{${uri}}{\rule{0pt}{1pt
 const SAMPLE_EXAM: ExamRecord = {
   id: 'layout-sample',
   title: 'Musterarbeit',
-  testart: 'Kurzarbeit',
+  testart: DEFAULT_EXAM_TYPE,
   fach: 'Fach',
   klasse: '10a',
   lehrernachname: 'Muster',
