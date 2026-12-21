@@ -140,7 +140,7 @@ export const rejectedWritesStore = writable<{ count: number; lastMessage: string
 
 type ReplayOutcome = 'keep' | 'applied' | 'rejected' | 'conflict';
 
-/** keep: stop here and retry this entry and everything behind it later; conflict: saved elsewhere since it was read, the teacher chooses (`settleQueuedConflicts`). */
+/** keep: stop here and retry this entry and everything behind it later; conflict: saved elsewhere since it was read, stop here too and let the teacher choose (`settleQueuedConflict`). */
 export function replayOutcome(req: Pick<QueuedRequest, 'method'>, err: unknown): ReplayOutcome {
   const { status, code } = (err ?? {}) as { status?: unknown; code?: unknown };
   if (isTransientError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'keep';
@@ -183,26 +183,39 @@ export interface QueuedConflict {
   err: unknown;
 }
 
-/** Without its compare-and-set precondition: sent again, it overwrites the version saved elsewhere. */
+/** Entries whose conflict question is open in this tab: never sent (or asked about) twice meanwhile. */
+const askingNow = new Set<string>();
+
+/** Without its compare-and-set precondition and the open question: sent again, it overwrites the version saved elsewhere. */
 export function withoutPrecondition(req: QueuedRequest): QueuedRequest {
-  if (!req.body || typeof req.body !== 'object' || !('expected_updated_at' in req.body)) return req;
-  const { expected_updated_at: _dropped, ...body } = req.body as Record<string, unknown>;
-  return { ...req, body };
+  const { awaitingDecision: _asked, ...rest } = req;
+  if (!rest.body || typeof rest.body !== 'object' || !('expected_updated_at' in rest.body)) return rest;
+  const { expected_updated_at: _dropped, ...body } = rest.body as Record<string, unknown>;
+  return { ...rest, body };
 }
 
-/** Asks once for every conflict of a replay (outside the queue's lock: a dialog must not hold up other tabs): keep mine queues them again without the precondition, take theirs leaves them dropped, deciding later puts them back unchanged, so the next replay asks again. */
-export async function settleQueuedConflicts(conflicts: QueuedConflict[]): Promise<void> {
-  if (conflicts.length === 0) return;
-  const putBack = (reqs: QueuedRequest[]) => offlineQueue.update((q) => [...q, ...reqs].sort((a, b) => a.timestamp - b.timestamp));
-  await resolveSaveConflict(conflicts[0].err, {
-    keepMine: async () => {
-      putBack(conflicts.map(({ req }) => withoutPrecondition(req)));
-      void flushOfflineQueue();
-    },
-    // Dropped already; the replay told open exam pages to reload.
-    takeTheirs: async () => {},
-    later: () => putBack(conflicts.map(({ req }) => req)),
-  });
+/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it; deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
+export async function settleQueuedConflict(conflict: QueuedConflict | null): Promise<void> {
+  if (!conflict) return;
+  const { req, err } = conflict;
+  let answered = false;
+  askingNow.add(req.id);
+  await resolveSaveConflict(err, {
+    keepMine: () =>
+      withQueueHeld(async () => {
+        offlineQueue.update((q) => q.map((entry) => (entry.id === req.id ? withoutPrecondition(entry) : entry)));
+        answered = true;
+      }),
+    takeTheirs: () =>
+      withQueueHeld(async () => {
+        offlineQueue.update((q) => q.filter((entry) => entry.id !== req.id));
+        // persist() deletes only ids this tab knows as stored.
+        if (hasIdb()) await db.offlineQueue.delete(req.id).catch(() => {});
+        answered = true;
+      }),
+  }).finally(() => askingNow.delete(req.id));
+  // Outside the held lock (the replay waits for it); also releases the writes held behind the answered one.
+  if (answered) void flushOfflineQueue();
 }
 
 /** Sends one entry; null when it went through. */
@@ -215,42 +228,56 @@ async function replayOne(req: QueuedRequest): Promise<{ outcome: ReplayOutcome; 
   }
 }
 
-async function replay(): Promise<QueuedConflict[]> {
-  const conflicts: QueuedConflict[] = [];
+/** Removes the replayed entries and flags the conflicting one, which stays stored until the teacher answers. */
+async function storeReplayed(processed: Set<string>, asked: string | undefined): Promise<void> {
+  const flag = (req: QueuedRequest): QueuedRequest => (req.id === asked && !req.awaitingDecision ? { ...req, awaitingDecision: true } : req);
+  // update(), not set(): writes queued while this ran must survive. A new object for the flagged entry, so persist() writes it.
+  offlineQueue.update((q) => q.filter((req) => !processed.has(req.id)).map(flag));
+  // Entries another tab queued are not in this tab's `persisted` set, so they are deleted from IndexedDB explicitly.
+  if (hasIdb()) await db.offlineQueue.bulkDelete([...processed]).catch(() => {});
+  await persisting;
+  // Replayed writes changed what exam pages show (issue #414).
+  if (processed.size > 0) emitAllExamsChanged();
+}
+
+/** *ask*: an entry still awaiting the teacher's answer is sent (and asked about) again; otherwise it stops the replay unsent. */
+async function replay(ask: boolean): Promise<QueuedConflict | null> {
+  let conflict: QueuedConflict | null = null;
   const pending = replayableEntries();
-  if (pending.length === 0) return conflicts;
+  if (pending.length === 0) return null;
 
   const processed = new Set<string>();
   const rejected: string[] = [];
   try {
     for (const req of pending) {
       if (!get(isUnlocked)) break;
+      // An open question holds back everything queued behind it: sending later writes first would break their order.
+      if (req.awaitingDecision && (!ask || askingNow.has(req.id))) break;
       const failure = await replayOne(req);
       // Keep this request *and everything queued behind it*, in order.
       if (failure?.outcome === 'keep') break;
+      if (failure?.outcome === 'conflict') {
+        conflict = { req, err: failure.err };
+        break;
+      }
       if (failure?.outcome === 'rejected') rejected.push((failure.err as Error)?.message || String(failure.err));
-      if (failure?.outcome === 'conflict') conflicts.push({ req, err: failure.err });
       processed.add(req.id);
     }
   } finally {
-    // update(), not set(): writes queued while this ran must survive. Entries another tab queued are not in this tab's `persisted` set, so they are deleted from IndexedDB explicitly.
-    offlineQueue.update((q) => q.filter((req) => !processed.has(req.id)));
-    if (hasIdb()) await db.offlineQueue.bulkDelete([...processed]).catch(() => {});
-    // Replayed writes changed what exam pages show (issue #414).
-    if (processed.size > 0) emitAllExamsChanged();
+    await storeReplayed(processed, conflict?.req.id);
   }
   if (rejected.length > 0) {
     rejectedWritesStore.update(({ count }) => ({ count: count + rejected.length, lastMessage: rejected.at(-1) ?? '' }));
   }
-  return conflicts;
+  return conflict;
 }
 
 /** One replay per browser (F4): tabs share the stored queue, so two concurrent runs would send entries twice. */
-async function replayExclusively(): Promise<QueuedConflict[]> {
-  if (typeof navigator === 'undefined' || !navigator.locks) return replay();
+async function replayExclusively(ask: boolean): Promise<QueuedConflict | null> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return replay(ask);
   return navigator.locks.request('examance-offline-queue', async () => {
     await hydrate();
-    return replay();
+    return replay(ask);
   });
 }
 
@@ -278,10 +305,10 @@ export function rewriteQueued(next: (req: QueuedRequest) => Pick<QueuedRequest, 
 
 let flushing: Promise<void> | null = null;
 
-/** Replays the current workspace's queued writes in order; concurrent callers share one run. */
-export function flushOfflineQueue(): Promise<void> {
-  flushing ??= replayExclusively()
-    .then((conflicts) => void settleQueuedConflicts(conflicts))
+/** Replays the current workspace's queued writes in order; concurrent callers share one run. *ask*: a write whose conflict the teacher left for later is sent and asked about again (an opened workspace, an explicit "sync now"); background replays never ask twice. */
+export function flushOfflineQueue({ ask = false }: { ask?: boolean } = {}): Promise<void> {
+  flushing ??= replayExclusively(ask)
+    .then((conflict) => void settleQueuedConflict(conflict))
     .finally(() => {
       flushing = null;
     });
@@ -305,7 +332,7 @@ if (typeof window !== 'undefined') {
       flushTimer ??= setInterval(() => {
         if (navigator.onLine) void flushOfflineQueue();
       }, FLUSH_INTERVAL_MS);
-      void flushOfflineQueue();
+      void flushOfflineQueue({ ask: true });
     } else if (flushTimer !== null) {
       clearInterval(flushTimer);
       flushTimer = null;

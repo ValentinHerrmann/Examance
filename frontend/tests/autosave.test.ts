@@ -173,6 +173,78 @@ describe('createAutosave', () => {
       expect(run).toHaveBeenCalledTimes(1);
       expect(conflict.rebase).not.toHaveBeenCalled();
       expect(conflict.reload).not.toHaveBeenCalled();
+      save.dispose();
+    });
+
+    it('shows the edits as not saved, never "Saving…", while the question waits', async () => {
+      const { save } = setup();
+      const done = save.flush();
+      await vi.waitFor(() => expect(get(dialogQueue)[0]?.kind).toBe('saveConflict'));
+      expect(get(save).state).toBe('error');
+      await answer('mine');
+      await done;
+    });
+
+    it('asks again when keeping mine meets another newer version', async () => {
+      const { run, conflict, save } = setup();
+      run.mockReset().mockRejectedValueOnce(stale()).mockRejectedValueOnce(stale()).mockResolvedValue(undefined);
+      const done = save.flush();
+      await answer('mine');
+      await answer('mine');
+      await done;
+      expect(conflict.rebase).toHaveBeenCalledTimes(2);
+      expect(run).toHaveBeenCalledTimes(3);
+      expect(get(save).state).toBe('saved');
+    });
+
+    it('typing during the question, then keep mine, saves the newest edits too', async () => {
+      let text = 'a';
+      const saved: string[] = [];
+      const run = vi.fn(async () => {
+        if (saved.length === 0 && run.mock.calls.length === 1) throw stale();
+        saved.push(text);
+      });
+      const save = createAutosave({ run, delayMs: 10, conflict: { rebase: async () => {}, reload: async () => {} } });
+      const done = save.flush();
+      await vi.waitFor(() => expect(get(dialogQueue)[0]?.kind).toBe('saveConflict'));
+      text = 'ab';
+      save.schedule();
+      await answer('mine');
+      await done;
+      expect(saved.at(-1)).toBe('ab');
+      expect(get(save).state).toBe('saved');
+      expect(save.busy).toBe(false);
+    });
+
+    it('after deciding later, leaving still warns, closing does not ask again, and dispose gives it up', async () => {
+      const { run, save } = setup();
+      const done = save.flush();
+      save.schedule(); // typed while the question is open
+      await answer(null);
+      await done;
+      await vi.advanceTimersByTimeAsync(50);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(save.busy).toBe(true);
+      expect(hasUnsavedAutosave()).toBe(true);
+      await save.flush();
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(get(dialogQueue)).toEqual([]);
+      save.dispose();
+      expect(save.busy).toBe(false);
+      expect(hasUnsavedAutosave()).toBe(false);
+    });
+
+    it('after deciding later, a new edit asks again', async () => {
+      const { run, save } = setup();
+      run.mockReset().mockRejectedValue(stale());
+      const done = save.flush();
+      await answer(null);
+      await done;
+      save.schedule();
+      await vi.advanceTimersByTimeAsync(20);
+      await answer(null);
+      expect(run).toHaveBeenCalledTimes(2);
+      save.dispose();
     });
 
     it('never asks without the conflict option', async () => {

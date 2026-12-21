@@ -1,7 +1,8 @@
 /** Forms that save themselves (issue #228): one debounced save at a time, a re-run for edits made during it, and one status for the "Saving… / Saved" line (`ui/SaveStatus`). Every self-saving form goes through it. */
 
+import { translate } from "#lib/i18n";
 import { errorText } from "#lib/utils/errorText";
-import { resolveSaveConflict } from "#lib/utils/saveConflict";
+import { isSaveConflict, resolveSaveConflict } from "#lib/utils/saveConflict";
 import { writable, type Readable } from 'svelte/store';
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -21,9 +22,9 @@ export interface Autosave extends Readable<AutosaveStatus> {
   flush(): Promise<void>;
   /** Shows an immediate save (one that does not go through `run`) in the status; rethrows its error. */
   track<T>(work: Promise<T>): Promise<T>;
-  /** An edit is waiting or a save runs: for leave guards. */
+  /** An edit is waiting, a save runs or a conflict was left for later: for leave guards. */
   readonly busy: boolean;
-  /** Clears the timer and, when an edit is waiting, saves it (leaving a tab still saves what was typed). */
+  /** Clears the timer and, when an edit is waiting, saves it (leaving a tab still saves what was typed); a conflict left for later is given up with the form. */
   dispose(): void;
 }
 
@@ -70,6 +71,9 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
   // An edit arrived while a save ran: that save may not hold it, so one more follows.
   let again = false;
   let tracked = 0;
+  // The teacher left a conflict for later: the edits stay unsaved (leave guards warn) until a new edit asks again.
+  let deferred = false;
+  let disposed = false;
 
   const set = (state: SaveState, error = '') => status.set({ state, error });
 
@@ -77,33 +81,46 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
     // An edit made during the failed save is kept: it saves on the next timer, never in a tight retry loop (issue #298).
     const edited = again;
     again = false;
-    set('error', message(err));
-    if (edited && !timer) {
+    set('error', conflict && isSaveConflict(err) ? translate('common.saveConflict.title') : message(err));
+    // After "decide later", an edit typed during the question waits for the next one instead of asking again at once.
+    if (edited && !timer && !deferred) {
       timer = setTimeout(() => void flush(), delayMs);
       set('pending');
     }
   }
 
-  const sides = conflict && {
-    keepMine: async () => {
-      await conflict.rebase();
-      await run();
-    },
-    takeTheirs: async () => {
-      // Edits made while the question was open are dropped with the rest.
-      again = false;
-      if (timer) clearTimeout(timer);
-      timer = null;
-      await conflict.reload();
-    },
-  };
-
-  /** One save; a conflict the teacher settles counts as saved. */
+  /** One save; a conflict the teacher settles counts as saved, and one met again while keeping theirs asks again. */
   async function attempt(): Promise<void> {
-    try {
-      await run();
-    } catch (err) {
-      if (!sides || !(await resolveSaveConflict(err, sides))) throw err;
+    for (;;) {
+      try {
+        await run();
+        return;
+      } catch (err) {
+        if (!conflict || !isSaveConflict(err)) throw err;
+        // The question may wait a while: never claim "Saving…" meanwhile.
+        set('error', translate('common.saveConflict.title'));
+        let rebased = false;
+        const settled = await resolveSaveConflict(err, {
+          keepMine: async () => {
+            set('saving');
+            await conflict.rebase();
+            rebased = true;
+          },
+          takeTheirs: async () => {
+            set('saving');
+            // Edits made while the question was open are dropped with the rest.
+            again = false;
+            if (timer) clearTimeout(timer);
+            timer = null;
+            await conflict.reload();
+          },
+          later: () => {
+            deferred = !disposed;
+          },
+        });
+        if (!settled) throw err;
+        if (!rebased) return;
+      }
     }
   }
 
@@ -111,6 +128,7 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
     set('saving');
     try {
       await attempt();
+      deferred = false;
       set(tracked ? 'saving' : 'saved');
     } catch (err) {
       failed(err);
@@ -118,6 +136,8 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
   }
 
   function flush(): Promise<void> {
+    // A conflict left for later is asked again by a new edit only, not by a save with nothing new (e.g. closing the form).
+    if (deferred && !timer && !running) return Promise.resolve();
     if (timer) clearTimeout(timer);
     timer = null;
     if (running) {
@@ -164,10 +184,13 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
       }
     },
     get busy() {
-      return timer !== null || running !== null || tracked > 0;
+      return timer !== null || running !== null || tracked > 0 || deferred;
     },
     dispose() {
+      disposed = true;
+      deferred = false;
       if (timer) void flush();
+      guardUnload(self);
     },
   };
   return self;

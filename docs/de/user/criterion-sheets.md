@@ -8,7 +8,7 @@ Ein Bewertungsbogen bewertet ein Referat, ein Projekt oder jede andere Leistung 
 
 ## Bogen anlegen {#create}
 
-**Neuer Bewertungsbogen** öffnet den Editor. Er speichert sich beim Tippen selbst. Wurde der Bogen inzwischen an anderer Stelle gespeichert (in einem anderen Tab, auf einem anderen Gerät oder vom Agenten), fragt der Editor, welche Fassung bleibt: **Meine Änderungen behalten** speichert Ihre Fassung darüber, **Gespeicherte Fassung übernehmen** zeigt die gespeicherte und verwirft Ihre Änderungen, **Später entscheiden** lässt Ihre Änderungen vorerst ungespeichert.
+**Neuer Bewertungsbogen** öffnet den Editor. Er speichert sich beim Tippen selbst. Wurde der Bogen inzwischen an anderer Stelle gespeichert (in einem anderen Tab, auf einem anderen Gerät oder vom Agenten), fragt der Editor, welche Fassung bleibt: **Meine Änderungen behalten** speichert Ihre Fassung darüber, **Gespeicherte Fassung übernehmen** zeigt die gespeicherte und verwirft Ihre Änderungen, **Später entscheiden** lässt Ihre Änderungen vorerst ungespeichert; Ihre nächste Änderung fragt erneut.
 
 - **Punkte pro Kriterium**: Jedes Kriterium hat Stufen wie 0–3 BE, jede mit einer optionalen Beschreibung. Ein **Faktor** multipliziert die Stufe; ein negativer Faktor zieht ab (etwa −5 für Unpünktlichkeit). Die Summe ergibt über den Notenschlüssel der Spalte die Note; das Maximum zählt nur positive Faktoren.
   - Die **volle Punktzahl** eines Kriteriums ist seine höchste Stufe mit Beschreibung; ein Kriterium, das nur bis 2 BE beschrieben ist, bringt also höchstens 2 BE. Im Zeilenmenü (⋮) legen Sie sie selbst fest; höhere Stufen sind dann **Bonus**: Sie können sie vergeben und sie zählen, erhöhen aber das Maximum nicht.

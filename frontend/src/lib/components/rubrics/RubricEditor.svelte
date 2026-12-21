@@ -64,7 +64,8 @@
     onClose();
   }
 
-  onDestroy(() => void autosave.flush());
+  // Not flush(): a save with nothing new would ask about a conflict the teacher already left for later or chose to discard.
+  onDestroy(() => autosave.dispose());
 
   /** Stored only when off: absent means the tags print. */
   function setShowTeamModes(on: boolean) {

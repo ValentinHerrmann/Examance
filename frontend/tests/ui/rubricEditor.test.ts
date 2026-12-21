@@ -17,6 +17,7 @@ vi.mock('../../src/lib/stores/appDialogs', async (orig) => ({ ...(await orig<obj
 
 const { default: RubricEditor } = await import('../../src/lib/components/rubrics/RubricEditor.svelte');
 const { default: AppDialogHost } = await import('../../src/lib/components/common/AppDialogHost.svelte');
+const { dialogQueue } = await import('../../src/lib/stores/appDialogs');
 
 const sheet: CriterionSheet = {
   id: 's1',
@@ -33,6 +34,7 @@ beforeEach(() => {
   updateCriterionSheet.mockReset();
   getCriterionSheet.mockReset();
   askConfirm.mockClear();
+  dialogQueue.set([]);
 });
 afterEach(cleanup);
 
@@ -80,7 +82,7 @@ describe('RubricEditor (#465)', () => {
       await tick();
       const name = screen.getAllByLabelText(translate('rubrics.editor.name'), { exact: false })[0] as HTMLInputElement;
       await fireEvent.input(name, { target: { value: 'Mine' } });
-      await screen.findByText(translate('common.saveConflict.title'), {}, { timeout: 3000 });
+      await screen.findByRole('button', { name: translate('common.saveConflict.keepMine') }, { timeout: 3000 });
       return { name, onSaved };
     }
 
@@ -90,6 +92,24 @@ describe('RubricEditor (#465)', () => {
       await vi.waitFor(() => expect(updateCriterionSheet).toHaveBeenCalledTimes(2));
       expect(updateCriterionSheet.mock.calls[1][1]).toMatchObject({ name: 'Mine' });
       expect(updateCriterionSheet.mock.calls[1][2]).toBe('t2');
+    });
+
+    it('decide later, then close: asks only whether to close unsaved, never about the conflict again', async () => {
+      updateCriterionSheet.mockRejectedValue(stale());
+      askConfirm.mockResolvedValueOnce(true);
+      render(AppDialogHost);
+      const editor = render(RubricEditor, { sheet, onSaved: vi.fn(), onClose: () => editor.unmount() });
+      await tick();
+      const name = screen.getAllByLabelText(translate('rubrics.editor.name'), { exact: false })[0] as HTMLInputElement;
+      await fireEvent.input(name, { target: { value: 'Mine' } });
+      await fireEvent.click(await screen.findByRole('button', { name: translate('common.saveConflict.later') }, { timeout: 3000 }));
+      await vi.waitFor(() => expect(screen.queryByRole('button', { name: translate('common.saveConflict.later') })).toBeNull());
+      await fireEvent.click(screen.getByRole('button', { name: translate('common.close') }));
+      await vi.waitFor(() => expect(askConfirm).toHaveBeenCalledWith(translate('rubrics.editor.closeUnsaved'), expect.anything()));
+      await vi.waitFor(() => expect(screen.queryByLabelText(translate('rubrics.editor.name'), { exact: false })).toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(screen.queryByRole('button', { name: translate('common.saveConflict.later') })).toBeNull();
+      expect(updateCriterionSheet).toHaveBeenCalledTimes(1);
     });
 
     it('take the saved version shows it and drops the edit', async () => {

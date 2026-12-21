@@ -103,7 +103,7 @@
   }
 
   async function handleSyncNow() {
-    await flushOfflineQueue();
+    await flushOfflineQueue({ ask: true });
     if (get(pendingWritesCount) > 0) {
       errorMsg = translate('storagePolicy.switch.pendingWritesStill');
       return;
