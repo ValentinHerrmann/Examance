@@ -177,6 +177,7 @@ export async function splitScan(
   const part1 = await sealScan(item.id, buf1, activeKey);
   const part2 = await sealScan(part2Id, buf2, activeKey);
 
+  await recheckUngraded(examId, item.id, activeKey, 'scanning.splitGraded');
   // 1. The second part as a new unmatched student, its submission and its MC rows; never queued, so a failure stops before the original shrinks.
   const pseudonym = await pseudonymFor(examId, crypto.randomUUID());
   await studentRepository.save(
@@ -450,13 +451,15 @@ async function prepareMerge(examId: string, sourceId: string, targetId: string, 
   const templates = await versionCandidatesLoader(examId, activeKey)(target.stored.versionId).catch(() => null);
   const templatePages = templates?.candidates[0]?.payload.pages.length ?? 0;
   const plan = mergePlan(targetSlots, placeholders(sourceDoc), slotCountOf(templatePages, targetSlots));
-  if (plan.filled.length && target.stored.annotationCt && target.stored.annotationIv) {
+  const refuseMarksOnFilled = async (stored: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv'>) => {
+    if (!plan.filled.length || !stored.annotationCt || !stored.annotationIv) return;
     // A mark on a placeholder would end up on the scanned page that replaces it.
-    const strokes = parseStrokeLayer(await openAnnotation(targetId, target.stored.annotationCt, target.stored.annotationIv, activeKey, keys.fallbackKey ?? null));
+    const strokes = parseStrokeLayer(await openAnnotation(targetId, stored.annotationCt, stored.annotationIv, activeKey, keys.fallbackKey ?? null));
     const filledAt = new Set(plan.pages.flatMap((p, i) => (p.from === 'source' && i < targetSlots.length ? [i + 1] : [])));
     if (strokes.some((s) => filledAt.has(s.pageNumber ?? 1))) throw new SplitRefused('scanning.merge.marksOnPlaceholder');
-  }
-  return { lib, activeKey, source, target, sourceDoc, targetDoc, plan };
+  };
+  await refuseMarksOnFilled(target.stored);
+  return { lib, activeKey, source, target, sourceDoc, targetDoc, plan, refuseMarksOnFilled };
 }
 
 /** What merging *sourceId* into *targetId* would do, for the dialog; throws `SplitRefused` like `mergeScans`. */
@@ -466,7 +469,7 @@ export async function previewMerge(examId: string, sourceId: string, targetId: s
 
 /** Merges scan *source* into scan *target* (`mergePlan`): target pages and marks stay where they are, the source's pages fill its placeholders or follow its pages, the source's MC rows move with their pages (a row the target already has wins, issue #283), then the source scan goes to the trash and the target's MC answers are read again. Refuses the same scan, another version, a hand-graded source and marks on a placeholder to fill. The target is saved before the source is deleted: a failure can leave a page twice, never lose one. */
 export async function mergeScans(examId: string, source: ScanRef, target: ScanRef, keys: Keys): Promise<{ filled: number[]; appended: number; reread: boolean }> {
-  const { lib, activeKey, source: src, target: dst, sourceDoc, targetDoc, plan } = await prepareMerge(examId, source.id, target.id, keys);
+  const { lib, activeKey, source: src, target: dst, sourceDoc, targetDoc, plan, refuseMarksOnFilled } = await prepareMerge(examId, source.id, target.id, keys);
   const out = await lib.PDFDocument.create();
   const sourceIndex = new Map<number, number>();
   for (const page of plan.pages) {
@@ -487,6 +490,10 @@ export async function mergeScans(examId: string, source: ScanRef, target: ScanRe
 
   // The source goes to the trash below: grading it got meanwhile must not go with it.
   await recheckUngraded(examId, source.id, activeKey, 'scanning.merge.sourceGraded');
+  // A grading tab may have marked a placeholder to fill meanwhile.
+  const fresh = await submissionRepository.getById(examId, target.id, activeKey, { scan: false });
+  if (!fresh) throw new SplitRefused('scanning.splitNoScan');
+  await refuseMarksOnFilled(fresh);
   // 1. The target with every page; never queued, so a failure stops before anything is deleted. Its marks are left out, so the repository keeps them (a grading tab may have newer ones).
   const { annotationCt: _ink, annotationIv: _inkIv, ...rest } = dst.stored;
   const graded = handGraded(dst.stored, dst.scores);

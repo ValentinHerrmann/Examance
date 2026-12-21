@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 
 import { db } from '../src/lib/db/db';
-import { openScan, sealScan } from '../src/lib/db/dbEncryption';
+import { openScan, sealAnnotation, sealScan } from '../src/lib/db/dbEncryption';
 import type { ExerciseScoreRecord, OmrScoreMeta, StudentRecord, SubmissionRecord } from '../src/lib/db/schema';
 import { scoreRepository } from '../src/lib/repositories/scoreRepository';
 import { studentRepository } from '../src/lib/repositories/studentRepository';
@@ -90,6 +90,18 @@ describe('scan split and delete (issue #292)', () => {
     await scoreRepository.saveMany(EXAM, 'sub-1', [{ id: 'r', submissionId: 'sub-1', exerciseId: 'ex-1', score: 2 }], key);
     await expect(splitScan(EXAM, item, 3, { key })).rejects.toBeInstanceOf(SplitRefused);
     expect(await pageCount(await submissionRepository.getById(EXAM, 'sub-1', key))).toBe(4);
+  });
+
+  // Regression (#462): a grading tab that scored the paper while it was split was overwritten by the shrunk original.
+  it('refuses to write when the scan got hand grading while it was split', async () => {
+    const before = (await submissionRepository.getById(EXAM, 'sub-1', key))!.scanIv;
+    const read = scoreRepository.getBySubmissionId.bind(scoreRepository);
+    vi.spyOn(scoreRepository, 'getBySubmissionId')
+      .mockImplementationOnce(read)
+      .mockResolvedValueOnce([{ id: 'r', submissionId: 'sub-1', exerciseId: 'ex-1', score: 2 }]);
+    await expect(splitScan(EXAM, item, 3, { key })).rejects.toMatchObject({ key: 'scanning.splitGraded' });
+    expect((await submissionRepository.getById(EXAM, 'sub-1', key))!.scanIv).toEqual(before);
+    expect(await submissionRepository.getByExamId(EXAM, key)).toHaveLength(1);
   });
 
   it('keeps a student another scan still uses, and deletes them with the last one', async () => {
@@ -385,6 +397,23 @@ describe('merge and assign', () => {
     await store('other', [-1, 2], S, { versionId: 'v-b' });
     await expect(mergeScans(EXAM, ref('other', S), ref('target', T), { key })).rejects.toMatchObject({ key: 'scanning.merge.otherVersion' });
     expect(await pagesOf('target')).toEqual([1, -2]);
+  });
+
+  // Regression (#462): a mark put on a placeholder while the merge was built would land on the scanned page that fills it.
+  it('refuses when the target got a mark on a placeholder to fill during the merge', async () => {
+    await store('target', [1, -2], T);
+    await store('source', [-1, 2], S);
+    const layer = new TextEncoder().encode(JSON.stringify([{ tool: 'pen', points: [{ x: 1, y: 1 }], pageNumber: 2 }]));
+    const ink = await sealAnnotation('target', layer, key);
+    const read = submissionRepository.getById.bind(submissionRepository);
+    vi.spyOn(submissionRepository, 'getById').mockImplementation(async (examId, id, k, opts) => {
+      const row = await read(examId, id, k, opts);
+      return row && id === 'target' && opts?.scan === false ? { ...row, annotationCt: ink.ct, annotationIv: ink.iv } : row;
+    });
+    await expect(mergeScans(EXAM, ref('source', S), ref('target', T), { key })).rejects.toMatchObject({ key: 'scanning.merge.marksOnPlaceholder' });
+    vi.restoreAllMocks();
+    expect(await pagesOf('target')).toEqual([1, -2]);
+    expect(await submissionRepository.getById(EXAM, 'source', key)).not.toBeNull();
   });
 
   it('adds both scans\' tilted pages, and treats an unset version as the default one', async () => {
