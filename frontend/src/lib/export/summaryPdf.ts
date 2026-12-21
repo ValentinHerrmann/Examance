@@ -14,6 +14,7 @@ import type { TranslationKey } from '#lib/i18n/types';
 import { formatDateTime, formatNumber, formatPercent, fmt } from '#lib/utils/format';
 import { examCourse } from '#lib/utils/examLabel';
 import { compareText } from '#lib/utils/listSort';
+import { gradeLabelText } from '#lib/analytics/gradeLabel';
 
 export interface SummaryInput {
   exam: ExamRecord;
@@ -226,7 +227,7 @@ function drawGradingKey(doc: SummaryDoc, { exam, totalMaxPoints }: SummaryInput)
   doc.rule();
   for (const row of gradingKeyRows(exam.gradingKey, totalMaxPoints)) {
     const minPoints = row.minPoints === null ? DASH : formatNumber(row.minPoints, TWO_DECIMALS);
-    doc.tableRow([row.grade, row.label, formatPercent(row.minPercent / 100, 2), minPoints], columns);
+    doc.tableRow([row.grade, gradeLabelText(row.label), formatPercent(row.minPercent / 100, 2), minPoints], columns);
   }
 }
 

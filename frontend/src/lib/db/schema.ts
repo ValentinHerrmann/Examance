@@ -43,6 +43,9 @@ export const fillsLastPage = (notes: ExtraNotes | null | undefined): boolean => 
 export const extraNotesKey = (notes: ExtraNotes | null | undefined): string =>
   JSON.stringify(notes ? { title: notes.title, description: notes.description ?? '', minHeightCm: notes.minHeightCm, maxHeightCm: notes.maxHeightCm, fill: notes.fill !== false } : null);
 
+/** Exam type of a new exam and the one printed when an exam names none: neutral, not one Land's term (#495); German like all exam output. */
+export const DEFAULT_EXAM_TYPE = 'Prüfung';
+
 export const DEFAULT_EXTRA_NOTES: ExtraNotes = {
   title: 'Platz für weitere Lösungen',
   description: 'Zugehörigkeit zu einer Aufgabe bitte deutlich darstellen.',

@@ -6,9 +6,8 @@
   import { Button, Checkbox, Modal, actionIcons } from "#lib/components/ui";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { exerciseParts, hasPartValues, partOverrideKey } from "#lib/grading/partScores";
-  import { exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
+  import { exerciseTag, resetExercise, resetPart, scoresLoaded, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { reviewStore } from "#lib/grading/reviewStore";
-  import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { sendReviewReply } from "#lib/sharing/reviewService";
   import ReviewThread from "./ReviewThread.svelte";
@@ -56,10 +55,11 @@
     {#each exercises as ex (ex.id)}
       {@const parts = $gradingStore.partInputs[ex.id]}
       <!-- As in ScoreEntry: an MC score the MC check owns changes only there (#461). -->
-      {@const locked = isMcQuestion(ex) && mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
+      {@const locked = mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
       {#if objected(ex.id)}
         <div class="flex flex-col gap-2">
           <div class="overflow-hidden rounded-md border border-line"><ScoreRow
+            loading={!scoresLoaded($gradingStore)}
             value={$gradingStore.scoreInputs[ex.id]}
             max={ex.maxPoints}
             active={false}
@@ -80,6 +80,7 @@
         {#if objected(partOverrideKey(ex.id, part.label))}
           <div class="flex flex-col gap-2">
             <div class="overflow-hidden rounded-md border border-line"><ScoreRow
+              loading={!scoresLoaded($gradingStore)}
               value={parts?.[part.label]}
               max={part.max}
               active={false}

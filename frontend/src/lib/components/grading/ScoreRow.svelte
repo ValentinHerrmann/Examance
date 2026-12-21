@@ -5,6 +5,7 @@
   import { faCommentDots, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
   import AgentBadge from "./AgentBadge.svelte";
   import { Icon, controlClass, controlSmClass } from "#lib/components/ui";
+  import { gradingStore } from "#lib/grading/gradingStore";
   import { reviewStore } from "#lib/grading/reviewStore";
   import { clampedScore } from "#lib/grading/scoreInput";
 
@@ -24,6 +25,8 @@
     readonlyReason?: string;
     /** False hides the reset button (an MC score is reset in the MC check, never here). */
     resettable?: boolean;
+    /** The student's stored scores are still loading: the field is read-only (not disabled, so a focused field keeps its focus across a student switch), since the load would overwrite a typed value (#461). */
+    loading?: boolean;
     warning?: string;
     inputId?: string;
     /** Item key of this row in a grading review (issue #226): an objection shows as a badge that opens the review dialog. */
@@ -38,7 +41,7 @@
     onReset: () => void;
   }
 
-  let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, resettable = true, warning, inputId, reviewKey, ariaLabel, onEnter, agent, onSelect, onValue, onReset }: Props = $props();
+  let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, resettable = true, loading = false, warning, inputId, reviewKey, ariaLabel, onEnter, agent, onSelect, onValue, onReset }: Props = $props();
 
   function handleInput(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -108,8 +111,8 @@
     placeholder="–"
     aria-label={ariaLabel}
     value={value ?? ""}
-    readonly={!!readonlyReason}
-    title={readonlyReason}
+    readonly={!!readonlyReason || loading}
+    title={loading && !$gradingStore.scoresLoadFailed ? $t("grading.scoreEntry.scoresLoading") : readonlyReason}
     onclick={(e) => {
       // A read-only total lets the click reach the row, which then selects the exercise's first part.
       if (!readonlyReason) e.stopPropagation();
@@ -128,7 +131,7 @@
   {#if !compact}
   <button
     type="button"
-    class="flex size-6 shrink-0 items-center justify-center rounded text-xs text-muted hover:bg-surface-inset hover:text-content focus-visible:outline-2 focus-visible:outline-primary {(value == null && !manual) || !resettable ? 'invisible' : ''}"
+    class="flex size-6 shrink-0 items-center justify-center rounded text-xs text-muted hover:bg-surface-inset hover:text-content focus-visible:outline-2 focus-visible:outline-primary {(value == null && !manual) || !resettable || loading ? 'invisible' : ''}"
     title={$t("grading.scoreEntry.resetTitle")}
     aria-label={$t("grading.scoreEntry.resetTitle")}
     onclick={(e) => { e.stopPropagation(); onReset(); }}

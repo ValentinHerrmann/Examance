@@ -35,7 +35,7 @@ DSGVO applies directly. BDSG supplements it. For a public school, the decisive a
 | Statutory retention for written exam work | Set by BaySchO — **confirm the current period with the school's DPO**; this audit does not fix a number | *[period]* |
 | Processing on private devices | Bavarian rules restrict processing student data on privately owned devices — relevant to `hybrid` mode for the student data it keeps in the browser (and, historically, the discontinued `all-local` mode), see L12 | *[state rules]* |
 
-**Why Bavaria is assumed:** the codebase is built around Bavarian exam terminology — `testart` defaults to *Kurzarbeit*, the LaTeX package is `Schulaufgabe.sty`, and scoring uses *BE* (Bewertungseinheiten). If the deployment is in another Land, change the table above; nothing else in this document depends on it.
+**Why Bavaria is assumed:** the codebase is built around Bavarian exam terminology — exam types such as *Kurzarbeit* or *Schulaufgabe*, the LaTeX package is `Schulaufgabe.sty`, and scoring uses *BE* (Bewertungseinheiten). If the deployment is in another Land, change the table above; nothing else in this document depends on it.
 
 ---
 

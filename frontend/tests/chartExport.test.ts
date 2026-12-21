@@ -30,12 +30,12 @@ describe('gradeBands labels', () => {
     const bands = gradeBands([bucket('1', 'Sehr gut', 50, 3), bucket('2', 'Gut', 0, 0)], num, percent);
     const flat = (o: { text: string; dynamic?: boolean }[]) => o.map((p) => (p.dynamic ? `[${p.text}]` : p.text)).join('');
     expect(bands[0].valueOptions?.map(flat)).toEqual([
-      '1 Sehr gut ·\u00a0[3 (100 %)]',
+      '1 Very good ·\u00a0[3 (100 %)]',
       '1 ·\u00a0[3 (100 %)]',
       '1 ·\u00a0[3]',
       '1',
     ]);
-    expect(flat(bands[1].valueOptions?.[0] ?? [])).toBe('2 Gut ·\u00a0[0 (0 %)]');
+    expect(flat(bands[1].valueOptions?.[0] ?? [])).toBe('2 Good ·\u00a0[0 (0 %)]');
   });
 
   it('labels grade ranges upper bound first, the worst grade down to 0 %', () => {

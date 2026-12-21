@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gradeLabelText } from '#lib/analytics/gradeLabel';
   import type { GradingKeyConfig, GradeCutoff } from '#lib/db/schema';
   import { cutoffsValid, getPresetCutoffs } from '#lib/analytics/gradingKey';
   import { t } from '#lib/i18n';
@@ -85,7 +86,7 @@
       <div class="flex flex-col gap-1.5 rounded-md border border-line bg-surface-raised p-2.5">
         <div class="flex items-center justify-between">
           <Badge severity="info">{$t("exam.gradingKeyEditor.gradeLabel", { grade: cutoff.grade })}</Badge>
-          <span class="text-xs font-medium text-content">{cutoff.label}</span>
+          <span class="text-xs font-medium text-content">{gradeLabelText(cutoff.label, $t)}</span>
         </div>
 
         <div class="flex items-center gap-1.5">

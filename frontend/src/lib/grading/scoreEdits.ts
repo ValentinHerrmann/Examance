@@ -5,18 +5,26 @@ import { gradingStore, type GradingState } from './gradingStore';
 import { agentPartKeys, isAgentPartConfirmed, isAgentSuggestion } from './agentSuggestions';
 import { partOverrideKey } from './partScores';
 
+/** Whether the current student's stored scores are in the store: an edit before that would be overwritten by the load (#461). */
+export function scoresLoaded(state: GradingState = gradingStore.getState()): boolean {
+  return state.scoresSubmissionId !== null;
+}
+
 /** Types the exercise total (a manual override of the parts). */
 export function setTotal(ex: ExerciseRecord, value: number | null): void {
+  if (!scoresLoaded()) return;
   gradingStore.setManualOverrideFlag(ex.id, true);
   gradingStore.setScoreInput(ex.id, value);
 }
 
 export function setPart(ex: ExerciseRecord, key: string, value: number | null): void {
+  if (!scoresLoaded()) return;
   gradingStore.setManualOverrideFlag(partOverrideKey(ex.id, key), true);
   gradingStore.setPartInput(ex, key, value);
 }
 
 export function resetPart(ex: ExerciseRecord, key: string): void {
+  if (!scoresLoaded()) return;
   gradingStore.setPartInput(ex, key, null);
   gradingStore.setManualOverrideFlag(partOverrideKey(ex.id, key), false);
 }
@@ -24,6 +32,7 @@ export function resetPart(ex: ExerciseRecord, key: string): void {
 /** Clears the exercise with all of its parts. */
 export function resetExercise(ex: ExerciseRecord): void {
   const state = gradingStore.getState();
+  if (!scoresLoaded(state)) return;
   const { [ex.id]: _dropped, ...partInputs } = state.partInputs;
   const prefix = partOverrideKey(ex.id, '');
   gradingStore.setPartInputs(partInputs);

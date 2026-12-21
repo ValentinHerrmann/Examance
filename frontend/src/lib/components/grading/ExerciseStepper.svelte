@@ -2,9 +2,8 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { activeTarget, gradingTargets, keepTargets, skipMc, stepActive, targetTag, type GradingTarget, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { agentRowOf, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
+  import { agentRowOf, resetExercise, resetPart, scoresLoaded, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { exerciseParts, partOverrideKey } from "#lib/grading/partScores";
-  import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -54,7 +53,7 @@
     else resetPart(tg.exercise, tg.partKey);
   }
   /** An MC score with a usable scan reading is changed only in the MC check (issue #367). */
-  const mcLocked = (tg: GradingTarget) => isMcQuestion(tg.exercise) && mcCheckOwnsScore(tg.exercise, $gradingStore.mcState[tg.exercise.id]?.omrMeta);
+  const mcLocked = (tg: GradingTarget) => mcCheckOwnsScore(tg.exercise, $gradingStore.mcState[tg.exercise.id]?.omrMeta);
   // Reads $t, so the label follows a language switch.
   const tag = (target: GradingTarget) => targetTag(target, $t("grading.stepper.rest"));
 </script>
@@ -74,6 +73,7 @@
   <div class="min-w-0 flex-1">
     {#if target && withInput}
       <ScoreRow
+        loading={!scoresLoaded($gradingStore)}
         value={value(target)}
         max={target.max}
         active={false}

@@ -1,4 +1,5 @@
-import type { ExerciseRecord, OmrScoreMeta } from '#lib/db/schema';
+import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from '#lib/db/schema';
+import { isMcQuestion } from './mcScore';
 
 type Bubble = NonNullable<OmrScoreMeta['detections']>['bubbles'][number];
 
@@ -42,11 +43,22 @@ export function matchBoxesToOptions(
   };
 }
 
-/** Whether an MC score is changed only in the MC check (issue #367): the scan has a reading whose boxes match the options. Without one (no reading, a mismatch) the check cannot score it, so grading keeps the score field typable. */
+/** Whether an MC score is changed only in the MC check (issue #367): an MC question whose scan has a reading whose boxes match the options. Without one (no reading, a mismatch) the check cannot score it, so grading keeps the score field typable. */
 export function mcCheckOwnsScore(
-  exercise: Pick<ExerciseRecord, 'options' | 'correctAnswers'>,
+  exercise: Pick<ExerciseRecord, 'options' | 'correctAnswers' | 'questionType'>,
   omrMeta: Pick<OmrScoreMeta, 'detections'> | undefined
 ): boolean {
-  if (!omrMeta?.detections?.bubbles?.length) return false;
+  if (!isMcQuestion(exercise) || !omrMeta?.detections?.bubbles?.length) return false;
   return matchBoxesToOptions(exercise, omrMeta.detections).mismatch === null;
+}
+
+/** Exercise ids of one submission's stored rows whose score the MC check owns: the score grid and the paste import never write them (#461). */
+export function mcOwnedExerciseIds(exercises: readonly ExerciseRecord[], rows: Iterable<Pick<ExerciseScoreRecord, 'exerciseId' | 'omrMeta'>>): Set<string> {
+  const byId = new Map(exercises.map((ex) => [ex.id, ex]));
+  const owned = new Set<string>();
+  for (const row of rows) {
+    const ex = byId.get(row.exerciseId);
+    if (ex && mcCheckOwnsScore(ex, row.omrMeta)) owned.add(row.exerciseId);
+  }
+  return owned;
 }

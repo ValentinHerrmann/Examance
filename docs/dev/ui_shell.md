@@ -81,7 +81,7 @@ UI text lives in typed catalogs under `src/lib/i18n/`; language toggle in `AppNa
 - Overview: details inline (generated title decided by comparison, no stored flag; printed course only via the `course` field), key figures only where the badges don't already show them, the linked workflow, "Continue: …" and "Back up / transfer".
 - Exam step: the exercises beside the preview from `xl`; the print layout is its own step `/exam/[id]/layout` (`exam/ExamLayoutSettings`).
 - Results & Export: tabs Statistics | Send to students | Archive; Send to students is a page with four numbered sections, and channels are greyed out with their reason, never hidden.
-- The Roster tab of Paper grading is hidden behind `SHOW_ROSTER_TAB` (`lib/grading/manualRoster.ts`); `/exam/[id]/stats` redirects to Results.
+- Paper grading has no roster of its own: students come from the Students page (#493); `/exam/[id]/stats` redirects to Results.
 
 ### Design system details
 
