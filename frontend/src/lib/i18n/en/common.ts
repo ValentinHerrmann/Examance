@@ -9,6 +9,13 @@ export const common: Translations['common'] = {
         confirm: 'Confirm',
         promptTitle: 'Enter a value',
     },
+    saveConflict: {
+        title: 'Saved elsewhere in the meantime',
+        message: 'This was saved elsewhere in the meantime (in another tab, on another device or by the agent). Your changes here are not saved yet.\n\nKeep my changes: your changes overwrite the newer saved version.\nTake the saved version: your changes here are discarded.',
+        keepMine: 'Keep my changes',
+        takeTheirs: 'Take the saved version',
+        later: 'Decide later',
+    },
     cancel: 'Cancel',
     trashHint: 'You can restore it from the trash for {days} days.',
     save: 'Save',

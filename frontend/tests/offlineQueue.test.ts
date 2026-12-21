@@ -29,3 +29,10 @@ describe('offline queue error classes', () => {
     expect(replayOutcome({ method: 'PUT' }, apiError(409, 'ERR_ACCOUNT_MISMATCH'))).toBe('keep');
   });
 });
+
+describe('offline queue conflicts (#465)', () => {
+  it('hands a stale write to the teacher instead of dropping it', () => {
+    expect(replayOutcome({ method: 'PATCH' }, apiError(412, 'ERR_SEALED_ROW_STALE'))).toBe('conflict');
+    expect(replayOutcome({ method: 'PUT' }, apiError(412, 'ERR_SCORES_CHANGED'))).toBe('rejected');
+  });
+});

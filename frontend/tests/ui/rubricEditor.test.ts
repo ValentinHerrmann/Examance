@@ -6,11 +6,18 @@ import { translate } from '../../src/lib/i18n';
 import type { CriterionSheet } from '../../src/lib/api/criterionSheets';
 
 const updateCriterionSheet = vi.fn();
-vi.mock('../../src/lib/api/criterionSheets', () => ({ updateCriterionSheet: (...args: unknown[]) => updateCriterionSheet(...args) }));
+const getCriterionSheet = vi.fn();
+vi.mock('../../src/lib/api/criterionSheets', () => ({
+  updateCriterionSheet: (...args: unknown[]) => updateCriterionSheet(...args),
+  getCriterionSheet: (...args: unknown[]) => getCriterionSheet(...args),
+}));
+vi.mock('$app/navigation', () => ({ onNavigate: vi.fn() }));
 const askConfirm = vi.fn(async () => false);
 vi.mock('../../src/lib/stores/appDialogs', async (orig) => ({ ...(await orig<object>()), askConfirm: (...args: unknown[]) => askConfirm(...(args as [])) }));
 
 const { default: RubricEditor } = await import('../../src/lib/components/rubrics/RubricEditor.svelte');
+const { default: AppDialogHost } = await import('../../src/lib/components/common/AppDialogHost.svelte');
+const { dialogQueue } = await import('../../src/lib/stores/appDialogs');
 
 const sheet: CriterionSheet = {
   id: 's1',
@@ -25,7 +32,9 @@ const sheet: CriterionSheet = {
 beforeEach(() => {
   document.body.innerHTML = '<div class="app-main"></div>';
   updateCriterionSheet.mockReset();
+  getCriterionSheet.mockReset();
   askConfirm.mockClear();
+  dialogQueue.set([]);
 });
 afterEach(cleanup);
 
@@ -58,5 +67,57 @@ describe('RubricEditor (#465)', () => {
     refuse(new Error('changed elsewhere'));
     await vi.waitFor(() => expect(askConfirm).toHaveBeenCalledWith(translate('rubrics.editor.closeUnsaved'), expect.anything()));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe('a sheet saved elsewhere meanwhile', () => {
+    const stale = () => Object.assign(new Error('changed'), { status: 412, code: 'ERR_SEALED_ROW_STALE' });
+    const theirs: CriterionSheet = { ...sheet, name: 'Theirs', updatedAt: 't2' };
+
+    async function editIntoConflict() {
+      updateCriterionSheet.mockRejectedValueOnce(stale()).mockImplementation(async (_id: string, changes: { name: string }) => ({ ...sheet, name: changes.name, updatedAt: 't3' }));
+      getCriterionSheet.mockResolvedValue(theirs);
+      const onSaved = vi.fn();
+      render(RubricEditor, { sheet, onSaved, onClose: vi.fn() });
+      render(AppDialogHost);
+      await tick();
+      const name = screen.getAllByLabelText(translate('rubrics.editor.name'), { exact: false })[0] as HTMLInputElement;
+      await fireEvent.input(name, { target: { value: 'Mine' } });
+      await screen.findByRole('button', { name: translate('common.saveConflict.keepMine') }, { timeout: 3000 });
+      return { name, onSaved };
+    }
+
+    it('keep my changes saves over the newer version', async () => {
+      await editIntoConflict();
+      await fireEvent.click(screen.getByRole('button', { name: translate('common.saveConflict.keepMine') }));
+      await vi.waitFor(() => expect(updateCriterionSheet).toHaveBeenCalledTimes(2));
+      expect(updateCriterionSheet.mock.calls[1][1]).toMatchObject({ name: 'Mine' });
+      expect(updateCriterionSheet.mock.calls[1][2]).toBe('t2');
+    });
+
+    it('decide later, then close: asks only whether to close unsaved, never about the conflict again', async () => {
+      updateCriterionSheet.mockRejectedValue(stale());
+      askConfirm.mockResolvedValueOnce(true);
+      render(AppDialogHost);
+      const editor = render(RubricEditor, { sheet, onSaved: vi.fn(), onClose: () => editor.unmount() });
+      await tick();
+      const name = screen.getAllByLabelText(translate('rubrics.editor.name'), { exact: false })[0] as HTMLInputElement;
+      await fireEvent.input(name, { target: { value: 'Mine' } });
+      await fireEvent.click(await screen.findByRole('button', { name: translate('common.saveConflict.later') }, { timeout: 3000 }));
+      await vi.waitFor(() => expect(screen.queryByRole('button', { name: translate('common.saveConflict.later') })).toBeNull());
+      await fireEvent.click(screen.getByRole('button', { name: translate('common.close') }));
+      await vi.waitFor(() => expect(askConfirm).toHaveBeenCalledWith(translate('rubrics.editor.closeUnsaved'), expect.anything()));
+      await vi.waitFor(() => expect(screen.queryByLabelText(translate('rubrics.editor.name'), { exact: false })).toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(screen.queryByRole('button', { name: translate('common.saveConflict.later') })).toBeNull();
+      expect(updateCriterionSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('take the saved version shows it and drops the edit', async () => {
+      const { name, onSaved } = await editIntoConflict();
+      await fireEvent.click(screen.getByRole('button', { name: translate('common.saveConflict.takeTheirs') }));
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(theirs));
+      expect(name.value).toBe('Theirs');
+      expect(updateCriterionSheet).toHaveBeenCalledTimes(1);
+    });
   });
 });

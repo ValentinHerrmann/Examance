@@ -566,6 +566,8 @@ export interface QueuedRequest {
   timestamp: number;
   /** The workspace (`lib/db/workspace.ts`) whose data this write belongs to. Replayed only into that workspace: after a mode switch or under another account the write is meaningless or harmful. Missing on entries from before the manifest; `stampUnboundQueueEntries` adopts those once. */
   workspaceId?: string;
+  /** Refused as saved elsewhere meanwhile (#465): stays stored, holding back everything queued behind it, until the teacher chooses keep mine or take theirs. */
+  awaitingDecision?: true;
 }
 
 /** A delete held in this browser's trash (hybrid results, issue #125; `lib/trash/localTrash.ts`). Rows are kept exactly as stored, still sealed under their row-bound AAD, so a restore re-inserts them without re-encrypting. */
