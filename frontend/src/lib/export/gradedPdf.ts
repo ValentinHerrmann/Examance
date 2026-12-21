@@ -25,7 +25,8 @@ import { fitText, type PdfLib } from '#lib/pdf/labelKit';
 import { MM, PAGE_CODE, STICKER_SPOT, TAB_SIDE, TAB_TOP } from '#lib/qr/cutCorner';
 import { formatStudentName } from '#lib/utils/studentQr';
 import { assertNoOpenAgentRemark } from '#lib/grading/closingRemark';
-import { makeSafeText } from '#lib/components/stats/chartExport';
+import { makeSafeText } from '#lib/pdf/safeText';
+import { renderPageToCanvas } from '#lib/utils/canvas';
 import { anyReviewPrint, NO_REVIEW_PRINT, drawBottomStrip, drawShortNotes, drawStrip, finishReview, placeReviewItems, printableItems, reviewLabels, stripGeometry, type PlacedItem, type ReviewLabels, type StripGeometry, type ReviewPrint, type ReviewPrintOptions } from './reviewPrint';
 
 /** Same scale as the grading viewer, so stroke coordinates map 1:1. */
@@ -154,8 +155,7 @@ async function addPdfScan(c: RenderContext, scanBytes: Uint8Array): Promise<void
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n); // NOSONAR: pages render one at a time to keep memory bounded
       const viewport = scanViewport(page, RENDER_SCALE);
-      const canvas = newCanvas(viewport.width, viewport.height);
-      await page.render({ canvasContext: canvas.getContext('2d')!, canvas, viewport }).promise; // NOSONAR
+      const canvas = await renderPageToCanvas(page, viewport); // NOSONAR
       // The template's pages come first; extra pages after them get no score boxes (issue #220).
       await addPage(c, canvas, n, 1 / RENDER_SCALE, !!c.boxes && doc.numPages >= templatePages && n <= templatePages); // NOSONAR
     }

@@ -1,37 +1,5 @@
-<script lang="ts" module>
-  import type { ExamRecord } from "#lib/db/schema";
-  import type { ExamStructureView } from "#lib/exam/examStructure";
-
-  /** One proposable exercise: an own row against the original's (empty for an added one). */
-  export interface ContributeRow {
-    /** The own exercise id that is sent. */
-    id: string;
-    /** The original's row it changes; null for an added one. */
-    sourceId: string | null;
-    label: string;
-    kind: "version" | "variant" | "group";
-    original: string;
-    mine: string;
-  }
-
-  /** The exam kind's content (issue #251): the changed fields, the structure, the proposable exercises and removals. */
-  export interface ExamContributeView {
-    examId: string;
-    title: string;
-    /** Content fields (server names, `logo`) that differ from the original. */
-    fields: string[];
-    structure: boolean;
-    original: ExamRecord;
-    mine: ExamRecord;
-    outline: { current: ExamStructureView; proposed: ExamStructureView } | null;
-    logos: { current: () => Promise<Uint8Array | null>; proposed: () => Promise<Uint8Array | null> };
-    rows: ContributeRow[];
-    /** The original's exercises the fork removed. */
-    removed: { id: string; name: string; latex: string }[];
-  }
-</script>
-
 <script lang="ts">
+  import type { ContributeRow, ExamContributeView } from "#lib/exam/examProposals";
   import { untrack } from "svelte";
   import type { ExamPick } from "#lib/api/examContributions";
   import type { ExamMergePreviewData } from "#lib/api/examSharing";

@@ -1,5 +1,6 @@
 import { derived, writable, type Readable } from 'svelte/store';
 import { apiUrl } from '#lib/api/origin';
+import { majorOf } from '#lib/utils/version';
 
 /** Build version of this bundle, inlined by Vite (vite.config.ts): bare semver in production ("1.4.0"), "1.4.0-PR#123 [18.08.2026 | 14:32]" for previews, "0.0.0-dev" locally. */
 export const frontendVersion: string = __APP_VERSION__;
@@ -51,12 +52,6 @@ function withoutBuildTime(version: string): string {
     const close = version.length - 1;
     const open = version.indexOf('[', version.lastIndexOf(']', close - 1) + 1);
     return open < 0 || open >= close ? version : version.slice(0, open).trimEnd();
-}
-
-function majorOf(version: string): number | null {
-    // The "-<sha>" preview suffix is not part of the semver core.
-    const match = /^(\d+)\./.exec(version.split('-')[0]);
-    return match ? Number(match[1]) : null;
 }
 
 /** A differing major version means frontend and backend are incompatible; any other difference is merely out of step. */

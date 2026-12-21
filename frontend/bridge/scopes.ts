@@ -1,0 +1,2 @@
+/** The token scopes that reach student data: a copy of the backend's `STUDENT_SCOPES` (`services/agent_scopes.py`), kept equal by `tests/bridgeScopes.test.ts`. */
+export const STUDENT_SCOPES: ReadonlySet<string> = new Set(['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write', 'gradebook:read', 'gradebook:write', 'grades:suggest', 'seating:read', 'seating:write', 'participation:read']);

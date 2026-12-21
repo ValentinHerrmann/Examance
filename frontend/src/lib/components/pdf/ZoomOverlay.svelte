@@ -6,6 +6,8 @@
   // The zoom overlay of the PDF viewers (EmbedPDF and drawn pages): the zoom in percent, 100 %, fit width and fit page; shown for a moment after each zoom.
   import { onDestroy } from "svelte";
   import { t } from "#lib/i18n";
+  import { faArrowsLeftRight, faArrowsUpDown } from "@fortawesome/free-solid-svg-icons";
+  import { Icon } from "#lib/components/ui";
 
   interface Props {
     percent: number;
@@ -62,14 +64,10 @@
     <span class="h-3 w-px bg-navbar-muted"></span>
     <button type="button" class="{buttonClass} text-xs font-medium" onclick={() => choose("actual")}>100%</button>
     <button type="button" class={buttonClass} onclick={() => choose("fit-width")} aria-label={$t("common.zoomFitWidth")} title={$t("common.zoomFitWidth")}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m18 8 4 4-4 4M6 8l-4 4 4 4M2 12h20" />
-      </svg>
+      <Icon icon={faArrowsLeftRight} />
     </button>
     <button type="button" class={buttonClass} onclick={() => choose("fit-page")} aria-label={$t("common.zoomFitPage")} title={$t("common.zoomFitPage")}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m8 18 4 4 4-4M8 6l4-4 4 4M12 2v20" />
-      </svg>
+      <Icon icon={faArrowsUpDown} />
     </button>
   </div>
 {/if}

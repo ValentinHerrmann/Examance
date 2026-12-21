@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Marks students as left (drop-out, change of school, issue #374): they stay in the course greyed out, keep their past exams and are skipped by new exams and syncs. */
+  import { failureText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Button, Field, Modal, TextInput, actionIcons } from "#lib/components/ui";
@@ -27,7 +28,7 @@
       await setLeft(members, leftOn, note, get(sessionStore).sessionKey);
       onSaved();
     } catch (err) {
-      error = `${$t("courses.leave.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("courses.leave.failed"), err);
     } finally {
       busy = false;
     }

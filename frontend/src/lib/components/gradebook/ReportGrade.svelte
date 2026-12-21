@@ -5,8 +5,8 @@
   import { Icon } from "#lib/components/ui";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { reportSuggestion } from "#lib/gradebook/insights";
-  import { gradeTextStyle, tintStyle } from "#lib/gradebook/gradebookView";
-  import { entryValue, formatEntry, formatGrade } from "#lib/gradebook/scales";
+  import { gradeTextStyle, tintStyle, valueFormatter } from "#lib/gradebook/gradebookView";
+  import { entryValue, formatEntry } from "#lib/gradebook/scales";
 
   interface Props {
     scheme: GradingScheme;
@@ -23,7 +23,7 @@
 
   let { scheme, item = undefined, entry = undefined, average, sid, studentName, readonly, onCell }: Props = $props();
 
-  const show = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(v));
+  let show = $derived(valueFormatter(scheme));
   let set = $derived(entry && item ? { text: formatEntry(entry, item, scheme), value: entryValue(entry, item, scheme) } : null);
   let suggestion = $derived(!set && average !== null ? reportSuggestion(average, scheme.scale) : null);
   let alsoTip = $derived(suggestion?.alternative === undefined ? "" : $t("gradebook.table.couldAlsoBe", { grade: show(suggestion.alternative) }));

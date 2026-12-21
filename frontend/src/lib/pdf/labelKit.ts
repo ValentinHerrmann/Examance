@@ -1,8 +1,8 @@
 /** Drawing helpers for printed labels and slips (sticker sheet, share slips; issue #207): vector QR codes, text that fits its box, cut lines. pdf-lib is passed in so callers load it lazily. */
 
 import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
-import QRCode from 'qrcode';
-import { makeSafeText } from '#lib/components/stats/chartExport';
+import { makeSafeText } from '#lib/pdf/safeText';
+import { qrModuleRuns } from '#lib/qr/moduleRuns';
 
 export type PdfLib = typeof import('pdf-lib');
 
@@ -13,28 +13,18 @@ export const A4 = { width: 595.28, height: 841.89 };
 /** Draws *text* as a QR code with its bottom-left corner at (x, y): vector modules, so it scans sharply at any print size. Level M, like the scanner expects of stickers. */
 /** `ecLevel` Q for codes that must survive pen marks (page codes, issue #220); stickers keep M. */
 export function drawQr(lib: PdfLib, page: PDFPage, text: string, x: number, y: number, size: number, ecLevel: 'M' | 'Q' = 'M'): void {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: ecLevel });
+  const { size: modules, runs } = qrModuleRuns(text, ecLevel);
   const quiet = 1;
-  const cell = size / (modules.size + 2 * quiet);
+  const cell = size / (modules + 2 * quiet);
   const black = lib.rgb(0, 0, 0);
-  for (let row = 0; row < modules.size; row++) {
-    let col = 0;
-    while (col < modules.size) {
-      if (!modules.get(row, col)) {
-        col++;
-        continue;
-      }
-      // One rectangle per run of dark modules keeps the page small.
-      const start = col;
-      while (col < modules.size && modules.get(row, col)) col++;
-      page.drawRectangle({
-        x: x + (start + quiet) * cell,
-        y: y + size - (row + 1 + quiet) * cell,
-        width: (col - start) * cell,
-        height: cell,
-        color: black,
-      });
-    }
+  for (const run of runs) {
+    page.drawRectangle({
+      x: x + (run.col + quiet) * cell,
+      y: y + size - (run.row + 1 + quiet) * cell,
+      width: run.length * cell,
+      height: cell,
+      color: black,
+    });
   }
 }
 

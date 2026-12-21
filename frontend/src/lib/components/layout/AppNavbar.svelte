@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mainNavLinks } from "./mainNav";
+  import { DATA_PLACE_KEYS, LATEX_PLACE_KEYS, isNavActive, mainNavLinks } from "./mainNav";
   import { moduleOn } from "#lib/modules/modules";
   import { page } from "$app/state";
   import {
@@ -22,7 +22,6 @@
   import { locale, t, toggleLocale, translate, LOCALE_LABELS, type Locale } from "#lib/i18n";
   import { tellUser } from "#lib/stores/appDialogs";
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
-  import type { TranslationKey } from "#lib/i18n/types";
   import { getStoragePolicyBadge, type StorageMode } from "#lib/stores/storagePolicy";
   import type { VersionStatus } from "#lib/stores/versionStore";
   import { themePreference, setThemePreference, theme, type ThemePreference } from "#lib/stores/theme";
@@ -67,27 +66,13 @@
   let links = $derived(mainNavLinks(isAdmin, $moduleOn).map((l) => ({ href: l.href, label: $t(l.labelKey) })));
 
   let currentPath = $derived(page.url.pathname);
-  function isActive(href: string) {
-    if (href === "/") return currentPath === "/";
-    // An exam's own pages belong to the exam list.
-    return href === "/exams" ? currentPath.startsWith("/exam") : currentPath.startsWith(href);
-  }
-
-  const dataKeys: Record<StorageMode, { label: TranslationKey; title: TranslationKey }> = {
-    "all-server": { label: "nav.dataServer", title: "storagePolicy.allServerTitle" },
-    hybrid: { label: "nav.dataHybrid", title: "storagePolicy.hybridTitle" },
-  };
-
-  const latexKeys: Record<"local" | "server", { label: TranslationKey; title: TranslationKey }> = {
-    local: { label: "nav.latexLocalShort", title: "nav.latexLocalTitle" },
-    server: { label: "nav.latexServerShort", title: "nav.latexServerTitle" },
-  };
+  const isActive = (href: string) => isNavActive(href, currentPath);
 
   let notChosenBadge = $derived(getStoragePolicyBadge({ storageMode: null, latexCompilation }));
-  let dataLabel = $derived(storageMode ? $t(dataKeys[storageMode].label) : notChosenBadge.text);
-  let dataTitle = $derived(storageMode ? $t(dataKeys[storageMode].title) : notChosenBadge.title);
-  let latexLabel = $derived($t(latexKeys[latexCompilation].label));
-  let latexTitle = $derived($t(latexKeys[latexCompilation].title));
+  let dataLabel = $derived(storageMode ? $t(DATA_PLACE_KEYS[storageMode].label) : notChosenBadge.text);
+  let dataTitle = $derived(storageMode ? $t(DATA_PLACE_KEYS[storageMode].title) : notChosenBadge.title);
+  let latexLabel = $derived($t(LATEX_PLACE_KEYS[latexCompilation].label));
+  let latexTitle = $derived($t(LATEX_PLACE_KEYS[latexCompilation].title));
 
   const themeIcons: Record<ThemePreference, IconDefinition> = {
     system: faCircleHalfStroke,

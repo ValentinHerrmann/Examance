@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Points for a collected grade from an Artemis or Mebis export, a pasted list or the Artemis API (issue #443): each column fills a new or existing part, shown in a preview before anything is written, undone as a whole. */
+  import { failureText } from "#lib/utils/errorText";
   import { faCheck, faFileArrowUp, faPaste } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Field, Modal, Select, Switch, TabPanel, Tabs, TextInput, actionIcons } from "#lib/components/ui";
@@ -118,7 +119,7 @@
       isOpen = false;
       onSaved(undo, $t("collected.importScores.saved", { count: total }));
     } catch (err) {
-      error = `${$t("gradebook.import.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("gradebook.import.failed"), err);
     } finally {
       saving = false;
     }

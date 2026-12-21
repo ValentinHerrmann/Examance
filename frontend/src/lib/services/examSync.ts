@@ -12,7 +12,7 @@ import { examRepository, mapExamStructure } from '#lib/repositories/examReposito
 import { offlineQueue } from '#lib/services/offlineQueue';
 import { examChanges } from '#lib/stores/examChanges';
 import { whenIdle } from '#lib/utils/idle';
-import { isServerBacked } from '#lib/utils/serverBacked';
+import { isAuthenticated } from '#lib/stores/session';
 
 /** Another browser's edits reach the mirror at most this late; this tab's own writes mark it stale at once. */
 const MIRROR_MAX_AGE_MS = 10 * 60 * 1000;
@@ -44,7 +44,7 @@ export interface ExamOverview {
 
 /** The exam list for overviews (home, `/exams`): the server's summaries plus exams created offline and still queued. A failed read answers this browser's copy with `failed`, else a rejected request would read as "all my data is gone"; it never throws. */
 export async function loadExamOverview(key: CryptoKey | null): Promise<ExamOverview> {
-  if (!isServerBacked()) return { exams: (await decryptedLocalExams(key)).map(asSummary), failed: false };
+  if (!get(isAuthenticated)) return { exams: (await decryptedLocalExams(key)).map(asSummary), failed: false };
   const pending = [...pendingExamIdsInQueue()];
   // Only queued creations are read locally; in the common case nothing is decrypted at all.
   const localPending = pending.length ? decryptedLocalExams(key, pending).catch(() => []) : Promise.resolve([]);
@@ -158,7 +158,7 @@ examChanges.subscribe((change) => {
 
 /** Refreshes the mirror once the page is idle, unless it is fresh (no exam write in this tab since, younger than `MIRROR_MAX_AGE_MS`) or a refresh runs; failures only warn. */
 export function scheduleExamMirror(key: CryptoKey | null): () => void {
-  if (!isServerBacked()) return () => {};
+  if (!get(isAuthenticated)) return () => {};
   return whenIdle(() => {
     if (mirrorRun || Date.now() - mirroredAt < MIRROR_MAX_AGE_MS) return;
     const started = Date.now();

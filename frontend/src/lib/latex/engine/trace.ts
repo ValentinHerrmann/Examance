@@ -1,5 +1,7 @@
 /** What a run observed of its editable inputs, and which of it an edit invalidates (pure, so it is tested without the engine). */
 
+import { bytesEqual } from '#lib/utils/bytes';
+
 /** A read of [start, end) of the version `data`, or a lookup of whether the file existed. */
 export type TraceEntry =
   | { kind: 'read'; path: string; data: Uint8Array; start: number; end: number; eof: boolean }
@@ -20,9 +22,7 @@ function readInvalidated(e: Extract<TraceEntry, { kind: 'read' }>, current: Uint
 }
 
 function sameRange(a: Uint8Array, b: Uint8Array, start: number, end: number): boolean {
-  if (b.length < end || a.length < end) return false;
-  for (let i = start; i < end; i++) if (a[i] !== b[i]) return false;
-  return true;
+  return a.length >= end && b.length >= end && bytesEqual(a.subarray(start, end), b.subarray(start, end));
 }
 
 function firstDiff(a: Uint8Array, b: Uint8Array): number {

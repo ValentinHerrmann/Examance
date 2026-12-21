@@ -1,5 +1,6 @@
 <script lang="ts">
   /** The one place to edit students, one or many at once (issue #209): name, student number, Mebis ID, Artemis ID, e-mail, time extension and large print (issue #265) per row. Side effects (renamed scanned students, changed IDs, duplicates, removed addresses) are listed before saving; the teacher may save anyway, only an empty name blocks. */
+  import { failureText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
@@ -118,7 +119,7 @@
       for (const st of markAllOverrides(students, changed)) await studentRepository.save(st, key); // NOSONAR: one row at a time keeps the error report simple
       onSaved();
     } catch (err) {
-      error = `${$t("lms.students.edit.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.edit.failed"), err);
     } finally {
       busy = false;
     }

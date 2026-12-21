@@ -23,5 +23,11 @@ export function createCopyState(resetMs = 2000) {
         state.failed = true;
       }
     },
+    /** Back to the plain "Copy" look (the copied text changed). */
+    reset(): void {
+      clearTimeout(timer);
+      state.copied = false;
+      state.failed = false;
+    },
   };
 }

@@ -3,7 +3,7 @@
   import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Card, Spinner, actionIcons } from "#lib/components/ui";
-  import { EXAM_STEPS, examStepHref } from "#lib/components/layout/examNavItems";
+  import { EXAM_STEPS, examStepHref } from "#lib/exam/steps";
   import type { ExamRecord } from "#lib/db/schema";
   import { continueStep, examProgress } from "#lib/exam/examProgress";
   import type { ExamStats } from "#lib/utils/examStats";

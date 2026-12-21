@@ -1,6 +1,6 @@
 /** Page codes (issue #220, docs/dev/multi_sheet_exams.md): the QR code on every page of an exam with page codes. Plain sheets carry `EXM1:<exam tag>:<page>`, versions other than A `EXM1:<exam tag>-<label>:<page>` (issues #339, #348; a hyphen never occurs in the hex tag); personalised copies append `:<sticker ID>` (never the name), which the scan maps to the student through the exam's list. Extra sheets carry `EXM1:X` (issue #228): no exam, no page, so one printed stack serves every exam and the sticker names the student. Level Q keeps them readable through pen marks; a short ID keeps them at QR version 2, readable from 200 ppi at 14 mm. */
 
-import QRCode from 'qrcode';
+import { qrModuleRuns } from '#lib/qr/moduleRuns';
 
 const PREFIX = 'EXM1';
 /** The whole payload of an extra sheet's page code. */
@@ -56,22 +56,8 @@ export function parsePageCode(text: string): PageCode | null {
 
 /** Dark-module runs of *text*'s QR code as `x/y/w` from the lower left, one quiet module around; `grid` counts the quiet zone. */
 export function qrRuns(text: string): { grid: number; runs: string } {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: PAGE_CODE_EC });
-  const n = modules.size;
-  const runs: string[] = [];
-  for (let row = 0; row < n; row++) {
-    let col = 0;
-    while (col < n) {
-      if (!modules.get(row, col)) {
-        col++;
-        continue;
-      }
-      const start = col;
-      while (col < n && modules.get(row, col)) col++;
-      runs.push(`${start + 1}/${n - row}/${col - start}`);
-    }
-  }
-  return { grid: n + 2, runs: runs.join(',') };
+  const { size, runs } = qrModuleRuns(text, PAGE_CODE_EC);
+  return { grid: size + 2, runs: runs.map((r) => `${r.col + 1}/${size - r.row}/${r.length}`).join(',') };
 }
 
 /** One `\Seitencode` definition of *text* for *page*. */

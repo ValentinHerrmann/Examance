@@ -11,6 +11,7 @@
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
   import type { ExamRecord, GradingKeyConfig } from "#lib/db/schema";
   import { t, translate } from "#lib/i18n";
+  import { formatDate } from "#lib/utils/format";
   import { PageShell } from "#lib/components/ui";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
   import { DEFAULT_KLASSE } from "#lib/courses/courseExamFields";
@@ -29,7 +30,8 @@
   let klasse = $state(DEFAULT_KLASSE);
   let course = $state("");
   let courseId = $state("");
-  let datum = $state(new Date().toLocaleDateString("de-DE"));
+  // German on purpose in every UI language: the date is printed on the exam sheet.
+  let datum = $state(formatDate(new Date(), "de"));
   let durationMinutes = $state<number | null>(30);
   let readingMinutes = $state<number | null>(null);
   let nr = $state("1");
