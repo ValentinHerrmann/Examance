@@ -202,7 +202,7 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
     keepMine: () =>
-      withQueueHeld(async () => {
+      withQueueHeld(() => {
         offlineQueue.update((q) => q.map((entry) => (entry.id === req.id ? withoutPrecondition(entry) : entry)));
         answered = true;
       }),
@@ -282,7 +282,7 @@ async function replayExclusively(ask: boolean): Promise<QueuedConflict | null> {
 }
 
 /** Runs `op` while no tab replays the queue (the replay's own Web Lock), on a freshly read queue, and waits until its rewrites are stored; for the pseudonym re-key (issue #177). Never call `flushOfflineQueue` inside `op`: it waits for this lock. */
-export async function withQueueHeld<T>(op: () => Promise<T>): Promise<T> {
+export async function withQueueHeld<T>(op: () => T | Promise<T>): Promise<T> {
   const run = async () => {
     await hydrate();
     const result = await op();
