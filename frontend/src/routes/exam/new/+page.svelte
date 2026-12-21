@@ -9,7 +9,7 @@
   import { examRepository } from "#lib/repositories/examRepository";
   import { askToShareExam } from "#lib/exercise-library/askToShare";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
-  import type { ExamRecord, GradingKeyConfig } from "#lib/db/schema";
+  import { DEFAULT_EXAM_TYPE, type ExamRecord, type GradingKeyConfig } from "#lib/db/schema";
   import { t, translate } from "#lib/i18n";
   import { formatDate } from "#lib/utils/format";
   import { PageShell } from "#lib/components/ui";
@@ -25,7 +25,7 @@
 \\end{itemize}`;
 
   let title = $state("");
-  let testart = $state("Kurzarbeit");
+  let testart = $state(DEFAULT_EXAM_TYPE);
   let grade = $state("10");
   let klasse = $state(DEFAULT_KLASSE);
   let course = $state("");

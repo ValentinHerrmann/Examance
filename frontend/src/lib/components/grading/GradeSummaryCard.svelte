@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gradeLabelText } from "#lib/analytics/gradeLabel";
   import type { Snippet } from "svelte";
   import type { GradeDetail } from "#lib/analytics/gradingKey";
   import { t } from "#lib/i18n";
@@ -42,7 +43,7 @@
       </span>
       {#if gradeDetail}
         <Badge severity={isFullyGraded ? "info" : "secondary"}>
-          <span class="whitespace-nowrap" title={isFullyGraded ? gradeDetail.label : $t("grading.summary.preliminaryTitle")}>
+          <span class="whitespace-nowrap" title={isFullyGraded ? gradeLabelText(gradeDetail.label, $t) : $t("grading.summary.preliminaryTitle")}>
             {$t("grading.summary.gradeBadge", { grade: gradeDetail.grade })}{isFullyGraded ? "" : ` ${$t("grading.summary.preliminary")}`}
           </span>
         </Badge>

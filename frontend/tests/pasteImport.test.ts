@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StudentRecord } from "../src/lib/db/schema";
-import { detectColumns, duplicateRows, matchPastedStudent, pastedCells } from "../src/lib/grading/pasteImport";
+import { detectColumns, duplicateRoles, matchPastedStudent, pastedCells, pastedValues } from "../src/lib/grading/pasteImport";
 
 const student = (pseudonymHmac: string, studentName: string, studentNumber?: string) =>
   ({ pseudonymHmac, studentName, studentNumber }) as StudentRecord;
@@ -52,9 +52,27 @@ describe("matchPastedStudent (issue #483)", () => {
   });
 });
 
-describe("duplicateRows (issue #483)", () => {
-  it("flags every row naming a student another row names too", () => {
+describe("duplicateRoles (issue #483)", () => {
+  // Regression: every row was imported, so blank cells of the last row kept an earlier row's scores.
+  it("lets the last row naming a student win and supersedes the earlier ones", () => {
     const a = student("a", "A");
-    expect([...duplicateRows([a, undefined, student("b", "B"), a])]).toEqual([0, 3]);
+    expect([...duplicateRoles([a, undefined, student("b", "B"), a, a])]).toEqual([
+      [0, "superseded"],
+      [3, "superseded"],
+      [4, "wins"],
+    ]);
+  });
+});
+
+describe("pastedValues (#461)", () => {
+  const exercises = [{ id: "mc", maxPoints: 2 }, { id: "open", maxPoints: 4 }, { id: "other", maxPoints: 4 }];
+
+  // Regression: a pasted value overwrote an MC score the MC check owns.
+  it("never writes an MC score the MC check owns", () => {
+    expect([...pastedValues(exercises, [1, 3, 2], new Set(["mc", "open"]), new Set(["mc"]))]).toEqual([["open", 3]]);
+  });
+
+  it("skips blank, invalid and out-of-range cells", () => {
+    expect([...pastedValues(exercises, [null, Number.NaN, 5], new Set(["mc", "open", "other"]), new Set())]).toEqual([]);
   });
 });

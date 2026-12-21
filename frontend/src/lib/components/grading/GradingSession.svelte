@@ -288,6 +288,7 @@
     // Overlapping loads (fast Next clicks) must not let an older one win.
     const seq = ++loadSeq;
     loadedFor = null;
+    gradingStore.setScoresSubmissionId(null);
     gradingStore.setManualOverride({});
     gradingStore.setScoreInputs({});
     gradingStore.setPartInputs({});
@@ -297,6 +298,7 @@
     selectFirstTargetIfForeign(subExercises);
     const key = get(sessionStore).sessionKey;
     scoresLoadError = "";
+    gradingStore.setScoresLoadFailed(false);
     let existingScores: ExerciseScoreRecord[];
     try {
       existingScores = await scoreRepository.getBySubmissionId(examId, sub.id, key);
@@ -305,6 +307,7 @@
       // Saving now would read every stored score as ungraded and delete it: block until a reload works.
       loadedScores = new Map();
       scoresLoadError = errorText(err);
+      gradingStore.setScoresLoadFailed(true);
       return;
     }
     if (seq !== loadSeq) return;
@@ -318,6 +321,7 @@
       console.error("[grade] annotations did not open:", err);
       loadedScores = new Map();
       scoresLoadError = translate("grading.page.annotationsUnreadable");
+      gradingStore.setScoresLoadFailed(true);
       return;
     }
     if (seq !== loadSeq) return;
@@ -331,7 +335,8 @@
     gradingStore.setScoreInputs(sheet.scoreInputs);
     gradingStore.setPartInputs(sheet.partInputs);
     gradingStore.setMcState(sheet.mcState);
-    // Edits made while the scores loaded could not save yet (scoresNotLoaded): save them now.
+    gradingStore.setScoresSubmissionId(sub.id);
+    // Anything marked dirty while the scores loaded could not save yet (scoresNotLoaded): save it now.
     if (get(gradingStore).isDirty) autosave.schedule();
   }
 

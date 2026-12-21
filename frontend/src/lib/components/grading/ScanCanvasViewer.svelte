@@ -30,13 +30,13 @@
   import { penSeenStore } from "#lib/stores/penInput";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { ownTouches } from "./palmGuard";
-  import { FloatingNotice } from "#lib/components/ui";
+  import { Alert, Button, FloatingNotice } from "#lib/components/ui";
   import TextMarkInput from "./TextMarkInput.svelte";
   import ScanPage from "./ScanPage.svelte";
   import type { PassUnit } from "#lib/grading/exercisePass";
   import { loadMarkFont } from "#lib/grading/markFont";
   import { AnnotationUndo } from "./annotationUndo";
-  import { translate } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
   import { confirmRemark as confirmRemarkIn, remarkAnchor, setRemark as setRemarkIn } from "#lib/grading/closingRemark";
 
   interface Props {
@@ -115,6 +115,8 @@
 
   let loadedSubId: string | null = null;
   let loadSeq = 0;
+  /** Why the shown student's scan did not load; shown with a Retry button (#461). */
+  let loadFailed = $state("");
   // Ciphertext only, at most one student ahead; dropped on a switch elsewhere, on unmount and when the session locks. Unmount also ends a running load, so it never fills the reset store.
   const prefetch = new ScanPrefetch((exam, id) => submissionRepository.getScan(exam, id));
   onDestroy(() => { prefetch.clear(); loadSeq++; });
@@ -331,8 +333,15 @@
     return openAnnotation(sub.id, sub.annotationCt, sub.annotationIv, $sessionStore.sessionKey, $sessionStore.fallbackSessionKey);
   }
 
+  /** Paints a blank page and shows *message* with a Retry button above it. */
+  async function showLoadFailure(message: string) {
+    loadFailed = message;
+    await showMessage("", cssVar("--color-danger-fg", "#a61b29"), 80);
+  }
+
   async function loadSubmissionCanvas(sub: SubmissionRecord) {
     const seq = ++loadSeq;
+    loadFailed = "";
     await tick();
     if (!canvasViewport) return;
 
@@ -367,7 +376,7 @@
         console.error("Failed to load scan for grading:", err);
         if (seq !== loadSeq) return;
         // A failure, not "scan missing": and without its layer, this student's marks must not become editable.
-        await showMessage(translate("grading.canvas.scanLoadFailed"), cssVar("--color-danger-fg", "#a61b29"), 80);
+        await showLoadFailure(translate("grading.canvas.scanLoadFailed"));
         return;
       }
     }
@@ -430,7 +439,7 @@
     } catch (err) {
       console.error("Failed to decrypt scan for grading:", err);
       if (seq !== loadSeq) return;
-      await showMessage(translate("grading.canvas.scanDecryptFailed"), cssVar("--color-danger-fg", "#a61b29"), 80);
+      await showLoadFailure(translate("grading.canvas.scanDecryptFailed"));
     }
   }
 
@@ -555,6 +564,14 @@
   style="padding-{side}: {VIEWPORT_PADDING + inset}px"
 >
   <FloatingNotice bind:this={notice} />
+  {#if loadFailed}
+    <Alert severity="danger" class="sticky top-0 z-10 mb-2">
+      {loadFailed}
+      {#snippet actions()}
+        <Button variant="outlined" severity="danger" size="sm" onClick={() => submission && loadSubmissionCanvas(submission)}>{$t("common.retry")}</Button>
+      {/snippet}
+    </Alert>
+  {/if}
   <TextMarkInput bind:this={textInput} />
   <!-- No `max-w-full` here: it silently clamped every zoom above 100% instead of letting the viewport scroll, so zooming in did nothing. -->
   <!-- touch-none and select-none on the whole stack: fingers pan and pinch through our handlers (also between pages), and a long press never selects or opens a menu that cancels the pen. Safari ignores both for the Apple Pencil, so `ownTouches` cancels the touch events too (issue #321). -->

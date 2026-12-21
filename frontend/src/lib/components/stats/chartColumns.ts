@@ -1,6 +1,7 @@
 /** Column data for the stats charts: `ColumnChart` draws layers of these on a shared domain. Every chart reads best-left: grade columns are already best-first, and percentage builders (`binColumns`, `gradeBands`) mirror the 0-100 % axis so 100 % is on the left. */
 import { gradeColorVar, type BorderlineCase, type GradeDistributionBucket } from '#lib/analytics/gradingKey';
 import type { PercentageHistogramBin } from '#lib/analytics/stats';
+import { gradeLabelText } from '#lib/analytics/gradeLabel';
 
 /** One run of caption text; `dynamic` values (counts, shares) change while grading continues and are coloured apart from static labels. */
 export interface CaptionPart {
@@ -113,6 +114,7 @@ export function gradeColumns(
   const ranges = gradeRanges(buckets);
   return buckets.map((b, i) => {
     const range = rangeLabel(ranges[i], num);
+    const label = gradeLabelText(b.label);
     const plus = borderline.filter((c) => c.gradeIndex === i && c.side === '+').length;
     const minus = borderline.filter((c) => c.gradeIndex === i && c.side === '-').length;
     return {
@@ -122,9 +124,9 @@ export function gradeColumns(
       count: b.count,
       provisional: b.provisionalCount,
       color: gradeColorVar(i, buckets.length),
-      lines: [b.grade, b.label, range],
+      lines: [b.grade, label, range],
       value: b.count > 0 ? countWithShare(b.count, total, percent) : `${b.count}`,
-      title: `${b.grade} ${b.label} (${range}): ${b.count}` + (plus || minus ? ` (+${plus} / −${minus})` : ''),
+      title: `${b.grade} ${label} (${range}): ${b.count}` + (plus || minus ? ` (+${plus} / −${minus})` : ''),
     };
   });
 }
@@ -141,21 +143,22 @@ export function gradeBands(
     .map((b, i) => {
       const [lo, hi] = ranges[i];
       const share = countWithShare(b.count, total, percent);
+      const label = gradeLabelText(b.label);
       return {
         from: 100 - hi,
         to: 100 - lo,
         count: b.count,
         provisional: b.provisionalCount,
         color: gradeColorVar(i, buckets.length),
-        lines: [b.grade, b.label],
+        lines: [b.grade, label],
         value: `${b.count}`,
         valueOptions: [
-          [{ text: `${b.grade} ${b.label}${SEP}` }, { text: share, dynamic: true }],
+          [{ text: `${b.grade} ${label}${SEP}` }, { text: share, dynamic: true }],
           [{ text: `${b.grade}${SEP}` }, { text: share, dynamic: true }],
           [{ text: `${b.grade}${SEP}` }, { text: `${b.count}`, dynamic: true }],
           [{ text: b.grade }],
         ],
-        title: `${b.grade} ${b.label} (${rangeLabel([lo, hi], num)}): ${b.count}`,
+        title: `${b.grade} ${label} (${rangeLabel([lo, hi], num)}): ${b.count}`,
       };
     })
     .filter((c) => c.to > c.from);

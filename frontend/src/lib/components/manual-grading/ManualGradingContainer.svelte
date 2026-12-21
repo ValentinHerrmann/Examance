@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from "#lib/utils/errorText";
-  import { faClipboard, faPen, faUser, faUsers } from "@fortawesome/free-solid-svg-icons";
+  import { faClipboard, faPen, faUser } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Button, Card, Tabs } from "#lib/components/ui";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { onMount } from "svelte";
@@ -19,16 +19,15 @@
     StudentRecord,
     SubmissionRecord,
   } from "#lib/db/schema";
-  import RosterManager from "./RosterManager.svelte";
   import ScoreGrid from "./ScoreGrid.svelte";
   import PasteImportModal from "./PasteImportModal.svelte";
   import { t } from "#lib/i18n";
   import { goto } from "$app/navigation";
-  import { SHOW_ROSTER_TAB } from "#lib/grading/manualRoster";
   import { studentsHref } from "#lib/utils/links";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { manualVersionGroups, type ManualVersionGroup } from "#lib/grading/manualVersionGroups";
   import { exercisesForSubmission, uniqueExercises } from "#lib/exam/versions";
+  import { mcOwnedExerciseIds } from "#lib/grading/mcBoxOptions";
 
   interface Props {
     examId: string;
@@ -36,7 +35,7 @@
 
   let { examId }: Props = $props();
 
-  let activeTab: "roster" | "exercise-first" | "student-first" = $state("exercise-first");
+  let activeTab: "exercise-first" | "student-first" = $state("exercise-first");
   let showImportModal = $state(false);
   let loading = $state(true);
   // Grids treat a missing score as ungraded and delete it on save, so none renders after a failed load.
@@ -48,6 +47,8 @@
   let students: StudentRecord[] = $state.raw([]);
   let submissions: SubmissionRecord[] = $state.raw([]);
   let scoresMap: Map<string, Record<string, number | null>> = $state.raw(new Map());
+  /** Per submission, the MC scores the MC check owns: read-only here and skipped by the paste import (#461). */
+  let mcOwned: Map<string, Set<string>> = $state.raw(new Map());
   /** One grid per exam version with students (issues #339, #348); a single group without a header otherwise. */
   let groups: ManualVersionGroup[] = $state.raw([]);
   let pasteColumns = $derived(uniqueExercises(exercises));
@@ -82,6 +83,11 @@
         else scoresBySubmission.set(s.submissionId, [s]);
       }
 
+      const newMcOwned = new Map<string, Set<string>>();
+      for (const [subId, rows] of scoresBySubmission) {
+        const owned = mcOwnedExerciseIds(nextExercises, rows);
+        if (owned.size) newMcOwned.set(subId, owned);
+      }
       const newScoresMap = new Map<string, Record<string, number | null>>();
       for (const sub of nextSubmissions) {
         const mapForSub: Record<string, number | null> = {};
@@ -103,6 +109,7 @@
       students = nextStudents;
       submissions = nextSubmissions;
       scoresMap = newScoresMap;
+      mcOwned = newMcOwned;
       loadError = "";
       loaded = true;
     } catch (err) {
@@ -118,10 +125,9 @@
     activeTab = id as typeof activeTab;
   }
 
-  // Students are added on the Students page while the roster tab is hidden.
+  // Students are added on the Students page.
   function openRoster() {
-    if (SHOW_ROSTER_TAB) activeTab = "roster";
-    else void goto(studentsHref(examId));
+    void goto(studentsHref(examId));
   }
 
   async function handleDataChanged() {
@@ -147,7 +153,6 @@
     items={[
       { id: "exercise-first", label: $t("grading.manual.container.tabExerciseFirst"), icon: faPen },
       { id: "student-first", label: $t("grading.manual.container.tabStudentFirst"), icon: faUser },
-      ...(SHOW_ROSTER_TAB ? [{ id: "roster", label: $t("grading.manual.container.tabRoster", { count: students.length }), icon: faUsers }] : []),
     ]}
     value={activeTab}
     onChange={onTabChange}
@@ -163,13 +168,6 @@
           <Button variant="outlined" severity="danger" size="sm" onClick={refreshAllData}>{$t("common.retry")}</Button>
         {/snippet}
       </Alert>
-    {:else if SHOW_ROSTER_TAB && activeTab === "roster"}
-      <RosterManager
-        {examId}
-        {students}
-        {submissions}
-        onRosterChanged={handleDataChanged}
-      />
     {:else if groups.length === 0}
       <!-- An exam with several versions and no students yet: the grid's own empty state. -->
       <ScoreGrid orientation={activeTab === "student-first" ? "students" : "exercises"} {examId} {submissions} {scoresMap} onOpenRoster={openRoster} />
@@ -192,6 +190,7 @@
               students={group.students}
               {submissions}
               {scoresMap}
+              {mcOwned}
               onScoresChanged={handleDataChanged}
               onOpenRoster={openRoster}
             />
@@ -210,6 +209,7 @@
     exercisesOf={exercisesOfSubmission}
     {students}
     {submissions}
+    {mcOwned}
     onClose={() => (showImportModal = false)}
     onImportComplete={async () => {
       showImportModal = false;

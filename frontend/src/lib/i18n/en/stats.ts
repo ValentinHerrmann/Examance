@@ -4,6 +4,14 @@ export const stats: Translations['stats'] = {
     gradingKey: {
         intro: 'Changes show in the grade distribution right away and are saved automatically.',
     },
+    gradeLabels: {
+        veryGood: 'Very good',
+        good: 'Good',
+        satisfactory: 'Satisfactory',
+        sufficient: 'Sufficient',
+        poor: 'Poor',
+        insufficient: 'Insufficient',
+    },
     page: {
         title: 'Grade Analytics & Export',
         statusBanner: 'Status: {graded} of {total} submissions with at least one graded exercise.',

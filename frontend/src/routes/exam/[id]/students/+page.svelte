@@ -138,7 +138,7 @@
       {#if examError}<Alert severity="warning">{examError}</Alert>{/if}
       {#if resetError}<Alert severity="danger" onDismiss={() => (resetError = "")}>{resetError}</Alert>{/if}
       {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
-      <RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} onAdd={() => (adding = true)} onResetOverride={resetOverride} />
+      <RosterManager {examId} {students} {submissions} {exam} onRosterChanged={load} onAdd={() => (adding = true)} onResetOverride={resetOverride} />
     {/if}
   </div>
 </PageShell>

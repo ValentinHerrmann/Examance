@@ -22,6 +22,7 @@ afterEach(() => {
 describe("ReviewDialog (#461)", () => {
   it("keeps an MC score the MC check owns read-only, like the score card", () => {
     gradingStore.setScoreInputs({ mc: 2, open: 1 });
+    gradingStore.setScoresSubmissionId("sub");
     gradingStore.setMcState({ mc: { selectedOptions: [0], omrMeta: { confidence: "high", source: "omr", detections: { pageIndex: 0, bubbles: [box(0), box(1)] } } } });
     reviewStore.patch({
       dialog: "items",
@@ -31,5 +32,14 @@ describe("ReviewDialog (#461)", () => {
 
     expect((document.getElementById("review-score-mc") as HTMLInputElement).readOnly).toBe(true);
     expect((document.getElementById("review-score-open") as HTMLInputElement).readOnly).toBe(false);
+  });
+
+  it("locks the score fields while the student's scores load (#461)", () => {
+    reviewStore.patch({
+      dialog: "items",
+      thread: { shareId: "s", studentKey: "k", objections: { open: "why?" }, replies: {}, unreadable: false, submittedAt: null, openedAt: null, repliedAt: null },
+    });
+    render(ReviewDialog, { examId: "e", sub: { id: "sub" } as SubmissionRecord, exercises: [open], onFlush: vi.fn() });
+    expect((document.getElementById("review-score-open") as HTMLInputElement).readOnly).toBe(true);
   });
 });
