@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onNavigate } from "$app/navigation";
   import { t } from "#lib/i18n";
-  import { dequeueDialog, dialogQueue, dismissAllDialogs, dismissDialog } from "#lib/stores/appDialogs";
+  import { dequeueDialog, dialogQueue, dismissAllDialogs, dismissDialog, type SaveConflictChoice } from "#lib/stores/appDialogs";
   import { isUnlocked } from "#lib/stores/session";
   import { Button, ConfirmDialog, Modal, TextInput } from "#lib/components/ui";
 
-  /** Shows the first queued `askConfirm`/`askText`/`tellUser` request; mounted once, last, in the root layout so it stacks above every other dialog. */
+  /** Shows the first queued `askConfirm`/`askText`/`tellUser`/`askSaveConflict` request; mounted once, last, in the root layout so it stacks above every other dialog. */
   let current = $derived($dialogQueue[0]);
   let value = $state("");
   // Only navigations that go ahead (not ones a guard cancelled, not closing the tab): a "delete?" asked on the old page must not act after Back.
@@ -26,9 +26,17 @@
     const request = current;
     if (request.kind === "confirm") request.settle(true);
     else if (request.kind === "prompt") request.settle(value);
-    else request.settle();
+    else if (request.kind === "notice") request.settle();
+    else return;
     // A password must not stay in the component once handed over.
     value = "";
+    dequeueDialog(request);
+  }
+
+  function choose(choice: SaveConflictChoice) {
+    if (current?.kind !== "saveConflict") return;
+    const request = current;
+    request.settle(choice);
     dequeueDialog(request);
   }
 
@@ -86,6 +94,15 @@
     <p class="m-0 whitespace-pre-line leading-normal text-muted">{current.message}</p>
     {#snippet footer()}
       <Button variant="solid" onClick={close}>{$t("common.dialog.ok")}</Button>
+    {/snippet}
+  </Modal>
+{:else if current?.kind === "saveConflict"}
+  <Modal open topmost size="small" role="alertdialog" title={$t("common.saveConflict.title")} onClose={close}>
+    <p class="m-0 whitespace-pre-line leading-normal text-muted">{$t("common.saveConflict.message")}</p>
+    {#snippet footer()}
+      <Button variant="text" onClick={close}>{$t("common.saveConflict.later")}</Button>
+      <Button variant="outlined" onClick={() => choose("theirs")}>{$t("common.saveConflict.takeTheirs")}</Button>
+      <Button variant="solid" onClick={() => choose("mine")}>{$t("common.saveConflict.keepMine")}</Button>
     {/snippet}
   </Modal>
 {/if}

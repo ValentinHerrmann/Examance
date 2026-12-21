@@ -7,6 +7,13 @@ export const common = {
         confirm: 'Bestätigen',
         promptTitle: 'Wert eingeben',
     },
+    saveConflict: {
+        title: 'Inzwischen anderswo gespeichert',
+        message: 'Dies wurde inzwischen an anderer Stelle gespeichert (in einem anderen Tab, auf einem anderen Gerät oder vom Agenten). Ihre Änderungen hier sind noch nicht gespeichert.\n\nMeine Änderungen behalten: Ihre Änderungen überschreiben die neuere gespeicherte Fassung.\nGespeicherte Fassung übernehmen: Ihre Änderungen hier werden verworfen.',
+        keepMine: 'Meine Änderungen behalten',
+        takeTheirs: 'Gespeicherte Fassung übernehmen',
+        later: 'Später entscheiden',
+    },
     cancel: 'Abbrechen',
     trashHint: 'Sie können es {days} Tage lang im Papierkorb wiederherstellen.',
     save: 'Speichern',

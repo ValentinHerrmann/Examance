@@ -8,7 +8,7 @@ A criterion sheet grades a presentation, a project or any other kind of work cri
 
 ## Create a sheet {#create}
 
-**New criterion sheet** opens the editor. It saves itself while you type.
+**New criterion sheet** opens the editor. It saves itself while you type. If the sheet was saved elsewhere in the meantime (in another tab, on another device or by the agent), the editor asks which version stays: **Keep my changes** saves yours over it, **Take the saved version** shows the saved one and drops yours, **Decide later** keeps your changes unsaved for now; your next change asks again.
 
 - **Points per criterion**: every criterion has levels such as 0–3 points, each with an optional description. A **factor** multiplies the level; a negative factor deducts (for example −5 for lateness). The total goes through the column's grading key to the grade; the maximum counts only positive factors.
   - **Full marks** of a criterion are its highest level with a description, so a criterion described only up to 2 points is worth at most 2. In the row menu (⋮) you can set them yourself; higher levels are then **bonus**: they can be given and count, but do not raise the maximum.
