@@ -1,5 +1,5 @@
 /** Gradebook scales (issue #375, docs/dev/gradebook.md): what a mark is worth in the course's scale, and how it reads. Pure: no stores, Dexie or API. */
-import { calculateGradeFromPercentage, getPresetCutoffs } from '#lib/analytics/gradingKey';
+import { calculateGradeFromPercentage, getPresetCutoffs, wholeGrade } from '#lib/analytics/gradingKey';
 import { parseDecimal } from '#lib/utils/parseDecimal';
 import type { CourseScale, GradeCutoff, GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeTendency, GradingKeyConfig, GradingScheme } from '#lib/db/schema';
 import { round2 } from '#lib/utils/decimals';
@@ -72,10 +72,16 @@ export function convert(value: number, from: CourseScale, to: CourseScale): numb
   return to === 'grades' ? pointsToGrade(value) : gradeToPoints(value);
 }
 
+/** A grade label of a key on *from* as a whole grade on *to* (whole before and after converting); NaN when the label is no number. */
+export function labelToScale(label: string, from: CourseScale, to: CourseScale): number {
+  const grade = wholeGrade(label, from);
+  return Number.isFinite(grade) ? wholeGrade(convert(grade, from, to), to) : Number.NaN;
+}
+
 /** A percentage in the course's scale through *key*; null when the key's grade is no number. */
 export function percentToScale(percentage: number, key: GradingKeyConfig, keyScale: CourseScale, to: CourseScale): number | null {
-  const grade = Number.parseFloat(calculateGradeFromPercentage(percentage, key)?.grade ?? '');
-  return Number.isFinite(grade) ? convert(grade, keyScale, to) : null;
+  const grade = labelToScale(calculateGradeFromPercentage(percentage, key)?.grade ?? '', keyScale, to);
+  return Number.isFinite(grade) ? grade : null;
 }
 
 /** One mark as picked or typed: a value with an optional tendency, or a symbol; `takenFrom` only from a participation take-over (issue #389). */

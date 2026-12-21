@@ -172,7 +172,7 @@ export function convertEntry(entry: GradeEntryRecord, item: GradeItemRecord, fro
     Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: round2(convert(cell.value, from, to)) } : cell])
   );
   if (entry.override) return { ...convertMark(entry, from, to, tendencies), criteria };
-  return { value: rubricEntryValue(item, criteria, undefined), tendency: undefined, criteria };
+  return { value: rubricEntryValue(item, criteria, undefined, to), tendency: undefined, criteria };
 }
 
 /** Whether an item may move from one scale to another: freely without grades, with grades only between grades and 0–15 points, which are converted. */

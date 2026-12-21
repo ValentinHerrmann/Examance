@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { GradeEntryRecord, GradeItemRecord, StudentRecord } from '../src/lib/db/schema';
 import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
-import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
+import { keyScale } from '../src/lib/analytics/gradingKey';
+import { examGradeValues } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
 import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemTerm, newCategoryId, newTermId, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
@@ -69,6 +70,9 @@ describe('scales', () => {
     // 90 % on the points key are 14 points.
     expect(entryValue({ value: 18 }, item({ scale: 'raw', maxPoints: 20 }), oberstufe)).toBe(14);
     expect(entryValue({ value: 5 }, item({ scale: 'raw' }), sek1)).toBeNull();
+    // A custom key labelled "1,5" counts as the whole grade 1 (#467).
+    const halfKey = { preset: 'custom' as const, cutoffs: [{ grade: '1,5', label: '1,5', minPercentage: 90 }, { grade: '6', label: '6', minPercentage: 0 }] };
+    expect(entryValue({ value: 18 }, item({ scale: 'raw', maxPoints: 20, gradingKey: halfKey }), sek1)).toBe(1);
     expect(formatEntry({ value: 17 }, item({ scale: 'raw', maxPoints: 20 }), sek1)).toBe('17/20');
   });
 
@@ -306,10 +310,13 @@ describe('exam grades', () => {
     expect(examGradeValues([row({ grade: '11', state: 'partial' })], students, key, 'grades').byStudent.get('s1')).toEqual({ value: 2, label: '11', provisional: true });
   });
 
-  it('reads decimal-comma grade labels of a custom key (#467)', () => {
+  it('counts decimal exam grades as whole grades, a half to the better one (#467)', () => {
     const key = { preset: 'custom' as const, cutoffs: [{ grade: '1,5', label: '1,5', minPercentage: 90 }, { grade: '6', label: '6', minPercentage: 0 }] };
     expect(keyScale(key)).toBe('grades');
-    expect(examGradeValues([row({ grade: '1,5' })], students, key, 'grades').byStudent.get('s1')?.value).toBe(1.5);
+    const value = (grade: string) => examGradeValues([row({ grade })], students, key, 'grades').byStudent.get('s1')?.value;
+    expect(value('1,5')).toBe(1);
+    expect(value('2,7')).toBe(3);
+    expect(value('2.5')).toBe(2);
   });
 });
 

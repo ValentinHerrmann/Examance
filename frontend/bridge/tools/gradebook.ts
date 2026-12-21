@@ -205,7 +205,7 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
     const criteria = team ? teamCells(team.id, modes, patch, current?.criteria) : { ...current?.criteria, ...patch };
     if (blocked) skipped.push({ student: nameOf(book, sid), reason: blocked });
     if (blocked || !criteria) continue;
-    const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
+    const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined, scheme.scale);
     writes.push({
       entry: { ...(current ?? { id: randomUUID(), itemId: item.id, studentId: sid }), criteria, value, agent: { note: s.note, at: now } },
       expected: current?.updatedAt,

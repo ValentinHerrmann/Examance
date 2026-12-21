@@ -6,6 +6,8 @@ import {
   cutoffThreshold,
   calculatePassRate,
   cutoffsValid,
+  calculateClassGradeAverage,
+  wholeGrade,
   DEFAULT_CUTOFFS_LINEAR_50,
 } from '../src/lib/analytics/gradingKey';
 import type { GradingKeyConfig } from '../src/lib/db/schema';
@@ -141,5 +143,23 @@ describe('cutoffsValid (issue #469)', () => {
     expect(cutoffsValid(key(120, 50, 0))).toBe(false);
     expect(cutoffsValid(key(80, 50, -5))).toBe(false);
     expect(cutoffsValid(key(80, Number.NaN, 0))).toBe(false);
+  });
+});
+
+describe('wholeGrade (#467)', () => {
+  it('rounds to a whole grade, an exact half to the better one', () => {
+    expect(wholeGrade('2,5', 'grades')).toBe(2);
+    expect(wholeGrade('2,7', 'grades')).toBe(3);
+    expect(wholeGrade('1,5', 'grades')).toBe(1);
+    expect(wholeGrade(2.5, 'grades')).toBe(2);
+    expect(wholeGrade('10,5', 'points15')).toBe(11);
+    expect(wholeGrade('10.4', 'points15')).toBe(10);
+    expect(wholeGrade('2+', 'grades')).toBe(2);
+    expect(wholeGrade('A', 'grades')).toBeNaN();
+  });
+
+  it('averages the whole grades of a key with decimal labels', () => {
+    const key: GradingKeyConfig = { preset: 'custom', cutoffs: [{ grade: '1,5', label: '1,5', minPercentage: 90 }, { grade: '2,7', label: '2,7', minPercentage: 50 }, { grade: '6', label: '6', minPercentage: 0 }] };
+    expect(calculateClassGradeAverage([95, 60], key)).toBe(2);
   });
 });

@@ -5,7 +5,7 @@
   import { Icon } from "#lib/components/ui";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
-  import { atRisk, fillSegments, studentSeries, timeline, type SeriesPoint } from "#lib/gradebook/insights";
+  import { atRisk, fillSegments, studentSeries, type SeriesPoint } from "#lib/gradebook/insights";
   import { changedReport, classHeadlineFor, describeCell, edgeStyle, shownCategories, valueFormatter, yearReportTerm, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
   import { formatAverage } from "#lib/gradebook/scales";
   import GradeCellFill from "./GradeCellFill.svelte";
@@ -19,6 +19,8 @@
     view: GradebookView;
     row: GradebookRow;
     valueOf: ValueOf;
+    /** The year's counting items in time order (`timeline`), computed once by the card list. */
+    yearLine: readonly GradeItemRecord[];
     finals: ReadonlyMap<string, GradeItemRecord>;
     readonly: boolean;
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
@@ -26,11 +28,10 @@
     onInfo: (item: GradeItemRecord, el: HTMLElement) => void;
   }
 
-  let { scheme, items, view, row, valueOf, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
+  let { scheme, items, view, row, valueOf, yearLine, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
 
   let formatValue = $derived(valueFormatter(scheme));
   let risky = $derived(!row.left && atRisk(row.headline, scheme));
-  let yearLine = $derived(timeline(scheme, items, "year"));
   let series: SeriesPoint[] = $derived(studentSeries(yearLine, row.sid, valueOf));
   let categories = $derived(shownCategories(scheme));
   let yearTerm = $derived(yearReportTerm(scheme));
