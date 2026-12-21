@@ -121,7 +121,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each rows as item}
+          {#each rows as item (item.id)}
             <tr>
               <td class="max-w-40 truncate font-semibold sm:max-w-60" title={$t("scanning.submissionsTable.submissionIdTitle", { id: item.id })}>
                 <CrossLink href={gradeHref(examId, { submissionId: item.id })} class="text-content">{item.studentName || $t("scanning.submissionsTable.unmatchedStudent")}</CrossLink>

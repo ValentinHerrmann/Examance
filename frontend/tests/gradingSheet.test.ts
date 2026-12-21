@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { buildGradingSheet } from "../src/lib/grading/gradingSheet";
 import type { ExerciseScoreRecord } from "../src/lib/db/schema";
 import type { VectorStroke } from "../src/lib/grading/gradingStore";
@@ -15,7 +15,6 @@ function row(submissionId: string, exerciseId: string, extra: Partial<ExerciseSc
 
 describe("buildGradingSheet (issue #85)", () => {
   it("keeps only the submission's own MC detection when foreign rows are mixed in", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
     const own = row("A", "mc", {
       score: 2,
       selectedOptions: [0, 2],
@@ -35,7 +34,6 @@ describe("buildGradingSheet (issue #85)", () => {
   });
 
   it("loads nothing from a sheet that belongs entirely to another submission", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
     const sheet = buildGradingSheet("A", [row("B", "mc", { score: 1, selectedOptions: [1] })], exercises, []);
     expect(sheet.mcState).toEqual({});
     expect(sheet.loadedScores.size).toBe(0);

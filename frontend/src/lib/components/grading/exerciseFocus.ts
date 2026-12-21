@@ -24,6 +24,8 @@ export interface ExerciseFocusView {
   focusCanvas(page: number): HTMLCanvasElement | undefined;
   overlayCanvas(page: number): HTMLCanvasElement | undefined;
   pageCount(): number;
+  /** False for a page not rendered yet: it is painted when it renders. */
+  pageShown(page: number): boolean;
   scoreLayer: ScoreBoxLayer;
   viewport(): HTMLElement | undefined;
   /** The notice floating over the scan (the cool-off banner). */
@@ -240,6 +242,8 @@ export class ExerciseFocus {
   }
 
   paintAll() {
-    for (let page = 1; page <= this.view.pageCount(); page++) this.paint(page);
+    for (let page = 1; page <= this.view.pageCount(); page++) {
+      if (this.view.pageShown(page)) this.paint(page);
+    }
   }
 }

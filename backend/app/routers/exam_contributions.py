@@ -42,6 +42,7 @@ from app.schemas.exam_sharing import ExamMergePreview
 from app.services import account_mail, trash, trash_snapshots
 from app.services import audit as audit_svc
 from app.services import contribution_views as views
+from app.services import exam_contribution_accept as accepting
 from app.services import exam_contributions as contrib
 from app.services.capabilities import require_exercise_sharing
 from app.services.exam_merge import LOGO_FIELD
@@ -233,11 +234,11 @@ async def exam_contribution_accept_preview(
     mode: Annotated[Literal["in_place", "new_exam"], Query()] = "in_place",
 ) -> ExamMergePreview:
     """The author's exam as accepting with these choices would leave it, for the compiled preview; writes nothing."""
-    return await contrib.accept_preview(teacher, contribution_id, _choice(body, mode), db)
+    return await accepting.accept_preview(teacher, contribution_id, _choice(body, mode), db)
 
 
-def _choice(body: ExamContributionChoice, mode: Literal["in_place", "new_exam"]) -> contrib.AcceptChoice:
-    return contrib.AcceptChoice(
+def _choice(body: ExamContributionChoice, mode: Literal["in_place", "new_exam"]) -> accepting.AcceptChoice:
+    return accepting.AcceptChoice(
         mode=mode,
         fields=list(dict.fromkeys(body.fields)),
         structure=body.structure,
@@ -251,7 +252,7 @@ def _choice(body: ExamContributionChoice, mode: Literal["in_place", "new_exam"])
 async def download_exam_contribution_logo(contribution_id: uuid.UUID, db: DB, teacher: CurrentTeacher) -> Response:
     """The proposed custom logo, for the owner and the contributor only."""
     row = await contrib.load_for(teacher, contribution_id, db)
-    content = await contrib.logo_content(row, db) if row.logo_mode == "custom" else None
+    content = await accepting.logo_content(row, db) if row.logo_mode == "custom" else None
     if content is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "Logo not found", "ERR_LOGO_NOT_FOUND")
     return Response(content=content, media_type=row.logo_mime_type or "application/octet-stream")
@@ -279,7 +280,7 @@ async def accept_exam_contribution(
     teacher: SharingTeacher,
 ) -> ExamContributionSummary:
     """Adopt the taken parts in place on the original (graded exercises and versions with submissions stay) or as a new own exam; changed exercises become new versions, added ones new exercises. Parts not taken are declined."""
-    await contrib.accept(
+    await accepting.accept(
         teacher,
         contribution_id,
         replace(

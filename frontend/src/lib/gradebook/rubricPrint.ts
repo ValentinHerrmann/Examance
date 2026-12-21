@@ -50,7 +50,6 @@ export function renderFilledSheetPdf(sheet: RubricPdfSheet): Promise<Uint8Array>
   return renderRubricPdf([sheet], labels(), unicodeFonts);
 }
 
-/** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic; throws while an AI suggestion among them is unconfirmed (GDPR Art. 22). */
 /** The students *ids* as `filledSheets` prints them: name, their slot's date and topic. */
 export function sheetStudents(ids: readonly string[], members: readonly CourseMember[], rows: readonly PlanRow[]): { id: string; name: string; date?: string; topic?: string }[] {
   return ids.map((id) => {
@@ -59,6 +58,7 @@ export function sheetStudents(ids: readonly string[], members: readonly CourseMe
   });
 }
 
+/** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic; throws while an AI suggestion among them is unconfirmed (GDPR Art. 22). */
 export function filledSheets(
   items: readonly GradeItemRecord[],
   students: readonly { id: string; name: string; date?: string; topic?: string }[],

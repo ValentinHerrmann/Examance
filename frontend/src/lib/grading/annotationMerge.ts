@@ -1,4 +1,5 @@
 /** The grade page's answer to a 412 on its annotation save (issue #361): an AI agent marked the scan while the page was open. Reads the server's layer and score rows; the page then shows the merged marks and saves once more on top of the new layer. */
+import { parseStrokeLayer } from './strokeGeometry';
 import { openAnnotation } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
@@ -32,7 +33,7 @@ export async function mergeServerLayer(
   let serverStrokes: VectorStroke[] = [];
   if (fresh.annotationCt && fresh.annotationIv) {
     const bytes = await openAnnotation(fresh.id, fresh.annotationCt, fresh.annotationIv, keys.sessionKey, keys.fallbackSessionKey);
-    serverStrokes = JSON.parse(new TextDecoder().decode(bytes));
+    serverStrokes = parseStrokeLayer(bytes);
   }
   return {
     fresh,

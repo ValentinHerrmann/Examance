@@ -247,7 +247,6 @@ export const settings = {
         whenSent: 'Nur Fragen, die Sie in der MC-Prüfansicht bestätigt oder korrigiert haben, nur solange Sie angemeldet sind und diese Option aktiviert ist. Beim Abschalten wird nichts mehr gesendet, auch nichts bereits Vorbereitetes.',
         recipient: 'Empfänger: {host}',
         unavailable: 'Dieser Server nimmt derzeit keine Spenden an — es wird nichts gesendet.',
-        signInRequired: 'Spenden ist nur mit angemeldetem Server-Konto möglich.',
         optIn: 'Ich möchte anonymisierte Ausschnitte geprüfter Ankreuzfelder an den Betreiber dieses Examance-Servers senden.',
         privacyNote: 'Details in der Datenschutzerklärung:',
         privacyLink: 'Datenschutz',
@@ -271,7 +270,7 @@ export const settings = {
     },
     hygiene: {
         heading: 'Sitzungsdaten bereinigen',
-        description: 'Alle zwischengespeicherten Prüfungs-, Schüler- und Scandaten dauerhaft aus dem lokalen Browserspeicher löschen.',
+        description: 'Alle in diesem Browser gespeicherten Prüfungs-, Schüler-, Scan- und Ergebnisdaten dauerhaft löschen. Im Hybrid-Modus liegt die einzige Kopie Ihrer Ergebnisse in diesem Browser: Sichern Sie sie vorher (.examance).',
         button: 'Alle Sitzungsdaten löschen',
         confirm: 'Alle lokalen Sitzungsdaten aus der IndexedDB löschen?',
     },

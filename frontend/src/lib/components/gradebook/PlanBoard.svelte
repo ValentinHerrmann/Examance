@@ -187,8 +187,8 @@
   let cardsWidth = $derived(2 * card + 0.75);
   let poolMin = $derived(Math.max(14, (seating?.cols ?? 0) * SEAT_MIN + 2));
   let width = $state(0);
-  /** The root font size, so rem widths compare with the measured pixels. */
-  const rem = typeof document === "undefined" ? 16 : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  /** The root font size, so rem widths compare with the measured pixels; re-read on every resize, as a changed browser text size reflows. */
+  let rem = $derived.by(() => (width === 0 || typeof document === "undefined" ? 16 : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
   let side = $derived(width >= (cardsWidth + 1 + poolMin) * rem);
   let gridStyle = $derived(side ? `grid-template-columns: repeat(2, ${card}rem)` : `grid-template-columns: repeat(auto-fill, minmax(min(100%, ${card}rem), 1fr))`);
 </script>

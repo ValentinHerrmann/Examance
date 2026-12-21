@@ -5,7 +5,7 @@ const getDocument = vi.fn();
 vi.mock('#lib/pdf/pdfjs', () => ({ loadPdfjs: vi.fn(async () => ({ getDocument })) }));
 
 import { releaseCanvas } from '../src/lib/utils/canvas';
-import { renderPdfPages } from '../src/lib/pdf/renderPages';
+import { openPdf, renderPdfPages } from '../src/lib/pdf/renderPages';
 
 describe('releaseCanvas', () => {
   it('frees the pixels at once and ignores a missing canvas', () => {
@@ -23,11 +23,13 @@ describe('renderPdfPages', () => {
   const created: HTMLCanvasElement[] = [];
   let rendering = 0;
   let maxRendering = 0;
+  const cleanup = vi.fn();
 
   beforeEach(() => {
     created.length = 0;
     rendering = 0;
     maxRendering = 0;
+    cleanup.mockClear();
     const make = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string, opts?: ElementCreationOptions) => {
       const el = make(tag, opts);
@@ -39,6 +41,7 @@ describe('renderPdfPages', () => {
     const page = {
       getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
       getAnnotations: async () => [],
+      cleanup,
       render: () => {
         rendering++;
         maxRendering = Math.max(maxRendering, rendering);
@@ -56,6 +59,23 @@ describe('renderPdfPages', () => {
     expect(created).toHaveLength(3);
     for (const canvas of created) expect([canvas.width, canvas.height]).toEqual([0, 0]);
     expect(maxRendering).toBe(1);
+  });
+
+  // Regression (#469): the drawn-pages viewer parsed the whole PDF again for every page it rendered.
+  it('openPdf parses the document once for its sizes and every page render, and frees it on close', async () => {
+    const destroy = vi.fn(async () => undefined);
+    getDocument.mockReturnValue({ ...getDocument(), destroy });
+    getDocument.mockClear();
+    const doc = await openPdf(new Uint8Array([1, 2, 3]));
+    expect(doc.sizes).toEqual([{ width: 595, height: 842 }, { width: 595, height: 842 }, { width: 595, height: 842 }]);
+    await doc.renderPage(1, 800);
+    await doc.renderPage(3, 800);
+    expect(getDocument).toHaveBeenCalledTimes(1);
+    // The document stays open, so each rendered page must free pdf.js's cached operator list and images.
+    expect(cleanup).toHaveBeenCalledTimes(2);
+    expect(destroy).not.toHaveBeenCalled();
+    doc.close();
+    expect(destroy).toHaveBeenCalledTimes(1);
   });
 });
 

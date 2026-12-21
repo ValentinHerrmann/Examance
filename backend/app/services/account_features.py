@@ -1,4 +1,4 @@
-"""Per-account feature switches shared by the user and allowed-domain endpoints."""
+"""Per-account feature switches shared by the admin user and allowed-domain endpoints."""
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
