@@ -12,7 +12,7 @@ import { scoreToApi } from '#lib/repositories/resultMapping';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
 import { ApiError } from '../api';
-import { loadExam, loadScores, loadSubmissions } from '../results';
+import { loadExam, loadScores, loadSubmission } from '../results';
 import { readStrokes } from '../scanAccess';
 import { answer, idPart, studentScopeBlocked } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
@@ -182,9 +182,7 @@ export function registerScoreTools(ctx: StudentContext): void {
       answer(ctx, 'scores_suggest', async () => {
         requireStudentScope(ctx, 'scores:write');
         requireStudentScope(ctx, 'results:read');
-        const [{ exam, exercises }, submissions, rows] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmissions(ctx, args.exam_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
-        const sub = submissions.find((s) => s.id === args.submission_id);
-        if (!sub) throw new Error(`No submission ${args.submission_id} in this exam.`);
+        const [{ exam, exercises }, sub, rows] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmission(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
         const { records, skipped } = planSuggestions(sub.id, new Map(exercisesOfRecord(exam, exercises, sub).map((ex) => [ex.id, ex])), rows, args.suggestions);
         const changed = new Set(await writeAgentRows(ctx, exam.id, sub.id, records, rows));
         for (const id of changed) skipped.push({ exercise_id: id, reason: CHANGED_MEANWHILE });

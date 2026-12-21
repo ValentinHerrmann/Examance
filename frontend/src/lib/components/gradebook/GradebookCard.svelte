@@ -19,6 +19,8 @@
     view: GradebookView;
     row: GradebookRow;
     valueOf: ValueOf;
+    /** The year's counting items in time order (`timeline`), computed once by the card list. */
+    yearLine: readonly GradeItemRecord[];
     finals: ReadonlyMap<string, GradeItemRecord>;
     readonly: boolean;
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
@@ -26,11 +28,11 @@
     onInfo: (item: GradeItemRecord, el: HTMLElement) => void;
   }
 
-  let { scheme, items, view, row, valueOf, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
+  let { scheme, items, view, row, valueOf, yearLine, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
 
   let formatValue = $derived(valueFormatter(scheme));
   let risky = $derived(!row.left && atRisk(row.headline, scheme));
-  let series: SeriesPoint[] = $derived(studentSeries(scheme, items, row.sid, valueOf, "year"));
+  let series: SeriesPoint[] = $derived(studentSeries(yearLine, row.sid, valueOf));
   let categories = $derived(shownCategories(scheme));
   let yearTerm = $derived(yearReportTerm(scheme));
   /** The report-grade item behind the headline (the year's, or without a year average the headline term's), reached by tapping the headline at the top. */
