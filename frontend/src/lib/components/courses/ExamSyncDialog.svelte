@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText, failureText } from "#lib/utils/errorText";
-  /** Takes the linked course's students into the exam, or brings the exam's list up to date (issue #374): a preview of new, changed, exam-only and left students first, nothing written before the teacher confirms. Scanned students are never removed. */
+  /** Takes the linked course's students into the exam, or brings the exam's list up to date (issue #374): a preview of new, changed, exam-only and left students first, nothing written before the teacher confirms. Scanned students are never removed; students who left are removed only when the teacher ticks them (none ticked by default, #468). */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { faArrowsRotate } from "@fortawesome/free-solid-svg-icons";
@@ -42,7 +42,6 @@
       const data = await loadRoster(get(sessionStore).sessionKey);
       courseTitle = data.courses.find((c) => c.id === courseId)?.title ?? "";
       plan = planExamSync(students, membersOf(courseId, data), hasSubmission, undefined, examCreatedAt);
-      removeLeft.set(plan.left.filter((l) => !l.scanned).map((l) => l.row.pseudonymHmac));
       addChosen.set(plan.addTicked);
     } catch (err) {
       error = errorText(err);
