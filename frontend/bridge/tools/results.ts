@@ -9,8 +9,8 @@ import { isMcQuestion } from '#lib/grading/mcScore';
 import { findVersion, hasSeveralVersions, versionIdOf } from '#lib/exam/versions';
 import { BYTES_AAD, openJson } from '#lib/crypto/recordCodec';
 import { base64ToUint8Array } from '#lib/crypto/aesGcm';
-import type { ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
-import { loadExam, loadScores, loadStudents, loadSubmissions, studentName, studentsBySubmission, submissionLabel } from '../results';
+import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
+import { loadExam, loadScores, loadStudents, loadSubmission, loadSubmissions, studentName, studentsBySubmission, submissionLabel } from '../results';
 import { answer, idPart, READ_TOOL } from './common';
 import { blockedBy } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
@@ -111,9 +111,7 @@ export function registerResultTools(ctx: StudentContext): void {
     (args) =>
       answer(ctx, 'results_get', async () => {
         requireStudentScope(ctx, 'results:read');
-        const [{ exam, exercises }, submissions, scores, students] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmissions(ctx, args.exam_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id), loadStudents(ctx, ctx.keys, args.exam_id)]);
-        const sub: SubmissionRecord | undefined = submissions.find((s) => s.id === args.submission_id);
-        if (!sub) throw new Error(`No submission ${args.submission_id} in this exam.`);
+        const [{ exam, exercises }, sub, scores, students] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmission(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id), loadStudents(ctx, ctx.keys, args.exam_id)]);
         const who = await studentsBySubmission(ctx.keys, [sub], students);
         const byExercise = new Map(scores.map((s) => [s.exerciseId, s]));
         return {
