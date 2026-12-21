@@ -10,9 +10,9 @@ from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
 from app.middleware.rate_limit import limiter
 from app.schemas.result_share import ResultDeliveryOut, ResultShareCreate, ResultShareOut
 from app.services import audit as audit_svc
-from app.services import bounces, result_deliveries, result_shares, sealed_rows
+from app.services import bounces, result_deliveries, result_shares
 from app.services.capabilities import ensure_module
-from app.services.share_owner import ShareOwner
+from app.services.sheet_owner import SheetOwner
 
 _HEX64 = r"^[0-9a-f]{64}$"
 
@@ -22,20 +22,6 @@ router = APIRouter(
     dependencies=[Depends(get_teaching_teacher)],
 )
 students_router = APIRouter(tags=["result-shares"], dependencies=[Depends(get_teaching_teacher)])
-
-
-async def get_sheet_owner(
-    course_id: uuid.UUID,
-    scope_key: Annotated[str, Path(pattern=_HEX64)],
-    db: DB,
-    teacher: TeachingTeacher,
-) -> ShareOwner:
-    """The sheet use of the teacher's course; missing and foreign courses answer the same 404."""
-    await sealed_rows.own_course(db, teacher, course_id)
-    return ShareOwner.sheet(course_id, scope_key)
-
-
-SheetOwner = Annotated[ShareOwner, Depends(get_sheet_owner)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

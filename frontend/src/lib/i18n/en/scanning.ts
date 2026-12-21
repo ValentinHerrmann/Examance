@@ -81,6 +81,7 @@ export const scanning: Translations['scanning'] = {
     },
     status: {
         ready: 'Ready to ingest scan files.',
+        leaveWhileUploading: 'Scans are still being read and saved. Leaving now stops the upload; pages not saved yet must be uploaded again. Leave anyway?',
         memoryDowngraded: 'Memory limit reached! Downgraded to assembly-line processing mode.',
         analyzingFiles: 'Analyzing files...',
         scanningPage: 'Scanning page {current} of {total}: {fileName}',

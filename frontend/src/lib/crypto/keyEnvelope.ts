@@ -1,6 +1,6 @@
 /** Key envelope: wrapped copies of the random data-encryption key (DEK), independent of any password (a password-derived DEK orphaned every vault on reset, and decryptors swallow GCM failures, so teachers saw blank names). Each factor (password, recovery code, PRF passkey) wraps its own copy in-browser; the server holds ciphertext and public KDF params only. */
 
-import { fromBase64url, toArrayBuffer, toBase64url } from './aesGcm';
+import { base64ToUint8Array, toArrayBuffer, toBase64url } from './aesGcm';
 import { deriveArgon2Key, derivePbkdf2Key } from './keyDerivation';
 import { compareCodeUnits } from '#lib/utils/compare';
 
@@ -194,9 +194,9 @@ function parseBundle(json: string): UnwrappedBundle {
     throw new Error('Key bundle is malformed.');
   }
   return {
-    dek: fromBase64url(parsed.dek),
-    fallback: parsed.fallback ? fromBase64url(parsed.fallback) : null,
-    legacy: parsed.legacy ? fromBase64url(parsed.legacy) : null,
+    dek: base64ToUint8Array(parsed.dek),
+    fallback: parsed.fallback ? base64ToUint8Array(parsed.fallback) : null,
+    legacy: parsed.legacy ? base64ToUint8Array(parsed.legacy) : null,
   };
 }
 

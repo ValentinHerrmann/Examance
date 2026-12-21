@@ -44,3 +44,28 @@ describe("createKeyedQueue (#461)", () => {
     expect(order).toEqual(["t", "a", "b"]);
   });
 });
+
+describe("createKeyedOnce keepLast (#461)", () => {
+  it("hands a settled read of the newest key to a later caller", async () => {
+    const once = createKeyedOnce<string>({ keepLast: true });
+    const task = vi.fn(async () => "layer");
+    await once.run("s1", task);
+    expect(await once.run("s1", task)).toBe("layer");
+    expect(task).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads again after another key ran, after forget() and after a failure", async () => {
+    const once = createKeyedOnce<string>({ keepLast: true });
+    const task = vi.fn(async () => "layer");
+    await once.run("s1", task);
+    await once.run("s2", task);
+    await once.run("s1", task);
+    expect(task).toHaveBeenCalledTimes(3);
+    once.forget();
+    await once.run("s1", task);
+    expect(task).toHaveBeenCalledTimes(4);
+    const failing = createKeyedOnce<string>({ keepLast: true });
+    await expect(failing.run("s1", async () => Promise.reject(new Error("offline")))).rejects.toThrow("offline");
+    await expect(failing.run("s1", async () => "ok")).resolves.toBe("ok");
+  });
+});

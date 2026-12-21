@@ -56,7 +56,7 @@ For the averages everything is converted to the course's scale: points and grade
 
 **In the table.** Tap a cell: a small window opens right there with the student's name, the grade buttons, a note and **All students…** for the class list of that item.
 
-- **Grades**: one row 1 to 6. Once a grade is chosen, **+** and **−** beside it add a tendency (there is no 1+ and no 6−). Tendencies only show; they count as the whole grade.
+- **Grades**: one row 1 to 6. Once a grade is chosen, **+** and **−** beside it add a tendency (there is no 1+ and no 6−). Tendencies only show; they count as the whole grade. Single grades are always whole: a grade with decimals, typed, imported or from an exam key, a grading key, a criterion sheet or another scale, counts as the nearest whole grade, an exact half as the better one (2.7 is a 3, 2.5 a 2; 10.5 points are 11). Averages keep their decimals, and an exam's statistics keep the exact grades of its key (1.3 stays 1.3).
 - **Points 0–15**: six groups like the grades (15–13, 12–10, 9–7, 6–4, 3–1, 0). Tapping a group shows its exact points.
 - **Raw points**: a number field up to the maximum. **Symbols**: one button each.
 - **With a mouse and keyboard** a field is ready for typing: enter `2-`, `2+`, `11` or a symbol and press Enter. The grade is saved and the window moves on to the next student in the same column. The arrow keys move up and down, Esc closes.

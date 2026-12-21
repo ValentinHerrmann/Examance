@@ -467,7 +467,6 @@ async def snapshot_grade_entry(db: AsyncSession, entry_id: uuid.UUID) -> Snapsho
 # --- labels ------------------------------------------------------------------------------------
 
 
-
 async def result_label(db: AsyncSession, exam: Exam, pseudonym_hmac: str | None) -> dict[str, Any]:
     """Exam title plus the sealed identity, so the browser can show the student's name."""
     label: dict[str, Any] = {"exam_id": str(exam.id), "exam_title": exam.title}

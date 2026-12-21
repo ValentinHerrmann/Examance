@@ -29,7 +29,7 @@
           checked={!state.blocked && values[state.name] !== false}
           disabled={disabled || state.blocked}
           label={$t(`modules.names.${state.name}`)}
-          onChange={(on) => onToggle(state.name, on)}
+          onRequest={(on) => onToggle(state.name, on)}
         />
         {#if markNew && state.choice === null && !state.blocked}
           <Badge severity="info" size="xs">{$t("modules.question.isNew")}</Badge>

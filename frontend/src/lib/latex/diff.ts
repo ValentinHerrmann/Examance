@@ -1,5 +1,5 @@
 /** Pure LaTeX side-by-side diff engine; depends only on the decoration types from LatexEditor (no Svelte, DOM or stores). */
-import { diffWords } from "diff";
+import { diffArrays, diffWords } from "diff";
 import type {
   DiffDecorationConfig,
   DiffLineDecoration,
@@ -80,6 +80,18 @@ type DiffOp = { op: "MATCH" | "MODIFY" | "DELETE" | "INSERT"; i: number; j: numb
 type DiffStep = "DIAG" | "UP" | "LEFT";
 
 const GAP_PENALTY = -0.4;
+/** Below this similarity two lines never pair up: every lower value aligns alike. */
+const MATCH_THRESHOLD = 0.35;
+
+/** `stringSimilarity` as the alignment needs it: lines whose lengths alone keep them below MATCH_THRESHOLD skip the edit distance (#470). */
+function alignSimilarity(x: string, y: string): number {
+  if (x === y) return 1.0;
+  const lx = x.trim().length;
+  const ly = y.trim().length;
+  const longest = Math.max(lx, ly);
+  if (longest > 0 && 1 - Math.abs(lx - ly) / longest < MATCH_THRESHOLD) return 0;
+  return stringSimilarity(x, y);
+}
 
 function splitDiffText(text: string): string[] {
   const lines = (text || "").replaceAll("\r\n", "\n").replace(/\n$/, "").split("\n");
@@ -89,7 +101,7 @@ function splitDiffText(text: string): string[] {
 
 const matchScoreOf = (sim: number): number => {
   if (sim === 1.0) return 2.0;
-  return sim >= 0.35 ? 2.0 * sim : -0.8;
+  return sim >= MATCH_THRESHOLD ? 2.0 * sim : -0.8;
 };
 
 /** Where each cell's best score came from, recorded in the forward pass so the backtrace never re-derives it by comparing floats. */
@@ -116,7 +128,7 @@ function alignmentSteps(simMatrix: number[][], N: number, M: number): DiffStep[]
 
       dp[i][j] = Math.max(scoreDiag, scoreUp, scoreLeft);
       // Ties prefer the diagonal, then up, then left; a winning diagonal below the similarity threshold is a deletion.
-      if (scoreDiag >= scoreUp && scoreDiag >= scoreLeft && sim >= 0.35) {
+      if (scoreDiag >= scoreUp && scoreDiag >= scoreLeft && sim >= MATCH_THRESHOLD) {
         steps[i][j] = "DIAG";
       } else if (scoreUp >= scoreDiag && scoreUp >= scoreLeft) {
         steps[i][j] = "UP";
@@ -245,17 +257,53 @@ export function computeSideBySideDiff(
     return { leftLines, rightLines };
   }
 
-  const simMatrix: number[][] = Array.from({ length: N }, () =>
-    new Array(M).fill(0),
-  );
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < M; j++) {
-      simMatrix[i][j] = stringSimilarity(a[i], b[j]);
+  const ops: DiffOp[] = [];
+  let i = 0;
+  let j = 0;
+  let removed = 0;
+  let added = 0;
+  const flushHunk = () => {
+    ops.push(...alignHunk(a, b, i, j, removed, added));
+    i += removed;
+    j += added;
+    removed = 0;
+    added = 0;
+  };
+  // Exact line equality first (Myers): only the changed hunks between identical lines need the similarity alignment (#470).
+  for (const part of diffArrays(a, b)) {
+    if (part.removed) removed += part.count;
+    else if (part.added) added += part.count;
+    else {
+      flushHunk();
+      for (let k = 0; k < part.count; k++) ops.push({ op: "MATCH", i: i++, j: j++ });
     }
   }
+  flushHunk();
+  return opsToLines(ops, a, b);
+}
 
-  const steps = alignmentSteps(simMatrix, N, M);
-  return opsToLines(backtraceOps(steps, simMatrix, N, M), a, b);
+/** Upper bound on edit-distance cells for one hunk; above it the hunk shows as plain deletions and insertions. */
+const HUNK_CELL_BUDGET = 20_000_000;
+
+/** Aligns the changed lines a[i0, i0+n) against b[j0, j0+m) by similarity, pairing edited lines as modifications. */
+function alignHunk(a: string[], b: string[], i0: number, j0: number, n: number, m: number): DiffOp[] {
+  if (n === 0 && m === 0) return [];
+  const left = a.slice(i0, i0 + n);
+  const right = b.slice(j0, j0 + m);
+  const chars = (lines: string[]) => lines.reduce((sum, line) => sum + line.length + 1, 0);
+  if (chars(left) * chars(right) > HUNK_CELL_BUDGET) {
+    return [
+      ...left.map((_, k): DiffOp => ({ op: "DELETE", i: i0 + k, j: -1 })),
+      ...right.map((_, k): DiffOp => ({ op: "INSERT", i: -1, j: j0 + k })),
+    ];
+  }
+  const simMatrix = left.map((x) => right.map((y) => alignSimilarity(x, y)));
+  const steps = alignmentSteps(simMatrix, n, m);
+  return backtraceOps(steps, simMatrix, n, m).map((op) => ({
+    ...op,
+    i: op.i < 0 ? op.i : op.i + i0,
+    j: op.j < 0 ? op.j : op.j + j0,
+  }));
 }
 
 const DEFAULT_LINE_HEIGHT_PX = 24;

@@ -13,7 +13,6 @@
     faFileImport,
     faFolderOpen,
     faGear,
-    faLock,
     faMoon,
     faSun,
     faTrashCan,
@@ -34,7 +33,6 @@
   /** Artemis navbar, dark slate in both themes: brand and (from `xl`) main links left; storage mode, workspace, language, theme, help, account right. Below `xl` the links move into the drawer (they do not fit at 1024px). `minimal` is for locked and public pages: brand, language, theme, help. Admins get user management only (issue #58). */
   interface Props {
     variant?: "full" | "minimal";
-    authenticated?: boolean;
     userRole?: string | null;
     userEmail?: string | null;
     /** `null` = the account has not chosen a mode yet. */
@@ -51,7 +49,6 @@
 
   let {
     variant = "full",
-    authenticated = false,
     userRole = null,
     userEmail = null,
     storageMode = null,
@@ -256,7 +253,7 @@
         triggerClass={control}
       >
         <p class="m-0 px-3 pt-2 pb-1 text-xs text-muted">
-          {authenticated ? $t("workspace.session.cloudMode") : $t("workspace.session.localMode")}
+          {$t("workspace.session.cloudMode")}
         </p>
         {#if !isAdmin && !$smUp}
           {@render workspaceItems()}
@@ -266,8 +263,8 @@
         {#if !isAdmin}
           <MenuItem icon={faTrashCan} href="/trash">{$t("nav.trash")}</MenuItem>
         {/if}
-        <MenuItem icon={authenticated ? faArrowRightFromBracket : faLock} onSelect={onLock}>
-          {authenticated ? $t("workspace.session.lockSession") : $t("workspace.session.lock")}
+        <MenuItem icon={faArrowRightFromBracket} onSelect={onLock}>
+          {$t("workspace.session.lockSession")}
         </MenuItem>
       </Menu>
     {/if}

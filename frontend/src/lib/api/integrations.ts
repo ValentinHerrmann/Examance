@@ -109,8 +109,7 @@ export interface ResultMail {
   code?: string;
 }
 
-/** Sends each student their result link; returns the indexes of *recipients* the mail server refused. */
-/** *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
+/** Sends each student their result link; returns the indexes of *recipients* the mail server refused. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
 export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<number[]> {
   const mailKind = owner.kind === 'sheet' ? 'sheet' : kind;
   const res = await api.post<{ sent: number; failed: number[] }>(

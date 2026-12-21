@@ -2,16 +2,11 @@
   import { t } from "#lib/i18n";
   import { Card, Checkbox } from "#lib/components/ui";
 
-  
-
-  
   interface Props {
     /** Whether this browser has opted in. */
     enabled: boolean;
     /** Whether the configured backend accepts donations at all. */
     available: boolean;
-    /** Donations need a server account; signed out, only switching off is possible. */
-    signedIn: boolean;
     /** Host the samples would go to (the configured backend). */
     host: string;
     onChange: (enabled: boolean) => void;
@@ -20,7 +15,6 @@
   let {
     enabled,
     available,
-    signedIn,
     host,
     onChange
   }: Props = $props();
@@ -40,14 +34,12 @@
     <Checkbox
       class="items-start"
       checked={enabled}
-      disabled={!enabled && (!signedIn || !available)}
+      disabled={!enabled && !available}
       onChange={onChange}
       label={$t("settings.donation.optIn")}
     />
     {#if !available}
       <p class="mt-2 mb-0 text-xs text-warning-fg">{$t("settings.donation.unavailable")}</p>
-    {:else if !signedIn}
-      <p class="mt-2 mb-0 text-xs text-warning-fg">{$t("settings.donation.signInRequired")}</p>
     {/if}
     <p class="mt-3 mb-0 text-xs text-muted">
       {$t("settings.donation.privacyNote")}

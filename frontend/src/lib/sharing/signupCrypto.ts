@@ -23,7 +23,7 @@ export interface Sealed {
 
 /** *part* is `header` or a submission id. */
 export async function sealSignup(linkId: string, contentKey: Uint8Array, part: string, payload: unknown): Promise<Sealed> {
-  return encrypt(await aesKey(contentKey), encoder.encode(JSON.stringify(payload)), undefined, aad(linkId, part));
+  return encrypt(await aesKey(contentKey), encoder.encode(JSON.stringify(payload)), aad(linkId, part));
 }
 
 /** The parsed JSON, untrusted: callers pass it through a sanitiser. */

@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
 
+from app.services.latex_comments import comment_start
+
 PackageKind = Literal["package", "tikzlibrary", "pgfplotslibrary"]
 LayerSource = Literal["account", "exercise", "auto"]
 PACKAGE_KINDS: tuple[PackageKind, ...] = ("package", "tikzlibrary", "pgfplotslibrary")
@@ -185,7 +187,6 @@ _VERBATIM_BEGIN = re.compile(r"\\begin\s*\{(verbatim\*?|Verbatim|lstlisting|mint
 _INLINE_VERBATIM = re.compile(
     r"\\(?:verb\*?|lstinline(?:\[[^\]]*\])?)(?:\{[^}]*\}|([^\sa-zA-Z{]).*?\1)"
 )
-_COMMENT = re.compile(r"(?<!\\)%")
 _COMMAND_KIND: dict[str, PackageKind] = {
     "usepackage": "package",
     "usetikzlibrary": "tikzlibrary",
@@ -212,10 +213,10 @@ def _scan_line(entries: list[PackageEntry], code: str) -> str | None:
     """Collect one line's commands outside comments and verbatim; returns an open verbatim end."""
     # Whichever comes first, a comment or a verbatim environment, ends the scannable part.
     while True:
-        comment = _COMMENT.search(code)
+        comment = comment_start(code)
         begin = _VERBATIM_BEGIN.search(code)
-        if not begin or (comment and comment.start() < begin.start()):
-            _collect(entries, code[: comment.start()] if comment else code)
+        if not begin or (comment >= 0 and comment < begin.start()):
+            _collect(entries, code[:comment] if comment >= 0 else code)
             return None
         _collect(entries, code[: begin.start()])
         end = f"\\end{{{begin.group(1)}}}"

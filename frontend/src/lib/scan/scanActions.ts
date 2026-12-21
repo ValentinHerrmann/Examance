@@ -1,4 +1,5 @@
 /** Delete, split, merge, assignment, page arrangement and straightening of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
+import { parseStrokeLayer } from '#lib/grading/strokeGeometry';
 import { errorText } from '#lib/utils/errorText';
 import { openAnnotation, openScan, sealScan } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, PseudonymVersion, StudentRecord, SubmissionRecord } from '#lib/db/schema';
@@ -23,7 +24,6 @@ import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { get } from 'svelte/store';
 import { newTrashGroup } from '#lib/trash/group';
 import type { TranslationKey } from '#lib/i18n/types';
-import type { VectorStroke } from '#lib/grading/gradingStore';
 
 export interface ScanRef {
   id: string;
@@ -139,6 +139,13 @@ async function loadUngradedScan(examId: string, id: string, key: CryptoKey, grad
   return scan;
 }
 
+/** Re-checks hand grading right before a scan write: a grading tab may have marked or scored the paper during the long rebuild, and the write would overwrite it (#462). */
+async function recheckUngraded(examId: string, id: string, key: CryptoKey, gradedKey: TranslationKey): Promise<void> {
+  const [row, scores] = await Promise.all([submissionRepository.getById(examId, id, key, { scan: false }), scoreRepository.getBySubmissionId(examId, id, key)]);
+  if (!row) throw new SplitRefused('scanning.splitNoScan');
+  if (handGraded(row, scores)) throw new SplitRefused(gradedKey);
+}
+
 /** Splits a scan before *splitPage* (1-based) into two submissions. The second part, with the MC rows read from its pages, is stored before the original shrinks, so a failure never loses a page. Refuses a scan with hand grading. */
 export async function splitScan(
   examId: string,
@@ -170,6 +177,7 @@ export async function splitScan(
   const part1 = await sealScan(item.id, buf1, activeKey);
   const part2 = await sealScan(part2Id, buf2, activeKey);
 
+  await recheckUngraded(examId, item.id, activeKey, 'scanning.splitGraded');
   // 1. The second part as a new unmatched student, its submission and its MC rows; never queued, so a failure stops before the original shrinks.
   const pseudonym = await pseudonymFor(examId, crypto.randomUUID());
   await studentRepository.save(
@@ -262,6 +270,7 @@ export async function rearrangeScan(
     if (!detections || to === undefined || to === detections.pageIndex) return [];
     return [{ ...row, omrMeta: { ...row.omrMeta!, detections: { ...detections, pageIndex: to } } }];
   });
+  await recheckUngraded(examId, id, activeKey, 'scanning.rearrange.graded');
   // Never queued: a queued scan would land later over whatever changed the scan meanwhile.
   await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { noQueue: true });
   if (moved.length) await scoreRepository.saveMany(examId, id, moved, activeKey, { noQueue: true });
@@ -380,6 +389,7 @@ export async function straightenScanPages(
   const sealed = await sealScan(id, await out.save(), activeKey);
   // The teacher has reviewed every page: unticked ones stay as scanned and stop being marked.
   // Never queued: a queued scan would land later over whatever changed the scan meanwhile.
+  await recheckUngraded(examId, id, activeKey, 'scanning.straighten.graded');
   await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { noQueue: true, tilt: 0 });
 
   // Detections were made on the tilted pages: read the MC answers again on the straight ones.
@@ -404,6 +414,7 @@ export async function restoreScanPages(examId: string, id: string, keys: { key: 
   await carryAttachments(lib, src, out);
   const sealed = await sealScan(id, await out.save(), activeKey);
   // Never queued: a queued scan would land later over whatever changed the scan meanwhile.
+  await recheckUngraded(examId, id, activeKey, 'scanning.straighten.restoreGraded');
   await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { noQueue: true, tilt: null });
   const saved = await submissionRepository.getById(examId, id, activeKey);
   return { restored, reread: saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false };
@@ -440,13 +451,15 @@ async function prepareMerge(examId: string, sourceId: string, targetId: string, 
   const templates = await versionCandidatesLoader(examId, activeKey)(target.stored.versionId).catch(() => null);
   const templatePages = templates?.candidates[0]?.payload.pages.length ?? 0;
   const plan = mergePlan(targetSlots, placeholders(sourceDoc), slotCountOf(templatePages, targetSlots));
-  if (plan.filled.length && target.stored.annotationCt && target.stored.annotationIv) {
+  const refuseMarksOnFilled = async (stored: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv'>) => {
+    if (!plan.filled.length || !stored.annotationCt || !stored.annotationIv) return;
     // A mark on a placeholder would end up on the scanned page that replaces it.
-    const strokes: VectorStroke[] = JSON.parse(new TextDecoder().decode(await openAnnotation(targetId, target.stored.annotationCt, target.stored.annotationIv, activeKey, keys.fallbackKey ?? null)));
+    const strokes = parseStrokeLayer(await openAnnotation(targetId, stored.annotationCt, stored.annotationIv, activeKey, keys.fallbackKey ?? null));
     const filledAt = new Set(plan.pages.flatMap((p, i) => (p.from === 'source' && i < targetSlots.length ? [i + 1] : [])));
     if (strokes.some((s) => filledAt.has(s.pageNumber ?? 1))) throw new SplitRefused('scanning.merge.marksOnPlaceholder');
-  }
-  return { lib, activeKey, source, target, sourceDoc, targetDoc, plan };
+  };
+  await refuseMarksOnFilled(target.stored);
+  return { lib, activeKey, source, target, sourceDoc, targetDoc, plan, refuseMarksOnFilled };
 }
 
 /** What merging *sourceId* into *targetId* would do, for the dialog; throws `SplitRefused` like `mergeScans`. */
@@ -456,7 +469,7 @@ export async function previewMerge(examId: string, sourceId: string, targetId: s
 
 /** Merges scan *source* into scan *target* (`mergePlan`): target pages and marks stay where they are, the source's pages fill its placeholders or follow its pages, the source's MC rows move with their pages (a row the target already has wins, issue #283), then the source scan goes to the trash and the target's MC answers are read again. Refuses the same scan, another version, a hand-graded source and marks on a placeholder to fill. The target is saved before the source is deleted: a failure can leave a page twice, never lose one. */
 export async function mergeScans(examId: string, source: ScanRef, target: ScanRef, keys: Keys): Promise<{ filled: number[]; appended: number; reread: boolean }> {
-  const { lib, activeKey, source: src, target: dst, sourceDoc, targetDoc, plan } = await prepareMerge(examId, source.id, target.id, keys);
+  const { lib, activeKey, source: src, target: dst, sourceDoc, targetDoc, plan, refuseMarksOnFilled } = await prepareMerge(examId, source.id, target.id, keys);
   const out = await lib.PDFDocument.create();
   const sourceIndex = new Map<number, number>();
   for (const page of plan.pages) {
@@ -475,6 +488,12 @@ export async function mergeScans(examId: string, source: ScanRef, target: ScanRe
     return [{ ...row, id: crypto.randomUUID(), submissionId: target.id, omrMeta: { ...row.omrMeta!, detections: { ...detections, pageIndex: to } } }];
   });
 
+  // The source goes to the trash below: grading it got meanwhile must not go with it.
+  await recheckUngraded(examId, source.id, activeKey, 'scanning.merge.sourceGraded');
+  // A grading tab may have marked a placeholder to fill meanwhile.
+  const fresh = await submissionRepository.getById(examId, target.id, activeKey, { scan: false });
+  if (!fresh) throw new SplitRefused('scanning.splitNoScan');
+  await refuseMarksOnFilled(fresh);
   // 1. The target with every page; never queued, so a failure stops before anything is deleted. Its marks are left out, so the repository keeps them (a grading tab may have newer ones).
   const { annotationCt: _ink, annotationIv: _inkIv, ...rest } = dst.stored;
   const graded = handGraded(dst.stored, dst.scores);

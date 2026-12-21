@@ -43,7 +43,7 @@ export const errors = {
         ERR_AGENT_SCOPE: 'Dieser Agenten-Zugang darf das nicht.',
         ERR_AGENT_SCOPE_REQUIRES: 'Diese Berechtigung braucht weitere: Aufgaben schreiben geht nur mit Aufgaben lesen, Prüfungen schreiben nur mit Prüfungen lesen und Aufgaben lesen, Punkte vorschlagen nur mit Ergebnisse lesen, Scans markieren nur mit Scans lesen und Punkte vorschlagen.',
         ERR_ANNOTATIONS_CHANGED: 'Die Markierungen auf dem Scan wurden inzwischen geändert. Laden Sie die Seite neu.',
-        ERR_SCORES_CHANGED: 'Die Punkte wurden inzwischen geändert; nichts wurde gespeichert. Laden Sie die Seite neu.',
+        ERR_SCORES_CHANGED: 'Die Punkte dieser Prüfung wurden inzwischen geändert. Laden Sie die Seite neu.',
         ERR_AGENT_SCOPE_UNKNOWN: 'Unbekannte Berechtigung.',
         ERR_AGENT_TOKEN_LIMIT: 'Sie haben die Höchstzahl an Agenten-Zugängen erreicht. Widerrufen Sie zuerst einen.',
         ERR_ROOM_LIMIT: 'Sie haben die Höchstzahl an Räumen erreicht. Löschen Sie zuerst einen.',

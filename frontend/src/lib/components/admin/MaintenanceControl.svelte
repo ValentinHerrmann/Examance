@@ -14,9 +14,13 @@
   import { maintenanceText } from "#lib/maintenance/text";
   import { t, translate } from "#lib/i18n";
   import { Alert, Button, ConfirmDialog, Field, Select, Switch, TextInput } from "#lib/components/ui";
+  import { createLoadGuard } from "#lib/utils/loadGuard";
 
   let data = $state.raw<AdminMaintenance | null>(null);
+  // Kept apart, so the poll never wipes an action's error (#472).
   let error = $state("");
+  let loadError = $state("");
+  const loads = createLoadGuard();
   let busy = $state(false);
   let now = $state(Date.now());
 
@@ -68,11 +72,14 @@
   const count = (n: number | null | undefined) => (n === null || n === undefined ? $t("maintenance.admin.unknown") : String(n));
 
   async function load() {
+    const stale = loads.begin();
     try {
-      data = await getMaintenance();
-      error = "";
+      const next = await getMaintenance();
+      if (stale()) return;
+      data = next;
+      loadError = "";
     } catch (err) {
-      error = apiErrorMessage(err, translate("maintenance.admin.loadFailed"));
+      if (!stale()) loadError = apiErrorMessage(err, translate("maintenance.admin.loadFailed"));
     }
   }
 
@@ -80,7 +87,11 @@
     busy = true;
     error = "";
     try {
-      data = await action();
+      const next = await action();
+      // A poll that started before or during the action answers with older state: drop it.
+      loads.begin();
+      data = next;
+      loadError = "";
       void refreshMaintenance();
     } catch (err) {
       error = apiErrorMessage(err, translate(failKey));
@@ -99,14 +110,17 @@
   function startNow() {
     confirmStartNow = false;
     const revision = status?.revision;
-    if (revision == null) return;
+    if (revision == null) {
+      error = translate("maintenance.admin.startNowFailed");
+      return;
+    }
     return act("maintenance.admin.startNowFailed", () => startMaintenanceNow(revision));
   }
 
   onMount(() => {
     void load();
     const poll = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible" && !busy) void load();
     }, 10_000);
     const tick = setInterval(() => (now = Date.now()), 1000);
     return () => {
@@ -118,6 +132,7 @@
 
 <div class="flex min-w-0 flex-col gap-5">
   {#if error}<Alert severity="danger">{error}</Alert>{/if}
+  {#if loadError}<Alert severity="danger">{loadError}</Alert>{/if}
 
   <section class="flex min-w-0 flex-col gap-2">
     <h3 class="m-0 text-base font-semibold text-content">{$t("maintenance.admin.countsTitle")}</h3>

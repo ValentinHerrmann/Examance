@@ -33,6 +33,7 @@ export { default as Spinner } from "./Spinner.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as TableScroller } from "./TableScroller.svelte";
 export { default as Tabs } from "./Tabs.svelte";
+export { default as TabPanel } from "./TabPanel.svelte";
 export { default as TextInput } from "./TextInput.svelte";
 export { default as Textarea } from "./Textarea.svelte";
 export { default as Tooltip } from "./Tooltip.svelte";
