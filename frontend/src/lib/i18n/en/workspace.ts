@@ -8,9 +8,7 @@ export const workspace: Translations['workspace'] = {
     },
     session: {
         cloudMode: 'Signed in with account',
-        localMode: 'Local session (no account)',
         lockSession: 'Lock Session',
-        lock: 'Lock',
     },
     archive: {
         promptImportPassword: 'Enter the password for this archive:',

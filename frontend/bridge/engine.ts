@@ -73,6 +73,7 @@ export class LocalEngine {
   private host: EngineHost<never> | null = null;
   private ready: Promise<EngineHost<never>> | null = null;
   private nextId = 1;
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly api: Api,
@@ -100,8 +101,14 @@ export class LocalEngine {
     return this.ready;
   }
 
-  /** A failed document is an answer; a throw means the engine itself failed (download, boot, crash). */
-  async compile(latexSource: string, resources: EngineFile[], session: string): Promise<CompileAnswer> {
+  /** A failed document is an answer; a throw means the engine itself failed (download, boot, crash). One compile at a time, like the browser worker: a parallel one could drop a format a running compile still reads (#470). */
+  compile(latexSource: string, resources: EngineFile[], session: string): Promise<CompileAnswer> {
+    const run = this.queue.then(() => this.compileNow(latexSource, resources, session));
+    this.queue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async compileNow(latexSource: string, resources: EngineFile[], session: string): Promise<CompileAnswer> {
     const host = await this.start();
     try {
       return await host.compile({ id: this.nextId++, latexSource, resources, session });

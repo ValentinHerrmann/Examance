@@ -514,7 +514,6 @@ class ExerciseUsageResponse(BaseModel):
     exams: list[ExamUsageItem] = []
 
 
-
 _HMAC_PATTERN = r"^[0-9a-f]{64}$"
 
 

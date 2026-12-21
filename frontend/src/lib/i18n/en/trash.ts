@@ -74,6 +74,7 @@ export const trash: Translations['trash'] = {
         already_exists: 'exists again by now',
         changed_since: 'was edited again since and stays as it is',
         gone: 'no longer exists',
+        locked: 'could not be decrypted in this session and stays in the trash',
         pseudonym_changed: 'dates from before the pseudonyms were converted',
         detached: 'back, but without a link to something deleted since',
         older_version: 'back as an older version, because there is a newer one now',

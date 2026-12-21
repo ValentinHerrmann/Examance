@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import DB, AdminTeacher
 from app.errors import api_error
 from app.models.allowed_email_domain import AllowedEmailDomain
-from app.routers.admin.features import apply_features, features_of, patch_features
 from app.schemas.admin import (
     AccountFeaturesUpdate,
     AllowedDomainRequest,
@@ -19,6 +18,7 @@ from app.schemas.admin import (
 )
 from app.services import audit as audit_svc
 from app.services import registration
+from app.services.account_features import apply_features, features_of, patch_features
 
 router = APIRouter()
 

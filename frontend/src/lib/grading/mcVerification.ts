@@ -182,7 +182,7 @@ export interface McVerificationStats {
 type ScoreRow = Awaited<ReturnType<typeof scoreRepository.getByExamId>>[number];
 type StudentRow = Awaited<ReturnType<typeof studentRepository.getByExamId>>[number];
 
-/** Display label per joined pseudonym key and per fallback code. */
+/** Display label per joined pseudonym key. */
 async function studentLabelMap(students: StudentRow[]): Promise<Map<string, string>> {
   const studentMap = new Map<string, string>();
   const studentKeys = await joinKeys(students);
@@ -190,7 +190,6 @@ async function studentLabelMap(students: StudentRow[]): Promise<Map<string, stri
     const label = formatStudentName(st.studentName) || st.fallbackCode || "";
     if (!label) return;
     if (st.pseudonymHmac) studentMap.set(studentKeys[i], label);
-    if (st.fallbackCode) studentMap.set(st.fallbackCode, label);
   });
   return studentMap;
 }

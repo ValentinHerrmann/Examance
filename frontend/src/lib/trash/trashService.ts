@@ -153,6 +153,11 @@ export function canRestore(group: TrashGroupView): boolean {
   return !group.hasLocal || resultsAreLocal();
 }
 
+/** Whether the server still has the exam: only a 404 says gone, any other failure throws (never the local mirror, which may outlive a delete). */
+export async function examExists(examId: string): Promise<boolean> {
+  return (await examRepository.getWithExercises(examId)).exam !== undefined;
+}
+
 /** Restores the server part first (it may bring back the exam the browser rows belong to), then the browser part. */
 export async function restoreGroup(group: TrashGroupView): Promise<RestoreResult> {
   const result: RestoreResult = { restored: {}, skipped: [] };
@@ -164,7 +169,7 @@ export async function restoreGroup(group: TrashGroupView): Promise<RestoreResult
     if (group.hasServer) add(await restoreServerGroup(group.groupId));
     if (group.hasLocal && resultsAreLocal()) {
       const key = get(sessionStore).sessionKey;
-      add(await restoreLocalGroup(group.groupId, key, async (examId) => (await examRepository.getById(examId, key)) !== undefined));
+      add(await restoreLocalGroup(group.groupId, key, examExists));
     }
   } finally {
     // Restored results count again (issue #238), also when a later part failed after the server part came back.

@@ -1,7 +1,7 @@
 /** Result shares (issue #207, docs/dev/result_sharing.md). The link fragment `#<shareId>.<token>` never reaches the server; the server stores `sha256(lookup)` and ciphertext only. Content key: HKDF(token [‖ Argon2id(code, salt)], salt = shareId, info = factor). */
 
 import { deriveArgon2Key } from '#lib/crypto/keyDerivation';
-import { decrypt, encrypt, fromBase64url, toArrayBuffer, toBase64url } from '#lib/crypto/aesGcm';
+import { decrypt, encrypt, base64ToUint8Array, toArrayBuffer, toBase64url } from '#lib/crypto/aesGcm';
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { MissingSessionKeyError } from '#lib/db/decryptGuard';
@@ -83,7 +83,7 @@ export function parseShareLink(href: string): ShareLink | null {
   const match = LINK_IN_URL.exec(href);
   if (!match) return null;
   try {
-    const token = fromBase64url(match[2]);
+    const token = base64ToUint8Array(match[2]);
     return token.length === TOKEN_BYTES ? { shareId: match[1].toLowerCase(), token } : null;
   } catch {
     return null;
@@ -180,7 +180,7 @@ async function sealPayload(shareId: string, contentKey: Uint8Array, header: Shar
     plain.set(bytes, offset);
     offset += bytes.length;
   }
-  return encrypt(key, plain, undefined, aad(shareId));
+  return encrypt(key, plain, aad(shareId));
 }
 
 /** Opens a share in the student's browser; throws on a wrong code (GCM authentication fails). Reads v1 payloads (one PDF) too. */
@@ -240,7 +240,7 @@ const CONTENT_KEY_BYTES = 32;
 
 /** `iv(12) ‖ AES-GCM(K_wrap, token ‖ contentKey)`, stored on the share row so the teacher can update it in place and read objections. */
 export async function wrapShareKey(link: ShareLink, contentKey: Uint8Array): Promise<Uint8Array> {
-  const { ciphertext, iv } = await encrypt(await shareWrapKey(), new Uint8Array([...link.token, ...contentKey]), undefined, wrapAad(link.shareId));
+  const { ciphertext, iv } = await encrypt(await shareWrapKey(), new Uint8Array([...link.token, ...contentKey]), wrapAad(link.shareId));
   return new Uint8Array([...iv, ...ciphertext]);
 }
 
@@ -304,7 +304,7 @@ export async function sealReviewPart(shareId: string, contentKey: Uint8Array, pa
 export async function sealReviewPart(shareId: string, contentKey: Uint8Array, part: ReviewPart, payload: ObjectionPayload | ReplyPayload) {
   if (part === 'objection') clampTexts((payload as ObjectionPayload).items, (v) => v);
   else clampTexts((payload as ReplyPayload).items, (v) => v.text);
-  return encrypt(await reviewKey(shareId, contentKey), encoder.encode(JSON.stringify(payload)), undefined, reviewAad(shareId, part));
+  return encrypt(await reviewKey(shareId, contentKey), encoder.encode(JSON.stringify(payload)), reviewAad(shareId, part));
 }
 
 export async function openReviewPart(shareId: string, contentKey: Uint8Array, part: 'objection', ciphertext: Uint8Array, iv: Uint8Array): Promise<ObjectionPayload>;

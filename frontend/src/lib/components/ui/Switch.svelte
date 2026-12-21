@@ -9,6 +9,8 @@
     ariaLabel?: string | undefined;
     label?: string | undefined;
     onChange?: ((checked: boolean) => void) | undefined;
+    /** For a state saved asynchronously: the click only asks, and the switch follows `checked` once the caller commits, so a failed save shows the old state (#472). Replaces `onChange`. */
+    onRequest?: (checked: boolean) => void;
     class?: string;
   }
 
@@ -19,12 +21,14 @@
     ariaLabel = undefined,
     label = undefined,
     onChange = undefined,
+    onRequest = undefined,
     class: className = "",
     ...rest
   }: Props = $props();
 
   function toggle() {
     if (disabled) return;
+    if (onRequest) return onRequest(!checked);
     checked = !checked;
     onChange?.(checked);
   }

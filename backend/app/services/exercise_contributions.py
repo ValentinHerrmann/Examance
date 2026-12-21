@@ -18,15 +18,14 @@ from app.models.exercise_group import ExerciseGroup
 from app.models.exercise_resource import ExerciseResource
 from app.models.teacher import Teacher
 from app.services import account_mail
+from app.services.exercise_resync import VariantPlan, plan_group
 from app.services.exercise_sharing import (
-    VariantPlan,
     content_fingerprint,
     content_of,
     edited_content,
     file_fields,
     new_variant_row,
     next_version,
-    plan_group,
     resource_digests,
 )
 from app.services.notice_throttle import announced_recently
