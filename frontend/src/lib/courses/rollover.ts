@@ -41,10 +41,10 @@ export function nextSchoolYear(year: string | undefined): string {
 
 /** The title with its last number one higher, the school year at the end of most titles (#468): "Mathe 10a 2026" → "Mathe 10a 2027", "Mathe 2025/26" → "Mathe 2026/27", "10a" → "11a"; a title without a number stays. */
 export function nextTitle(title: string): string {
-  const last = [...title.matchAll(/\d{4}\s*[/-]\s*(?:\d{4}|\d{2})(?!\d)|\d+/g)].at(-1);
+  const last = [...title.matchAll(/\d{4} ?[/-] ?(?:\d{4}|\d{2})(?!\d)|\d+/g)].at(-1);
   if (!last) return title;
   const text = last[0];
-  const separator = /\s*[/-]\s*/.exec(text)?.[0];
+  const separator = / ?[/-] ?/.exec(text)?.[0];
   const bumped = separator ? nextSchoolYear(text).replace('/', separator) : String(Number(text) + 1);
   return title.slice(0, last.index) + bumped + title.slice(last.index + text.length);
 }
@@ -66,16 +66,9 @@ export interface RolloverProgress {
 
 export const newRolloverProgress = (): RolloverProgress => ({ course: null, enrolled: new Set() });
 
-/** Creates the follow-up course and enrols the chosen students in the old class order (never repository order, which would reshuffle the numbers); returns the new course. With the *progress* of a failed run it resumes: same course id, only the missing students. */
-export async function applyRollover(
-  course: CourseRecord,
-  members: readonly CourseMember[],
-  choice: RolloverChoice,
-  key: CryptoKey | null,
-  progress: RolloverProgress = newRolloverProgress()
-): Promise<CourseRecord> {
-  const resumed = progress.course;
-  const next: CourseRecord = resumed ?? {
+/** The new course of a rollover, not stored yet. */
+function followUp(course: CourseRecord, choice: RolloverChoice): CourseRecord {
+  return {
     id: crypto.randomUUID(),
     title: choice.title.trim(),
     schoolYear: choice.schoolYear.trim() || undefined,
@@ -87,6 +80,18 @@ export async function applyRollover(
     seatingPlans: course.seatingPlans ? emptySeats(course.seatingPlans) : undefined,
     activeSeatingPlanId: course.activeSeatingPlanId,
   };
+}
+
+/** Creates the follow-up course and enrols the chosen students in the old class order (never repository order, which would reshuffle the numbers); returns the new course. With the *progress* of a failed run it resumes: same course id, only the missing students. */
+export async function applyRollover(
+  course: CourseRecord,
+  members: readonly CourseMember[],
+  choice: RolloverChoice,
+  key: CryptoKey | null,
+  progress: RolloverProgress = newRolloverProgress()
+): Promise<CourseRecord> {
+  const resumed = progress.course;
+  const next = resumed ?? followUp(course, choice);
   progress.course = next;
   if (resumed) {
     // The failed run may have reached the server before its error: create only a missing course, and count the enrolments it already stored.

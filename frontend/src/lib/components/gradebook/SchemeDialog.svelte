@@ -147,6 +147,12 @@
     else dropEntry(kind, id);
   }
 
+  let removalMessage = $derived.by(() => {
+    if (!pendingRemoval) return "";
+    const body = pendingRemoval.kind === "term" ? "gradebook.scheme.removeTermBody" : "gradebook.scheme.removeCategoryBody";
+    return $t(body, { count: pendingRemoval.count, name: pendingRemoval.name });
+  });
+
   function dropEntry(kind: "category" | "term", id: string) {
     pendingRemoval = null;
     if (kind === "category") draft.categories = draft.categories.filter((c) => c.id !== id);
@@ -404,7 +410,7 @@
 <ConfirmDialog
   open={!!pendingRemoval}
   title={$t(pendingRemoval?.kind === "term" ? "gradebook.scheme.removeTermTitle" : "gradebook.scheme.removeCategoryTitle")}
-  message={pendingRemoval ? $t(pendingRemoval.kind === "term" ? "gradebook.scheme.removeTermBody" : "gradebook.scheme.removeCategoryBody", { count: pendingRemoval.count, name: pendingRemoval.name }) : ""}
+  message={removalMessage}
   confirmText={$t("gradebook.scheme.removeConfirm")}
   cancelText={$t("common.cancel")}
   onConfirm={() => pendingRemoval && dropEntry(pendingRemoval.kind, pendingRemoval.id)}

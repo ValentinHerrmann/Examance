@@ -161,7 +161,7 @@ const levelsBroken = (levels: readonly number[]) => levels.some((l, i) => !Numbe
 function rowProblem(row: RubricRow, levelCount: number, weighted: boolean): RubricProblem | null {
   if (!row.title.trim()) return 'emptyTitle';
   // A zero or negative weight would push the weighted mean off the scale (#467); factors may be negative (deductions).
-  if (weighted && row.weight !== undefined && !(row.weight > 0)) return 'weight';
+  if (weighted && row.weight !== undefined && row.weight <= 0) return 'weight';
   return (row.levelTexts?.length ?? 0) > levelCount ? 'levelTexts' : null;
 }
 
