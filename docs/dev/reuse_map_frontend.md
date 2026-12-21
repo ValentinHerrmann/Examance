@@ -13,6 +13,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Backup inputs → `export/BackupFields` (also used by the Archive tab).
 - Checkbox list, progress bar and ZIP run of a raw export → `export/ExportOptionList`, `ExportProgressBar`, `runZipExport` (modal and the Results Archive tab).
 - Plain ZIP of a raw export → `export/zip.ts` `ZipBuilder`; its `manifest.json` (`export/zipManifest.ts`) is read back by `archive/zipImport.ts` (see ui_shell.md "Raw exports").
+- A decrypted archive or ZIP payload → `archive/format.ts` `ArchivePayload` (tables as `unknown`), each table read through `asList<T>` with the app record type or a small local shape, never `any` (#499).
 - `latexTitles` of an exam from an archive made before #470 (ZIP and `.bgproj` imports) → `archive/latexTitles.ts` `inferLatexTitles` (mirrors migration 0096).
 - Graded PDFs of a whole exam → `export/examExport.ts` (`loadResults`, `forEachGradedPdf`; the ZIP export and result sharing both use them).
 - Burned-in graded PDFs → only `renderGradedPdf` (`export/gradedPdf.ts`; pass `studentName` for the red name header, #213).

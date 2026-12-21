@@ -11,6 +11,7 @@ import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { emitExamChanged } from '#lib/stores/examChanges';
+import type { ApiSchemas } from '#lib/api/schemas';
 
 const submissionPath = (examId: string, submissionId: string) =>
   `/exams/${examId}/submissions/${submissionId}/scores`;
@@ -21,7 +22,7 @@ async function openAll(rows: ExerciseScoreRecord[], key: CryptoKey | null) {
 
 /** A failed GET throws, never reads as "no scores": grading views delete rows they think are ungraded. */
 async function fetchScores(path: string, key: CryptoKey | null) {
-  return openAll((await api.get<any[]>(path, { silentError: true })).map(scoreFromApi), key);
+  return openAll((await api.get<ApiSchemas['ExerciseScoreResponse'][]>(path, { silentError: true })).map(scoreFromApi), key);
 }
 
 export const scoreRepository = {

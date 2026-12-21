@@ -15,6 +15,7 @@ import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { emitExamChanged } from '#lib/stores/examChanges';
 import { mapInBatches } from '#lib/utils/batches';
+import type { ApiSchemas } from '#lib/api/schemas';
 
 
 /** Blobs a list read adds to the metadata, off by default in both modes (issue #414, docs/dev/storage_modes.md "Submission blobs"); the presence flags are always set. */
@@ -35,8 +36,8 @@ async function fetchServerScan(examId: string, id: string): Promise<SealedScan |
     const iv = res.headers[SCAN_IV_HEADER];
     if (!iv) throw new Error('The scan arrived without its IV.');
     return { ct: new Uint8Array(res.bytes), iv: base64ToUint8Array(iv) };
-  } catch (err: any) {
-    if (err?.status === 404) return null;
+  } catch (err: unknown) {
+    if (errorStatus(err) === 404) return null;
     throw err;
   }
 }
@@ -44,8 +45,8 @@ async function fetchServerScan(examId: string, id: string): Promise<SealedScan |
 /** The server's submissions of one exam (also the mover's read), scans one at a time as bytes; throws for a flagged scan it cannot read, never drops it. */
 export async function fetchServerSubmissions(examId: string, opts: SubmissionListOpts = {}): Promise<SubmissionRecord[]> {
   // silentError: a failed read throws and the caller reports it; never "no submissions".
-  const rawList = await api.get<any[]>(`/exams/${examId}/submissions${opts.includeAnnotations ? '?include_annotations=true' : ''}`, { silentError: true });
-  const rows = rawList.map((s: any) => mapApiToSubmissionRecord(s, examId));
+  const rawList = await api.get<ApiSchemas['SubmissionResponse'][]>(`/exams/${examId}/submissions${opts.includeAnnotations ? '?include_annotations=true' : ''}`, { silentError: true });
+  const rows = rawList.map((s) => mapApiToSubmissionRecord(s, examId));
   if (!opts.includeScans) return rows;
   return mapInBatches(rows, SCAN_FETCH_BATCH, async (row) => {
     if (!row.hasScan) return row;
@@ -213,7 +214,7 @@ export const submissionRepository = {
       try {
         // The scan comes as raw bytes beside the JSON, in parallel (issue #414).
         const [s, scan] = await Promise.all([
-          api.get<any>(`/exams/${examId}/submissions/${id}?include_scan=false`, { silentError: true }),
+          api.get<ApiSchemas['SubmissionResponse']>(`/exams/${examId}/submissions/${id}?include_scan=false`, { silentError: true }),
           withScan ? fetchServerScan(examId, id) : null,
         ]);
         const record = mapApiToSubmissionRecord(s, examId);
@@ -222,9 +223,9 @@ export const submissionRepository = {
           record.scanIv = scan.iv;
         }
         return record;
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Only "does not exist" is null; any other failed read must not look like a missing submission.
-        if (err?.status === 404) return null;
+        if (errorStatus(err) === 404) return null;
         throw err;
       }
     }

@@ -9,27 +9,30 @@ import { decryptResourceBytes, encryptResource } from '#lib/db/dbEncryption';
 import type { ExerciseResourceRecord } from '#lib/db/schema';
 import type { LatexResourceFile } from '#lib/latex/resources';
 import { compareText } from '#lib/utils/listSort';
+import { errorStatus } from '#lib/utils/errorText';
+import type { ApiSchemas } from '#lib/api/schemas';
+
+type ResourceApi = ApiSchemas['ExerciseResourceResponse'];
 
 /** Resource requests never raise the global error toast: the panel reports them in place. */
 const QUIET = { silentError: true };
 
-function mapApiToRecord(raw: any, ownerId: string): ExerciseResourceRecord {
-  const remoteExerciseId = raw.exercise_id ?? raw.exerciseId;
+function mapApiToRecord(raw: ResourceApi, ownerId: string): ExerciseResourceRecord {
   return {
     id: raw.id,
     exerciseId: ownerId,
     filename: raw.filename,
-    mimeType: raw.mime_type ?? raw.mimeType ?? 'application/octet-stream',
-    byteSize: raw.byte_size ?? raw.byteSize ?? 0,
-    createdAt: raw.created_at ?? raw.createdAt,
+    mimeType: raw.mime_type ?? 'application/octet-stream',
+    byteSize: raw.byte_size ?? 0,
+    createdAt: raw.created_at,
     remoteId: raw.id,
-    remoteExerciseId,
+    remoteExerciseId: raw.exercise_id,
     pendingUpload: false
   };
 }
 
 async function listOnServer(exerciseId: string, ownerId = exerciseId): Promise<ExerciseResourceRecord[]> {
-  const raw = await api.get<any[]>(`/exercises/${exerciseId}/resources`, QUIET);
+  const raw = await api.get<ResourceApi[]>(`/exercises/${exerciseId}/resources`, QUIET);
   return raw.map((r) => mapApiToRecord(r, ownerId));
 }
 
@@ -146,9 +149,10 @@ export const exerciseResourceRepository = {
     const errors: string[] = [];
     // HTTP status of the first failed request (none for a network failure), for the caller's error dialog.
     let status: number | undefined;
-    const fail = (err: any, text: string) => {
+    const fail = (err: unknown, text: string) => {
       errors.push(text);
-      if (status === undefined && typeof err?.status === 'number' && err.status > 0) status = err.status;
+      const failed = errorStatus(err);
+      if (status === undefined && failed !== undefined && failed > 0) status = failed;
     };
     const staged = await this.listLocal(stagingId);
     let remote: ExerciseResourceRecord[] = [];
@@ -156,9 +160,9 @@ export const exerciseResourceRepository = {
     let listFailed = false;
     try {
       remote = await listOnServer(exerciseId);
-    } catch (err: any) {
+    } catch (err: unknown) {
       listFailed = true;
-      console.warn('Could not read the exercise files from the server:', err?.message ?? err);
+      console.warn('Could not read the exercise files from the server:', (err as { message?: string } | null)?.message ?? err);
     }
 
     for (const row of staged) {
@@ -170,7 +174,7 @@ export const exerciseResourceRepository = {
 
       try {
         const bytes = await this.getBytes(row, key); // NOSONAR: one file at a time keeps decrypted bytes bounded
-        const created = await api.post<any>( // NOSONAR: uploads run one at a time, in order
+        const created = await api.post<ResourceApi>( // NOSONAR: uploads run one at a time, in order
           `/exercises/${exerciseId}/resources`,
           {
             filename: row.filename,
@@ -182,8 +186,8 @@ export const exerciseResourceRepository = {
         row.remoteId = created.id;
         row.remoteExerciseId = exerciseId;
         row.pendingUpload = false;
-      } catch (err: any) {
-        fail(err, `${row.filename}: ${err?.message || 'upload failed'}`);
+      } catch (err: unknown) {
+        fail(err, `${row.filename}: ${(err as { message?: string } | null)?.message || 'upload failed'}`);
       }
     }
 

@@ -7,12 +7,7 @@ import { get } from 'svelte/store';
 import { db } from '#lib/db/db';
 import { sessionStore } from '#lib/stores/session';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import {
-  BGPROJ_MAGIC,
-  BGPROJ_VERSION,
-  HEADER_SIZE,
-  type ProgressEvent,
-} from './format';
+import { asList, BGPROJ_MAGIC, BGPROJ_VERSION, HEADER_SIZE, type ArchivePayload, type ProgressEvent } from './format';
 import { deriveArgon2Key, derivePbkdf2Key } from '#lib/crypto/keyDerivation';
 import { deriveSessionKey } from '#lib/crypto/sessionKey';
 import { toArrayBuffer } from '#lib/crypto/aesGcm';
@@ -114,7 +109,7 @@ export async function decryptArchive(
   archiveData: ArchiveData,
   password: string,
   onProgress?: (event: ProgressEvent) => void
-): Promise<Record<string, any>> {
+): Promise<ArchivePayload> {
   onProgress?.({ stage: 'salt', current: 0, total: 100 });
 
   const buffer = await archiveToBuffer(archiveData);
@@ -176,7 +171,7 @@ export async function decryptArchive(
   // 6. Parse payload JSON
   try {
     const jsonStr = new TextDecoder().decode(decompressedInner);
-    return decodeBinary(JSON.parse(jsonStr)) as Record<string, any>;
+    return decodeBinary(JSON.parse(jsonStr)) as ArchivePayload;
   } catch {
     throw new Error('Corrupted archive: Payload is not valid JSON.');
   }
@@ -187,11 +182,9 @@ type ResultRow = ArchivedRow & { id: string; examId: string };
 
 type Pseudonym = { pseudonymHmac: string; pseudonymVersion: PseudonymVersion };
 
-const asList = <T = ResultRow>(v: unknown): T[] => (Array.isArray(v) ? v : []);
-
 /** What the write phases of `applyArchive` share; built after the server import because `remap` reads its id map. */
 interface ApplyContext {
-  payload: Record<string, any>;
+  payload: ArchivePayload;
   activeKey: CryptoKey;
   report: ArchiveReport;
   errors: string[];
@@ -295,7 +288,7 @@ async function rekeyPseudonyms(ctx: ApplyContext): Promise<Map<ResultRow, Pseudo
     }
     return rekeyed.get(archived)!;
   };
-  const resultRows = [...asList(ctx.payload.students), ...asList(ctx.payload.submissions)].filter((item) =>
+  const resultRows = [...asList<ResultRow>(ctx.payload.students), ...asList<ResultRow>(ctx.payload.submissions)].filter((item) =>
     examAvailable(ctx, item.examId)
   );
   return new Map<ResultRow, Pseudonym>(
@@ -360,7 +353,7 @@ function groupScores(
 ): Map<string, ExerciseScoreRecord[]> {
   const exerciseLabel = new Map<string, string>(asList<ExerciseRecord>(ctx.payload.exercises).map((e) => [e.id, e.name || e.title || e.id]));
   const bySubmission = new Map<string, ExerciseScoreRecord[]>();
-  for (const score of ctx.payload.exerciseScores) {
+  for (const score of asList<ExerciseScoreRecord>(ctx.payload.exerciseScores)) {
     const submissionId = remapSubmission(score.submissionId);
     const archivedExamId = archivedExamBySubmission.get(submissionId);
     // A score for an exercise this import could not link to its (new) exam would be refused by the server for the whole submission; leave it out and say which exercise is missing.
@@ -378,7 +371,7 @@ function groupScores(
       // Fresh row id with a fresh submission: score ids are global primary keys on the server.
       id: submissionId !== score.submissionId ? crypto.randomUUID() : score.id,
       submissionId,
-      exerciseId: ctx.remap(score.exerciseId),
+      exerciseId: ctx.remap(score.exerciseId) ?? score.exerciseId,
     };
     const bucket = bySubmission.get(record.submissionId);
     if (bucket) bucket.push(record);
@@ -443,23 +436,23 @@ async function importResults(ctx: ApplyContext, pseudonyms: Map<ResultRow, Pseud
   const { payload } = ctx;
   // Copies chosen in the conflict dialog were re-id'd by `applyResolutions`; this covers ids the server substituted. Submissions of an exam that got a fresh id get fresh ids too: their archived ids may belong to another account's exam on this server (a 409 that used to vanish into the offline queue). Submissions of an exam that kept its id keep theirs, so re-importing one's own backup upserts.
   const submissionIdMap = new Map<string, string>();
-  for (const sub of asList(payload.submissions)) {
+  for (const sub of asList<ResultRow>(payload.submissions)) {
     if (ctx.remap(sub.examId) !== sub.examId) submissionIdMap.set(sub.id, crypto.randomUUID());
   }
   const remapSubmission = (id: string) => submissionIdMap.get(id) ?? id;
 
-  for (const item of asList(payload.students)) {
+  for (const item of asList<ResultRow>(payload.students)) {
     await importStudent(ctx, item, pseudonyms); // NOSONAR: rows are written one by one, in archive order
   }
 
-  for (const item of asList(payload.submissions)) {
+  for (const item of asList<ResultRow>(payload.submissions)) {
     await importSubmission(ctx, item, pseudonyms, remapSubmission); // NOSONAR: rows are written one by one, in archive order
   }
 
   if (!Array.isArray(payload.exerciseScores)) return;
   // Scores are addressed per exam; the archive only records which submission they belong to, so the exam id comes from that submission.
   const archivedExamBySubmission = new Map<string, string>();
-  for (const sub of asList(payload.submissions)) {
+  for (const sub of asList<ResultRow>(payload.submissions)) {
     if (examAvailable(ctx, sub.examId)) archivedExamBySubmission.set(remapSubmission(sub.id), sub.examId);
   }
   const bySubmission = groupScores(ctx, remapSubmission, archivedExamBySubmission);
@@ -516,7 +509,7 @@ async function importAuditLogs(ctx: ApplyContext): Promise<void> {
 
 /** Writes a decrypted, already-resolved payload (output of `applyResolutions`, not the raw archive) into the current store. */
 export async function applyArchive(
-  payload: Record<string, any>,
+  payload: ArchivePayload,
   onProgress?: (event: ProgressEvent) => void,
   { report = newReport('import'), ownExamIds = new Set(), decided = new Map() }: ApplyOptions = {}
 ): Promise<ImportResult> {
@@ -560,7 +553,7 @@ export async function applyArchive(
   await restoreLogos(ctx);
   const pseudonyms = await rekeyPseudonyms(ctx);
   // Exam settings in the gradebook follow the exams to the ids they got, and the teacher's row picks to the re-keyed rows.
-  const written = new Map(asList(payload.students).flatMap((row) => (pseudonyms.has(row) ? [[`${row.examId}:${archivedPseudonym(row).value}`, pseudonyms.get(row)!.pseudonymHmac] as const] : [])));
+  const written = new Map(asList<ResultRow>(payload.students).flatMap((row) => (pseudonyms.has(row) ? [[`${row.examId}:${archivedPseudonym(row).value}`, pseudonyms.get(row)!.pseudonymHmac] as const] : [])));
   await importExamGradeItems(pendingExamItems, activeKey, (id) => result.idMap.get(id) ?? id, (examId, pick) => written.get(`${examId}:${pick}`), errors);
   await importResults(ctx, pseudonyms);
   await mirrorExamStructure(ctx);

@@ -124,8 +124,8 @@ describe('applyResolutions', () => {
     ];
     const { payload: next, idMap } = applyResolutions({ ...payload(), gradeItems }, decisions);
 
-    expect(next.gradeItems[0].examId).toBe(idMap.get('exam-1'));
-    expect(next.gradeItems[1]).toEqual(gradeItems[1]);
+    expect(next.gradeItems?.[0].examId).toBe(idMap.get('exam-1'));
+    expect(next.gradeItems?.[1]).toEqual(gradeItems[1]);
   });
 
   it('keeps a kept submission from dragging the archive scores in with it', () => {
