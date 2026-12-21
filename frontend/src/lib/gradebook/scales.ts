@@ -38,6 +38,9 @@ export function targetScale(item: Pick<GradeItemRecord, 'scale'>, scheme: Pick<G
   return item.scale && item.scale !== 'course' ? item.scale : scheme.scale;
 }
 
+/** Whether *value* lies on the course scale: grades 1–6, points 0–15 (#467). */
+export const inScaleRange = (value: number, scale: CourseScale): boolean => (scale === 'points15' ? value >= 0 && value <= 15 : value >= 1 && value <= 6);
+
 /** Whether marks on one scale can be converted to the other: only between grades and 0–15 points (the official table). */
 export const isCourseScale = (scale: GradeItemScale): scale is CourseScale => scale === 'grades' || scale === 'points15';
 

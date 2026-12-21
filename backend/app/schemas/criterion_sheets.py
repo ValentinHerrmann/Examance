@@ -67,12 +67,25 @@ class RubricContent(_Content):
         return self
 
 
+def _weights_positive(content: RubricContent | None) -> None:
+    """Grades mode: a row weight of 0 would drop the row from the mean (#467); checked on writes only, so stored sheets still load."""
+    if content is None or content.mode != "grades":
+        return
+    if any(r.weight is not None and r.weight <= 0 for g in content.grades for s in g.sections for r in s.rows):
+        raise ValueError("row weights must be greater than 0")
+
+
 class CriterionSheetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: uuid.UUID | None = None
     name: str = Field(min_length=1, max_length=200)
     content: RubricContent
+
+    @model_validator(mode="after")
+    def _positive_weights(self) -> CriterionSheetIn:
+        _weights_positive(self.content)
+        return self
 
 
 class CriterionSheetPatch(BaseModel):
@@ -82,6 +95,11 @@ class CriterionSheetPatch(BaseModel):
     content: RubricContent | None = None
     #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE` (the connector always sends it).
     expected_updated_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _positive_weights(self) -> CriterionSheetPatch:
+        _weights_positive(self.content)
+        return self
 
 
 class CriterionSheetSharing(BaseModel):

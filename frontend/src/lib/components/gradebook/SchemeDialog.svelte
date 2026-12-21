@@ -6,10 +6,11 @@
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, courseYears, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, itemsCountedIn, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { riskThresholdOf } from "#lib/gradebook/insights";
+  import { inScaleRange } from "#lib/gradebook/scales";
 
   interface Props {
     course: CourseRecord;
@@ -130,8 +131,28 @@
   }
 
   let invalid = $derived(schemeInvalid(draft, focus));
+  /** The allowed range of step grades and the risk threshold, shown when a value leaves it (#467). */
+  let rangeText = $derived($t(draft.scale === "points15" ? "gradebook.scheme.rangePoints" : "gradebook.scheme.rangeGrades"));
+  let riskOutOfRange = $derived(draft.riskThreshold !== undefined && !inScaleRange(draft.riskThreshold, draft.scale));
+  let stepsOutOfRange = $derived(thresholds.some((th) => !inScaleRange(th.value, draft.scale)));
 
   let confirmConvert = $state(0);
+
+  /** A category or term whose removal moves stored grades; asked before it leaves the draft (#467). */
+  let pendingRemoval = $state.raw<{ kind: "category" | "term"; id: string; name: string; count: number } | null>(null);
+
+  function removeEntry(kind: "category" | "term", id: string, name: string) {
+    const count = gradebook ? itemsCountedIn(kind, id, gradebook.items, course.gradingScheme, courseStartYear(course)) : 0;
+    if (count > 0) pendingRemoval = { kind, id, name, count };
+    else dropEntry(kind, id);
+  }
+
+  function dropEntry(kind: "category" | "term", id: string) {
+    pendingRemoval = null;
+    if (kind === "category") draft.categories = draft.categories.filter((c) => c.id !== id);
+    else draft.terms = draft.terms.filter((x) => x.id !== id);
+    draft.templateId = "custom";
+  }
 
   /** A new scale converts the entered grades, so it asks first. */
   function requestSave() {
@@ -201,9 +222,9 @@
             <Switch bind:checked={draft.yearAverage} label={$t("gradebook.scheme.yearAverage")} onChange={() => (draft.templateId = "custom")} />
           {/if}
         </div>
-        <Field label={$t("gradebook.scheme.riskThreshold")} hint={$t(draft.scale === "points15" ? "gradebook.scheme.riskHintPoints" : "gradebook.scheme.riskHintGrades")}>
+        <Field label={$t("gradebook.scheme.riskThreshold")} hint={$t(draft.scale === "points15" ? "gradebook.scheme.riskHintPoints" : "gradebook.scheme.riskHintGrades")} error={riskOutOfRange ? rangeText : undefined}>
           {#snippet children({ id })}
-            <TextInput {id} value={draft.riskThreshold === undefined ? "" : String(draft.riskThreshold)} placeholder={String(riskThresholdOf(draft))} inputmode="decimal" class="w-28" onchange={(e: Event) => setRiskThreshold(e.currentTarget as HTMLInputElement)} />
+            <TextInput {id} value={draft.riskThreshold === undefined ? "" : String(draft.riskThreshold)} placeholder={String(riskThresholdOf(draft))} inputmode="decimal" class="w-28" invalid={riskOutOfRange} onchange={(e: Event) => setRiskThreshold(e.currentTarget as HTMLInputElement)} />
           {/snippet}
         </Field>
       </section>
@@ -233,7 +254,7 @@
                 icon={faXmark}
                 ariaLabel={$t("gradebook.scheme.removeCategory")}
                 disabled={draft.categories.length < 2}
-                onClick={() => ((draft.categories = draft.categories.filter((c) => c.id !== cat.id)), (draft.templateId = "custom"))}
+                onClick={() => removeEntry("category", cat.id, cat.name)}
               />
             </li>
           {/each}
@@ -277,7 +298,7 @@
                 icon={faXmark}
                 ariaLabel={$t("gradebook.scheme.removeTerm")}
                 disabled={draft.terms.length < 2}
-                onClick={() => ((draft.terms = draft.terms.filter((x) => x.id !== term.id)), (draft.templateId = "custom"))}
+                onClick={() => removeEntry("term", term.id, term.name)}
               />
             </li>
           {/each}
@@ -354,11 +375,12 @@
           {#each thresholds as th, i (i)}
             <li class="flex items-center gap-2">
               <TextInput value={String(th.minPoints)} size="sm" inputmode="decimal" class="w-24" aria-label={$t("gradebook.scheme.thresholdMin")} onchange={(e: Event) => setThreshold(i, "minPoints", e.currentTarget as HTMLInputElement)} />
-              <TextInput value={String(th.value)} size="sm" inputmode="decimal" class="w-24" aria-label={$t("gradebook.scheme.thresholdValue")} onchange={(e: Event) => setThreshold(i, "value", e.currentTarget as HTMLInputElement)} />
+              <TextInput value={String(th.value)} size="sm" inputmode="decimal" class="w-24" invalid={!inScaleRange(th.value, draft.scale)} aria-label={$t("gradebook.scheme.thresholdValue")} onchange={(e: Event) => setThreshold(i, "value", e.currentTarget as HTMLInputElement)} />
               <Button iconOnly size="sm" variant="text" severity="secondary" icon={faXmark} ariaLabel={$t("gradebook.scheme.removeThreshold")} onClick={() => setThresholds(thresholds.filter((_, j) => j !== i))} />
             </li>
           {/each}
         </ul>
+        {#if stepsOutOfRange}<p class="mt-2 mb-0 text-sm text-danger-fg" role="alert">{rangeText}</p>{/if}
         <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => setThresholds([...thresholds, { minPoints: 0, value: draft.scale === "grades" ? 3 : 8 }])}>{$t("gradebook.scheme.addThreshold")}</Button>
       {/if}
     </section>
@@ -377,4 +399,14 @@
   cancelText={$t("common.cancel")}
   onConfirm={save}
   onCancel={() => (confirmConvert = 0)}
+/>
+
+<ConfirmDialog
+  open={!!pendingRemoval}
+  title={$t(pendingRemoval?.kind === "term" ? "gradebook.scheme.removeTermTitle" : "gradebook.scheme.removeCategoryTitle")}
+  message={pendingRemoval ? $t(pendingRemoval.kind === "term" ? "gradebook.scheme.removeTermBody" : "gradebook.scheme.removeCategoryBody", { count: pendingRemoval.count, name: pendingRemoval.name }) : ""}
+  confirmText={$t("gradebook.scheme.removeConfirm")}
+  cancelText={$t("common.cancel")}
+  onConfirm={() => pendingRemoval && dropEntry(pendingRemoval.kind, pendingRemoval.id)}
+  onCancel={() => (pendingRemoval = null)}
 />

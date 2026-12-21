@@ -6,7 +6,7 @@ import { countingItems, itemAverage, studentAverages } from '../src/lib/gradeboo
 import { keyScale } from '../src/lib/analytics/gradingKey';
 import { examGradeValues } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemCourseScale, itemScale, labelToScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
-import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemTerm, newCategoryId, newTermId, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
+import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemsCountedIn, itemTerm, newCategoryId, newTermId, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
 
 const label = (k: string) => k;
@@ -372,6 +372,21 @@ describe('scheme edits (release review)', () => {
   });
 });
 
+describe('removing a category or term (#467)', () => {
+  it('counts the grades that would move, exams without a stored category included', () => {
+    const items = [
+      item({ id: 'x', type: 'exam', examId: 'e' }),
+      item({ id: 'o', categoryId: 'small', date: '2026-10-01' }),
+      item({ id: 'p', categoryId: 'large', termId: 'h2' }),
+      item({ id: 'f', type: 'final', termId: 'h2' }),
+    ];
+    expect(itemsCountedIn('category', 'large', items, sek1)).toBe(2);
+    expect(itemsCountedIn('category', 'small', items, sek1)).toBe(1);
+    expect(itemsCountedIn('term', 'h2', items, sek1)).toBe(2);
+    expect(itemsCountedIn('category', 'large', items, undefined)).toBe(0);
+  });
+});
+
 describe('scheme validity', () => {
   it('blocks a blank term in the full dialog but not in the participation focus, which hides terms (regression)', () => {
     const blank = { ...sek1, terms: sek1.terms.map((term, i) => (i === 0 ? { ...term, name: ' ' } : term)) };
@@ -379,5 +394,19 @@ describe('scheme validity', () => {
     expect(schemeInvalid(blank)).toBe(true);
     expect(schemeInvalid({ ...sek1, categories: [] })).toBe(true);
     expect(schemeInvalid(blank, 'participation')).toBe(false);
+  });
+
+  it('keeps participation steps and the risk threshold on the scale, symbol values free (#467)', () => {
+    const steps = (value: number) => ({ ...sek1, participation: { calc: 'points' as const, thresholds: [{ minPoints: 40, value }] } });
+    expect(schemeInvalid(steps(2))).toBe(false);
+    expect(schemeInvalid(steps(0))).toBe(true);
+    expect(schemeInvalid(steps(7), 'participation')).toBe(true);
+    expect(schemeInvalid({ ...steps(0), scale: 'points15' })).toBe(false);
+    expect(schemeInvalid({ ...steps(16), scale: 'points15' })).toBe(true);
+    expect(schemeInvalid({ ...sek1, participation: { calc: 'mean', thresholds: [{ minPoints: 1, value: 9 }] } })).toBe(false);
+    expect(schemeInvalid({ ...sek1, riskThreshold: 4.5 })).toBe(false);
+    expect(schemeInvalid({ ...sek1, riskThreshold: 7 })).toBe(true);
+    expect(schemeInvalid({ ...sek1, riskThreshold: 7 }, 'participation')).toBe(false);
+    expect(schemeInvalid({ ...sek1, symbols: [{ symbol: '+', value: 17 }] })).toBe(false);
   });
 });
