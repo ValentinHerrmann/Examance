@@ -53,6 +53,7 @@
   import { palmGuard } from "#lib/components/grading/palmGuard";
   import { penSeenStore } from "#lib/stores/penInput";
   import { createAutosave } from "#lib/utils/autosave";
+  import { createKeyedOnce } from "#lib/utils/keyedOnce";
   import { fullReviewStartHref } from "#lib/utils/links";
   import { initReviews, resetReviews, showReview } from "#lib/sharing/reviewService";
   import { exercisesForSubmission, uniqueExercises, versionIdOf } from "#lib/exam/versions";
@@ -148,7 +149,7 @@
       return;
     }
     const key = get(sessionStore).sessionKey;
-    // Independent reads run together (issue #414); the list carries no scans and no annotation layers, each student's layer comes when it opens (loadStrokesFor).
+    // Independent reads run together (issue #414); the list carries no scans and no annotation layers, each student's layer comes when it opens (loadSubmissionStrokes).
     const subsRead = submissionRepository.getByExamId(examId, key);
     const scoresRead = scope ? null : scoreRepository.getByExamId(examId, key);
     // Handled where they are awaited; these keep a failed exam read from leaving them unhandled.
@@ -311,7 +312,7 @@
     // Check strokes/annotations for exercises with active stamps. Read them from `sub` itself: the canvas loads the new submission's strokes asynchronously, so the store still holds the previous student's strokes at this point.
     let subStrokes: VectorStroke[];
     try {
-      subStrokes = await loadSubmissionStrokes(examId, sub, get(sessionStore));
+      subStrokes = await loadSubmissionStrokes(sub, readLayer, get(sessionStore));
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[grade] annotations did not open:", err);
@@ -347,10 +348,21 @@
   /** Set when the submission list failed to load: shown instead of the "no submissions" text. */
   let submissionsLoadError = $state("");
 
-  function handleSubmissionHydrated(fullSub: SubmissionRecord) {
-    const next = [...submissions];
-    next[currentIndex] = fullSub;
-    submissions = next;
+  // One read of a student's layer, shared by the score load and the viewer: two reads could straddle an AI agent's write and disagree (#461).
+  const layerReads = createKeyedOnce<SubmissionRecord | null>({ keepLast: true });
+
+  /** The student's row with its annotation layer (no scan); fills the list row once, so the save's compare-and-set names the layer the strokes came from. */
+  async function readLayer(sub: SubmissionRecord): Promise<SubmissionRecord | null> {
+    const layer = await layerReads.run(sub.id, () => submissionRepository.getById(examId, sub.id, get(sessionStore).sessionKey, { scan: false }));
+    const index = submissions.findIndex((s) => s.id === sub.id);
+    const row = submissions[index];
+    // A row already filled (and maybe saved since) is never set back to this read.
+    if (layer && row && !row.annotationCt && row.hasAnnotations !== false) {
+      const next = [...submissions];
+      next[index] = { ...layer, hasAnnotations: Boolean(layer.annotationCt) };
+      submissions = next;
+    }
+    return layer;
   }
 
   /** Saves the current student's annotations and scores; throws for the autosave's status line. An AI agent's marks written meanwhile are merged in and the save runs once more (issue #361). */
@@ -510,6 +522,7 @@
     if (!currentSub) return;
     // The reload resets the inputs; unsaved strokes stay, so keep the unsaved-changes prompt armed.
     const wasDirty = get(gradingStore).isDirty;
+    layerReads.forget();
     await initExerciseScores(currentSub);
     if (wasDirty) gradingStore.markDirty();
   }
@@ -552,7 +565,7 @@
       {gradedCount}
       {totalMaxPoints}
       {gradedMaxPoints}
-      onSubmissionHydrated={handleSubmissionHydrated}
+      {readLayer}
       saveStatus={$autosave}
       onPrev={prevStudent}
       onNext={nextStudent}

@@ -21,8 +21,8 @@
     /** Off where the stored mark has no tendency (criterion rows): the + and − buttons would do nothing. */
     tendencies?: boolean;
     label: string;
-    /** An empty mark removes the grade; *tendencyMayFollow* is set for a bare digit while + and − are offered. */
-    onPick: (mark: Mark, tendencyMayFollow?: boolean) => void;
+    /** An empty mark removes the grade; *tendencyMayFollow* is set for a bare digit while + and − are offered. A returned promise is the write: once the last one settles the picker shows the prop again. */
+    onPick: (mark: Mark, tendencyMayFollow?: boolean) => void | Promise<unknown>;
   }
 
   let { scale, scheme, value = undefined, symbol = undefined, tendency = undefined, maxPoints = undefined, size = "lg", disabled = false, tendencies = true, label, onPick }: Props = $props();
@@ -42,24 +42,38 @@
   let dims = $derived(sm ? "min-h-9 min-w-9 px-2 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11" : "min-h-12 min-w-12 px-3 text-lg");
   const tone = (on: boolean) => (on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface-raised text-content hover:bg-surface-inset");
 
+  let picks = 0;
+  /** A failed write leaves the prop unchanged, so the optimistic mark is dropped once the latest write settles. */
+  function send(...pick: Parameters<Props["onPick"]>) {
+    const seq = ++picks;
+    const write = onPick(...pick);
+    if (!write) return;
+    const resync = () => {
+      if (seq !== picks) return;
+      shownValue = value;
+      shownTendency = tendency;
+    };
+    void write.then(resync, resync);
+  }
+
   function pickDigit(digit: number) {
     if (digit !== shownValue) {
       shownValue = digit;
       shownTendency = undefined;
-      onPick({ value: digit }, model.kind === "grades" && model.tendencies && tendencies && (tendencyAllowed(digit, "+") || tendencyAllowed(digit, "-")));
+      send({ value: digit }, model.kind === "grades" && model.tendencies && tendencies && (tendencyAllowed(digit, "+") || tendencyAllowed(digit, "-")));
     }
   }
 
   function toggleTendency(next: GradeTendency) {
     if (shownValue === undefined) return;
     shownTendency = shownTendency === next ? undefined : next;
-    onPick({ value: shownValue, tendency: shownTendency });
+    send({ value: shownValue, tendency: shownTendency });
   }
 
   function pickGroup(index: number, group: number[]) {
     if (group.length === 1) {
       openGroup = null;
-      if (group[0] !== value) onPick({ value: group[0] });
+      if (group[0] !== value) send({ value: group[0] });
       return;
     }
     openGroup = openGroup === index ? null : index;
@@ -67,7 +81,7 @@
 
   function pickPoints(points: number) {
     openGroup = null;
-    if (points !== value) onPick({ value: points });
+    if (points !== value) send({ value: points });
   }
 
   /** The chosen value on its group, else the group's range. */
@@ -79,12 +93,12 @@
   function commitTyped() {
     if (typed.trim() === "") {
       invalid = false;
-      if (value !== undefined) onPick({});
+      if (value !== undefined) send({});
       return;
     }
     const n = parseDecimal(typed);
     invalid = n === null || n < 0 || (maxPoints !== undefined && n > maxPoints);
-    if (!invalid && n !== null && n !== value) onPick({ value: n });
+    if (!invalid && n !== null && n !== value) send({ value: n });
   }
 
   $effect.pre(() => {
@@ -149,10 +163,10 @@
     {/if}
   {:else}
     {#each model.symbols as sym (sym)}
-      <button type="button" class="{base} {dims} {tone(sym === symbol)}" aria-pressed={sym === symbol} {disabled} onclick={() => sym !== symbol && onPick({ symbol: sym })}>{sym}</button>
+      <button type="button" class="{base} {dims} {tone(sym === symbol)}" aria-pressed={sym === symbol} {disabled} onclick={() => sym !== symbol && send({ symbol: sym })}>{sym}</button>
     {/each}
   {/if}
   {#if hasMark && model.kind !== "raw"}
-    <Button iconOnly size="sm" variant="text" severity="secondary" icon={actionIcons.remove} ariaLabel={$t("gradebook.entry.clear")} title={$t("gradebook.entry.clear")} {disabled} onClick={() => onPick({})} />
+    <Button iconOnly size="sm" variant="text" severity="secondary" icon={actionIcons.remove} ariaLabel={$t("gradebook.entry.clear")} title={$t("gradebook.entry.clear")} {disabled} onClick={() => send({})} />
   {/if}
 </div>

@@ -58,7 +58,7 @@ describe('selective resync (#437)', () => {
 
   it('reports lost grading and keeps it dormant', () => {
     const merged = mergeRubric(snapshot, library, defaultSelection(diffRubric(snapshot, library)));
-    const impact = resyncImpact([item(snapshot)], [entry({ a: { value: 3 }, b: { value: 1 }, c: { value: 2 } }, 7)], merged);
+    const impact = resyncImpact([item(snapshot)], [entry({ a: { value: 3 }, b: { value: 1 }, c: { value: 2 } }, 7)], merged, "grades");
     expect(impact.lost.map((l) => [l.reason, l.rowIds])).toEqual([['level', ['a']], ['row', ['c']]]);
     expect(impact.dormant.get('i')?.get('st')).toEqual(['a']);
     expect(impact.changed).toEqual([{ itemId: 'i', studentId: 'st', from: 7, to: 3 }]);

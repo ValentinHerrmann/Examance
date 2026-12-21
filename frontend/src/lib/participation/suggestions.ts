@@ -3,6 +3,7 @@ import type { GradeEntryRecord, GradeItemRecord, GradeTendency, GradingScheme, P
 import { convert, convertMark, formatGrade, gradeToPoints, itemScale } from '#lib/gradebook/scales';
 import { notesByStudent, suggestion, type Suggestion } from './notes';
 import { round2 } from '#lib/utils/decimals';
+import { wholeGrade } from '#lib/analytics/gradingKey';
 
 /** Suggestions of every participation item for each of *studentIds*: item id, then student id. Items without a range are left out. */
 export function suggestionsFor(
@@ -26,10 +27,10 @@ export function formatSuggestion(value: number, scheme: Pick<GradingScheme, 'sca
   return scheme.scale === 'grades' ? formatGrade(value) : String(round2(value));
 }
 
-/** A participation grade as one of the scale's whole grades, never a decimal: through the 15-point table with a tendency ("2,33" is 2-), else rounded. */
-function wholeGrade(grade: number, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency'> {
-  if (!tendencies) return { value: Math.min(6, Math.max(1, Math.round(grade))) };
-  return convertMark({ value: Math.round(gradeToPoints(grade)) }, 'points15', 'grades', true);
+/** A participation grade as one of the scale's whole grades (`wholeGrade`), never a decimal: through the 15-point table with a tendency ("2,33" is 2-). */
+function takenGrade(grade: number, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency'> {
+  if (!tendencies) return { value: Math.min(6, Math.max(1, wholeGrade(grade, 'grades'))) };
+  return convertMark({ value: wholeGrade(gradeToPoints(grade), 'points15') }, 'points15', 'grades', true);
 }
 
 /** The take-over mark: a whole grade (with a tendency where the scheme uses them) or whole 0–15 points, plus the suggestion it came from; null without a value, below the minimum, or on raw points and symbols, which a suggestion cannot fill. */
@@ -42,7 +43,7 @@ export function takeOverMark(
   const scale = itemScale(item, scheme);
   if (scale !== 'grades' && scale !== 'points15') return null;
   const converted = convert(suggestion.value, scheme.scale, scale);
-  const whole = scale === 'points15' ? { value: Math.min(15, Math.max(0, Math.round(converted))) } : wholeGrade(converted, !!scheme.tendencies);
+  const whole = scale === 'points15' ? { value: Math.min(15, Math.max(0, wholeGrade(converted, 'points15'))) } : takenGrade(converted, !!scheme.tendencies);
   return { value: whole.value ?? 0, tendency: whole.tendency, takenFrom: suggestion.value };
 }
 

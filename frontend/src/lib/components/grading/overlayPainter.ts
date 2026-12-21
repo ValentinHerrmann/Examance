@@ -6,6 +6,8 @@ import { drawPenSegment, drawStrokes } from '#lib/grading/strokeRenderer';
 export interface OverlayPainterView {
   canvas(page: number): HTMLCanvasElement | undefined;
   pageCount(): number;
+  /** Whether *page* is rendered yet; `onRendered` draws the others. */
+  shown(page: number): boolean;
   /** Everything but the live stroke onto the cleared overlay of *page*. */
   drawBase(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, page: number): void;
   /** The stroke being drawn right now, if any. */
@@ -21,8 +23,11 @@ export class OverlayPainter {
 
   constructor(private readonly view: OverlayPainterView) {}
 
+  /** Pages not rendered yet are skipped, so a score change does not repaint every full-size overlay (#483). */
   redrawAll(): void {
-    for (let page = 1; page <= this.view.pageCount(); page++) this.redraw(page);
+    for (let page = 1; page <= this.view.pageCount(); page++) {
+      if (this.view.shown(page)) this.redraw(page);
+    }
   }
 
   redraw(page: number): void {
