@@ -6,7 +6,7 @@
   import { askConfirm } from "#lib/stores/appDialogs";
   import { Button, Checkbox, Field, Modal, OptionTile, SaveStatus, TextInput, Textarea, actionIcons } from "#lib/components/ui";
   import type { RubricContent, RubricRow } from "#lib/db/schema";
-  import { updateCriterionSheet, type CriterionSheet } from "#lib/api/criterionSheets";
+  import { getCriterionSheet, updateCriterionSheet, type CriterionSheet } from "#lib/api/criterionSheets";
   import { DEFAULT_LEVELS, levelsOf, rubricMax, validateRubric } from "#lib/gradebook/rubrics";
   import { createAutosave } from "#lib/utils/autosave";
   import { parseDecimal } from "#lib/utils/parseDecimal";
@@ -29,7 +29,7 @@
   let problem = $derived(validateRubric(content));
   let nameMissing = $derived(!name.trim());
 
-  // The sheet as last read or saved here: an edit from another tab or the agent since then is refused, never overwritten (#465).
+  // The sheet as last read or saved here: an edit from another tab or the agent since then is refused and the teacher chooses which version stays (#465).
   let savedAt = start.updatedAt;
   const autosave = createAutosave({
     run: async () => {
@@ -37,6 +37,19 @@
       const saved = await updateCriterionSheet(start.id, { name: name.trim(), content: $state.snapshot(content) }, savedAt);
       savedAt = saved.updatedAt;
       onSaved(saved);
+    },
+    conflict: {
+      rebase: async () => {
+        savedAt = (await getCriterionSheet(start.id)).updatedAt;
+      },
+      reload: async () => {
+        const stored = await getCriterionSheet(start.id);
+        name = stored.name;
+        content = stored.content;
+        levelsText = levelsOf(stored.content).join(", ");
+        savedAt = stored.updatedAt;
+        onSaved(stored);
+      },
     },
   });
   const saveState = autosave;

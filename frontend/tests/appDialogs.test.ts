@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { askConfirm, askText, dequeueDialog, dialogQueue, dismissAllDialogs, tellUser } from '../src/lib/stores/appDialogs';
+import { askConfirm, askSaveConflict, askText, dequeueDialog, dialogQueue, dismissAllDialogs, tellUser } from '../src/lib/stores/appDialogs';
 
 describe('appDialogs', () => {
   beforeEach(() => dialogQueue.set([]));
@@ -29,6 +29,13 @@ describe('appDialogs', () => {
     expect(request).toMatchObject({ kind: 'notice', severity: 'error' });
     if (request?.kind === 'notice') request.settle();
     await expect(done).resolves.toBeUndefined();
+  });
+
+  it('a dismissed save conflict chooses neither side (#465)', async () => {
+    const choice = askSaveConflict();
+    expect(get(dialogQueue)[0]?.kind).toBe('saveConflict');
+    dismissAllDialogs();
+    await expect(choice).resolves.toBeNull();
   });
 
   it('dismissAllDialogs cancels the shown and every queued request', async () => {

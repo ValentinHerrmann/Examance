@@ -7,6 +7,7 @@ import { db } from '#lib/db/db';
 import type { QueuedRequest } from '#lib/db/schema';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
+import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
 
 export type { QueuedRequest };
 
@@ -137,9 +138,9 @@ export function clearOfflineQueue(): void {
 /** Queued writes the server refused on replay; dropped (a replay cannot succeed) and shown by the root layout. */
 export const rejectedWritesStore = writable<{ count: number; lastMessage: string }>({ count: 0, lastMessage: '' });
 
-type ReplayOutcome = 'keep' | 'applied' | 'rejected';
+type ReplayOutcome = 'keep' | 'applied' | 'rejected' | 'conflict';
 
-/** keep: stop here and retry this entry and everything behind it later. */
+/** keep: stop here and retry this entry and everything behind it later; conflict: saved elsewhere since it was read, the teacher chooses (`settleQueuedConflicts`). */
 export function replayOutcome(req: Pick<QueuedRequest, 'method'>, err: unknown): ReplayOutcome {
   const { status, code } = (err ?? {}) as { status?: unknown; code?: unknown };
   if (isTransientError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'keep';
@@ -147,6 +148,7 @@ export function replayOutcome(req: Pick<QueuedRequest, 'method'>, err: unknown):
   // A lapsed session or a sign-in in another tab is not the write's fault: wait for it to be fixed.
   if (status === 401 || (status === 403 && typeof code === 'string' && code.startsWith('ERR_MFA'))) return 'keep';
   if (code === 'ERR_ACCOUNT_MISMATCH') return 'keep';
+  if (isSaveConflict(err)) return 'conflict';
   // An earlier attempt landed before its response was lost, or the target is already gone.
   if ((req.method === 'POST' && status === 409) || (req.method === 'DELETE' && status === 404)) return 'applied';
   return 'rejected';
@@ -176,23 +178,58 @@ function replayableEntries(): QueuedRequest[] {
   return get(offlineQueue).filter((req) => req.workspaceId === workspaceId);
 }
 
-async function replay(): Promise<void> {
+export interface QueuedConflict {
+  req: QueuedRequest;
+  err: unknown;
+}
+
+/** Without its compare-and-set precondition: sent again, it overwrites the version saved elsewhere. */
+export function withoutPrecondition(req: QueuedRequest): QueuedRequest {
+  if (!req.body || typeof req.body !== 'object' || !('expected_updated_at' in req.body)) return req;
+  const { expected_updated_at: _dropped, ...body } = req.body as Record<string, unknown>;
+  return { ...req, body };
+}
+
+/** Asks once for every conflict of a replay (outside the queue's lock: a dialog must not hold up other tabs): keep mine queues them again without the precondition, take theirs leaves them dropped, deciding later puts them back unchanged, so the next replay asks again. */
+export async function settleQueuedConflicts(conflicts: QueuedConflict[]): Promise<void> {
+  if (conflicts.length === 0) return;
+  const putBack = (reqs: QueuedRequest[]) => offlineQueue.update((q) => [...q, ...reqs].sort((a, b) => a.timestamp - b.timestamp));
+  await resolveSaveConflict(conflicts[0].err, {
+    keepMine: async () => {
+      putBack(conflicts.map(({ req }) => withoutPrecondition(req)));
+      void flushOfflineQueue();
+    },
+    // Dropped already; the replay told open exam pages to reload.
+    takeTheirs: async () => {},
+    later: () => putBack(conflicts.map(({ req }) => req)),
+  });
+}
+
+/** Sends one entry; null when it went through. */
+async function replayOne(req: QueuedRequest): Promise<{ outcome: ReplayOutcome; err: unknown } | null> {
+  try {
+    await send(req);
+    return null;
+  } catch (err) {
+    return { outcome: replayOutcome(req, err), err };
+  }
+}
+
+async function replay(): Promise<QueuedConflict[]> {
+  const conflicts: QueuedConflict[] = [];
   const pending = replayableEntries();
-  if (pending.length === 0) return;
+  if (pending.length === 0) return conflicts;
 
   const processed = new Set<string>();
   const rejected: string[] = [];
   try {
     for (const req of pending) {
       if (!get(isUnlocked)) break;
-      try {
-        await send(req);
-      } catch (err) {
-        const outcome = replayOutcome(req, err);
-        // Keep this request *and everything queued behind it*, in order.
-        if (outcome === 'keep') break;
-        if (outcome === 'rejected') rejected.push((err as Error)?.message || String(err));
-      }
+      const failure = await replayOne(req);
+      // Keep this request *and everything queued behind it*, in order.
+      if (failure?.outcome === 'keep') break;
+      if (failure?.outcome === 'rejected') rejected.push((failure.err as Error)?.message || String(failure.err));
+      if (failure?.outcome === 'conflict') conflicts.push({ req, err: failure.err });
       processed.add(req.id);
     }
   } finally {
@@ -205,14 +242,15 @@ async function replay(): Promise<void> {
   if (rejected.length > 0) {
     rejectedWritesStore.update(({ count }) => ({ count: count + rejected.length, lastMessage: rejected.at(-1) ?? '' }));
   }
+  return conflicts;
 }
 
 /** One replay per browser (F4): tabs share the stored queue, so two concurrent runs would send entries twice. */
-async function replayExclusively(): Promise<void> {
+async function replayExclusively(): Promise<QueuedConflict[]> {
   if (typeof navigator === 'undefined' || !navigator.locks) return replay();
-  await navigator.locks.request('examance-offline-queue', async () => {
+  return navigator.locks.request('examance-offline-queue', async () => {
     await hydrate();
-    await replay();
+    return replay();
   });
 }
 
@@ -242,9 +280,11 @@ let flushing: Promise<void> | null = null;
 
 /** Replays the current workspace's queued writes in order; concurrent callers share one run. */
 export function flushOfflineQueue(): Promise<void> {
-  flushing ??= replayExclusively().finally(() => {
-    flushing = null;
-  });
+  flushing ??= replayExclusively()
+    .then((conflicts) => void settleQueuedConflicts(conflicts))
+    .finally(() => {
+      flushing = null;
+    });
   return flushing;
 }
 

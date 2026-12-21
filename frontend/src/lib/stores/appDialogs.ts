@@ -5,7 +5,11 @@ import { get, writable } from 'svelte/store';
 export type DialogRequest =
   | { kind: 'confirm'; message: string; title?: string; confirmText?: string; severity: 'primary' | 'danger'; settle: (ok: boolean) => void }
   | { kind: 'prompt'; message: string; title?: string; confirmText?: string; type: 'text' | 'password'; settle: (value: string | null) => void }
-  | { kind: 'notice'; message: string; title?: string; severity: 'info' | 'error'; settle: () => void };
+  | { kind: 'notice'; message: string; title?: string; severity: 'info' | 'error'; settle: () => void }
+  | { kind: 'saveConflict'; settle: (choice: SaveConflictChoice | null) => void };
+
+/** Keep the local edits (overwrite) or take the version saved elsewhere. */
+export type SaveConflictChoice = 'mine' | 'theirs';
 
 /** Open requests, the first one is shown. */
 export const dialogQueue = writable<DialogRequest[]>([]);
@@ -22,7 +26,7 @@ export function dequeueDialog(request: DialogRequest): void {
 /** Settles a request as "no" / cancel / acknowledged and removes it. */
 export function dismissDialog(request: DialogRequest): void {
   if (request.kind === 'confirm') request.settle(false);
-  else if (request.kind === 'prompt') request.settle(null);
+  else if (request.kind === 'prompt' || request.kind === 'saveConflict') request.settle(null);
   else request.settle();
   dequeueDialog(request);
 }
@@ -47,4 +51,9 @@ export function askText(message: string, opts: { title?: string; confirmText?: s
 /** Replaces `alert()`; resolves when the teacher closes it. */
 export function tellUser(message: string, opts: { title?: string; severity?: 'info' | 'error' } = {}): Promise<void> {
   return new Promise((resolve) => enqueue({ kind: 'notice', message, severity: opts.severity ?? 'info', title: opts.title, settle: resolve }));
+}
+
+/** Asks whether a save refused as stale overwrites the newer version (`utils/saveConflict.ts`); null when closed without a choice (also on navigation and lock), which keeps the edits unsaved. */
+export function askSaveConflict(): Promise<SaveConflictChoice | null> {
+  return new Promise((resolve) => enqueue({ kind: 'saveConflict', settle: resolve }));
 }

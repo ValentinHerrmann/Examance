@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { createAutosave, hasUnsavedAutosave } from '../src/lib/utils/autosave';
+import { dialogQueue, type SaveConflictChoice } from '../src/lib/stores/appDialogs';
+
+const stale = () => Object.assign(new Error('changed'), { status: 412, code: 'ERR_SEALED_ROW_STALE' });
+
+/** Answers the conflict question once it is asked. */
+async function answer(choice: SaveConflictChoice | null) {
+  await vi.waitFor(() => expect(get(dialogQueue)[0]?.kind).toBe('saveConflict'));
+  const [request] = get(dialogQueue);
+  dialogQueue.set([]);
+  if (request?.kind === 'saveConflict') request.settle(choice);
+}
 
 describe('createAutosave', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -120,5 +131,55 @@ describe('createAutosave', () => {
     release();
     await vi.advanceTimersByTimeAsync(0);
     expect(hasUnsavedAutosave()).toBe(false);
+  });
+
+  describe('a save refused as stale (#465)', () => {
+    const setup = () => {
+      const run = vi.fn<() => Promise<void>>().mockRejectedValueOnce(stale()).mockResolvedValue(undefined);
+      const conflict = { rebase: vi.fn(async () => {}), reload: vi.fn(async () => {}) };
+      return { run, conflict, save: createAutosave({ run, delayMs: 10, conflict }) };
+    };
+
+    it('keep mine adopts the stored precondition and saves again', async () => {
+      const { run, conflict, save } = setup();
+      const done = save.flush();
+      await answer('mine');
+      await done;
+      expect(conflict.rebase).toHaveBeenCalledTimes(1);
+      expect(run).toHaveBeenCalledTimes(2);
+      expect(conflict.reload).not.toHaveBeenCalled();
+      expect(get(save).state).toBe('saved');
+    });
+
+    it('take theirs reloads and drops the edits without saving', async () => {
+      const { run, conflict, save } = setup();
+      const done = save.flush();
+      save.schedule(); // typed while the question is open
+      await answer('theirs');
+      await done;
+      await vi.advanceTimersByTimeAsync(50);
+      expect(conflict.reload).toHaveBeenCalledTimes(1);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(get(save).state).toBe('saved');
+      expect(save.busy).toBe(false);
+    });
+
+    it('deciding later keeps the error and the edits', async () => {
+      const { run, conflict, save } = setup();
+      const done = save.flush();
+      await answer(null);
+      await done;
+      expect(get(save).state).toBe('error');
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(conflict.rebase).not.toHaveBeenCalled();
+      expect(conflict.reload).not.toHaveBeenCalled();
+    });
+
+    it('never asks without the conflict option', async () => {
+      const save = createAutosave({ run: async () => Promise.reject(stale()), delayMs: 10 });
+      await save.flush();
+      expect(get(dialogQueue)).toEqual([]);
+      expect(get(save).state).toBe('error');
+    });
   });
 });

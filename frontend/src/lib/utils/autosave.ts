@@ -1,6 +1,7 @@
 /** Forms that save themselves (issue #228): one debounced save at a time, a re-run for edits made during it, and one status for the "Saving… / Saved" line (`ui/SaveStatus`). Every self-saving form goes through it. */
 
 import { errorText } from "#lib/utils/errorText";
+import { resolveSaveConflict } from "#lib/utils/saveConflict";
 import { writable, type Readable } from 'svelte/store';
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -32,6 +33,13 @@ export interface AutosaveOptions {
   delayMs?: number;
   /** The status line's text of a failed save. */
   message?: (err: unknown) => string;
+  /** For saves sent with a compare-and-set precondition (#465): a save refused as stale asks "keep mine / take theirs" (`utils/saveConflict.ts`). Without it, a conflict is a plain failed save. */
+  conflict?: {
+    /** Adopts the stored version's precondition; the save then runs again and overwrites it. */
+    rebase: () => Promise<void>;
+    /** Replaces the local edits with the stored version. */
+    reload: () => Promise<void>;
+  };
 }
 
 export const AUTOSAVE_DELAY_MS = 800;
@@ -55,7 +63,7 @@ function guardUnload(save: Autosave) {
   });
 }
 
-export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = errorText }: AutosaveOptions): Autosave {
+export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = errorText, conflict }: AutosaveOptions): Autosave {
   const status = writable<AutosaveStatus>(IDLE_SAVE);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
@@ -65,20 +73,47 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
 
   const set = (state: SaveState, error = '') => status.set({ state, error });
 
+  function failed(err: unknown) {
+    // An edit made during the failed save is kept: it saves on the next timer, never in a tight retry loop (issue #298).
+    const edited = again;
+    again = false;
+    set('error', message(err));
+    if (edited && !timer) {
+      timer = setTimeout(() => void flush(), delayMs);
+      set('pending');
+    }
+  }
+
+  const sides = conflict && {
+    keepMine: async () => {
+      await conflict.rebase();
+      await run();
+    },
+    takeTheirs: async () => {
+      // Edits made while the question was open are dropped with the rest.
+      again = false;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      await conflict.reload();
+    },
+  };
+
+  /** One save; a conflict the teacher settles counts as saved. */
+  async function attempt(): Promise<void> {
+    try {
+      await run();
+    } catch (err) {
+      if (!sides || !(await resolveSaveConflict(err, sides))) throw err;
+    }
+  }
+
   async function runOnce(): Promise<void> {
     set('saving');
     try {
-      await run();
+      await attempt();
       set(tracked ? 'saving' : 'saved');
     } catch (err) {
-      // An edit made during the failed save is kept: it saves on the next timer, never in a tight retry loop (issue #298).
-      const edited = again;
-      again = false;
-      set('error', message(err));
-      if (edited && !timer) {
-        timer = setTimeout(() => void flush(), delayMs);
-        set('pending');
-      }
+      failed(err);
     }
   }
 
