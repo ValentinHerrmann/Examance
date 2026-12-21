@@ -1,15 +1,13 @@
 <script lang="ts">
   import { pastedScore } from "#lib/grading/scoreInput";
-  import { SHOW_ROSTER_TAB } from "#lib/grading/manualRoster";
   import { studentsHref } from "#lib/utils/links";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
-  import { createStudentWithSubmission, saveSubmissionScores } from "#lib/grading/scoreService";
+  import { saveSubmissionScores, submissionForStudent } from "#lib/grading/scoreService";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { detectColumns, duplicateRows, matchPastedStudent, pastedCells } from "#lib/grading/pasteImport";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
-  import { submissionRepository } from "#lib/repositories/submissionRepository";
   import type {
     ExerciseRecord,
     ExerciseScoreRecord,
@@ -50,14 +48,11 @@
   let numberColIdx = $state(-1);
   let hasHeader = $state(false);
   let matrix: string[][] = $state.raw([]);
-  // Off while the roster tab is hidden: unknown names are skipped, students come from the Students page (issue #212).
-  let autoCreateStudents = $state(SHOW_ROSTER_TAB);
 
   interface ParsedRow {
     rawName: string;
     rawNumber?: string;
     matchedStudent?: StudentRecord;
-    isNew: boolean;
     /** Several students share the name: never imported. */
     ambiguous: boolean;
     /** Another pasted row names the same student; the later row wins. */
@@ -121,7 +116,6 @@
         rawName,
         rawNumber,
         matchedStudent: match.student,
-        isNew: !match.student && !match.ambiguous,
         ambiguous: match.ambiguous,
         duplicate: false,
         scores: exerciseScores,
@@ -143,7 +137,7 @@
     try {
       await importRows();
     } catch (err) {
-      // Rows written so far stay; a retry reuses them (students created here are remembered on their row).
+      // Rows written so far stay; a retry writes them again.
       importError = (err as Error)?.message || String(err);
       return;
     } finally {
@@ -164,38 +158,14 @@
     }
 
     for (const row of parsedRows) {
-      let sub: SubmissionRecord | undefined;
-      if (row.matchedStudent) {
-        sub = submissionMap.get(row.matchedStudent.pseudonymHmac);
-      } else if (autoCreateStudents && !row.ambiguous) {
-        const created = await createStudentWithSubmission(examId, {
-          studentName: row.rawName,
-          studentNumber: row.rawNumber || undefined,
-          fallbackCode: undefined,
-        });
-        row.matchedStudent = created.student;
-        sub = created.submission;
-        submissions.push(sub);
-        submissionMap.set(created.student.pseudonymHmac, sub);
-      } else {
-        continue;
-      }
-
-      if (!sub && row.matchedStudent) {
-        sub = {
-          id: crypto.randomUUID(),
-          examId,
-          // The student's own stored key and version, so the two rows stay linked.
-          pseudonymHmac: row.matchedStudent.pseudonymHmac,
-          pseudonymVersion: row.matchedStudent.pseudonymVersion,
-          createdAt: new Date().toISOString(),
-          ...(row.matchedStudent.versionId ? { versionId: row.matchedStudent.versionId } : {}),
-        };
-        await submissionRepository.save(sub, key);
+      // Unknown names are skipped: students come from the Students page.
+      if (!row.matchedStudent) continue;
+      let sub = submissionMap.get(row.matchedStudent.pseudonymHmac);
+      if (!sub) {
+        sub = await submissionForStudent(examId, row.matchedStudent);
         submissions.push(sub);
         submissionMap.set(row.matchedStudent.pseudonymHmac, sub);
       }
-      if (!sub) continue;
 
       // Only valid pasted values are written; blank or out-of-range cells leave the stored score as it is.
       // Columns of exercises outside the student's version are not written.
@@ -264,11 +234,7 @@
       {#if parsedRows.some((r) => r.duplicate || r.ambiguous)}
         <Alert severity="warning" class="mb-3">{$t("grading.manual.paste.duplicatesWarning")}</Alert>
       {/if}
-      {#if SHOW_ROSTER_TAB}
-        <div class="mb-3 flex items-center gap-4">
-          <Checkbox bind:checked={autoCreateStudents} label={$t("grading.manual.paste.autoCreate")} />
-        </div>
-      {:else if parsedRows.some((r) => !r.matchedStudent)}
+      {#if parsedRows.some((r) => !r.matchedStudent)}
         <Alert severity="info" class="mb-3">
           {$t("grading.manual.paste.notOnStudentsPage", { count: parsedRows.filter((r) => !r.matchedStudent).length })}
           {#snippet actions()}
@@ -299,8 +265,6 @@
                     <Badge severity="warning" size="xs">{$t("grading.manual.paste.duplicate")}</Badge>
                   {:else if row.matchedStudent}
                     <Badge severity="success" size="xs">{$t("grading.manual.paste.matched")}</Badge>
-                  {:else if autoCreateStudents}
-                    <Badge severity="warning" size="xs">{$t("grading.manual.paste.newStudent")}</Badge>
                   {:else}
                     <Badge severity="secondary" size="xs">{$t("grading.manual.paste.skipped")}</Badge>
                   {/if}
@@ -326,11 +290,6 @@
       <p class="text-content">
         {$t("grading.manual.paste.importingRecords", { count: parsedRows.length })}
       </p>
-      {#if parsedRows.some((r) => r.isNew && autoCreateStudents)}
-        <p class="text-sm text-warning-fg">
-          {$t("grading.manual.paste.newStudentsWarning", { count: parsedRows.filter((r) => r.isNew).length })}
-        </p>
-      {/if}
     </div>
   {/if}
 

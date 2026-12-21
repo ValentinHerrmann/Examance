@@ -4,7 +4,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Scores, saving and backup
 
-- Every score save → `grading/scoreService.ts` (`saveSubmissionScores`, `createStudentWithSubmission`).
+- Every score save → `grading/scoreService.ts` (`saveSubmissionScores`; `submissionForStudent` for a student without a submission).
 - A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student). One read shared by two readers of the same record → `createKeyedOnce({ keepLast: true })` (the grade page's annotation layer).
 - Both manual-grading directions → `manual-grading/ScoreGrid` (`orientation`).
 - Grading score rows (exercise and part) → `grading/ScoreRow`.
@@ -159,7 +159,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Where a course opens (its first shown tab) and its "Enter grade" link → `utils/links.ts` `courseStartHref`/`newGradeHref`; tab hrefs `courseGradesHref`, `courseSheetsHref`, `courseParticipationHref`, `courseSeatingHref`.
 - Students page (`routes/exam/[id]/students`): import plan → `lib/students/classList.ts` `planImport` (written by the course through `StudentImport` `apply`); duplicates → `duplicateCandidates`; class-list numbers (#266) → `numberStudents`/`renumberStudents`/`moveStudent` and `students/StudentOrderMenu`.
 - Time extensions → `lib/students/timeExtension.ts` (rounding, printed form); the exam's working time → `durationMinutes` + `printedDatum` (`utils/examLabel.ts`); `docs/dev/time_extensions.md`.
-- Student table → `manual-grading/RosterManager` `listMode`; its rows (also the course roster's and manual grading's) → `students/StudentListTable` (shared columns, `extraHead`/`extraCells`/`rowActions` snippets, ↺ through `onResetOverride`).
+- Student table → `manual-grading/RosterManager`; its rows (also the course roster's and manual grading's) → `students/StudentListTable` (shared columns, `extraHead`/`extraCells`/`rowActions` snippets, ↺ through `onResetOverride`).
 - Single students → `StudentEditDialog` `createIn` + `newListedStudent`.
 - Student merges, bulk edits, deletes → only `lib/students/classList.ts` (`mergeStudents`, `editWarnings`) and `students/StudentMergeDialog` (full preview, a choice for every field both entries fill, explicit "checked"), `StudentEditDialog` (the only student edit UI, one row or many; no inline row editing), `StudentDeleteDialog` (a delete that takes a scan along must say so).
 - Class lists (Mebis CSV, pasted, Artemis) → `lib/lms/contacts.ts` (`Contact`, `matchContacts`) and pickers `lms/ClassListFile` (`mode`: file, or `paste` for a text box; `onText` hands over raw text, `texts` overrides labels) and `lms/ArtemisConnect`.

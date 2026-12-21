@@ -3,8 +3,6 @@ import { newTrashGroup } from '#lib/trash/group';
 import { get } from 'svelte/store';
 import type { ExerciseScoreRecord, OmrScoreMeta, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
-import { pseudonymFor } from '#lib/services/pseudonymRekey';
-import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { sessionStore } from '#lib/stores/session';
 import { hasPartValues, type PartScores } from '#lib/grading/partScores';
@@ -110,24 +108,6 @@ export async function saveSubmissionScores(
   });
   Object.assign(submission, saved);
   return effective;
-}
-
-/** A roster entry: the student (identity sealed by the repository) plus the empty submission grading attaches to. */
-export async function createStudentWithSubmission(
-  examId: string,
-  identity: Pick<StudentRecord, 'studentName' | 'studentNumber' | 'fallbackCode'>,
-): Promise<{ student: StudentRecord; submission: SubmissionRecord }> {
-  const key = get(sessionStore).sessionKey;
-  const pseudonym = await pseudonymFor(examId, crypto.randomUUID());
-  const student: StudentRecord = {
-    ...pseudonym,
-    examId,
-    ...identity,
-    piiCt: new Uint8Array(0),
-    piiIv: new Uint8Array(12),
-  };
-  await studentRepository.save(student, key);
-  return { student, submission: await submissionForStudent(examId, student) };
 }
 
 /** The empty submission paper grading attaches to, for a student who has none yet (e.g. one entered on the Students page). */
