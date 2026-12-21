@@ -24,7 +24,7 @@
     readonlyReason?: string;
     /** False hides the reset button (an MC score is reset in the MC check, never here). */
     resettable?: boolean;
-    /** The student's stored scores are still loading: the field is disabled, since the load would overwrite a typed value (#461). */
+    /** The student's stored scores are still loading: the field is read-only (not disabled, so a focused field keeps its focus across a student switch), since the load would overwrite a typed value (#461). */
     loading?: boolean;
     warning?: string;
     inputId?: string;
@@ -110,8 +110,7 @@
     placeholder="–"
     aria-label={ariaLabel}
     value={value ?? ""}
-    readonly={!!readonlyReason}
-    disabled={loading}
+    readonly={!!readonlyReason || loading}
     title={loading ? $t("grading.scoreEntry.scoresLoading") : readonlyReason}
     onclick={(e) => {
       // A read-only total lets the click reach the row, which then selects the exercise's first part.

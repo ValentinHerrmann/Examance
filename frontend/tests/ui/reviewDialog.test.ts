@@ -32,15 +32,14 @@ describe("ReviewDialog (#461)", () => {
 
     expect((document.getElementById("review-score-mc") as HTMLInputElement).readOnly).toBe(true);
     expect((document.getElementById("review-score-open") as HTMLInputElement).readOnly).toBe(false);
-    expect((document.getElementById("review-score-open") as HTMLInputElement).disabled).toBe(false);
   });
 
-  it("disables the score fields while the student's scores load (#461)", () => {
+  it("locks the score fields while the student's scores load (#461)", () => {
     reviewStore.patch({
       dialog: "items",
       thread: { shareId: "s", studentKey: "k", objections: { open: "why?" }, replies: {}, unreadable: false, submittedAt: null, openedAt: null, repliedAt: null },
     });
     render(ReviewDialog, { examId: "e", sub: { id: "sub" } as SubmissionRecord, exercises: [open], onFlush: vi.fn() });
-    expect((document.getElementById("review-score-open") as HTMLInputElement).disabled).toBe(true);
+    expect((document.getElementById("review-score-open") as HTMLInputElement).readOnly).toBe(true);
   });
 });
