@@ -27,6 +27,7 @@
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { manualVersionGroups, type ManualVersionGroup } from "#lib/grading/manualVersionGroups";
   import { exercisesForSubmission, uniqueExercises } from "#lib/exam/versions";
+  import { mcOwnedExerciseIds } from "#lib/grading/mcBoxOptions";
 
   interface Props {
     examId: string;
@@ -46,6 +47,8 @@
   let students: StudentRecord[] = $state.raw([]);
   let submissions: SubmissionRecord[] = $state.raw([]);
   let scoresMap: Map<string, Record<string, number | null>> = $state.raw(new Map());
+  /** Per submission, the MC scores the MC check owns: read-only here and skipped by the paste import (#461). */
+  let mcOwned: Map<string, Set<string>> = $state.raw(new Map());
   /** One grid per exam version with students (issues #339, #348); a single group without a header otherwise. */
   let groups: ManualVersionGroup[] = $state.raw([]);
   let pasteColumns = $derived(uniqueExercises(exercises));
@@ -80,6 +83,11 @@
         else scoresBySubmission.set(s.submissionId, [s]);
       }
 
+      const newMcOwned = new Map<string, Set<string>>();
+      for (const [subId, rows] of scoresBySubmission) {
+        const owned = mcOwnedExerciseIds(nextExercises, rows);
+        if (owned.size) newMcOwned.set(subId, owned);
+      }
       const newScoresMap = new Map<string, Record<string, number | null>>();
       for (const sub of nextSubmissions) {
         const mapForSub: Record<string, number | null> = {};
@@ -101,6 +109,7 @@
       students = nextStudents;
       submissions = nextSubmissions;
       scoresMap = newScoresMap;
+      mcOwned = newMcOwned;
       loadError = "";
       loaded = true;
     } catch (err) {
@@ -181,6 +190,7 @@
               students={group.students}
               {submissions}
               {scoresMap}
+              {mcOwned}
               onScoresChanged={handleDataChanged}
               onOpenRoster={openRoster}
             />
@@ -199,6 +209,7 @@
     exercisesOf={exercisesOfSubmission}
     {students}
     {submissions}
+    {mcOwned}
     onClose={() => (showImportModal = false)}
     onImportComplete={async () => {
       showImportModal = false;

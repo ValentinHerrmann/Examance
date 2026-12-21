@@ -1,5 +1,5 @@
 /** Pure parts of the pasted score import (`manual-grading/PasteImportModal`): cells, header columns and student matching (issue #483). */
-import type { StudentRecord } from '#lib/db/schema';
+import type { ExerciseRecord, StudentRecord } from '#lib/db/schema';
 import { parseCsv } from '#lib/lms/contacts';
 import { parseDecimal } from '#lib/utils/parseDecimal';
 
@@ -62,11 +62,34 @@ export function matchPastedStudent(students: readonly StudentRecord[], name: str
   return hits.length === 1 ? { student: hits[0], ambiguous: false } : { ambiguous: hits.length > 1 };
 }
 
-/** Indexes of rows that name a student another row names too (the later row's scores win on import). */
-export function duplicateRows(matched: readonly (StudentRecord | undefined)[]): Set<number> {
+/** How a row that names the same student as another row is imported: the last such row wins whole, the earlier ones are not imported (issue #483). */
+export type DuplicateRole = 'wins' | 'superseded';
+
+/** The duplicate role of every row that names a student another row names too. */
+export function duplicateRoles(matched: readonly (StudentRecord | undefined)[]): Map<number, DuplicateRole> {
   const seen = new Map<string, number[]>();
   matched.forEach((st, i) => {
     if (st) seen.set(st.pseudonymHmac, [...(seen.get(st.pseudonymHmac) ?? []), i]);
   });
-  return new Set([...seen.values()].filter((rows) => rows.length > 1).flat());
+  const roles = new Map<number, DuplicateRole>();
+  for (const rows of seen.values()) {
+    if (rows.length < 2) continue;
+    rows.forEach((row, i) => roles.set(row, i === rows.length - 1 ? 'wins' : 'superseded'));
+  }
+  return roles;
+}
+
+/** The scores a pasted row writes: valid values of the student's own exercises, never a score the MC check owns (#461). */
+export function pastedValues(
+  exercises: readonly Pick<ExerciseRecord, 'id' | 'maxPoints'>[],
+  scores: readonly (number | null)[],
+  own: ReadonlySet<string>,
+  mcOwned: ReadonlySet<string>,
+): Map<string, number> {
+  const values = new Map<string, number>();
+  exercises.forEach((ex, idx) => {
+    const val = scores[idx];
+    if (own.has(ex.id) && !mcOwned.has(ex.id) && typeof val === 'number' && !Number.isNaN(val) && val >= 0 && val <= ex.maxPoints) values.set(ex.id, val);
+  });
+  return values;
 }

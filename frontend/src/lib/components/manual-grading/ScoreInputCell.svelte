@@ -8,6 +8,8 @@
     max: number;
     /** Blur and change both commit, so a save may run twice for one edit. */
     onCommit: () => void;
+    /** Not typable (an MC score the MC check owns); the reason is its tooltip. */
+    readonlyReason?: string;
     /** Accessible name when no visible label names the field. */
     label?: string;
     /** Cell classes, e.g. a status tint. */
@@ -16,7 +18,7 @@
     children?: Snippet;
   }
 
-  let { value = $bindable(), max, onCommit, label = undefined, class: className = "", children }: Props = $props();
+  let { value = $bindable(), max, onCommit, readonlyReason, label = undefined, class: className = "", children }: Props = $props();
 
   let invalid = $derived.by(() => {
     // No fallback on the bindable: the grid binds rows it has not filled yet, and binding undefined to a prop with a fallback throws.
@@ -47,6 +49,8 @@
         data-score-input
         aria-label={label}
         bind:value
+        readonly={!!readonlyReason}
+        title={readonlyReason}
         class="{controlClass} {controlSmClass} text-right font-semibold"
         aria-invalid={invalid ? "true" : undefined}
         placeholder="-"

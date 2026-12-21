@@ -50,7 +50,7 @@
     {@const parts = $gradingStore.partInputs[ex.id]}
     {@const hasParts = exerciseParts(ex).length > 0}
     {@const mc = isMcQuestion(ex)}
-    {@const locked = mc && mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
+    {@const locked = mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
     <div class="divide-y divide-line">
     <ScoreRow
       loading={!scoresLoaded($gradingStore)}

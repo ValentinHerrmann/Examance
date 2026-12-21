@@ -27,6 +27,8 @@
     students?: StudentRecord[];
     submissions?: SubmissionRecord[];
     scoresMap?: Map<string, Record<string, number | null>>;
+    /** Per submission id, the exercises whose score the MC check owns: shown read-only and never written (#461). */
+    mcOwned?: Map<string, Set<string>>;
     onScoresChanged?: () => void;
     onOpenRoster?: () => void;
   }
@@ -39,6 +41,7 @@
     students = [],
     submissions = [],
     scoresMap = new Map(),
+    mcOwned = new Map(),
     onScoresChanged = () => {},
     onOpenRoster = () => {},
   }: Props = $props();
@@ -62,6 +65,8 @@
   let loadedRawFor = "";
   // Cells save on commit (blur, Enter); this only shows those saves in one status line (issue #232).
   const saves = createAutosave({ run: async () => {} });
+
+  const ownedByMcCheck = (sub: SubmissionRecord | null | undefined, exerciseId: string | undefined) => !!sub && !!exerciseId && !!mcOwned.get(sub.id)?.has(exerciseId);
 
   const scoreText = (v: number | null | undefined) => (v !== null && v !== undefined ? String(v) : "");
 
@@ -143,15 +148,17 @@
 
   async function saveStudent() {
     const st = currentStudent;
+    const known = currentSub;
     // Read before any await: a student switch meanwhile refills the inputs with the next student's scores.
     const values = new Map<string, number | null>();
     exercises.forEach((ex, idx) => {
+      if (ownedByMcCheck(known, ex.id)) return;
       // Invalid or out-of-range text is not written; the field stays marked invalid.
       const next = scoreToWrite(rawInputs[idx], ex.maxPoints);
       if (next) values.set(ex.id, next.write);
     });
     // Nothing typed: no empty submission for a student who has none.
-    if (!currentSub && [...values.values()].every((v) => v === null)) return;
+    if (!known && [...values.values()].every((v) => v === null)) return;
     const sub = await submissionOf(st);
     if (!sub) return;
     await persist(sub, values);
@@ -160,7 +167,7 @@
   async function saveCell(index: number) {
     const ex = activeExercise;
     const st = students[index];
-    if (!ex || !st) return;
+    if (!ex || !st || ownedByMcCheck(submissionMap.get(st.pseudonymHmac), ex.id)) return;
     const next = scoreToWrite(rawInputs[index], ex.maxPoints);
     if (!next) return; // stays marked invalid; the stored score is kept
     const val = next.write;
@@ -354,7 +361,7 @@
                   <td>{idx + 1}</td>
                   <td><strong><LinkButton onClick={() => (editEx = ex)} class="text-content!">{ex.name}</LinkButton></strong></td>
                   <td>{$t("grading.manual.studentFirst.pointsSuffix", { points: ex.maxPoints })}</td>
-                  <ScoreInputCell bind:value={rawInputs[idx]} max={ex.maxPoints} onCommit={() => save()} />
+                  <ScoreInputCell bind:value={rawInputs[idx]} max={ex.maxPoints} readonlyReason={ownedByMcCheck(currentSub, ex.id) ? $t("grading.scoreEntry.mcReadonly") : undefined} onCommit={() => save()} />
                 </tr>
               {/each}
             </tbody>
@@ -408,7 +415,7 @@
                   {/if}
                 </td>
                 <td>{st.studentNumber || "-"}</td>
-                <ScoreInputCell bind:value={rawInputs[i]} max={activeExercise?.maxPoints ?? 0} onCommit={() => save(i)} />
+                <ScoreInputCell bind:value={rawInputs[i]} max={activeExercise?.maxPoints ?? 0} readonlyReason={ownedByMcCheck(sub, activeExerciseId) ? $t("grading.scoreEntry.mcReadonly") : undefined} onCommit={() => save(i)} />
                 <td>
                   {#if sub?.totalScore !== undefined}
                     <span class="text-sm font-medium text-success-fg">

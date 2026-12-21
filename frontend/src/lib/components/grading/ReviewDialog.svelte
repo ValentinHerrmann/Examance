@@ -8,7 +8,6 @@
   import { exerciseParts, hasPartValues, partOverrideKey } from "#lib/grading/partScores";
   import { exerciseTag, resetExercise, resetPart, scoresLoaded, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { reviewStore } from "#lib/grading/reviewStore";
-  import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { sendReviewReply } from "#lib/sharing/reviewService";
   import ReviewThread from "./ReviewThread.svelte";
@@ -56,7 +55,7 @@
     {#each exercises as ex (ex.id)}
       {@const parts = $gradingStore.partInputs[ex.id]}
       <!-- As in ScoreEntry: an MC score the MC check owns changes only there (#461). -->
-      {@const locked = isMcQuestion(ex) && mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
+      {@const locked = mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
       {#if objected(ex.id)}
         <div class="flex flex-col gap-2">
           <div class="overflow-hidden rounded-md border border-line"><ScoreRow
