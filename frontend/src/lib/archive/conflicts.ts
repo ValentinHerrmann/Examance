@@ -12,7 +12,7 @@ import { joinKey } from '#lib/crypto/pseudonymKey';
 import type { ExamRecord, ExerciseRecord, ExtraNotes, StudentRecord } from '#lib/db/schema';
 import { archiveKeyId, archivedJoinKey, archivedPseudonym, type ArchivedRow } from './pseudonyms';
 import { printSettingsOf } from '#lib/exam/printLayout';
-import type { ArchivePayload, ArchiveRow } from './format';
+import { asList, type ArchivePayload, type ArchiveRow } from './format';
 
 export type ConflictKind = 'exam' | 'exercise' | 'mcGroup' | 'student' | 'submission';
 export type ConflictChoice = 'keep-existing' | 'take-imported' | 'import-as-copy';
@@ -263,7 +263,7 @@ export async function detectConflicts(payload: ArchivePayload, key: CryptoKey | 
   const sameAccount = payload.keyId === archiveKeyId();
   // Kinds are independent reads; the results keep the SPECS order.
   const scans = await Promise.all(
-    SPECS.map((spec) => scanKind(spec, (payload[spec.payloadKey] ?? []) as Row[], key, ownExamIds, sameAccount))
+    SPECS.map((spec) => scanKind(spec, asList<Row>(payload[spec.payloadKey]), key, ownExamIds, sameAccount))
   );
   const conflicts = scans.flatMap((s) => s.conflicts);
   const identical = scans.flatMap((s) => s.identical);
@@ -321,7 +321,7 @@ export function applyResolutions(
     return fresh;
   };
   const isSkipped = (id: string | undefined) => id !== undefined && skipped.has(id);
-  const rows = (key: string) => (payload[key] ?? []) as Row[];
+  const rows = (key: string) => asList<Row>(payload[key]);
   const rewrite = (key: string, idOf: (r: Row) => string | undefined, patch: (r: Row) => ArchiveRow) =>
     rows(key).filter((r) => !isSkipped(idOf(r))).map((r) => ({ ...r, ...patch(r) }));
 
