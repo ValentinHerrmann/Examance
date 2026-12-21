@@ -1,4 +1,4 @@
-import { beforeNavigate } from "$app/navigation";
+import { beforeNavigate, goto } from "$app/navigation";
 import { get } from "svelte/store";
 import { sessionStore } from "./session";
 import { translate } from "#lib/i18n";
@@ -19,6 +19,18 @@ export function registerNavigationGuard(): void {
       }
     }
   });
+}
+
+/** False when a leave guard must let a navigation through: a locked session (the idle lock and sign-out) or a move to /unlock. */
+export function mayGuardLeave(unlocked: boolean, to: URL | null | undefined): boolean {
+  return unlocked && !(to && isUnlockPath(to.pathname));
+}
+
+/** Resumes a navigation a guard cancelled: back/forward by its delta, another origin as a full load (`goto` refuses it), else `goto`. */
+export function resumeNavigation(target: URL, delta?: number): void {
+  if (delta) history.go(delta);
+  else if (target.origin !== location.origin) location.href = target.href;
+  else void goto(target);
 }
 
 /** True for a grading view: /grade within an exam with a student (`submissionId`), the full review (`view`) or an exercise pass (`exercise`, issue #236); the bare /grade is the grading start page. */

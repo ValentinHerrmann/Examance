@@ -40,6 +40,7 @@
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
   import { gradingStore, type GradingState, type McAnswerState, type VectorStroke } from "#lib/grading/gradingStore";
+  import { parseStrokeLayer } from "#lib/grading/strokeGeometry";
   import type { PartScores } from "#lib/grading/partScores";
   import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
@@ -371,7 +372,7 @@
     const layer = sub.annotationCt || sub.hasAnnotations === false ? sub : await readLayer(sub);
     if (!layer?.annotationCt || !layer.annotationIv || !sessionKey) return [];
     const bytes = await openAnnotation(layer.id, layer.annotationCt, layer.annotationIv, sessionKey, fallbackSessionKey);
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return parseStrokeLayer(bytes);
   }
 
   // One read of a student's layer, shared by the score load and the viewer: two reads could straddle an AI agent's write and disagree (#461).
