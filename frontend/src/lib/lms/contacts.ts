@@ -121,24 +121,37 @@ export function studentIdFor(source: ContactSource, student: StudentRecord): str
   return stickerLmsId(student);
 }
 
-/** Pairs students with contacts: by the id of the contact's source first, then by unambiguous name. */
+const contactIdKey = (source: ContactSource, id: string) => `${source}:${normalizeLmsId(id) ?? id}`;
+
+/** Contacts by source and id; a repeated id is the same person listed twice, so the first row counts and later ones leave `left`. */
+function contactsById(contacts: readonly Contact[], left: Set<Contact>): Map<string, Contact> {
+  const byId = new Map<string, Contact>();
+  for (const c of contacts) {
+    if (!c.id) continue;
+    const k = contactIdKey(c.source, c.id);
+    if (byId.has(k)) left.delete(c);
+    else byId.set(k, c);
+  }
+  return byId;
+}
+
+/** Pairs students with contacts: by the id of the contact's source first, then by unambiguous name; a repeated id counts once. */
 export function matchContacts(
   students: readonly StudentRecord[],
   contacts: readonly Contact[]
 ): { matches: ContactMatch[]; unmatchedStudents: StudentRecord[]; unmatchedContacts: Contact[] } {
   const left = new Set(contacts);
-  const idKey = (source: ContactSource, id: string) => `${source}:${normalizeLmsId(id) ?? id}`;
-  const byId = new Map(contacts.flatMap((c) => (c.id ? [[idKey(c.source, c.id), c] as const] : [])));
+  const byId = contactsById(contacts, left);
   const matches: ContactMatch[] = [];
   const pending: StudentRecord[] = [];
   for (const student of students) {
     const contact = (['mebis', 'artemis', 'list'] as const)
       .map((source) => {
         const id = studentIdFor(source, student);
-        return id ? byId.get(idKey(source, id)) : undefined;
+        return id ? byId.get(contactIdKey(source, id)) : undefined;
       })
       .find((c) => c !== undefined && left.has(c));
-    if (contact && left.has(contact)) {
+    if (contact) {
       matches.push({ student, contact });
       left.delete(contact);
     } else pending.push(student);

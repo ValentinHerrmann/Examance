@@ -93,6 +93,18 @@ describe('matchContacts', () => {
     expect(result.unmatchedContacts.map((x) => x.email)).toEqual(['u@x.de']);
   });
 
+  it('counts a repeated id once instead of adding the person twice (#468)', () => {
+    const a = student('Muster, Max', 'Muster, Max_7');
+    const result = matchContacts([a], [
+      { name: 'Max Muster', id: '7', email: 'first@x.de', source: 'list' },
+      { name: 'Max Muster', id: '7', email: 'second@x.de', source: 'list' },
+      { name: 'Neu, Nora', id: '8', email: null, source: 'list' },
+      { name: 'Nora Neu', id: '8', email: null, source: 'list' },
+    ]);
+    expect(result.matches.map((m) => m.contact.email)).toEqual(['first@x.de']);
+    expect(result.unmatchedContacts.map((x) => x.name)).toEqual(['Neu, Nora']);
+  });
+
   it('ignores name order and case', () => {
     expect(nameKey('Muster, Max')).toBe(nameKey('max  MUSTER'));
   });

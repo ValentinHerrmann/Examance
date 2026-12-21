@@ -2,27 +2,32 @@
   import { errorText } from "#lib/utils/errorText";
   /** Seating plan export (docs/dev/participation.md "Export"): PNG at 4K for projectors, SVG, or PDF on A4 with the orientation the plan's shape suggests (the teacher may switch it). Every format carries the title; PNG and SVG hug the drawing, the PDF centres it inside the page margin. Opened through `open`. */
   import { faFileImage, faFilePdf, faImage } from "@fortawesome/free-solid-svg-icons";
+  import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Button, Modal, OptionTile } from "#lib/components/ui";
   import { PNG_4K, svgToPdf, svgToPng } from "#lib/components/stats/chartExport";
   import { today } from "#lib/courses/courseRoster";
   import type { SeatingPlan } from "#lib/db/schema";
   import { slug } from "#lib/export/zip";
+  import { logExportAction } from "#lib/gdpr/exportAudit";
   import { effectiveSeats } from "#lib/participation/seating";
   import { recommendedOrientation, seatingSvg, type Measure } from "#lib/participation/seatingSvg";
   import { boldMeasure, embedUnicodeFonts } from "#lib/pdf/unicodeFont";
+  import { sessionStore } from "#lib/stores/session";
   import { downloadBlob } from "#lib/utils/download";
 
   type Format = "png" | "svg" | "pdf";
   type Orientation = "portrait" | "landscape";
 
   interface Props {
+    /** The course the export is audit-logged under. */
+    courseId: string;
     courseTitle: string;
     /** Student names by id. */
     names: ReadonlyMap<string, string>;
   }
 
-  let { courseTitle, names }: Props = $props();
+  let { courseId, courseTitle, names }: Props = $props();
 
   const A4 = { short: 595.28, long: 841.89, margin: 36 };
 
@@ -68,6 +73,8 @@
       if (format === "svg") blob = new Blob([markup], { type: "image/svg+xml;charset=utf-8" });
       else if (format === "pdf") blob = await svgToPdf(markup, title, { paper, fonts: embedUnicodeFonts });
       else blob = await svgToPng(markup, PNG_4K);
+      // Student names leave the app, so the export is audit-logged like the participation CSV.
+      await logExportAction(courseId, format.toUpperCase(), get(sessionStore).sessionKey, "Seating plan export");
       downloadBlob(blob, `${slug(courseTitle + "-" + plan.name, "seating-plan")}.${format}`);
       plan = null;
     } catch (err) {
