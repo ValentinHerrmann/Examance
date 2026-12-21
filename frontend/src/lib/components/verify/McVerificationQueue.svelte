@@ -54,7 +54,7 @@
         <p class="text-xs text-muted italic py-2">{emptyMessage}</p>
       {:else}
         <div class="divide-y divide-line">
-          {#each items as item}
+          {#each items as item (`${item.submissionId}:${item.exerciseId}`)}
             {@const progress = studentProgress.get(item.submissionId)}
             <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-3">

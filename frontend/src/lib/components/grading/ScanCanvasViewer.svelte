@@ -42,7 +42,8 @@
     examId: string;
     submission: SubmissionRecord | undefined;
     exercises: ExerciseRecord[];
-    onSubmissionHydrated: (fullSub: SubmissionRecord) => void;
+    /** The student's row with its annotation layer; the session owns the read (#461). */
+    readLayer: (sub: SubmissionRecord) => Promise<SubmissionRecord | null>;
     /** The student after this one: their sealed scan is fetched ahead once this one shows (issue #414). */
     nextSubmission?: SubmissionRecord;
     /** Printed score-box layout to fill in (issue #187); null when the exam has none. */
@@ -59,7 +60,7 @@
     layoutReady?: boolean;
   }
 
-  let { examId, submission, nextSubmission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
+  let { examId, submission, nextSubmission, exercises, readLayer, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
 
   // ExerciseRecord.mcGroupId/subIndex are not populated for exam-linked exercises (the exam-specific placement lives only in ExamExerciseRecord) — load the real group/letter mapping once per exam for the "a) 1/2" sub-exercise sum stamp in drawOmrDetections().
   let mcGroups: { memberIds: string[] }[] = $state.raw([]);
@@ -138,6 +139,7 @@
     focusCanvas: (page) => focusCanvases[page - 1],
     overlayCanvas: (page) => overlayCanvases[page - 1],
     pageCount: () => pageSizes.length,
+    pageShown: (page) => pages.shown(page),
     scoreLayer,
     viewport: () => canvasViewport,
     notice: () => notice,
@@ -342,14 +344,11 @@
         // The annotation layer (without the scan) and the scan's raw bytes, side by side (issue #414). The scan stays out of the list row, so rows never pile up scans.
         const needsLayer = !sub.annotationCt && sub.hasAnnotations !== false;
         const [layer, fetched] = await Promise.all([
-          needsLayer ? submissionRepository.getById(examId, sub.id, key, { scan: false }) : null,
+          needsLayer ? readLayer(sub) : null,
           scan ?? ahead ?? submissionRepository.getScan(examId, sub.id),
         ]);
         if (seq !== loadSeq) return;
-        if (layer) {
-          sub = layer;
-          onSubmissionHydrated(layer);
-        }
+        if (layer) sub = layer;
         scan = fetched;
       } catch (err) {
         console.error("Failed to load scan for grading:", err);
@@ -472,8 +471,11 @@
     };
   });
 
+  /** Pages not rendered yet are skipped: `onRendered` draws them, and a score change no longer repaints every full-size overlay (#483). */
   function redrawAllOverlays() {
-    for (let page = 1; page <= pageSizes.length; page++) redrawOverlay(page);
+    for (let page = 1; page <= pageSizes.length; page++) {
+      if (pages.shown(page)) redrawOverlay(page);
+    }
   }
 
   function redrawOverlay(page: number) {
