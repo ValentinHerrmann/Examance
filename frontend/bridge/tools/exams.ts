@@ -154,6 +154,9 @@ async function save(ctx: ToolContext, exam: ExamRecord, updatedAt: string | unde
   return examView(await ctx.api.patch(`/exams/${idPart(exam.id)}`, { ...payload.body, ...extra, ...(updatedAt ? { expected_updated_at: updatedAt } : {}) }));
 }
 
+/** Appended to every tool that saves through `save`: its 412 needs a fresh read, never a blind resend. */
+const RETRY_ON_CHANGE = ' Refused when the exam changed since this call read it (the teacher edited it, or the app saved it meanwhile): read it again with exam_get and retry once.';
+
 const UNCHECKED = "Whether students have points on the removed exercises was not checked (the token cannot read results, or they live in the teacher's browser). Points stay stored but count again only when the exercise is back in this version.";
 
 /** Exercises of *removed* that a submission of *versionId* has a score row for; such rows would drop out of the results. */
@@ -266,7 +269,7 @@ export function registerExamTools(ctx: ToolContext): void {
   if (!has(ctx, 'exams:read')) return;
   server.registerTool(
     'exam_remove_version',
-    { title: 'Remove a version from an exam', description: 'Deletes one version (not the only one) with its exercise list; refused while it has results.', inputSchema: { exam_id: z.string(), version: z.string().describe('Version id or label, e.g. "B".') }, annotations: { destructiveHint: true } },
+    { title: 'Remove a version from an exam', description: 'Deletes one version (not the only one) with its exercise list; refused while it has results.' + RETRY_ON_CHANGE, inputSchema: { exam_id: z.string(), version: z.string().describe('Version id or label, e.g. "B".') }, annotations: { destructiveHint: true } },
     ({ exam_id, version }) =>
       answer(ctx, 'exam_remove_version', async () => {
         // Hybrid results live only in the teacher's browser, where neither the server nor the connector can see them.
@@ -289,7 +292,7 @@ function registerItemTools(ctx: ToolContext): void {
     'exam_set_exercises',
     {
       title: 'Set the exercises of an exam',
-      description: 'Replaces the exercises of one exam version with the given list, in print order. An item is an exercise or an MC block of several multiple-choice exercises; list an existing block as {mc_group: {id}} to keep it (exam_get gives the ids), since a block left out is removed. Other versions stay as they are. To add or remove a few, use exam_add_items / exam_remove_items. Refused when students already have points on an exercise it would remove.',
+      description: 'Replaces the exercises of one exam version with the given list, in print order. An item is an exercise or an MC block of several multiple-choice exercises; list an existing block as {mc_group: {id}} to keep it (exam_get gives the ids), since a block left out is removed. Other versions stay as they are. To add or remove a few, use exam_add_items / exam_remove_items. Refused when students already have points on an exercise it would remove.' + RETRY_ON_CHANGE,
       inputSchema: { exam_id: z.string(), version: versionArg, items: z.array(itemSchema) },
     },
     ({ exam_id, version, items }) => answer(ctx, 'exam_set_exercises', () => editItems(ctx, exam_id, version, () => items)),
@@ -298,7 +301,7 @@ function registerItemTools(ctx: ToolContext): void {
     'exam_add_items',
     {
       title: 'Add exercises to an exam',
-      description: 'Inserts exercises or MC blocks into one exam version, at a 1-based position (default: at the end), keeping everything else. An exercise or block already in the version moves there (an exercise also out of its MC block).',
+      description: 'Inserts exercises or MC blocks into one exam version, at a 1-based position (default: at the end), keeping everything else. An exercise or block already in the version moves there (an exercise also out of its MC block).' + RETRY_ON_CHANGE,
       inputSchema: { exam_id: z.string(), version: versionArg, items: z.array(itemSchema).min(1), position: z.number().int().min(1).optional() },
     },
     ({ exam_id, version, items, position }) =>
@@ -312,14 +315,14 @@ function registerItemTools(ctx: ToolContext): void {
   );
   server.registerTool(
     'exam_remove_items',
-    { title: 'Remove exercises from an exam', description: 'Removes exercises (also from inside MC blocks) or whole MC blocks (by their id from exam_get) from one exam version. The exercises stay in the library. Refused when students already have points on one of them.', inputSchema: { exam_id: z.string(), version: versionArg, ids: z.array(z.string()).min(1) } },
+    { title: 'Remove exercises from an exam', description: 'Removes exercises (also from inside MC blocks) or whole MC blocks (by their id from exam_get) from one exam version. The exercises stay in the library. Refused when students already have points on one of them.' + RETRY_ON_CHANGE, inputSchema: { exam_id: z.string(), version: versionArg, ids: z.array(z.string()).min(1) } },
     ({ exam_id, version, ids }) => answer(ctx, 'exam_remove_items', () => editItems(ctx, exam_id, version, without(new Set(ids)))),
   );
   server.registerTool(
     'exam_update_mc_block',
     {
       title: 'Change an MC block of an exam',
-      description: 'Changes the heading, the scoring text or the questions (in print order) of one MC block of an exam version, keeping its place and id; a question elsewhere in the version moves into the block. To move the block, use exam_add_items with {mc_group: {id}} and a position.',
+      description: 'Changes the heading, the scoring text or the questions (in print order) of one MC block of an exam version, keeping its place and id; a question elsewhere in the version moves into the block. To move the block, use exam_add_items with {mc_group: {id}} and a position.' + RETRY_ON_CHANGE,
       inputSchema: { exam_id: z.string(), version: versionArg, mc_block_id: z.string().describe('The block id from exam_get.'), ...mcBlockFields },
     },
     ({ exam_id, version, mc_block_id, ...changes }) =>
@@ -336,7 +339,7 @@ function registerItemTools(ctx: ToolContext): void {
     'exam_add_version',
     {
       title: 'Add a version to an exam',
-      description: 'Adds a group version (next of A–D, against copying) or a retake (N, N2…) filled from another version: every exercise is swapped for an unused variant of its group with equal points where the library has one, exactly as in the app. Create the variants first with exercise_create_variant. Returns the exam with structure warnings.',
+      description: 'Adds a group version (next of A–D, against copying) or a retake (N, N2…) filled from another version: every exercise is swapped for an unused variant of its group with equal points where the library has one, exactly as in the app. Create the variants first with exercise_create_variant. Returns the exam with structure warnings.' + RETRY_ON_CHANGE,
       inputSchema: { exam_id: z.string(), kind: z.enum(['group', 'retake']), from_version: versionArg, datum: z.string().max(100).optional().describe('Date of a retake as printed.') },
     },
     ({ exam_id, kind, from_version, datum }) =>

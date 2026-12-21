@@ -64,6 +64,8 @@
     to: start.participation?.to ?? "",
     minEntries: start.participation?.minEntries ? String(start.participation.minEntries) : "",
   });
+  /** The key the form opened with: a sheet use takes the form's key only once it was changed here. */
+  const openedKey = untrack(() => JSON.stringify($state.snapshot(draft.gradingKey)));
   let teams = $state.raw<GradeTeam[]>(start.teams ?? []);
   let termTouched = $state(!!start.termId);
   let busy = $state(false);
@@ -133,9 +135,10 @@
       // An exam's date comes from the exam.
       let date = dated ? (range?.from ?? d.date) || undefined : base.date;
       if (isExam) date = undefined;
-      // A sheet use's scale, maximum and key follow its sheet and row weights, never this form.
+      // A sheet use's scale and maximum follow its sheet and row weights, never this form; its key only when edited here.
+      const keyEdited = keyed && scheme.scale === "grades" && JSON.stringify(d.gradingKey) !== openedKey;
       const scoring = fromSheet
-        ? { scale: base.scale, maxPoints: base.maxPoints, gradingKey: base.gradingKey }
+        ? { scale: base.scale, maxPoints: base.maxPoints, gradingKey: keyEdited ? d.gradingKey : base.gradingKey }
         : {
             scale: isExam ? undefined : d.scale,
             maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,

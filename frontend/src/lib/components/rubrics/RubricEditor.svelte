@@ -46,8 +46,8 @@
     // Autosave skips an invalid sheet, so closing would drop the edits since the last valid state (#467).
     if ((problem || nameMissing) && !(await askConfirm(translate("rubrics.editor.closeInvalid"), { severity: "danger" }))) return;
     await autosave.flush();
-    // A refused save (changed elsewhere, offline) would otherwise vanish with the dialog.
-    if (get(autosave).state === "error" && !(await askConfirm(translate("rubrics.editor.closeUnsaved"), { severity: "danger" }))) return;
+    // A refused save (changed elsewhere, offline), or an edit made during it and still waiting, would otherwise vanish with the dialog.
+    if ((get(autosave).state === "error" || autosave.busy) && !(await askConfirm(translate("rubrics.editor.closeUnsaved"), { severity: "danger" }))) return;
     onClose();
   }
 

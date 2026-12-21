@@ -25,7 +25,7 @@ from app.models.logo import ExamLogo
 from app.models.scan_submission import ScanSubmission
 from app.models.teacher import Teacher
 from app.services import exercise_sharing as ex_sharing
-from app.services import fork_network
+from app.services import fork_network, sealed_rows
 from app.services.exam_copy import (
     EXAM_HEADER_FIELDS,
     ExamStructure,
@@ -567,6 +567,8 @@ async def rebuild_exam(
 ) -> None:
     """Rebuild *target*'s versions, MC groups and links from *structure*: the one keeper for exam resync and accepted exam proposals. Versions are matched by kind and label and updated in place; a version with submissions (client *keep_versions* plus server rows) is never deleted, and one the structure no longer has stays untouched; links of *keep* (graded) exercises the structure no longer places come back after their version's last item, still in their MC block. Never touches results."""
     exam = target.exam
+    # No exam column may change here, so the compare-and-set stamp moves by hand: a stale PATCH must not undo this (#465).
+    exam.updated_at = sealed_rows.now()
     old_links = list(await db.scalars(select(ExamExercise).where(ExamExercise.exam_id == exam.id)))
     blocks = {g.id: g for g in target.groups}
     restore: list[KeptLink] = []
