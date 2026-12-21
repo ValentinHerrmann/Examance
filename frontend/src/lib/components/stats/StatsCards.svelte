@@ -5,7 +5,7 @@
   import InfoTip from '#lib/components/help/InfoTip.svelte';
   import type { GradingKeyConfig } from '#lib/db/schema';
   import { Card } from '#lib/components/ui';
-  import { gradeColorForPercentage, gradeColorVar, keyScale, wholeGrade } from '#lib/analytics/gradingKey';
+  import { gradeColorForPercentage, gradeColorVar } from '#lib/analytics/gradingKey';
 
   interface Props {
     stats: ExamStats;
@@ -24,8 +24,7 @@
   const percentColor = (p: number | undefined) => textColor(p === undefined ? null : gradeColorForPercentage(p, gradingKey));
   let gradeAverageColor = $derived.by(() => {
     if (stats.gradeAverage === null) return '';
-    const scale = keyScale(gradingKey);
-    const idx = stats.gradeBuckets.findIndex((b) => wholeGrade(b.grade, scale) === wholeGrade(stats.gradeAverage ?? Number.NaN, scale));
+    const idx = stats.gradeBuckets.findIndex((b) => Number.parseFloat(b.grade) === Math.round(stats.gradeAverage ?? NaN));
     return idx < 0 ? '' : textColor(gradeColorVar(idx, stats.gradeBuckets.length));
   });
 

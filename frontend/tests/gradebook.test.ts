@@ -5,7 +5,7 @@ import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { keyScale } from '../src/lib/analytics/gradingKey';
 import { examGradeValues } from '../src/lib/gradebook/examGrades';
-import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
+import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemCourseScale, itemScale, labelToScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
 import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemTerm, newCategoryId, newTermId, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
 
@@ -45,7 +45,8 @@ describe('scales', () => {
     expect(parseGradeInput('2-', 'grades', sek1)).toEqual({ value: 2, tendency: '-' });
     expect(parseGradeInput(' 3 + ', 'grades', sek1)).toEqual({ value: 3, tendency: '+' });
     expect(parseGradeInput('2\u2212', 'grades', sek1)).toEqual({ value: 2, tendency: '-' });
-    expect(parseGradeInput('2,5', 'grades', sek1)).toEqual({ value: 2.5 });
+    expect(parseGradeInput('2,5', 'grades', sek1)).toEqual({ value: 2 });
+    expect(parseGradeInput('2,7', 'grades', sek1)).toEqual({ value: 3 });
     expect(parseGradeInput('1+', 'grades', sek1)).toBeNull();
     expect(parseGradeInput('7', 'grades', sek1)).toBeNull();
     expect(parseGradeInput('2-', 'grades', { ...sek1, tendencies: false })).toEqual({ value: 2, tendency: undefined });
@@ -63,6 +64,9 @@ describe('scales', () => {
     expect(entryValue({ value: 2, tendency: '+' }, item({}), sek1)).toBe(2);
     expect(entryValue({ value: 2, tendency: '-' }, item({}), sek1)).toBe(2);
     expect(entryValue({ value: 11 }, item({ scale: 'points15' }), sek1)).toBe(2);
+    // A points column and an exam graded in points count the same whole grade (10 points = 2,33 → 2).
+    expect(entryValue({ value: 10 }, item({ scale: 'points15' }), sek1)).toBe(2);
+    expect(labelToScale('10', 'points15', 'grades')).toBe(2);
     expect(entryValue({ symbol: '+' }, item({ scale: 'symbols' }), sek1)).toBe(2);
     expect(entryValue({ symbol: '?' }, item({ scale: 'symbols' }), sek1)).toBeNull();
     // 18/20 = 90 % on the linear-50 key is a 1.
@@ -93,6 +97,10 @@ describe('scales', () => {
     expect(itemScale({ convertFrom: 'grades' }, oberstufe)).toBe('grades');
     expect(entryValue({ value: 2 }, item({ convertFrom: 'grades' }), oberstufe)).toBe(11);
     expect(itemScale({ scale: 'symbols', convertFrom: 'grades' }, oberstufe)).toBe('symbols');
+    // Sheet results on a converting column are rounded on the scale they are stored in.
+    expect(itemCourseScale({ convertFrom: 'grades' }, oberstufe)).toBe('grades');
+    expect(itemCourseScale({ scale: 'symbols' }, oberstufe)).toBeUndefined();
+    expect(itemCourseScale({}, null)).toBeUndefined();
   });
 
   it('swaps default symbols with the scale and converts edited ones', () => {

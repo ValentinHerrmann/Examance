@@ -158,8 +158,13 @@ describe('wholeGrade (#467)', () => {
     expect(wholeGrade('A', 'grades')).toBeNaN();
   });
 
-  it('averages the whole grades of a key with decimal labels', () => {
-    const key: GradingKeyConfig = { preset: 'custom', cutoffs: [{ grade: '1,5', label: '1,5', minPercentage: 90 }, { grade: '2,7', label: '2,7', minPercentage: 50 }, { grade: '6', label: '6', minPercentage: 0 }] };
-    expect(calculateClassGradeAverage([95, 60], key)).toBe(2);
+  it('averages the exact grades of a key with decimal labels', () => {
+    const key: GradingKeyConfig = { preset: 'custom', cutoffs: [{ grade: '1,5', label: '1,5', minPercentage: 90 }, { grade: '2.7', label: '2,7', minPercentage: 50 }, { grade: '6', label: '6', minPercentage: 0 }] };
+    expect(calculateClassGradeAverage([95, 60], key)).toBeCloseTo(2.1);
+  });
+
+  it('fails a decimal label past the pass line', () => {
+    const key: GradingKeyConfig = { preset: 'custom', cutoffs: [{ grade: '1,3', label: '1,3', minPercentage: 90 }, { grade: '4,5', label: '4,5', minPercentage: 50 }, { grade: '6', label: '6', minPercentage: 0 }] };
+    expect(calculatePassRate([95, 60], key)).toBe(0.5);
   });
 });

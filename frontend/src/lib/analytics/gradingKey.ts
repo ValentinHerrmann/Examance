@@ -1,9 +1,14 @@
 import type { CourseScale, GradeCutoff, GradingKeyConfig } from "#lib/db/schema";
 import { round2 } from "#lib/utils/decimals";
 
+/** A grade label read exactly, decimal comma or dot ("1,3" → 1.3, "2+" → 2); NaN for "A". */
+export function gradeNumber(grade: string): number {
+  return Number.parseFloat(grade.trim().replace(",", "."));
+}
+
 /** A single grade as a whole grade (owner rule: final single grades are never decimals): "2,7" and 2.7 are 3, an exact half goes to the better grade (2,5 → 2, 10,5 points → 11); "2+" keeps its 2; NaN for "A". */
 export function wholeGrade(grade: string | number, scale: CourseScale): number {
-  const value = typeof grade === "number" ? grade : Number.parseFloat(grade.trim().replace(",", "."));
+  const value = typeof grade === "number" ? grade : gradeNumber(grade);
   if (!Number.isFinite(value)) return Number.NaN;
   // round2 first, so a sum like 2.4999999 still counts as a half.
   const exact = round2(value);
@@ -12,7 +17,7 @@ export function wholeGrade(grade: string | number, scale: CourseScale): number {
 
 /** The scale a key grades in: points when any grade is a number above 6. */
 export function keyScale(key: GradingKeyConfig | undefined): CourseScale {
-  return (key?.cutoffs ?? []).some((c) => Number.parseFloat(c.grade.replace(",", ".")) > 6) ? "points15" : "grades";
+  return (key?.cutoffs ?? []).some((c) => gradeNumber(c.grade) > 6) ? "points15" : "grades";
 }
 
 export const DEFAULT_CUTOFFS_LINEAR_50: GradeCutoff[] = [
@@ -248,14 +253,13 @@ export function calculateGradeDistribution(
   return buckets;
 }
 
-/** Whole grade per result (`wholeGrade`); NaN for non-numeric labels (a custom "A"/"B" key). */
+/** The key's grade per result, read exactly (statistics keep decimal labels; whole grades are a gradebook rule); NaN for "A"/"B". */
 function numericGrades(
   percentages: number[],
   keyConfig?: GradingKeyConfig,
 ): number[] {
-  const scale = keyScale(keyConfig);
   return percentages.map((p) =>
-    wholeGrade(calculateGradeFromPercentage(p, keyConfig)?.grade ?? "", scale),
+    gradeNumber(calculateGradeFromPercentage(p, keyConfig)?.grade ?? ""),
   );
 }
 
@@ -278,9 +282,8 @@ export function calculateClassGradeAverage(
 function passTest(
   keyConfig?: GradingKeyConfig,
 ): ((grade: number) => boolean) | null {
-  const scale = keyScale(keyConfig);
   const grades = sortedCutoffs(effectiveGradingKey(keyConfig).cutoffs)
-    .map((c) => wholeGrade(c.grade, scale))
+    .map((c) => gradeNumber(c.grade))
     .filter((g) => !Number.isNaN(g));
   if (grades.length === 0) return null;
   const ascending = grades.every((g, i) => i === 0 || g >= grades[i - 1]);

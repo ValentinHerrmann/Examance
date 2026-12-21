@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent, RubricRow } from '#lib/db/schema';
 import { agentEntryBlocked, isUnconfirmedAgentEntry } from '#lib/gradebook/agentGrades';
 import { countsRow, gradeOf, rowsOf, usableLevels, rubricProgress, teamCells, teamModes, DEFAULT_TEAM_MODE } from '#lib/gradebook/rubrics';
-import { formatEntry } from '#lib/gradebook/scales';
+import { formatEntry, itemCourseScale } from '#lib/gradebook/scales';
 import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuffled, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
 import { RUBRIC_TYPES, activeIds, entryOf, isMember, loadCourseBook, loadCourses, loadMembers, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
@@ -205,7 +205,7 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
     const criteria = team ? teamCells(team.id, modes, patch, current?.criteria) : { ...current?.criteria, ...patch };
     if (blocked) skipped.push({ student: nameOf(book, sid), reason: blocked });
     if (blocked || !criteria) continue;
-    const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined, scheme.scale);
+    const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined, itemCourseScale(item, scheme));
     writes.push({
       entry: { ...(current ?? { id: randomUUID(), itemId: item.id, studentId: sid }), criteria, value, agent: { note: s.note, at: now } },
       expected: current?.updatedAt,

@@ -27,6 +27,12 @@ export function itemScale(item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, 
   return item.convertFrom && isCourseScale(target) ? item.convertFrom : target;
 }
 
+/** The course scale an item's marks are on now (a pending conversion's source included); undefined without a scheme or off the course scales. */
+export function itemCourseScale(item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, scheme: Pick<GradingScheme, 'scale'> | null | undefined): CourseScale | undefined {
+  const scale = scheme ? itemScale(item, scheme) : undefined;
+  return scale && isCourseScale(scale) ? scale : undefined;
+}
+
 /** The scale an item's marks end up in once any conversion is done: its own, or the course's. */
 export function targetScale(item: Pick<GradeItemRecord, 'scale'>, scheme: Pick<GradingScheme, 'scale'>): Exclude<GradeItemScale, 'course'> {
   return item.scale && item.scale !== 'course' ? item.scale : scheme.scale;
@@ -99,7 +105,8 @@ export function entryValue(entry: Mark, item: GradeItemRecord, scheme: GradingSc
     if (!item.maxPoints || item.maxPoints <= 0) return null;
     return percentToScale((entry.value / item.maxPoints) * 100, keyFor(item, scheme.scale), scheme.scale, scheme.scale);
   }
-  return convert(entry.value, scale, scheme.scale);
+  // A grade converted from another scale counts whole, like an exam's grade (`labelToScale`).
+  return scale === scheme.scale ? entry.value : wholeGrade(convert(entry.value, scale, scheme.scale), scheme.scale);
 }
 
 /** A grade as typed: "2", "2+" with its tendency, "2.5" with up to two decimals. */
@@ -141,12 +148,12 @@ export function pickerModel(scale: Exclude<GradeItemScale, 'course'>, scheme: Pi
 /** Whether a whole grade takes this tendency: there is no 1+ and no 6-. */
 export const tendencyAllowed = (grade: number, tendency: GradeTendency): boolean => (tendency === '+' ? grade > 1 : grade < 6) && Number.isInteger(grade);
 
-/** A typed grade: a digit with an optional tendency ("2-") or a decimal between 1 and 6. */
+/** A typed grade: a digit with an optional tendency ("2-") or a decimal between 1 and 6, stored as a whole grade (2,5 → 2, 2,7 → 3). */
 function parseGrade(raw: string, tendencies: boolean): Mark | null {
   const m = /^([1-6])\s*([+-])?$/.exec(raw);
   if (!m) {
     const decimal = parseDecimal(raw);
-    return decimal !== null && decimal >= 1 && decimal <= 6 ? { value: decimal } : null;
+    return decimal !== null && decimal >= 1 && decimal <= 6 ? { value: wholeGrade(decimal, 'grades') } : null;
   }
   const value = Number(m[1]);
   const tendency = m[2] as GradeTendency | undefined;
@@ -154,7 +161,7 @@ function parseGrade(raw: string, tendencies: boolean): Mark | null {
   return { value, tendency: tendencies ? tendency : undefined };
 }
 
-/** A typed mark: "2-", "2+", "2,5", "11", "17,5" (raw points up to *maxPoints*) or a symbol; null when it is none on this scale. */
+/** A typed mark: "2-", "2+", "2,5" (stored as 2), "11", "17,5" (raw points up to *maxPoints*) or a symbol; null when it is none on this scale. */
 export function parseGradeInput(text: string, scale: Exclude<GradeItemScale, 'course'>, scheme: Pick<GradingScheme, 'tendencies' | 'symbols'>, maxPoints?: number): Mark | null {
   const raw = text.trim().replaceAll(/[\u2212\u2013]/g, '-');
   if (!raw) return null;
