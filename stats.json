@@ -32,8 +32,8 @@
       "key": "backend",
       "label": "Backend",
       "color": "#009688",
-      "files": 339,
-      "lines": 42939
+      "files": 343,
+      "lines": 43052
     },
     {
       "key": "frontend",
@@ -44,7 +44,7 @@
     }
   ],
   "total": {
-    "files": 2080,
-    "lines": 235894
+    "files": 2084,
+    "lines": 236007
   }
 }
