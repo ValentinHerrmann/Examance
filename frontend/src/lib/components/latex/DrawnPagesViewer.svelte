@@ -3,7 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { t } from "#lib/i18n";
   import type { PageLocator } from "#lib/pdf/embedpdf";
-  import { pdfPageSizes, renderPdfPage } from "#lib/pdf/renderPages";
+  import { openPdf, type OpenPdf } from "#lib/pdf/renderPages";
   import { wheelZoomTarget } from "#lib/pdf/wheelZoom";
   import { needsPdfRender, nextStamp, pageCountOf, type DrawnPages } from "#lib/latex/drawnPages.svelte";
   import PageEditLayer, { type PageEditProps } from "#lib/components/latex/PageEditLayer.svelte";
@@ -29,8 +29,8 @@
   let viewHeight = $state(0);
   /** Fit width or page, or CSS pixels per bp. */
   let zoom = $state<ZoomChoice | number>("fit-width");
-  /** The shown PDF; `generation` is the compile it came from. */
-  let pdf = $state.raw<{ url: string; bytes: Uint8Array; sizes: { width: number; height: number }[]; stamp: number; generation: number } | null>(null);
+  /** The shown PDF, parsed once for all its page renders; `generation` is the compile it came from. */
+  let pdf = $state.raw<{ url: string; doc: OpenPdf; sizes: { width: number; height: number }[]; stamp: number; generation: number } | null>(null);
   /** Pages rendered from the PDF: image URL, the PDF's stamp and the width in device pixels. */
   let fromPdf = $state.raw<({ url: string; stamp: number; px: number } | undefined)[]>([]);
   let overlay: ReturnType<typeof ZoomOverlay> | undefined = $state();
@@ -100,7 +100,15 @@
       const rendered = fromPdf[i];
       if (!needsPdfRender(pages.pages[i], current.generation, cssScale * dpr)) continue;
       if (rendered && rendered.stamp === current.stamp && rendered.px >= px * 0.9) continue;
-      const url = await renderPdfPage(current.bytes, i + 1, px); // NOSONAR: one page at a time keeps the main thread responsive
+      let url: string;
+      try {
+        url = await current.doc.renderPage(i + 1, px); // NOSONAR: one page at a time keeps the main thread responsive
+      } catch (err) {
+        // A replaced PDF (or one closed on unmount) is closed under a running render.
+        if (pdf === current && !destroyed) throw err;
+        url = "";
+      }
+      if (destroyed) return;
       if (pdf !== current) {
         // A newer PDF came meanwhile: start over with it.
         again = true;
@@ -115,9 +123,14 @@
   async function loadPdf(url: string) {
     try {
       const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-      const sizes = await pdfPageSizes(bytes);
-      if (src !== url) return;
-      pdf = { url, bytes, sizes, stamp: nextStamp(), generation: pages.pdfGeneration(url) };
+      const doc = await openPdf(bytes);
+      if (src !== url || destroyed) {
+        doc.close();
+        return;
+      }
+      const old = pdf;
+      pdf = { url, doc, sizes: doc.sizes, stamp: nextStamp(), generation: pages.pdfGeneration(url) };
+      old?.doc.close();
     } catch (err) {
       // A URL already replaced (its blob revoked) is no loss; otherwise the pages stay as last drawn.
       if (src !== url) return;
@@ -187,7 +200,12 @@
   };
 
   let resize: ResizeObserver | null = null;
-  onDestroy(() => resize?.disconnect());
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+    resize?.disconnect();
+    pdf?.doc.close();
+  });
 
   $effect.pre(() => {
     const el = scrollerEl;

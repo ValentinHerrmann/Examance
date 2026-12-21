@@ -42,7 +42,8 @@
     totalMaxPoints: number;
     /** Maximum of the exercises scored so far (the preliminary grade's base). */
     gradedMaxPoints: number;
-    onSubmissionHydrated: (fullSub: SubmissionRecord) => void;
+    /** The student's row with its annotation layer, read once for the session and the viewer. */
+    readLayer: (sub: SubmissionRecord) => Promise<SubmissionRecord | null>;
     /** The autosave's "Saving… / Saved" state (issue #233). */
     saveStatus: AutosaveStatus;
     /** Student switches; resolve once the switch ran (or was refused). */
@@ -86,7 +87,7 @@
     gradedCount,
     totalMaxPoints,
     gradedMaxPoints,
-    onSubmissionHydrated,
+    readLayer,
     saveStatus,
     onPrev,
     onNext,
@@ -337,7 +338,7 @@
       submission={currentSub}
       nextSubmission={submissions[currentIndex + 1]}
       {exercises}
-      {onSubmissionHydrated}
+      {readLayer}
       {scoreBoxes}
       {unit}
       {layoutReady}

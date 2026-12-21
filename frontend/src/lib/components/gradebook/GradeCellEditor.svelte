@@ -115,7 +115,7 @@
         />
       </div>
     {/if}
-    <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={studentName} onPick={(m) => void pick(m)} />
+    <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={studentName} onPick={pick} />
     {#if failed}<p class="m-0 text-sm text-danger-fg" role="alert">{failed}</p>{/if}
     {#if showNote}
       <Textarea value={entry?.note ?? ""} rows={2} placeholder={$t("gradebook.entry.note")} aria-label={$t("gradebook.entry.note")} onchange={(e: Event) => saveNote((e.currentTarget as HTMLTextAreaElement).value.trim())} />

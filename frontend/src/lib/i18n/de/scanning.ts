@@ -79,6 +79,7 @@ export const scanning = {
     },
     status: {
         ready: 'Bereit zum Einlesen von Scan-Dateien.',
+        leaveWhileUploading: 'Die Scans werden noch eingelesen und gespeichert. Wenn Sie die Seite jetzt verlassen, bricht der Upload ab; noch nicht gespeicherte Seiten müssen Sie erneut hochladen. Trotzdem verlassen?',
         memoryDowngraded: 'Speichergrenze erreicht! Auf eingeschränkte Fließband-Verarbeitung heruntergestuft.',
         analyzingFiles: 'Dateien werden analysiert…',
         scanningPage: 'Scanne Seite {current} von {total}: {fileName}',

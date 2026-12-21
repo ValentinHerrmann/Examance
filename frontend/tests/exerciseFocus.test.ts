@@ -21,6 +21,7 @@ function fakeView() {
     focusCanvas: () => (state.ready ? canvas : undefined),
     overlayCanvas: () => undefined,
     pageCount: () => 2,
+    pageShown: () => true,
     scoreLayer: { homography: () => null, ensureAligned: () => {} } as never,
     viewport: () => viewport as unknown as HTMLElement,
     notice: () => undefined,
@@ -62,5 +63,17 @@ describe('ExerciseFocus.follow', () => {
     focus.newDocument(2);
     focus.follow();
     expect(viewport.scrollTo).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ExerciseFocus.paintAll (#483)', () => {
+  it('leaves pages that are not rendered yet unpainted', () => {
+    const { view, state } = fakeView();
+    state.ready = true;
+    const touched: number[] = [];
+    view.focusCanvas = (p) => ({ getContext: () => (touched.push(p), null) }) as unknown as HTMLCanvasElement;
+    view.pageShown = (p) => p === 2;
+    new ExerciseFocus(view).paintAll();
+    expect(touched).toEqual([2]);
   });
 });

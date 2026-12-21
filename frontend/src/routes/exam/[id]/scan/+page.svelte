@@ -5,6 +5,7 @@
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { page } from "$app/state";
+  import { beforeNavigate } from "$app/navigation";
   import { browser } from "$app/env";
   import {
     detectHardware,
@@ -12,7 +13,8 @@
     type HardwareProfile,
   } from "#lib/hardware/detect";
   import { joinKey } from "#lib/crypto/pseudonymKey";
-  import { sessionStore, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore, awaitSessionReady, isUnlocked } from "#lib/stores/session";
+  import { mayGuardLeave, resumeNavigation } from "#lib/stores/navigationStore";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
   import { askConfirm, askText, tellUser } from "#lib/stores/appDialogs";
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
@@ -193,6 +195,20 @@
       qrPool?.terminate();
       omrPool?.terminate();
     };
+  });
+
+  // Leaving ends the worker pools, which stops a running upload half-saved: ask first (#462). Closing the tab gets the browser's own prompt.
+  let leavingUpload = false;
+  beforeNavigate((nav) => {
+    const target = nav.to?.url;
+    if (!isProcessing || leavingUpload || !mayGuardLeave(get(isUnlocked), target)) return;
+    nav.cancel();
+    if (nav.type === "leave" || !target) return;
+    void askConfirm(translate("scanning.status.leaveWhileUploading"), { severity: "danger" }).then((leave) => {
+      if (!leave) return;
+      leavingUpload = true;
+      resumeNavigation(target, nav.type === "popstate" ? nav.delta : undefined);
+    });
   });
 
   // Many actions reload the list at once: only the newest read may write it.

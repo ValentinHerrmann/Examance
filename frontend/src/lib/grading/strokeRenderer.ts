@@ -1,7 +1,7 @@
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { drawCheckmark, drawMissingSymbol } from '#lib/grading/omrOverlay';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
-import { LABEL_STAMPS, strokeLines, TEXT_LINE_HEIGHT, TEXT_MARK_FONT, TEXT_MARK_SIZES } from '#lib/grading/strokeGeometry';
+import { LABEL_STAMPS, markFontPx, strokeLines, TEXT_LINE_HEIGHT, TEXT_MARK_FONT } from '#lib/grading/strokeGeometry';
 
 /** The part of a 2D canvas context the stroke shapes use, so a PDF writer can stand in for a canvas (the connector's preview, issue #361). */
 export type StrokeContext = Pick<
@@ -91,7 +91,7 @@ function drawStroke(ctx: StrokeContext, stroke: VectorStroke): void {
       drawMissingSymbol(ctx, p.x, p.y);
       break;
     case 'text': {
-      const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+      const px = markFontPx(stroke);
       // A closing remark's point is where its text ends: it sits flush with the score table's right edge.
       ctx.textAlign = stroke.remark ? 'right' : 'left';
       strokeLines(stroke).forEach((text, i) => label(ctx, `${TEXT_MARK_FONT.style} ${px}px ${TEXT_MARK_FONT.family}`, text, p.x, p.y + i * TEXT_LINE_HEIGHT * px));
@@ -132,7 +132,7 @@ export function drawMarkGhost(ctx: CanvasRenderingContext2D, stroke: VectorStrok
     ctx.arc(p.x, p.y, eraserRadius, 0, 2 * Math.PI);
     ctx.stroke();
   } else if (stroke.tool === 'text') {
-    const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+    const px = markFontPx(stroke);
     inkStyle(ctx, INK, 2);
     line(ctx, p.x, p.y - 0.78 * px, p.x, p.y + 0.22 * px);
   } else {

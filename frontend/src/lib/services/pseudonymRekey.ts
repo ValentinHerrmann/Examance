@@ -11,6 +11,7 @@ import { sessionStore } from '#lib/stores/session';
 import { flushOfflineQueue, offlineQueue, rewriteQueued, withQueueHeld } from '#lib/services/offlineQueue';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { bytesEqual } from '#lib/utils/bytes';
+import { STUDENT_CODEC } from '#lib/crypto/recordCodec';
 
 /** Taken by the re-key and by the results mover, so they never interleave. */
 export const REKEY_LOCK = 'examance-pseudonym-rekey';
@@ -118,20 +119,32 @@ export async function rekeyServerExam(examId: string): Promise<boolean> {
 
 const identityScore = (s: StudentRecord) => [s.studentName, s.studentNumber, s.fallbackCode].filter(Boolean).length;
 
+const isEmpty = (value: unknown) => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+
+/** *first* with every empty sealed field filled from *rest*, in order: rows of one student that collapse into one never drop an e-mail, a time extension or a course link. */
+export function mergeStudentFields(first: StudentRecord, rest: readonly StudentRecord[]): StudentRecord {
+  const merged: Record<string, unknown> = { ...first };
+  for (const field of STUDENT_CODEC.sealed) {
+    const donor = isEmpty(merged[field]) ? rest.find((row) => !isEmpty(row[field])) : undefined;
+    if (donor) merged[field] = donor[field];
+  }
+  return merged as unknown as StudentRecord;
+}
+
 class Changed extends Error {}
 
-/** One student out of the rows that collapse onto key `k` (a raw row and a hash row of the same pupil): the one with the most identity, keyed and sealed with its raw and base value. Null when all rows are keyed already. */
+/** One student out of the rows that collapse onto key `k` (a raw row and a hash row of the same pupil): the one with the most identity, its empty fields filled from the others, keyed and sealed with its raw and base value. Null when all rows are keyed already. */
 async function mergedStudent(
   k: string,
   rows: StudentRecord[],
   key: CryptoKey
 ): Promise<{ sealed: StudentRecord; replaced: [string, string][] } | null> {
   if (rows.every((r) => r.pseudonymVersion === 2)) return null;
-  const best = [...rows].sort((a, b) => identityScore(b) - identityScore(a))[0];
+  const [best, ...others] = [...rows].sort((a, b) => identityScore(b) - identityScore(a));
   const legacy = rows.filter((r) => r.pseudonymVersion !== 2).map((r) => r.pseudonymHmac);
   const sealed = await encryptStudent(
     {
-      ...best,
+      ...mergeStudentFields(best, others),
       pseudonymHmac: k,
       pseudonymVersion: 2,
       pseudonymRaw: rows.find((r) => r.pseudonymRaw)?.pseudonymRaw ?? legacy.find((v) => v.length !== 64),

@@ -33,7 +33,8 @@ describe('takeOverMark', () => {
   const base = { count: 3, belowMin: false, points: null };
   it('stores a whole grade, never a decimal (regression)', () => {
     expect(takeOverMark({ ...base, value: 2.346 }, item('a'), scheme)).toEqual({ value: 2, tendency: undefined, takenFrom: 2.346 });
-    expect(takeOverMark({ ...base, value: 2.5 }, item('a'), scheme)?.value).toBe(3);
+    // An exact half goes to the better grade (#467).
+    expect(takeOverMark({ ...base, value: 2.5 }, item('a'), scheme)?.value).toBe(2);
     expect(takeOverMark({ ...base, value: 0.9 }, item('a'), scheme)?.value).toBe(1);
   });
 

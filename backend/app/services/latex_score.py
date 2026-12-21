@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import re
 
+from app.services.latex_comments import mask_comments
+
 _DECIMAL = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)", re.ASCII)
-_LINE_END = frozenset("\n\r\u2028\u2029")
 _PART_BEGIN = re.compile(r"\\begin\{Teilaufgabe\}")
 _PART_END = r"\end{Teilaufgabe}"
 _AUFGABE_OPEN = "\\begin{Aufgabe}["
@@ -18,27 +19,6 @@ _FIXED = re.compile(r"\\FestePunkte\s*\{")
 def _parse_decimal(raw: str | None) -> float | None:
     text = (raw or "").strip()
     return float(text.replace(",", ".")) if _DECIMAL.fullmatch(text) else None
-
-
-def _mask_comments(tex: str) -> str:
-    """Blanks `%` comments (unless escaped by an odd backslash run), keeping offsets."""
-    out: list[str] = []
-    backslashes = 0
-    i = 0
-    while i < len(tex):
-        ch = tex[i]
-        if ch == "%" and backslashes % 2 == 0:
-            end = i
-            while end < len(tex) and tex[end] not in _LINE_END:
-                end += 1
-            out.append(" " * (end - i))
-            i = end
-            backslashes = 0
-            continue
-        backslashes = backslashes + 1 if ch == "\\" else 0
-        out.append(ch)
-        i += 1
-    return "".join(out)
 
 
 def _match_brace(text: str, open_at: int) -> int:
@@ -124,7 +104,7 @@ def parse_exercise_score(latex_content: str) -> float:
     """Max points: a fixed score (`\\begin{Aufgabe}[N]`, `\\FestePunkte{N}`) wins, else units plus each part's score."""
     if not latex_content:
         return 0.0
-    masked = _mask_comments(latex_content)
+    masked = mask_comments(latex_content)
     part_scores, top = _part_scores(masked)
     fixed = _fixed(_aufgabe_option(masked), top)
     if fixed is not None:
