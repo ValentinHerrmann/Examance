@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gradeLabelText } from "#lib/analytics/gradeLabel";
   /** The grading key and class aggregates on a student's result page (issue #413); fed only by the sealed share header, so it runs without a session. */
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -52,7 +53,7 @@
           {#each gradingKey as row, i (i)}
             <tr>
               <td>{row.grade}</td>
-              <td>{row.label}</td>
+              <td>{gradeLabelText(row.label, $t)}</td>
               <td class="text-right tabular-nums">{$fmt.percent(row.minPercent / 100, 2)}</td>
               {#if withPoints}<td class="text-right tabular-nums">{num(row.minPoints)}</td>{/if}
             </tr>

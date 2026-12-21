@@ -2,6 +2,14 @@ export const stats = {
     gradingKey: {
         intro: 'Änderungen wirken sofort auf die Notenverteilung und werden automatisch gespeichert.',
     },
+    gradeLabels: {
+        veryGood: 'Sehr gut',
+        good: 'Gut',
+        satisfactory: 'Befriedigend',
+        sufficient: 'Ausreichend',
+        poor: 'Mangelhaft',
+        insufficient: 'Ungenügend',
+    },
     page: {
         title: 'Notenübersicht & Export',
         statusBanner: 'Status: {graded} von {total} Abgaben mit mindestens einer korrigierten Aufgabe.',

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gradeLabelText } from "#lib/analytics/gradeLabel";
   import type { ExamRecord, SubmissionRecord } from "#lib/db/schema";
   import { examCourse } from "#lib/utils/examLabel";
   import { t } from "#lib/i18n";
@@ -167,7 +168,7 @@
       <Badge severity="info">
         {$t("grading.header.gradeLabel")}
         <strong class="mx-1 text-base">{calculatedGrade.grade}</strong>
-        ({calculatedGrade.label})
+        ({gradeLabelText(calculatedGrade.label, $t)})
       </Badge>
     {/if}
   </div>

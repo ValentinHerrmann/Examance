@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gradeLabelText } from "#lib/analytics/gradeLabel";
   import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { scoreToWrite } from "#lib/grading/scoreInput";
@@ -330,7 +331,7 @@
           <div class="flex flex-col items-end gap-0.5">
             {#if gradeDetail}
               <div class="text-2xl font-bold text-accent">{gradeDetail.grade}</div>
-              <div class="text-sm text-content">{$t("grading.manual.studentFirst.gradeLabelPoints", { label: gradeDetail.label, score: sumGradedScores, max: totalMaxPoints })}</div>
+              <div class="text-sm text-content">{$t("grading.manual.studentFirst.gradeLabelPoints", { label: gradeLabelText(gradeDetail.label, $t), score: sumGradedScores, max: totalMaxPoints })}</div>
             {:else if totals.gradedCount > 0}
               <div class="text-xl font-bold text-warning-fg">
                 {$t("grading.manual.studentFirst.pointsFraction", { score: sumGradedScores, max: totalMaxPoints })}
