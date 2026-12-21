@@ -135,20 +135,12 @@ function contactsById(contacts: readonly Contact[], left: Set<Contact>): Map<str
   return byId;
 }
 
-/** A list row whose name fits several students, or a name listed more often than students carry it: the teacher picks (#468). */
-export interface AmbiguousContact {
-  contact: Contact;
-  /** The students with the contact's name, in list order. */
-  students: StudentRecord[];
-}
-
-/** Pairs students with contacts: by the id of the contact's source first, then by name where one student and one row share it; a repeated id counts once. Any other mix of a name goes to `ambiguous` (never silently to the first student, never also to `unmatchedContacts`). */
-export function matchContacts(
+/** First pass of `matchContacts`: pairs each student with a still-unused contact carrying one of the student's ids; the rest stay `pending`. */
+function matchById(
   students: readonly StudentRecord[],
-  contacts: readonly Contact[]
-): { matches: ContactMatch[]; ambiguous: AmbiguousContact[]; unmatchedStudents: StudentRecord[]; unmatchedContacts: Contact[] } {
-  const left = new Set(contacts);
-  const byId = contactsById(contacts, left);
+  byId: Map<string, Contact>,
+  left: Set<Contact>
+): { matches: ContactMatch[]; pending: StudentRecord[] } {
   const matches: ContactMatch[] = [];
   const pending: StudentRecord[] = [];
   for (const student of students) {
@@ -163,6 +155,23 @@ export function matchContacts(
       left.delete(contact);
     } else pending.push(student);
   }
+  return { matches, pending };
+}
+
+/** A list row whose name fits several students, or a name listed more often than students carry it: the teacher picks (#468). */
+export interface AmbiguousContact {
+  contact: Contact;
+  /** The students with the contact's name, in list order. */
+  students: StudentRecord[];
+}
+
+/** Pairs students with contacts: by the id of the contact's source first, then by name where one student and one row share it; a repeated id counts once. Any other mix of a name goes to `ambiguous` (never silently to the first student, never also to `unmatchedContacts`). */
+export function matchContacts(
+  students: readonly StudentRecord[],
+  contacts: readonly Contact[]
+): { matches: ContactMatch[]; ambiguous: AmbiguousContact[]; unmatchedStudents: StudentRecord[]; unmatchedContacts: Contact[] } {
+  const left = new Set(contacts);
+  const { matches, pending } = matchById(students, contactsById(contacts, left), left);
   const named = new Map<string, StudentRecord[]>();
   for (const student of pending) {
     const key = nameKey(student.studentName);
