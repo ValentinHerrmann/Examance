@@ -65,3 +65,4 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 ## LaTeX
 
 - LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`; the `latex-assets` directory → `texrunner.ASSETS_DIR`.
+- TeX `%` comments (masked keeping offsets, or one line's comment start) → `services/latex_comments.py` `mask_comments` / `comment_start`; the frontend keeper is `mapComments`.

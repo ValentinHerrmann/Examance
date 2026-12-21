@@ -1,3 +1,4 @@
+import { parseStrokeLayer } from '#lib/grading/strokeGeometry';
 import { loadExamEncrypted, loadExamExercisesEncrypted, loadLocalMcGroups, openAnnotation, openScan } from '#lib/db/dbEncryption';
 import { exercisesForSubmission, uniqueExercises, versionIdOf } from '#lib/exam/versions';
 import { carryAttachments } from '#lib/scan/scanPdf';
@@ -194,7 +195,7 @@ export async function renderGradedPdf(
   if (submission.annotationCt && submission.annotationIv) {
     const annBytes = await openAnnotation(submission.id, submission.annotationCt, submission.annotationIv, key, fallbackKey);
     // Unconfirmed AI marks never leave the grade page (issue #361): every graded PDF, share and download comes through here.
-    const layer = JSON.parse(new TextDecoder().decode(annBytes)) as VectorStroke[];
+    const layer = parseStrokeLayer(annBytes);
     // An unconfirmed AI closing remark blocks the PDF instead of vanishing from it.
     assertNoOpenAgentRemark(layer, formatStudentName(options.studentName));
     strokes = layer.filter((s) => !isUnconfirmedAgentStroke(s));

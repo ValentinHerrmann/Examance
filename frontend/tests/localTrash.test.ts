@@ -5,7 +5,9 @@ import { db } from '../src/lib/db/db';
 import type { ExerciseScoreRecord, SubmissionRecord } from '../src/lib/db/schema';
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
-import { listLocalTrash, purgeLocalGroup, restoreLocalGroup, sweepLocalTrash } from '../src/lib/trash/localTrash';
+import { captureLocal, listLocalTrash, purgeLocalGroup, restoreLocalGroup, sweepLocalTrash } from '../src/lib/trash/localTrash';
+import { examExists } from '../src/lib/trash/trashService';
+import { api } from '../src/lib/api/client';
 
 vi.mock('../src/lib/api/client', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -81,6 +83,33 @@ describe('browser trash (issue #125)', () => {
     expect(result.skipped).toEqual([{ table: 'exams', id: 'exam-2', reason: 'parent_missing' }]);
     expect(await db.submissions.get('sub-1')).toEqual(restoredRow);
     expect((await listLocalTrash()).map((entry) => entry.examId)).toEqual(['exam-2']);
+  });
+
+  it('keeps a score waiting for its submission until that comes back from another entry (issue #475)', async () => {
+    await captureLocal({ group: 'g-score' }, { kind: 'scores', examId: EXAM, submissionId: 'sub-1', rows: { exerciseScores: [score] } });
+    await db.exerciseScores.clear();
+    await submissionRepository.delete(EXAM, 'sub-1', { group: 'g-sub' });
+
+    const early = await restoreLocalGroup('g-score', null, async () => true);
+    expect(early.skipped).toEqual([{ table: 'exercise_scores', id: 'score-1', reason: 'parent_missing' }]);
+    const [kept] = (await listLocalTrash()).filter((entry) => entry.groupId === 'g-score');
+    expect(kept.rows).toEqual({ exerciseScores: [score] });
+
+    await restoreLocalGroup('g-sub', null, async () => true);
+    expect(await restoreLocalGroup('g-score', null, async () => true)).toEqual({ restored: { exercise_scores: 1 }, skipped: [] });
+    expect(await db.exerciseScores.get('score-1')).toEqual(score);
+    expect(await listLocalTrash()).toEqual([]);
+  });
+
+  it('checks the exam on the server only: a 404 is gone, another failure throws (issue #475)', async () => {
+    await db.exams.put({ id: EXAM } as never);
+    vi.mocked(api.get).mockRejectedValueOnce(Object.assign(new Error('HTTP 404'), { status: 404 }));
+    expect(await examExists(EXAM)).toBe(false);
+    vi.mocked(api.get).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(examExists(EXAM)).rejects.toThrow('Failed to fetch');
+    vi.mocked(api.get).mockResolvedValueOnce({ id: EXAM, exercises: [] });
+    expect(await examExists(EXAM)).toBe(true);
+    await db.exams.clear();
   });
 
   it('stores nothing for a permanent delete, erases on request and after the grace period', async () => {

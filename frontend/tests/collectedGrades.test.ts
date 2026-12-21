@@ -90,6 +90,12 @@ describe('grade and edits', () => {
     expect(collectedGrade(null, {}, { scale: 'grades' })).toBeUndefined();
   });
 
+  it('counts a decimal key label as a whole grade (#467)', () => {
+    const key = (grade: string) => ({ preset: 'custom' as const, cutoffs: [{ grade, label: grade, minPercentage: 90 }, { grade: '6', label: '6', minPercentage: 0 }] });
+    expect(collectedGrade(95, { gradingKey: key('1,5') }, { scale: 'grades' })).toBe(1);
+    expect(collectedGrade(95, { gradingKey: key('2,7') }, { scale: 'grades' })).toBe(3);
+  });
+
   it('names presets and custom actions', () => {
     expect(presetOf(COLLECTED_PRESETS.halfBonus)).toBe('halfBonus');
     expect(presetOf({ maxShare: 0.5, keepPoints: false, onlyIfBetter: false })).toBe('custom');
