@@ -21,6 +21,7 @@
   /** The cell's tooltip: why it does not count yet, else the points beneath the grade. */
   function plainTitle(): string | undefined {
     if (cell.aiOpen) return $t("gradebook.table.aiOpen");
+    if (cell.conflict) return $t("gradebook.table.examConflict");
     return cell.provisional ? $t("gradebook.table.provisional") : cell.sub;
   }
 
@@ -46,7 +47,7 @@
 
 {#if item.type === "exam" || readonly}
   <span class="relative block">
-    <span class="{badge} {cell.provisional || cell.aiOpen ? 'text-muted italic' : ''}" title={plainTitle()}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class={sub}>{cell.sub}</span>{/if}{#if missing}<span class="sr-only">{$t("gradebook.table.missing")}</span>{/if}
+    <span class="{badge} {cell.provisional || cell.aiOpen ? 'text-muted italic' : ''} {cell.conflict ? 'text-warning-fg' : ''}" title={plainTitle()}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class={sub}>{cell.sub}</span>{/if}{#if missing}<span class="sr-only">{$t("gradebook.table.missing")}</span>{/if}
   </span>
 {:else}
   <button

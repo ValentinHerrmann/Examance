@@ -4,7 +4,8 @@ import type { GradeEntryRecord, GradeItemRecord, StudentRecord } from '../src/li
 import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { keyScale } from '../src/lib/analytics/gradingKey';
-import { examGradeValues } from '../src/lib/gradebook/examGrades';
+import { valueLookup } from '../src/lib/gradebook/gradebookData';
+import { examGradeFor, examGradeValues, openConflicts } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemCourseScale, itemScale, labelToScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
 import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemsCountedIn, itemTerm, newCategoryId, newTermId, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
@@ -310,6 +311,21 @@ describe('exam grades', () => {
     const out = examGradeValues([row({}), row({ studentPseudonymId: 'p2' }), row({ studentPseudonymId: 'p3', state: 'ungraded', grade: '-' })], students, undefined, 'grades');
     expect(out.byStudent.get('s1')).toEqual({ value: 4, label: '4', provisional: false });
     expect(out.unlinked).toBe(1);
+  });
+
+  it('counts none of several graded papers of one student until the teacher picks one (#467)', () => {
+    const twice = [{ pseudonymHmac: 'p1', rosterStudentId: 's1' }, { pseudonymHmac: 'p9', rosterStudentId: 's1' }] as StudentRecord[];
+    const out = examGradeValues([row({}), row({ studentPseudonymId: 'p9', grade: '2' })], twice, undefined, 'grades');
+    expect(out.byStudent.has('s1')).toBe(false);
+    expect(out.conflicts.get('s1')?.map((c) => [c.pseudonym, c.grade.value])).toEqual([['p1', 4], ['p9', 2]]);
+    const exam = item({ id: 'x', type: 'exam', examId: 'e' });
+    expect(examGradeFor(out, exam, 's1')).toBeUndefined();
+    expect(examGradeFor(out, { ...exam, examRowPicks: { s1: 'p9' } }, 's1')?.value).toBe(2);
+    expect(openConflicts([exam], new Map([['e', out]]))).toBe(1);
+    expect(openConflicts([{ ...exam, examRowPicks: { s1: 'p1' } }], new Map([['e', out]]))).toBe(0);
+    const value = valueLookup({ items: [exam], entries: [] }, sek1, new Map([['e', out]]));
+    expect(value('x', 's1')).toBeNull();
+    expect(valueLookup({ items: [{ ...exam, examRowPicks: { s1: 'p1' } }], entries: [] }, sek1, new Map([['e', out]]))('x', 's1')).toBe(4);
   });
 
   it('converts a points key into a grade course', () => {

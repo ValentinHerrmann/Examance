@@ -129,6 +129,13 @@ describe("withoutTeamMember", () => {
     expect(withoutTeamMember(teamed, "a")?.teams?.[0].memberIds).toEqual(["b"]);
     expect(withoutTeamMember(teamed, "z")).toBeNull();
   });
+
+  it("drops an erased student's exam-paper pick too (#467)", () => {
+    const exam = { ...item, type: "exam" as const, examId: "e", examRowPicks: { a: "p1", b: "p2" } };
+    expect(withoutTeamMember(exam, "a")?.examRowPicks).toEqual({ b: "p2" });
+    expect(withoutTeamMember({ ...exam, examRowPicks: { a: "p1" } }, "a")?.examRowPicks).toBeUndefined();
+    expect(withoutTeamMember(exam, "z")).toBeNull();
+  });
 });
 
 describe("remapTeams", () => {

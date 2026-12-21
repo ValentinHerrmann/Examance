@@ -227,6 +227,8 @@ export interface GradeItemRecord extends MaybeUndecryptable {
   weight?: number;
   teams?: GradeTeam[];
   examId?: string;
+  /** Exam items: the teacher's pick (exam row pseudonym key) for a course student with several graded rows in the exam (#467). */
+  examRowPicks?: Record<string, string>;
   /** Kept in the list but left out of every average. */
   excluded?: boolean;
   /** Set while a course-scale change is still converting this item's grades: they are still on this scale. */

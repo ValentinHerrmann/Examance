@@ -229,7 +229,7 @@ export const ENROLMENT_CODEC: RecordCodec<EnrolmentRecord> = {
 export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
   kind: 'gradeItem',
   plain: ['id', 'courseId', 'updatedAt'],
-  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule', 'participation', 'collected'],
+  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'examRowPicks', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule', 'participation', 'collected'],
   aad: (r) => aadFor('gradeItem', r.id, r.courseId),
 };
 
