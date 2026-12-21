@@ -411,6 +411,7 @@ export const gradebook = {
             gradeAdded: 'Neue Note „{title}“ (neue Spalte)',
             gradeRemoved: 'Note „{title}“ entfernt (Spalte in den Papierkorb)',
             gradeRenamed: 'Note umbenannt in „{title}“',
+            gradeMoved: 'Note „{title}“ verschoben',
             sectionAdded: 'Neuer Abschnitt „{title}“',
             sectionRemoved: 'Abschnitt „{title}“ entfernt',
             sectionChanged: 'Abschnitt „{title}“ geändert',

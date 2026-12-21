@@ -87,6 +87,8 @@ describe('reviewPrint (issue #226)', () => {
     expect(pages.reduce((n, p) => n + p.blocks.length, 0)).toBe(many.length);
     for (const p of pages) expect(p.fits).toBe(true);
     expect(summaryLayouts(font, [item()], labels, o)).toHaveLength(1);
+    // No items: still the one page with just the title, as before.
+    expect(summaryLayouts(font, [], labels, o)).toHaveLength(1);
   });
 
   it('finds part boxes and falls back to the exercise box', () => {

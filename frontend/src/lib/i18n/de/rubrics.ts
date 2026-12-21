@@ -32,6 +32,7 @@ export const rubrics = {
         loading: 'Die neue Fassung wird geladen…',
         intro: 'Mit der neuen Fassung ändert sich Ihre Kopie so:',
         noChanges: 'Ihre Kopie entspricht schon der neuen Fassung.',
+        otherChanges: 'Weitere Änderungen an Aufbau oder Stufen der Quelle werden übernommen.',
         locallyModified: 'Sie haben Ihre Kopie seit der letzten Übernahme geändert. Mit der neuen Fassung gehen diese Änderungen verloren.',
         sourceChanged: 'Das Original hat sich inzwischen noch einmal geändert. Das sind die aktuellen Änderungen.',
         confirm: 'Neue Fassung übernehmen',

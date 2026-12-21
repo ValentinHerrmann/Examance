@@ -6,7 +6,7 @@ import { plainCopy } from '#lib/utils/plainCopy';
 
 export type RubricChangeKind =
   | 'mode' | 'levels' | 'intro' | 'showTeamModes'
-  | 'gradeAdded' | 'gradeRemoved' | 'gradeRenamed'
+  | 'gradeAdded' | 'gradeRemoved' | 'gradeRenamed' | 'gradeMoved'
   | 'sectionAdded' | 'sectionRemoved' | 'sectionChanged' | 'sectionMoved'
   | 'rowAdded' | 'rowRemoved' | 'rowChanged' | 'rowWeight' | 'rowMoved';
 
@@ -117,6 +117,8 @@ export function diffRubric(snapshot: RubricContent, library: RubricContent, adju
     if (!old) out.push({ key: `gradeAdded:${grade.id}`, kind: 'gradeAdded', gradeId: grade.id, title: grade.title });
     else out.push(...diffGrade(old, grade, { gradeId: grade.id, snapContent: snapshot, libContent: library, adjusted: kept }));
   }
+  const order = keptOrder(snapshot.grades.map((g) => g.id), library.grades.map((g) => g.id));
+  for (const grade of library.grades) if (snapshot.grades.some((g) => g.id === grade.id) && !order.has(grade.id)) out.push({ key: `gradeMoved:${grade.id}`, kind: 'gradeMoved', gradeId: grade.id, title: grade.title });
   for (const grade of snapshot.grades) if (!library.grades.some((g) => g.id === grade.id)) out.push({ key: `gradeRemoved:${grade.id}`, kind: 'gradeRemoved', gradeId: grade.id, title: grade.title });
   return out;
 }
@@ -210,6 +212,10 @@ export function mergeRubric(snapshot: RubricContent, library: RubricContent, sel
       const lib = library.grades.find((l) => l.id === g.id);
       return lib ? mergeGrade(g, lib, library, picked) : plainCopy(g);
     });
+  for (const g of library.grades) {
+    const idx = out.grades.findIndex((x) => x.id === g.id);
+    if (idx >= 0 && picked(`gradeMoved:${g.id}`)) insertByOrder(out.grades, out.grades.splice(idx, 1)[0], libOrder);
+  }
   for (const g of library.grades) if (!out.grades.some((x) => x.id === g.id) && picked(`gradeAdded:${g.id}`)) insertByOrder(out.grades, plainCopy(g), libOrder);
   return out;
 }

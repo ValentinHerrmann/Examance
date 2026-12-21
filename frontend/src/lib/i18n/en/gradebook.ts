@@ -413,6 +413,7 @@ export const gradebook: Translations['gradebook'] = {
             gradeAdded: 'New grade “{title}” (new column)',
             gradeRemoved: 'Grade “{title}” removed (column goes to the trash)',
             gradeRenamed: 'Grade renamed to “{title}”',
+            gradeMoved: 'Grade “{title}” moved',
             sectionAdded: 'New section “{title}”',
             sectionRemoved: 'Section “{title}” removed',
             sectionChanged: 'Section “{title}” changed',

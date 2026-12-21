@@ -409,7 +409,8 @@ export function summaryLayouts(font: Measure, items: readonly GradingReviewItem[
   const size = o.sizes.at(-1) ?? 6;
   const pages: BlockLayout[] = [];
   let rest = items;
-  while (rest.length) {
+  // At least one page, even without items (the title page of the summary option).
+  do {
     let cursor = o.pageTop;
     let n = 0;
     for (const item of rest) {
@@ -421,7 +422,7 @@ export function summaryLayouts(font: Measure, items: readonly GradingReviewItem[
     const part = rest.slice(0, n);
     pages.push(layoutBlocks(font, part, labels, { ...o, tops: part.map(() => null) }));
     rest = rest.slice(n);
-  }
+  } while (rest.length);
   return pages;
 }
 

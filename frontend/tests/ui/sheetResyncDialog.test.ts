@@ -8,8 +8,10 @@ import type { RubricContent } from '../../src/lib/db/schema';
 
 const previewCriterionSheetResync = vi.fn();
 const resyncCriterionSheet = vi.fn();
+const getCriterionSheet = vi.fn();
 vi.mock('../../src/lib/api/criterionSheets', () => ({
   previewCriterionSheetResync: (...args: unknown[]) => previewCriterionSheetResync(...args),
+  getCriterionSheet: (...args: unknown[]) => getCriterionSheet(...args),
   resyncCriterionSheet: (...args: unknown[]) => resyncCriterionSheet(...args),
 }));
 
@@ -24,6 +26,8 @@ beforeEach(() => {
   document.body.innerHTML = '<div class="app-main"></div>';
   previewCriterionSheetResync.mockReset();
   resyncCriterionSheet.mockReset();
+  getCriterionSheet.mockReset();
+  getCriterionSheet.mockResolvedValue(sheet);
 });
 afterEach(cleanup);
 
@@ -39,11 +43,30 @@ describe('SheetResyncDialog (#477)', () => {
     await fireEvent.click(confirm());
     await vi.waitFor(() => expect(screen.getByText(translate('rubrics.resyncPreview.sourceChanged'))).toBeTruthy());
     expect(resyncCriterionSheet).toHaveBeenCalledWith('s1', { sourceFingerprint: 'fp1', force: false });
-    expect(screen.getByText(translate('gradebook.resync.kinds.rowChanged', { title: 'K3' }))).toBeTruthy();
+    await vi.waitFor(() => expect(screen.getByText(translate('gradebook.resync.kinds.rowChanged', { title: 'K3' }))).toBeTruthy());
     expect(onDone).not.toHaveBeenCalled();
     await fireEvent.click(confirm());
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(resyncCriterionSheet).toHaveBeenLastCalledWith('s1', { sourceFingerprint: 'fp2', force: false });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('diffs against the freshly loaded copy after a 409', async () => {
+    previewCriterionSheetResync.mockResolvedValueOnce(preview('K2', 'fp1')).mockResolvedValueOnce(preview('K2', 'fp1'));
+    resyncCriterionSheet.mockRejectedValueOnce(new ApiError(409, 'ERR_CRITERION_SHEET_CHANGED', 'edited'));
+    getCriterionSheet.mockResolvedValue({ ...sheet, content: content('K2') });
+    render(SheetResyncDialog, { sheet, onDone: vi.fn(), onClose: vi.fn() });
+    await vi.waitFor(() => expect((confirm() as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText(translate('gradebook.resync.kinds.rowChanged', { title: 'K2' }))).toBeTruthy();
+    await fireEvent.click(confirm());
+    await vi.waitFor(() => expect(screen.getByText(translate('rubrics.resyncPreview.noChanges'))).toBeTruthy());
+  });
+
+  it('does not claim the copy matches when only unlisted parts differ', async () => {
+    const other = { ...content('K'), levels: [0, 1, 2, 3] };
+    previewCriterionSheetResync.mockResolvedValueOnce({ ...preview('K', 'fp1'), sourceContent: { ...other, mode: 'grades' as const } });
+    render(SheetResyncDialog, { sheet: { ...sheet, content: { ...other, mode: 'grades' as const, levels: [0, 1] } }, onDone: vi.fn(), onClose: vi.fn() });
+    await vi.waitFor(() => expect(screen.getByText(translate('rubrics.resyncPreview.otherChanges'))).toBeTruthy());
+    expect(screen.queryByText(translate('rubrics.resyncPreview.noChanges'))).toBeNull();
   });
 });

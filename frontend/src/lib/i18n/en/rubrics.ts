@@ -34,6 +34,7 @@ export const rubrics: Translations['rubrics'] = {
         loading: 'Loading the new version…',
         intro: 'Taking the new version changes your copy as follows:',
         noChanges: 'Your copy already matches the new version.',
+        otherChanges: 'Further changes to the structure or levels of the source are taken over.',
         locallyModified: 'You changed your copy since you last took a version. Taking the new version discards those changes.',
         sourceChanged: 'The original changed again in the meantime. These are the current changes.',
         confirm: 'Take the new version',

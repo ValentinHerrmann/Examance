@@ -4,8 +4,9 @@
   import { t } from "#lib/i18n";
   import { Alert, Button, Modal, Spinner } from "#lib/components/ui";
   import RubricChangeList from "./RubricChangeList.svelte";
-  import { previewCriterionSheetResync, resyncCriterionSheet, type CriterionSheet, type CriterionSheetResyncPreview } from "#lib/api/criterionSheets";
+  import { getCriterionSheet, previewCriterionSheetResync, resyncCriterionSheet, type CriterionSheet, type CriterionSheetResyncPreview } from "#lib/api/criterionSheets";
   import { ApiError } from "#lib/api/client";
+  import type { RubricContent } from "#lib/db/schema";
   import { diffRubric, type RubricChange } from "#lib/gradebook/rubricDiff";
   import { errorText } from "#lib/utils/errorText";
 
@@ -22,9 +23,14 @@
   let notice = $state("");
   let busy = $state(false);
 
-  let changes = $derived(preview ? diffRubric(sheet.content, preview.sourceContent) : []);
+  // The copy as last loaded: reloaded after a 409, as it may have been edited elsewhere since.
+  let current = $state.raw<RubricContent | null>(null);
+  let base = $derived(current ?? sheet.content);
+  let changes = $derived(preview ? diffRubric(base, preview.sourceContent) : []);
+  // A source that differs in ways the list does not name (e.g. levels of a grades sheet) still changes the copy.
+  let otherChanges = $derived(!!preview && changes.length === 0 && JSON.stringify(base) !== JSON.stringify(preview.sourceContent));
   const titleOf = (gradeId: string) =>
-    preview?.sourceContent.grades.find((g) => g.id === gradeId)?.title ?? sheet.content.grades.find((g) => g.id === gradeId)?.title ?? "";
+    preview?.sourceContent.grades.find((g) => g.id === gradeId)?.title ?? base.grades.find((g) => g.id === gradeId)?.title ?? "";
   // A library copy has no course columns: grade changes without the sheet-use wording.
   const labelOf = (change: RubricChange) =>
     change.kind === "gradeAdded" || change.kind === "gradeRemoved" ? $t(`rubrics.resyncPreview.${change.kind}`, { title: change.title }) : undefined;
@@ -51,6 +57,11 @@
       // The source or the copy changed since this preview: show the current one.
       if (err instanceof ApiError && err.status === 409) {
         if (err.code === "ERR_CRITERION_SHEET_SOURCE_CHANGED") notice = $t("rubrics.resyncPreview.sourceChanged");
+        try {
+          current = (await getCriterionSheet(sheet.id)).content;
+        } catch {
+          // Keep the last known copy: the preview still loads below.
+        }
         await load();
       } else error = errorText(err);
     } finally {
@@ -67,9 +78,9 @@
     {#if !preview && !error}
       <div class="flex items-center gap-2 text-sm text-muted"><Spinner />{$t("rubrics.resyncPreview.loading")}</div>
     {:else if preview}
-      {#if changes.length}
+      {#if changes.length || otherChanges}
         <p class="m-0 text-sm text-muted">{$t("rubrics.resyncPreview.intro")}</p>
-        <RubricChangeList {changes} {titleOf} {labelOf} />
+        {#if changes.length}<RubricChangeList {changes} {titleOf} {labelOf} />{:else}<p class="m-0 text-sm">{$t("rubrics.resyncPreview.otherChanges")}</p>{/if}
       {:else}
         <p class="m-0 text-sm text-muted">{$t("rubrics.resyncPreview.noChanges")}</p>
       {/if}
