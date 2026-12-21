@@ -4,7 +4,7 @@ from __future__ import annotations
 import copy
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date
 
 from sqlalchemy import select, update
@@ -74,12 +74,15 @@ class AcceptChoice:
     keep_exercise_ids: set[uuid.UUID] = field(default_factory=set)
     keep_version_ids: set[uuid.UUID] = field(default_factory=set)
 
-    def keeping(self, exercise_ids: set[uuid.UUID]) -> AcceptChoice:
-        """This choice with the removals of *exercise_ids* declined: graded exercises always stay."""
-        return replace(self, removed=self.removed - exercise_ids)
     # New exam: its retention and pseudonym version, like a duplicate.
     retention_until: date | None = None
     pseudonym_version: int = 1
+
+    def keeping(self, exercise_ids: set[uuid.UUID]) -> AcceptChoice:
+        """This choice with the removals of *exercise_ids* declined: graded exercises always stay."""
+        kept = copy.copy(self)
+        kept.removed = self.removed - exercise_ids
+        return kept
 
     @property
     def empty(self) -> bool:
