@@ -71,6 +71,8 @@ export interface GradingState {
   mcState: Record<string, McAnswerState>;
   /** Submission whose stored scores fill the score inputs; null while they load, and score edits are refused meanwhile (#461). */
   scoresSubmissionId: string | null;
+  /** The scores load failed: the fields stay read-only, but not "still loading" (#461). */
+  scoresLoadFailed: boolean;
 
   // Modal status
   showLastSubModal: boolean;
@@ -109,6 +111,7 @@ const INITIAL_STATE: GradingState = {
   activePartLabel: '',
   mcState: {},
   scoresSubmissionId: null,
+  scoresLoadFailed: false,
   showLastSubModal: false,
   drawTool: 'pen',
   penColor: '#ef4444',
@@ -191,6 +194,10 @@ function createGradingStore() {
 
     setScoresSubmissionId(id: string | null) {
       update((s) => ({ ...s, scoresSubmissionId: id }));
+    },
+
+    setScoresLoadFailed(scoresLoadFailed: boolean) {
+      update((s) => ({ ...s, scoresLoadFailed }));
     },
 
     setMcStateForExercise(exerciseId: string, state: McAnswerState) {

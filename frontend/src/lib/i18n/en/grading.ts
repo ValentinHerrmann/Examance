@@ -301,7 +301,7 @@ export const grading: Translations['grading'] = {
             pointsSuffix: '{points} pts',
         },
         roster: {
-            emptyState: 'No students in this exam yet. Add a student above or import from Excel.',
+            emptyState: 'No students in this exam yet. Add them on the Students page; pasting from Excel only fills in scores for students who already exist.',
             colNum: '#',
             colEmail: 'E-mail',
             colActions: 'Actions',
@@ -321,7 +321,7 @@ export const grading: Translations['grading'] = {
             mcSkipped: '{count} MC score(s) follow from the ticked answers in the MC check and are not imported. Change them in “Check automatic results” → MC detection.',
             mcCellSkipped: 'Set by the MC check; not imported',
             duplicatesWarning: 'Some rows are not unique: when several rows name the same student, the last one wins; names that several students share are skipped unless a student ID matches.',
-            title: 'Import scores & roster from Excel (copy & paste)',
+            title: 'Import scores from Excel (copy & paste)',
             step1: 'Step 1: Paste TSV',
             step2: 'Step 2: Preview & match',
             step3: 'Step 3: Confirm',

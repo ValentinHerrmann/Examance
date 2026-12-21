@@ -5,6 +5,7 @@
   import { faCommentDots, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
   import AgentBadge from "./AgentBadge.svelte";
   import { Icon, controlClass, controlSmClass } from "#lib/components/ui";
+  import { gradingStore } from "#lib/grading/gradingStore";
   import { reviewStore } from "#lib/grading/reviewStore";
   import { clampedScore } from "#lib/grading/scoreInput";
 
@@ -111,7 +112,7 @@
     aria-label={ariaLabel}
     value={value ?? ""}
     readonly={!!readonlyReason || loading}
-    title={loading ? $t("grading.scoreEntry.scoresLoading") : readonlyReason}
+    title={loading && !$gradingStore.scoresLoadFailed ? $t("grading.scoreEntry.scoresLoading") : readonlyReason}
     onclick={(e) => {
       // A read-only total lets the click reach the row, which then selects the exercise's first part.
       if (!readonlyReason) e.stopPropagation();

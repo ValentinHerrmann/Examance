@@ -298,6 +298,7 @@
     selectFirstTargetIfForeign(subExercises);
     const key = get(sessionStore).sessionKey;
     scoresLoadError = "";
+    gradingStore.setScoresLoadFailed(false);
     let existingScores: ExerciseScoreRecord[];
     try {
       existingScores = await scoreRepository.getBySubmissionId(examId, sub.id, key);
@@ -306,6 +307,7 @@
       // Saving now would read every stored score as ungraded and delete it: block until a reload works.
       loadedScores = new Map();
       scoresLoadError = errorText(err);
+      gradingStore.setScoresLoadFailed(true);
       return;
     }
     if (seq !== loadSeq) return;
@@ -319,6 +321,7 @@
       console.error("[grade] annotations did not open:", err);
       loadedScores = new Map();
       scoresLoadError = translate("grading.page.annotationsUnreadable");
+      gradingStore.setScoresLoadFailed(true);
       return;
     }
     if (seq !== loadSeq) return;

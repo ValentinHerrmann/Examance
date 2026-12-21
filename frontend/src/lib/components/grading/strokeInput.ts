@@ -49,10 +49,11 @@ const DRAG_SLOP = 6;
 
 type Drag = { origin: VectorStroke; page: number; start: Point; at: ClientPoint; moved: boolean };
 
-/** While a scan loads the store still holds the previous student's strokes: a mark then would land on (and score) the wrong student; while the scores load, the load would overwrite a stamp's score (#461). */
-const canEdit = () => {
+/** While a scan loads the store still holds the previous student's strokes: a mark then would land on (and score) the wrong student; a score-setting stamp also waits for the scores, whose load would overwrite its score; pen, eraser and text marks do not (#461). */
+const canEdit = (tool?: string) => {
   const s = get(gradingStore);
-  return s.strokesSubmissionId !== null && s.scoresSubmissionId !== null;
+  const setsScore = tool !== undefined && isPlacedMark(tool) && tool !== 'text';
+  return s.strokesSubmissionId !== null && (!setsScore || s.scoresSubmissionId !== null);
 };
 
 function sample(e: PointerEvent): PointerSample {
@@ -125,7 +126,7 @@ export class StrokeInput {
         return;
       case 'draw':
         if (action.endedPinch) this.view.zoom.pinchEnd();
-        if (!canEdit()) {
+        if (!canEdit(get(gradingStore).drawTool)) {
           this.pointers.up(e.pointerId);
           return;
         }
@@ -349,7 +350,7 @@ export class StrokeInput {
   /** A stamp is complete on touch. */
   private placeStamp(stroke: VectorStroke, page: number) {
     // A text or target question may outlast a student switch.
-    if (!canEdit()) return;
+    if (!canEdit(stroke.tool)) return;
     const strokes = this.view.strokes();
     this.stampIndex = strokes.length;
     this.view.persist([...strokes, stroke]);

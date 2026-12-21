@@ -299,7 +299,7 @@ export const grading = {
             pointsSuffix: '{points} Pkt.',
         },
         roster: {
-            emptyState: 'Noch keine Schüler in dieser Prüfung. Fügen Sie oben einen Schüler hinzu oder importieren Sie aus Excel.',
+            emptyState: 'Noch keine Schüler:innen in dieser Prüfung. Fügen Sie sie auf der Seite „Schüler:innen“ hinzu; die Excel-Einfügung ordnet nur Punkte bereits vorhandenen Schüler:innen zu.',
             colNum: '#',
             colEmail: 'E-Mail',
             colActions: 'Aktionen',
@@ -319,7 +319,7 @@ export const grading = {
             mcSkipped: '{count} MC-Punktzahl(en) setzt der MC-Check aus den Ankreuzungen; sie werden nicht importiert. Ändern Sie sie unter „Automatik prüfen“ → MC-Erkennung.',
             mcCellSkipped: 'Setzt der MC-Check; wird nicht importiert',
             duplicatesWarning: 'Manche Zeilen sind nicht eindeutig: Bei doppelten Zeilen für denselben Schüler gilt die letzte; Namen, die mehrere Schüler tragen, werden ohne passende Schüler-ID übersprungen.',
-            title: 'Punkte & Liste aus Excel importieren (Kopieren & Einfügen)',
+            title: 'Punkte aus Excel importieren (Kopieren & Einfügen)',
             step1: 'Schritt 1: TSV einfügen',
             step2: 'Schritt 2: Vorschau & Zuordnung',
             step3: 'Schritt 3: Bestätigen',
