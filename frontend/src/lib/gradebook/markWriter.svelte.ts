@@ -108,7 +108,7 @@ export class MarkWriter {
     return this.#write(item, studentId, (current) => typed(item, mark, current, current?.note, this.#scheme(), this.#joinedOn(studentId)));
   }
 
-  /** A note keeps the grade (and where it was taken from); an emptied note is removed. */
+  /** A note keeps the grade (and where it was taken from); an emptied note is removed. On an open AI suggestion a note is a teacher edit like any other write (owner decision, #467): it stays open, but the agent may no longer replace it. */
   saveNote(item: GradeItemRecord, studentId: string, note: string): Promise<Undo | null> {
     return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, takenFrom: current?.takenFrom, note: note || undefined, criteria: current?.criteria, override: current?.override, ...collectedKept(current) }));
   }

@@ -3,13 +3,13 @@
   import { faCheck, faFileCsv, faPaste } from "@fortawesome/free-solid-svg-icons";
   /** Imports a class list into the exam's students (issue #209): a Mebis CSV, a pasted or typed list, or an Artemis course. Shows what changes before anything is written. */
   import { t } from "#lib/i18n";
-  import { Button, Card, TabPanel, Tabs, actionIcons } from "#lib/components/ui";
+  import { Button, Card, Select, TabPanel, Tabs, actionIcons } from "#lib/components/ui";
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
   import type { ArtemisStudent } from "#lib/api/integrations";
   import type { StudentRecord } from "#lib/db/schema";
   import type { Contact } from "#lib/lms/contacts";
-  import { planImport, type ImportPlan } from "#lib/students/classList";
+  import { planImport, resolveImport, type ImportPlan } from "#lib/students/classList";
   import { formatStudentName } from "#lib/utils/studentQr";
 
   interface Props {
@@ -34,11 +34,22 @@
   ]);
   let saving = $state(false);
   let error = $state("");
+  /** The teacher's pick per same-name row (#468): a student's key, NEW_STUDENT, or "" while open. */
+  let picks = $state<string[]>([]);
+  const NEW_STUDENT = "new";
 
   function received(contacts: Contact[], source: string) {
     error = "";
-    pending = { plan: planImport(students, contacts), source };
+    const plan = planImport(students, contacts);
+    picks = plan.ambiguous.map(() => "");
+    pending = { plan, source };
   }
+
+  let unpicked = $derived(picks.some((p) => !p));
+
+  /** A student to tell same-name students apart: number in the list, then e-mail or LMS id. */
+  const candidateLabel = (s: StudentRecord) =>
+    [formatStudentName(s.studentName), s.classPosition && `${$t("lms.students.colNumberShort")} ${s.classPosition}`, s.email ?? s.mebisId ?? s.artemisId ?? s.studentNumber].filter(Boolean).join(" · ");
 
   const fromArtemis = (list: ArtemisStudent[]) => received(list.map((s) => ({ name: s.name, id: String(s.id), email: s.email, login: s.login, source: "artemis" as const })), "Artemis");
 
@@ -47,7 +58,7 @@
     saving = true;
     error = "";
     try {
-      await applyPlan(pending.plan);
+      await applyPlan(resolveImport(pending.plan, picks.map((p) => (p === NEW_STUDENT ? null : p))));
       pending = null;
       onImported();
     } catch (err) {
@@ -89,9 +100,26 @@
             {/each}
           </ul>
         {/if}
+        {#if plan.ambiguous.length}
+          <p class="m-0">{$t("lms.students.import.ambiguous")}</p>
+          <ul class="m-0 flex list-none flex-col gap-2 p-0">
+            {#each plan.ambiguous as a, i (i)}
+              <li class="flex min-w-0 flex-wrap items-center gap-2">
+                <span class="min-w-0">{formatStudentName(a.contact.name)}{a.contact.email ? ` (${a.contact.email})` : ""}</span>
+                <Select size="sm" class="min-w-0" bind:value={picks[i]} invalid={!picks[i]} disabled={saving} aria-label={$t("lms.students.import.ambiguousPick", { name: formatStudentName(a.contact.name) })}>
+                  <option value="" disabled>{$t("lms.students.import.ambiguousChoose")}</option>
+                  {#each a.students as s (s.pseudonymHmac)}
+                    <option value={s.pseudonymHmac} disabled={picks.some((p, j) => j !== i && p === s.pseudonymHmac)}>{candidateLabel(s)}</option>
+                  {/each}
+                  <option value={NEW_STUDENT}>{$t("lms.students.import.ambiguousNew")}</option>
+                </Select>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         <p class="m-0 text-muted">{storedNote}</p>
         <div class="flex flex-wrap gap-2">
-          <Button size="sm" icon={faCheck} loading={saving} disabled={saving || !(plan.add.length + plan.update.length)} onClick={apply}>{$t("lms.students.import.apply")}</Button>
+          <Button size="sm" icon={faCheck} loading={saving} disabled={saving || unpicked || !(plan.add.length + plan.update.length + plan.ambiguous.length)} onClick={apply}>{$t("lms.students.import.apply")}</Button>
           <Button size="sm" variant="text" severity="secondary" disabled={saving} onClick={() => (pending = null)}>{$t("common.cancel")}</Button>
         </div>
       </div>

@@ -129,6 +129,13 @@ describe("withoutTeamMember", () => {
     expect(withoutTeamMember(teamed, "a")?.teams?.[0].memberIds).toEqual(["b"]);
     expect(withoutTeamMember(teamed, "z")).toBeNull();
   });
+
+  it("drops an erased student's exam-paper pick too (#467)", () => {
+    const exam = { ...item, type: "exam" as const, examId: "e", examRowPicks: { a: "p1", b: "p2" } };
+    expect(withoutTeamMember(exam, "a")?.examRowPicks).toEqual({ b: "p2" });
+    expect(withoutTeamMember({ ...exam, examRowPicks: { a: "p1" } }, "a")?.examRowPicks).toBeUndefined();
+    expect(withoutTeamMember(exam, "z")).toBeNull();
+  });
 });
 
 describe("remapTeams", () => {
@@ -142,6 +149,22 @@ describe("remapTeams", () => {
     expect(remapTeams(teams, new Map([["old-a", "new-a"]]))).toEqual([
       { id: "t1", name: "A", memberIds: ["new-a"] },
     ]);
+  });
+});
+
+describe("remapRowPicks", () => {
+  it("points an imported exam item's row picks at the students and rows written", async () => {
+    // Regression: picks kept the archive's student ids and pseudonyms, so every re-sit showed "?" again after a cross-account import.
+    const { remapRowPicks } = await import("../src/lib/archive/rosterImport");
+    const rekeyed = new Map([["p-old", "p-new"]]);
+    const picks = { "old-a": "p-old", gone: "p-old", "old-b": "p-unknown" };
+    const students = new Map([["old-a", "new-a"], ["old-b", "new-b"]]);
+    const keys = remapRowPicks(picks, students, (p) => p);
+    expect(keys).toEqual({ "new-a": "p-old", "new-b": "p-unknown" });
+    expect(remapRowPicks(keys, null, (p) => rekeyed.get(p))).toEqual({ "new-a": "p-new" });
+    expect(remapRowPicks({ a: "x" }, new Map([["a", "a"]]), (p) => p)).toEqual({ a: "x" });
+    expect(remapRowPicks({ gone: "x" }, students, (p) => p)).toBeUndefined();
+    expect(remapRowPicks(undefined, students, (p) => p)).toBeUndefined();
   });
 });
 

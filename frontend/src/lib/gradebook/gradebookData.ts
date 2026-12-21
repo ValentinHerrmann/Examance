@@ -10,7 +10,7 @@ import { participationNoteRepository } from '#lib/repositories/participationRepo
 import { courseRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { mapInBatches } from '#lib/utils/batches';
-import { examGradeValues, type ExamGrades } from './examGrades';
+import { examGradeFor, examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
 import { convert, convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
 import { examCategory } from './schemes';
@@ -117,7 +117,7 @@ export function valueLookup(data: Pick<GradebookData, 'items' | 'entries'>, sche
   return (itemId, studentId) => {
     const item = items.get(itemId);
     if (item?.type === 'exam' && item.examId) {
-      const grade = examGrades.get(item.examId)?.byStudent.get(studentId);
+      const grade = examGradeFor(examGrades.get(item.examId), item, studentId);
       return grade && !grade.provisional ? grade.value : null;
     }
     return values.get(`${itemId}|${studentId}`) ?? null;

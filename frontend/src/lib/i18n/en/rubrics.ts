@@ -99,6 +99,7 @@ export const rubrics: Translations['rubrics'] = {
             emptyTitle: 'Every grade and every row needs a name.',
             levels: 'The levels must be ascending numbers.',
             levelTexts: 'There are more level descriptions than levels.',
+            weight: 'Every weight must be greater than 0.',
         },
     },
     defaults: {

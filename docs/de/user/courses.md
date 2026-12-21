@@ -9,7 +9,7 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 ## Kurs anlegen und Schüler eintragen {#create}
 
 - **Neuer Kurs** legt einen Kurs an: Name (zum Beispiel *10a Mathematik*), Fach, Schuljahr, Jahrgangsstufe und Notizen.
-- **Klassenliste übernehmen** funktioniert wie auf der Seite [Schüler einer Prüfung](students.md#student-data): Mebis-Liste, eingefügte Liste oder Artemis-Kurs. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen.
+- **Klassenliste übernehmen** funktioniert wie auf der Seite [Schüler einer Prüfung](students.md#student-data): Mebis-Liste, eingefügte Liste oder Artemis-Kurs. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen. Passt ein Name zu mehreren Schüler:innen (oder steht ein Name zweimal in der Liste), rät Examance nicht: Sie wählen für jede solche Zeile, wen sie meint, oder legen sie als neue:n Schüler:in an.
 - **Schüler hinzufügen** legt eine einzelne Person von Hand an.
 - **Bearbeiten** ändert Name, Schülernummer, Mebis-ID, Artemis-ID, E-Mail-Adresse, [Zeitzuschlag und Großdruck (A3)](students.md#special-needs), für eine Zeile oder mehrere angekreuzte auf einmal. Zeitzuschlag und Großdruck gelten ab dann für jede Prüfung, in die Sie die Schüler:innen übernehmen.
 - **Reihenfolge** und die Pfeile in einer Zeile legen die Nummern in der Kursliste fest; sie werden in Prüfungen übernommen und auf Aufkleber gedruckt.
@@ -27,7 +27,7 @@ Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert u
 
 **Nur für diese Prüfung.** Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst.
 - Ändern Sie bei einer Person aus dem Kurs etwas auf der Seite Schüler der Prüfung (etwa einen Zeitzuschlag nur für diese Arbeit oder die Reihenfolge), trägt die Zeile den Hinweis *nur diese Prüfung*. Der Abgleich lässt diese Angaben stehen und führt sie unter „Nur für diese Prüfung geändert“ auf; ein Haken dort nimmt wieder die Werte des Kurses. In der Tabelle steht neben jedem geänderten Wert ein kleines ↺, das nur diesen Wert sofort wieder aus dem Kurs übernimmt.
-- Einzelne Schüler:innen können Sie in der Prüfung hinzufügen oder entfernen. Fehlt beim Abgleich jemand aus dem Kurs, bietet Examance die Person zum Hinzufügen an: angehakt, wenn sie am Tag des Anlegens der Prüfung oder später in den Kurs kam, sonst nicht angehakt, weil Sie sie dann wohl absichtlich entfernt haben.
+- Einzelne Schüler:innen können Sie in der Prüfung hinzufügen oder entfernen. Fehlt beim Abgleich jemand aus dem Kurs, bietet Examance die Person zum Hinzufügen an: angehakt, wenn sie am Tag des Anlegens der Prüfung oder später in den Kurs kam, sonst nicht angehakt, weil Sie sie dann wohl absichtlich entfernt haben. Wer den Kurs verlassen hat, steht ebenfalls in der Liste; entfernt wird die Person aus der Prüfung nur, wenn Sie sie anhaken (gescannte bleiben immer).
 
 ![Ein Kurs mit seinen Schülern und Prüfungen](../../screenshots/pitch/23-course-roster.jpg)
 
@@ -42,7 +42,7 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 
 ## Neues Schuljahr {#years}
 
-**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (*10a* → *11a*, *2025/26* → *2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit.
+**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (die letzte Zahl im Namen zählt hoch: *10a* → *11a*, *Mathe 2025/26* → *Mathe 2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit. Bricht die Verbindung mittendrin ab, bleibt der Dialog offen: **Fortsetzen** vervollständigt denselben neuen Kurs und trägt nur die noch fehlenden Schüler:innen ein. Haben Sie den Dialog vorher geschlossen oder die Seite neu geladen, öffnen Sie **Ins nächste Schuljahr** noch einmal: Es bietet **Diesen Kurs fortsetzen** für den schon angelegten neuen Kurs an, sodass kein zweiter entsteht.
 
 Ein Kurs über zwei Schuljahre (die Vorlage Oberstufe im [Notenbuch](gradebook.md#scheme)) hat kein **Ins nächste Schuljahr**: Er umfasst beide Jahre schon und endet mit ihnen. Er zeigt beide Schuljahre (etwa *2025/26–2026/27*); sein Feld Schuljahr ist das erste.
 

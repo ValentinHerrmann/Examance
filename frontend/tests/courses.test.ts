@@ -6,7 +6,7 @@ vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} })
 vi.mock('#lib/students/classList', () => ({ listedStudent: vi.fn() }));
 vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn(async () => undefined) }));
 
-const { applyRollover, courseSectionYear, courseSpan, courseYearsText, nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
+const { applyRollover, continueRollover, courseSectionYear, courseSpan, courseYearsText, newRolloverProgress, nextSchoolYear, nextTitle, rolloverSuccessor, schoolYearText } = await import('#lib/courses/rollover');
 const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { applyExamSync, planExamSync, resetOverrides } = await import('#lib/courses/examSync');
@@ -30,6 +30,13 @@ describe('rollover suggestions', () => {
     expect(nextSchoolYear('2099/00')).toBe('2100/01');
   });
 
+  it('counts the last number of the title on, the school year at its end (#468)', () => {
+    expect(nextTitle('10a Mathe 2026')).toBe('10a Mathe 2027');
+    expect(nextTitle('Mathe 10a 2025/26')).toBe('Mathe 10a 2026/27');
+    expect(nextTitle('Q11 Physik 2025 - 2026')).toBe('Q11 Physik 2026 - 2027');
+    expect(nextTitle('Mathe 2099/00 Gruppe')).toBe('Mathe 2100/01 Gruppe');
+  });
+
   it('starts the school year on 1 August', () => {
     expect(schoolYearText(new Date(2026, 6, 31))).toBe('2025/26');
     expect(schoolYearText(new Date(2026, 7, 1))).toBe('2026/27');
@@ -51,6 +58,81 @@ describe('applyRollover (#468)', () => {
     const course = { id: 'c1', title: '10a' } as CourseRecord;
     await applyRollover(course, members, { title: '11a', schoolYear: '', studentIds: ['c', 'b', 'a'], archiveOld: false }, null);
     expect(saved.map((e) => [e.studentId, e.classPosition])).toEqual([['a', 1], ['b', 2], ['c', 3]]);
+  });
+
+  it('resumes a failed run on the same course and enrols only the missing students', async () => {
+    const saved: EnrolmentRecord[] = [];
+    const courses: CourseRecord[] = [];
+    let failOnce = true;
+    rosterRepos.courseRepository.save = vi.fn(async (c: CourseRecord) => {
+      courses.push(c);
+    });
+    rosterRepos.courseRepository.getById = vi.fn(async (id: string) => courses.find((c) => c.id === id));
+    rosterRepos.enrolmentRepository.getAll = vi.fn(async () => saved);
+    rosterRepos.enrolmentRepository.save = vi.fn(async (e: EnrolmentRecord) => {
+      if (e.studentId === 'b' && failOnce) {
+        failOnce = false;
+        throw new Error('offline');
+      }
+      saved.push(e);
+    });
+    const members = ['a', 'b', 'c'].map((id, i) => ({ student: student(id), enrolment: enrolment(id, { classPosition: i + 1 }) }));
+    const choice = { title: '11a', schoolYear: '', studentIds: ['a', 'b', 'c'], archiveOld: false };
+    const progress = newRolloverProgress();
+    await expect(applyRollover({ id: 'c1', title: '10a' } as CourseRecord, members, choice, null, progress)).rejects.toThrow('offline');
+    const next = await applyRollover({ id: 'c1', title: '10a' } as CourseRecord, members, { ...choice, title: 'changed' }, null, progress);
+    expect(new Set(courses.map((c) => c.id))).toEqual(new Set([next.id]));
+    expect(rosterRepos.courseRepository.save).toHaveBeenLastCalledWith(next, null, {});
+    expect(next.title).toBe('11a');
+    expect(saved.map((e) => [e.courseId, e.studentId, e.classPosition])).toEqual([[next.id, 'a', 1], [next.id, 'b', 2], [next.id, 'c', 3]]);
+  });
+});
+
+describe('applyRollover after a refused create', () => {
+  it('keeps the form editable and retries with the changed name under the reserved id', async () => {
+    // Regression: a refused create marked the course as existing, so the dialog locked name, year and students.
+    const courses: CourseRecord[] = [];
+    let refuse = true;
+    rosterRepos.courseRepository.save = vi.fn(async (c: CourseRecord) => {
+      if (refuse) {
+        refuse = false;
+        throw new Error('refused');
+      }
+      courses.push(c);
+    });
+    rosterRepos.courseRepository.getById = vi.fn(async (id: string) => courses.find((c) => c.id === id));
+    rosterRepos.enrolmentRepository.getAll = vi.fn(async () => []);
+    rosterRepos.enrolmentRepository.save = vi.fn(async () => undefined);
+    const choice = { title: 'bad', schoolYear: '', studentIds: [], archiveOld: false };
+    const progress = newRolloverProgress();
+    await expect(applyRollover({ id: 'c1', title: '10a' } as CourseRecord, [], choice, null, progress)).rejects.toThrow('refused');
+    expect(progress.stored).toBe(false);
+    const reserved = progress.course?.id;
+    const next = await applyRollover({ id: 'c1', title: '10a' } as CourseRecord, [], { ...choice, title: '11a' }, null, progress);
+    expect(next).toMatchObject({ id: reserved, title: '11a' });
+    expect(rosterRepos.courseRepository.save).toHaveBeenLastCalledWith(next, null, { isNew: true });
+    expect(progress.stored).toBe(true);
+  });
+});
+
+describe('continuing an earlier rollover', () => {
+  it('finds the running follow-up course and enrols only the students it misses', async () => {
+    const old = { id: 'c1', title: '10a' } as CourseRecord;
+    const successor = { id: 'c2', title: '11a', predecessorId: 'c1' } as CourseRecord;
+    expect(rolloverSuccessor([old, { ...successor, archivedAt: '2026-01-01' }], old)).toBeUndefined();
+    expect(rolloverSuccessor([old, successor], old)).toBe(successor);
+    const saved: EnrolmentRecord[] = [{ id: 'e', courseId: 'c2', studentId: 'a' }];
+    rosterRepos.courseRepository.save = vi.fn(async () => undefined);
+    rosterRepos.courseRepository.getById = vi.fn(async () => successor);
+    rosterRepos.enrolmentRepository.getAll = vi.fn(async () => saved);
+    rosterRepos.enrolmentRepository.save = vi.fn(async (e: EnrolmentRecord) => {
+      saved.push(e);
+    });
+    const members = ['a', 'b'].map((id, i) => ({ student: student(id), enrolment: enrolment(id, { classPosition: i + 1 }) }));
+    const next = await applyRollover(old, members, { title: 'ignored', schoolYear: '', studentIds: ['a', 'b'], archiveOld: false }, null, continueRollover(successor));
+    expect(next).toBe(successor);
+    expect(rosterRepos.courseRepository.save).toHaveBeenCalledWith(successor, null, {});
+    expect(saved.map((e) => [e.courseId, e.studentId, e.classPosition])).toEqual([['c2', 'a', undefined], ['c2', 'b', 2]]);
   });
 });
 

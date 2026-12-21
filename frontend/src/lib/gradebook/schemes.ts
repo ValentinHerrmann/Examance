@@ -1,5 +1,5 @@
 /** Grading schemes (issue #375): the built-in templates, terms and the defaults an item takes. Pure: names come in through *label*, so no store or i18n import. */
-import { convert } from './scales';
+import { convert, inScaleRange } from './scales';
 import { parseSchoolYear, SCHOOL_YEAR_START_MONTH, schoolYearOf, schoolYearOfIso } from '#lib/utils/listSections';
 import type { CourseRecord, CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
 import { round2 } from '#lib/utils/decimals';
@@ -208,6 +208,13 @@ export function itemCategory(item: Pick<GradeItemRecord, 'categoryId' | 'type'>,
   return defaultCategory(item.type ?? 'other', scheme);
 }
 
+/** How many *items* count in category or term *id* of the stored *scheme*; removing it moves them to the default category or the term of their date, so the editor asks first (#467). */
+export function itemsCountedIn(kind: 'category' | 'term', id: string, items: readonly GradeItemRecord[], scheme: GradingScheme | undefined, startYear?: number | null): number {
+  if (!scheme) return 0;
+  if (kind === 'term') return items.filter((i) => itemTerm(i, scheme, startYear) === id).length;
+  return items.filter((i) => i.type !== 'final' && itemCategory(i, scheme) === id).length;
+}
+
 /** Where an item of *type* goes by default. */
 export function defaultCategory(type: GradeItemType, scheme: Pick<GradingScheme, 'categories'>): string | undefined {
   const exam = scheme.categories.find((c) => c.examDefault) ?? scheme.categories[0];
@@ -226,11 +233,13 @@ export const newCategoryId = (): string => `c-${crypto.randomUUID()}`;
 /** A new term id, never one used before (as `newCategoryId`). */
 export const newTermId = (): string => `t-${crypto.randomUUID()}`;
 
-/** Whether a scheme draft cannot be saved: symbols always (both focuses show them); `participation` skips the hidden categories and terms. */
-export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols'>, focus?: 'participation'): boolean {
+/** Whether a scheme draft cannot be saved: symbols and the participation steps always (both focuses show them); `participation` skips the hidden categories, terms and risk threshold. Symbol values are free; step grades and the risk threshold must lie on the scale (#467). */
+export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols' | 'scale' | 'participation' | 'riskThreshold'>, focus?: 'participation'): boolean {
   const names = draft.symbols.map((s) => s.symbol.trim());
   // Grades and notes find their symbol by its text: a blank or doubled one would lose them.
   if (names.some((n) => !n) || new Set(names).size !== names.length) return true;
+  if (draft.participation?.calc === 'points' && draft.participation.thresholds?.some((t) => !inScaleRange(t.value, draft.scale))) return true;
   if (focus) return false;
+  if (draft.riskThreshold !== undefined && !inScaleRange(draft.riskThreshold, draft.scale)) return true;
   return draft.categories.length === 0 || draft.terms.length === 0 || draft.categories.some((c) => !c.name.trim() || c.weight <= 0) || draft.terms.some((term) => !term.name.trim());
 }

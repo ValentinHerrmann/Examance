@@ -439,7 +439,7 @@ async function importReviews(ctx: ApplyContext, remapSubmission: (id: string) =>
 }
 
 /** Students, submissions and scores go where the account keeps them: this browser in hybrid mode (through the repositories), the server in all-server mode. Server writes are direct, so a rejection is reported here instead of disappearing into the offline queue. */
-async function importResults(ctx: ApplyContext): Promise<void> {
+async function importResults(ctx: ApplyContext, pseudonyms: Map<ResultRow, Pseudonym>): Promise<void> {
   const { payload } = ctx;
   // Copies chosen in the conflict dialog were re-id'd by `applyResolutions`; this covers ids the server substituted. Submissions of an exam that got a fresh id get fresh ids too: their archived ids may belong to another account's exam on this server (a 409 that used to vanish into the offline queue). Submissions of an exam that kept its id keep theirs, so re-importing one's own backup upserts.
   const submissionIdMap = new Map<string, string>();
@@ -447,7 +447,6 @@ async function importResults(ctx: ApplyContext): Promise<void> {
     if (ctx.remap(sub.examId) !== sub.examId) submissionIdMap.set(sub.id, crypto.randomUUID());
   }
   const remapSubmission = (id: string) => submissionIdMap.get(id) ?? id;
-  const pseudonyms = await rekeyPseudonyms(ctx);
 
   for (const item of asList(payload.students)) {
     await importStudent(ctx, item, pseudonyms); // NOSONAR: rows are written one by one, in archive order
@@ -543,8 +542,6 @@ export async function applyArchive(
 
   const result = await importPayloadToServer(payload, { report, decided });
   errors.push(...result.errors);
-  // Exam settings in the gradebook follow the exams to the ids they got.
-  await importExamGradeItems(pendingExamItems, activeKey, (id) => result.idMap.get(id) ?? id, errors);
 
   const ctx: ApplyContext = {
     payload,
@@ -561,7 +558,11 @@ export async function applyArchive(
 
   await mirrorToLocalCache(ctx, exams, exercises);
   await restoreLogos(ctx);
-  await importResults(ctx);
+  const pseudonyms = await rekeyPseudonyms(ctx);
+  // Exam settings in the gradebook follow the exams to the ids they got, and the teacher's row picks to the re-keyed rows.
+  const written = new Map(asList(payload.students).flatMap((row) => (pseudonyms.has(row) ? [[`${row.examId}:${archivedPseudonym(row).value}`, pseudonyms.get(row)!.pseudonymHmac] as const] : [])));
+  await importExamGradeItems(pendingExamItems, activeKey, (id) => result.idMap.get(id) ?? id, (examId, pick) => written.get(`${examId}:${pick}`), errors);
+  await importResults(ctx, pseudonyms);
   await mirrorExamStructure(ctx);
   // Resource files live on the server only (uploaded by `importPayloadToServer`). A local copy would hide the server's set, since resource reads are local-first (issue #145).
   await importAuditLogs(ctx);

@@ -3,7 +3,7 @@ import type { CourseMember } from '#lib/courses/courseRoster';
 import { isActive } from '#lib/courses/courseRoster';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
 import { studentAverages, type StudentAverages, type ValueOf } from './averages';
-import type { ExamGrades } from './examGrades';
+import { examGradeFor, type ExamGrades } from './examGrades';
 import { isUnconfirmedAgentEntry } from './agentGrades';
 import { mostlyFilled, reportSuggestion, sortRows, type SortDirection } from './insights';
 import { entryValue, formatEntry, formatGrade, gradeStep, itemScale } from './scales';
@@ -138,6 +138,8 @@ export interface CellDescription {
   sub?: string;
   provisional?: boolean;
   aiOpen?: boolean;
+  /** Exam items: several graded papers of this student, none picked yet. */
+  conflict?: boolean;
   note?: string;
   tip?: string;
   changed?: boolean;
@@ -172,8 +174,11 @@ export function slotNote(ctx: CellContext, item: GradeItemRecord, sid: string): 
 
 export function describeCell(ctx: CellContext, item: GradeItemRecord, sid: string): CellDescription {
   if (item.type === 'exam' && item.examId) {
-    const g = ctx.examGrades.get(item.examId)?.byStudent.get(sid);
-    return g ? { text: g.label, provisional: g.provisional } : { text: '' };
+    const grades = ctx.examGrades.get(item.examId);
+    const g = examGradeFor(grades, item, sid);
+    if (g) return { text: g.label, provisional: g.provisional };
+    // Several graded papers and no pick yet: nothing counts, the cell says why (#467).
+    return grades?.conflicts.has(sid) ? { text: '?', conflict: true } : { text: '' };
   }
   const entry = ctx.entryMap.get(`${item.id}|${sid}`);
   const tip = [entry?.note, slotNote(ctx, item, sid)].filter(Boolean).join(' · ') || undefined;
