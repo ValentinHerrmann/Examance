@@ -171,16 +171,20 @@ function floodFillBlob(s: Pick<FiducialSearch, 'dark' | 'visited' | 'width' | 'b
     blob.maxX = Math.max(blob.maxX, cx);
     blob.minY = Math.min(blob.minY, cy);
     blob.maxY = Math.max(blob.maxY, cy);
-    for (const [nx, ny] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
-      if (nx < qx0 || nx >= qx1 || ny < qy0 || ny >= qy1) continue;
-      const nidx = ny * width + nx;
-      if (!visited[nidx] && dark[nidx]) {
-        visited[nidx] = 1;
-        stack.push(nidx);
-      }
-    }
+    // Four plain checks, no neighbour arrays: this runs for every dark pixel of every page (#462).
+    if (cx - 1 >= qx0) visit(cur - 1);
+    if (cx + 1 < qx1) visit(cur + 1);
+    if (cy - 1 >= qy0) visit(cur - width);
+    if (cy + 1 < qy1) visit(cur + width);
   }
   return blob;
+
+  function visit(nidx: number) {
+    if (!visited[nidx] && dark[nidx]) {
+      visited[nidx] = 1;
+      stack.push(nidx);
+    }
+  }
 }
 
 /** The blob's centroid and its distance from the expected position, or null when its area, aspect or distance rule it out. */

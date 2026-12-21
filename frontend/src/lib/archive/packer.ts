@@ -22,7 +22,7 @@ import {
 } from './format';
 import { deriveArgon2Key, generateSalt } from '#lib/crypto/keyDerivation';
 import { deriveSessionKey } from '#lib/crypto/sessionKey';
-import { encryptJson, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { encryptWithIv, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { archiveKeyId } from './pseudonyms';
 import { loadArchivedLibrary } from './libraryImport';
@@ -344,7 +344,7 @@ export async function packProject(
 
   // 5. Encrypt with a fresh archive key, header nonce as IV; bytes encoded explicitly (`binary.ts`) because plain JSON garbles Uint8Arrays.
   const archiveSessionKey = await deriveSessionKey(masterKey, nonce);
-  const encryptedPayload = await encryptJson(encodeBinary(archivePayload), archiveSessionKey, nonce);
+  const encryptedPayload = await encryptWithIv(archiveSessionKey, new TextEncoder().encode(JSON.stringify(encodeBinary(archivePayload))), nonce);
 
   onProgress?.({
     phase: 'packing',

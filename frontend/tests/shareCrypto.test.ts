@@ -126,7 +126,7 @@ describe('result share links (issue #207)', () => {
       256
     );
     const key = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt']);
-    const { ciphertext, iv } = await encrypt(key, plain, undefined, new TextEncoder().encode(`share:v1:${link.shareId}`));
+    const { ciphertext, iv } = await encrypt(key, plain, new TextEncoder().encode(`share:v1:${link.shareId}`));
     const opened = await openSealedShare(link, 'none', null, { ...probe, ciphertext, iv });
     expect(opened.header).toEqual(HEADER);
     expect(opened.documents.graded).toEqual(PDF);

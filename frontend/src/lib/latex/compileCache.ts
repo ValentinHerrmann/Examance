@@ -263,6 +263,8 @@ function hitResult(hit: CachedCompileEntry, latexSource: string): CompileResult 
 /** What each slot was last compiled from, to say which input changed when a lookup misses (issue #212: a PDF compiled on one exam tab counted as stale on another). Same lifetime as the cache. */
 type InputSummary = { latex: string; resources: string; exIds: string; engine: string; logo: string };
 const lastInputs = new Map<string, InputSummary>();
+/** Compiles running now, by slot and content hash. */
+const inFlight = new Map<string, Promise<CompileResult>>();
 
 function summarize(latexSource: string, useLocal: boolean, opts: CompileOpts): InputSummary {
   return {
@@ -346,11 +348,26 @@ export async function compileWithCache(
   // A caller that wants SyncTeX does not take a compile of this session that ran without it (the OMR template shares the exam's slot); after a reload the stored PDF still wins, and clicks follow with the next compile.
   if (hit && (!opts.synctex || hit.synctex || hit.stored)) return hitResult(hit, latexSource);
 
-  const startedAt = invalidationSeq;
-  const result = await compileLatex(latexSource, useLocal, onStatus, { ...opts, seedAux: await seedFor(key), session: sessionOf(key) });
-  if (invalidatedSince(makeSlotKey(key), startedAt)) return result;
-  setCached(key, hash, result);
-  persist(key, hash, result);
-  lastInputs.set(makeSlotKey(key), summarize(latexSource, useLocal, opts));
-  return result;
+  const flight = `${makeSlotKey(key)}\0${hash}`;
+  const running = inFlight.get(flight);
+  if (running) {
+    // The same document already compiles for this slot: its result lands in the cache, so wait and look again (#470).
+    await running.catch(() => undefined);
+    return compileWithCache(key, latexSource, useLocal, onStatus, opts);
+  }
+  const run = (async () => {
+    const startedAt = invalidationSeq;
+    const result = await compileLatex(latexSource, useLocal, onStatus, { ...opts, seedAux: await seedFor(key), session: sessionOf(key) });
+    if (invalidatedSince(makeSlotKey(key), startedAt)) return result;
+    setCached(key, hash, result);
+    persist(key, hash, result);
+    lastInputs.set(makeSlotKey(key), summarize(latexSource, useLocal, opts));
+    return result;
+  })();
+  inFlight.set(flight, run);
+  try {
+    return await run;
+  } finally {
+    inFlight.delete(flight);
+  }
 }

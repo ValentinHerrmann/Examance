@@ -67,3 +67,11 @@ describe('subject packages load only when used (issue #341)', () => {
     expect(withoutHeader(block)).toBe(withoutHeader(f.block));
   });
 });
+
+describe('exerciseEntries comments (#470)', () => {
+  // Regression: `\\%` (a line break, then a comment) read the comment's packages as code.
+  it('skips a comment after a line break and reads past an escaped percent', () => {
+    expect(exerciseEntries(String.raw`a\\% \usepackage{hidden}`)).toEqual([]);
+    expect(exerciseEntries(String.raw`5\% \usepackage{shown}`)).toEqual([{ kind: 'package', name: 'shown', options: '' }]);
+  });
+});

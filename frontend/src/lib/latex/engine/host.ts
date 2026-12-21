@@ -1,7 +1,7 @@
 /** Host-neutral core of the LaTeX engine (issues #346, #361): boot, formats per preamble, sessions with checkpoints, passes, xdvipdfmx and drawn pages. The browser worker (`compiler.worker.ts`) and the agent bridge inject engine files, the TeX Live source, a format cache and a canvas. */
 import { BIN_DIR, DEFAULT_MEMORY_BUDGET, TexEngine, type RunResult } from './engine';
 import { LazyTree, TREE_ROOT, type TreeSource } from './tree';
-import { dumpSource, FORMAT_LINE_SHIFT, formatKey, splitPreamble, TEX_FLAGS, withFormat } from './format';
+import { documentLog, dumpSource, FORMAT_LINE_SHIFT, formatKey, splitPreamble, TEX_FLAGS, withFormat } from './format';
 import { pdfInputs } from './pdfStep';
 import { PageRenderer, type CanvasHost, type PreparedXdv } from './xdvRender/renderer';
 import { compileLogForUser, describeCompileFailure, extractMissingGraphics, type CompileStep } from '../compileLog';
@@ -243,6 +243,7 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
     if (failedFormats.has(key)) return null;
     const stored = (await opts.formatCache?.load(key)) ?? null;
     if (stored) {
+      dropUnusedFormats(rt, path);
       rt.tree.add(path, stored);
       return path;
     }
@@ -256,9 +257,17 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
       failedFormats.add(key);
       return null;
     }
+    dropUnusedFormats(rt, path);
     rt.tree.add(path, fmt);
     void opts.formatCache?.store(key, fmt);
     return path;
+  }
+
+  /** Each format is tens of MB: with a format cache to load them again, memory keeps only `keep` and those live sessions use (#470). */
+  function dropUnusedFormats(rt: Runtime, keep: string): void {
+    if (!opts.formatCache) return;
+    const used = new Set([keep, ...[...sessions.values()].map((s) => s.format)]);
+    for (const path of rt.tree.added('/fmt/')) if (!used.has(path)) rt.tree.remove(path);
   }
 
   function newSession(rt: Runtime, incremental: boolean, format: string | null): Session {
@@ -395,8 +404,9 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
   }
 
   /** xdvipdfmx after a successful XeTeX run, then the answer: the PDF with aux files and missing figures, or the failure with its log. */
-  async function finish(rt: Runtime, s: Session, last: RunResult, args: string[], t: Timings, synctexLineShift: number): Promise<CompileAnswer> {
-    const log = dec.decode(last.outputs.get('/work/main.log') ?? new Uint8Array()) || last.stdout;
+  async function finish(rt: Runtime, s: Session, last: RunResult, args: string[], t: Timings, synctexLineShift: number, tex: string): Promise<CompileAnswer> {
+    // Error lines name the document's own lines, as the source map counts them.
+    const log = documentLog(dec.decode(last.outputs.get('/work/main.log') ?? new Uint8Array()) || last.stdout, synctexLineShift, tex);
     const xetexStep: CompileStep = { cmd: args.join(' '), log, stdout: last.stdout, exit_code: last.exitCode };
     const xdv = last.outputs.get('/work/main.xdv');
     const st = s.engine.stats();
@@ -453,7 +463,7 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
     }
     s.engine.onPage = undefined;
     if (drawing) await reportPageCount(rt, last, drawing.prepared, events);
-    return finish(rt, s, last, args, t, format ? FORMAT_LINE_SHIFT : 0);
+    return finish(rt, s, last, args, t, format ? FORMAT_LINE_SHIFT : 0, tex);
   }
 
   return {

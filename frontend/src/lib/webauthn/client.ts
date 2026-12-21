@@ -1,6 +1,6 @@
 /** WebAuthn ceremonies in the browser, two jobs: (1) authentication, a passkey being one of three sign-in factors; (2) key recovery, where a PRF-capable authenticator derives a device-bound secret that wraps a copy of the data key. Without PRF the passkey only signs in, and the UI must say so. */
 
-import { fromBase64url, stripBase64Padding, toArrayBuffer, toBase64url } from '#lib/crypto/aesGcm';
+import { base64ToUint8Array, stripBase64Padding, toArrayBuffer, toBase64url } from '#lib/crypto/aesGcm';
 
 /** The PRF input, fixed for the whole app: it must be supplied *before* the ceremony and at sign-in the answering passkey is unknown (`/webauthn/login/options` takes no account identifier on purpose), so no per-credential value is possible. A constant is fine: a PRF salt is a public domain-separation input and the derived secret stays per credential. */
 export const APP_PRF_SALT: Uint8Array = new TextEncoder().encode(
@@ -22,12 +22,12 @@ export function decodeCreationOptions(json: string): CredentialCreationOptions {
   const parsed = JSON.parse(json);
   const publicKey: PublicKeyCredentialCreationOptions = {
     ...parsed,
-    challenge: fromBase64url(parsed.challenge),
-    user: { ...parsed.user, id: fromBase64url(parsed.user.id) },
+    challenge: base64ToUint8Array(parsed.challenge),
+    user: { ...parsed.user, id: base64ToUint8Array(parsed.user.id) },
     excludeCredentials: (parsed.excludeCredentials ?? []).map(
       (c: { id: string; type: string; transports?: string[] }) => ({
         ...c,
-        id: fromBase64url(c.id),
+        id: base64ToUint8Array(c.id),
       }),
     ),
   };
@@ -42,11 +42,11 @@ export function decodeRequestOptions(json: string): CredentialRequestOptions {
   const parsed = JSON.parse(json);
   const publicKey: PublicKeyCredentialRequestOptions = {
     ...parsed,
-    challenge: fromBase64url(parsed.challenge),
+    challenge: base64ToUint8Array(parsed.challenge),
     allowCredentials: (parsed.allowCredentials ?? []).map(
       (c: { id: string; type: string; transports?: string[] }) => ({
         ...c,
-        id: fromBase64url(c.id),
+        id: base64ToUint8Array(c.id),
       }),
     ),
   };
@@ -167,7 +167,7 @@ export async function authenticate(
     request.publicKey.allowCredentials = opts.credentialIdsB64.map((id) => {
       const descriptor: PublicKeyCredentialDescriptor = {
         type: 'public-key',
-        id: toArrayBuffer(fromBase64url(stripBase64Padding(id))),
+        id: toArrayBuffer(base64ToUint8Array(stripBase64Padding(id))),
       };
       if (opts.transports?.length) {
         descriptor.transports = opts.transports;
