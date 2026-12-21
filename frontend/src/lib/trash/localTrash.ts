@@ -8,11 +8,11 @@ import { withoutTeamMember } from '#lib/gradebook/teams';
 import type { CourseRecord, ExerciseScoreRecord, GradeItemRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { seatingWithout } from '#lib/participation/seating';
 import type { RestoreResult } from './api';
-
-/** Why a browser-trash row did not come back. */
-type SkipReason = 'already_exists' | 'parent_missing' | 'gone' | 'changed_since';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
 import { newTrashGroup, type DeleteOptions } from './group';
+
+/** Why a browser-trash row did not come back. */
+type SkipReason = 'already_exists' | 'parent_missing' | 'gone' | 'changed_since' | 'locked';
 
 /** Mirrors the server's default RETENTION_GRACE_DAYS; the browser keeps its trash just as long. */
 export const LOCAL_TRASH_DAYS = 7;
@@ -191,7 +191,12 @@ async function refill(row: SubmissionRecord, key: CryptoKey | null, result: Rest
     return;
   }
   const [current, before] = await Promise.all([decryptSubmission(live, key), decryptSubmission(row, key)]);
-  if (current.decryptFailed || before.decryptFailed || current.totalScore !== undefined || live.hasAnnotations || live.annotationCt) {
+  // Unreadable now (key not loaded or damaged): the entry stays, since its sealed annotation layer exists nowhere else.
+  if (current.decryptFailed || before.decryptFailed) {
+    result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'locked' });
+    return;
+  }
+  if (current.totalScore !== undefined || live.hasAnnotations || live.annotationCt) {
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'changed_since' });
     return;
   }
@@ -247,12 +252,12 @@ async function restoreGroupInto(
   await settleEntries(usable, result.skipped);
 }
 
-/** Skip reasons that may clear later: the parent can still come back from another trash entry. */
-const WAITS_FOR_PARENT = new Set<SkipReason>(['parent_missing', 'gone']);
+/** Skip reasons that may clear later (the parent can still come back from another entry, the key can still be loaded): their rows stay in the trash. */
+const STAYS_IN_TRASH = new Set<SkipReason>(['parent_missing', 'gone', 'locked']);
 
-/** Removes the restored entries; an entry with rows still waiting for their parent stays until its grace period ends, holding only those rows (issues #281, #475). */
+/** Removes the restored entries; an entry with rows that may still come back stays until its grace period ends, holding only those rows (issues #281, #475). */
 async function settleEntries(items: LocalTrashRecord[], skipped: RestoreResult['skipped']): Promise<void> {
-  const waiting = new Set(skipped.filter((s) => WAITS_FOR_PARENT.has(s.reason as SkipReason)).map((s) => `${s.table}|${s.id}`));
+  const waiting = new Set(skipped.filter((s) => STAYS_IN_TRASH.has(s.reason as SkipReason)).map((s) => `${s.table}|${s.id}`));
   const keep = <T extends { id: string }>(table: string, list: T[] | undefined) => (list ?? []).filter((row) => waiting.has(`${table}|${row.id}`));
   const done: string[] = [];
   for (const item of items) {
