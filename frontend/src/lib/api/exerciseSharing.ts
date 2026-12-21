@@ -4,6 +4,7 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
 import { api } from './client';
+import type { ApiSchemas, ExerciseApi } from './schemas';
 
 /** Another account's shared row, mapped like an own one, plus who shared it. */
 export interface SharedExercise {
@@ -38,7 +39,7 @@ export interface ResyncPreview {
   variants: ResyncVariant[];
 }
 
-function toShared(raw: any): SharedExercise {
+function toShared(raw: ApiSchemas['SharedExerciseResponse']): SharedExercise {
   return {
     exercise: mapApiToExerciseRecord(raw),
     sharedByEmail: raw.shared_by_email,
@@ -53,7 +54,7 @@ export async function listSharedExercises(): Promise<SharedExercise[]> {
   const pageSize = 200;
   // Paged so a large installation never answers with one unbounded response.
   for (let offset = 0; ; offset += pageSize) {
-    const page = await api.get<any[]>(`/exercises/shared?limit=${pageSize}&offset=${offset}`, { silentError: true });
+    const page = await api.get<ApiSchemas['SharedExerciseResponse'][]>(`/exercises/shared?limit=${pageSize}&offset=${offset}`, { silentError: true });
     out.push(...page.map(toShared));
     if (page.length < pageSize) return out;
   }
@@ -61,20 +62,20 @@ export async function listSharedExercises(): Promise<SharedExercise[]> {
 
 /** Shares (or stops sharing) the whole group of an own exercise. @returns the group's current rows. */
 export async function setExerciseSharing(exerciseId: string, shared: boolean): Promise<ExerciseRecord[]> {
-  const rows = await api.put<any[]>(`/exercises/${exerciseId}/sharing`, { shared }, { silentError: true });
+  const rows = await api.put<ExerciseApi[]>(`/exercises/${exerciseId}/sharing`, { shared }, { silentError: true });
   return rows.map(mapApiToExerciseRecord);
 }
 
 /** Copies a shared group into the own library (a new private group linked to its source). */
 export async function copySharedExercise(exerciseId: string): Promise<{ groupId: string; exercises: ExerciseRecord[] }> {
-  const res = await api.post<{ group_id: string; exercises: any[] }>(`/exercises/${exerciseId}/copy`, undefined, {
+  const res = await api.post<ApiSchemas['CopyResponse']>(`/exercises/${exerciseId}/copy`, undefined, {
     silentError: true,
   });
   return { groupId: res.group_id, exercises: res.exercises.map(mapApiToExerciseRecord) };
 }
 
 export async function loadSyncStatus(): Promise<SyncStatus[]> {
-  const rows = await api.get<any[]>('/exercises/sync-status', { silentError: true });
+  const rows = await api.get<ApiSchemas['SyncStatusItem'][]>('/exercises/sync-status', { silentError: true });
   return rows.map((r) => ({
     groupId: r.group_id,
     state: r.state,
@@ -84,10 +85,10 @@ export async function loadSyncStatus(): Promise<SyncStatus[]> {
 }
 
 export async function loadResyncPreview(groupId: string): Promise<ResyncPreview> {
-  const res = await api.get<any>(`/exercises/groups/${groupId}/resync-preview`, { silentError: true });
+  const res = await api.get<ApiSchemas['ResyncPreviewResponse']>(`/exercises/groups/${groupId}/resync-preview`, { silentError: true });
   return {
     groupId: res.group_id,
-    variants: (res.variants as any[]).map((v) => ({
+    variants: res.variants.map((v) => ({
       kind: v.kind,
       locallyModified: v.locally_modified,
       sourceExerciseId: v.source_exercise_id ?? null,
@@ -117,7 +118,7 @@ export async function applyResync(
       if (id in overrides) edits[id] = { latex_body: overrides[id] };
     }
   }
-  const rows = await api.post<any[]>(
+  const rows = await api.post<ExerciseApi[]>(
     `/exercises/groups/${preview.groupId}/resync`,
     { source_fingerprints: reviewed, overrides: edits },
     { silentError: true },
@@ -127,7 +128,7 @@ export async function applyResync(
 
 /** Shares (or stops sharing) every own exercise group, forks included. */
 export async function bulkSetSharing(shared: boolean): Promise<{ groups: number }> {
-  const res = await api.post<{ groups: number }>('/exercises/sharing/bulk', { shared }, { silentError: true });
+  const res = await api.post<ApiSchemas['BulkSharingResult']>('/exercises/sharing/bulk', { shared }, { silentError: true });
   return { groups: res.groups };
 }
 

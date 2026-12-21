@@ -145,9 +145,9 @@ async function refreshToken(): Promise<RefreshAnswer | null> {
     const body: unknown = await resp.json().catch(() => null);
     noteAccessExpiryFrom(body);
     return body && typeof body === 'object' && 'status' in body ? (body as RefreshAnswer) : null;
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(0, 'ERR_NETWORK', err?.message || translate('errors.network'));
+    throw new ApiError(0, 'ERR_NETWORK', (err as { message?: string } | null)?.message || translate('errors.network'));
   } finally {
     cancel();
   }
@@ -270,14 +270,11 @@ async function awaitSessionRefresh(silentError: boolean | undefined): Promise<vo
   }
   try {
     if (refreshPromise) await refreshPromise;
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (!silentError) {
       const status = err instanceof ApiError && err.status ? err.status : 401;
-      httpErrorStore.showError(
-        status,
-        err?.message || translate('errors.unauthorized'),
-        err?.code || 'ERR_UNAUTHORIZED'
-      );
+      const { message, code } = (err ?? {}) as { message?: string; code?: string };
+      httpErrorStore.showError(status, message || translate('errors.unauthorized'), code || 'ERR_UNAUTHORIZED');
     }
     throw err;
   }

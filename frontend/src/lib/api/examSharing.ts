@@ -9,7 +9,9 @@ import { defaultRetentionUntil } from '#lib/exam/retention';
 import { retentionWindow } from '#lib/stores/capabilities';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
+import { errorStatus } from '#lib/utils/errorText';
 import { api } from './client';
+import type { ApiSchemas, ExamApi } from './schemas';
 
 const QUIET = { silentError: true };
 
@@ -103,7 +105,7 @@ export interface ExamMergePreviewData {
   partIds: Map<string, string>;
 }
 
-function mapSummary(raw: any): SharedExamSummary {
+function mapSummary(raw: ApiSchemas['SharedExamSummary']): SharedExamSummary {
   return {
     id: String(raw.id),
     exam: mapApiToExamRecord(raw),
@@ -117,30 +119,31 @@ function mapSummary(raw: any): SharedExamSummary {
 }
 
 /** Pure: the detail payload as records the exam compile path takes. */
-export function mapSharedExamDetail(raw: any): SharedExamDetail {
+export function mapSharedExamDetail(raw: ApiSchemas['SharedExamDetail'] | ApiSchemas['ExamMergePreview']): SharedExamDetail {
   return {
     id: String(raw.id),
     exam: mapApiToExamRecord(raw),
     exercises: (raw.exercises ?? []).map(mapApiToExerciseRecord),
     mcGroups: Array.isArray(raw.mc_groups) ? mapRemoteMcGroups(raw.mc_groups) : [],
-    sharedByEmail: raw.shared_by_email ?? '',
-    fingerprint: String(raw.fingerprint ?? ''),
+    // A merge preview carries neither; only a shared exam's detail does.
+    sharedByEmail: 'shared_by_email' in raw ? raw.shared_by_email : '',
+    fingerprint: 'fingerprint' in raw ? raw.fingerprint : '',
   };
 }
 
 /** Pure: a merge preview payload. */
-export function mapMergePreview(raw: any): ExamMergePreviewData {
+export function mapMergePreview(raw: ApiSchemas['ExamMergePreview']): ExamMergePreviewData {
   return {
     detail: mapSharedExamDetail(raw),
     logoSource: raw.logo_source ?? 'own_exam',
     logoId: String(raw.logo_id ?? raw.id),
-    partIds: new Map((raw.exercises ?? []).filter((e: any) => e.contribution_part_id).map((e: any) => [String(e.id), String(e.contribution_part_id)])),
+    partIds: new Map((raw.exercises ?? []).filter((e) => e.contribution_part_id).map((e) => [String(e.id), String(e.contribution_part_id)])),
   };
 }
 
 /** An own exam's structure for the side-by-side outline; `keyOf` renames its exercise ids (a fork's rows to its parent's ids). */
 export async function loadExamStructure(examId: string, keyOf?: (id: string) => string): Promise<ExamStructureView> {
-  return structureFromExam(await api.get<any>(`/exams/${examId}`, QUIET), keyOf);
+  return structureFromExam(await api.get<ExamApi>(`/exams/${examId}`, QUIET), keyOf);
 }
 
 /** Every network other accounts share, head first, paged so no answer is unbounded. */
@@ -148,7 +151,7 @@ export async function listSharedExams(): Promise<SharedExamSummary[]> {
   const out: SharedExamSummary[] = [];
   const pageSize = 200;
   for (let offset = 0; ; offset += pageSize) {
-    const page = await api.get<any[]>(`/exams/shared?limit=${pageSize}&offset=${offset}`, QUIET);
+    const page = await api.get<ApiSchemas['SharedExamSummary'][]>(`/exams/shared?limit=${pageSize}&offset=${offset}`, QUIET);
     out.push(...page.map(mapSummary));
     // Paged by network, and a network has at least one item: fewer items than the page size means the last page.
     if (page.length < pageSize) return out;
@@ -156,22 +159,22 @@ export async function listSharedExams(): Promise<SharedExamSummary[]> {
 }
 
 export async function getSharedExam(examId: string): Promise<SharedExamDetail> {
-  return mapSharedExamDetail(await api.get<any>(`/exams/shared/${examId}`, QUIET));
+  return mapSharedExamDetail(await api.get<ApiSchemas['SharedExamDetail']>(`/exams/shared/${examId}`, QUIET));
 }
 
 /** The logo a shared exam prints; null when it prints none. */
 export async function fetchSharedExamLogo(examId: string): Promise<Uint8Array | null> {
   try {
     return new Uint8Array(await api.getBinary(`/exams/shared/${examId}/logo/file`, QUIET));
-  } catch (err: any) {
-    if (err?.status === 404) return null;
+  } catch (err: unknown) {
+    if (errorStatus(err) === 404) return null;
     throw err;
   }
 }
 
 /** Forks a shared exam into the own exams (its exercises become own forks in the library); retention and pseudonym version as for a duplicate. */
 export async function copySharedExam(examId: string): Promise<ExamRecord> {
-  const raw = await api.post<any>(`/exams/shared/${examId}/copy`, { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()), ...NEW_EXAM }, QUIET);
+  const raw = await api.post<ExamApi>(`/exams/shared/${examId}/copy`, { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()), ...NEW_EXAM }, QUIET);
   return mapApiToExamRecord(raw);
 }
 
@@ -180,7 +183,7 @@ export async function copySharedExam(examId: string): Promise<ExamRecord> {
  * @throws ApiError 400 `ERR_EXAM_SHARE_WITHHELD` when exercises without code are in it (see `withheldNames`).
  */
 export async function setExamSharing(examId: string, shared: boolean): Promise<{ exam: ExamRecord; libraryGroupsShared: number }> {
-  const res = await api.put<any>(`/exams/${examId}/sharing`, { shared }, QUIET);
+  const res = await api.put<ApiSchemas['ExamSharingResult']>(`/exams/${examId}/sharing`, { shared }, QUIET);
   return { exam: mapApiToExamRecord(res.exam), libraryGroupsShared: Number(res.library_groups_shared ?? 0) };
 }
 
@@ -192,7 +195,7 @@ export function withheldNames(detail: unknown): string {
 
 /** Shares or stops sharing the chosen own exams; exams with withheld exercise code are skipped and listed. */
 export async function bulkExamSharing(examIds: string[], shared: boolean): Promise<{ exams: number; libraryGroupsShared: number; skippedWithheld: string[] }> {
-  const res = await api.post<any>('/exams/sharing/bulk', { exam_ids: examIds, shared }, QUIET);
+  const res = await api.post<ApiSchemas['ExamBulkSharingResult']>('/exams/sharing/bulk', { exam_ids: examIds, shared }, QUIET);
   return {
     exams: Number(res.exams ?? 0),
     libraryGroupsShared: Number(res.library_groups_shared ?? 0),
@@ -212,7 +215,7 @@ export async function setShareNewExamsDefault(value: boolean | null): Promise<vo
 
 /** Whether each own fork's parent changed since its last sync. */
 export async function examSyncStatus(): Promise<ExamSyncStatus[]> {
-  const rows = await api.get<any[]>('/exams/sync-status', QUIET);
+  const rows = await api.get<ApiSchemas['ExamSyncStatusItem'][]>('/exams/sync-status', QUIET);
   return rows.map((r) => ({
     examId: String(r.exam_id),
     state: r.state,
@@ -222,7 +225,7 @@ export async function examSyncStatus(): Promise<ExamSyncStatus[]> {
 }
 
 export async function examResyncPreview(examId: string): Promise<ExamResyncPreview> {
-  const res = await api.get<any>(`/exams/${examId}/resync-preview`, QUIET);
+  const res = await api.get<ApiSchemas['ExamResyncPreview']>(`/exams/${examId}/resync-preview`, QUIET);
   return {
     examId: String(res.exam_id),
     state: res.state,
@@ -231,7 +234,7 @@ export async function examResyncPreview(examId: string): Promise<ExamResyncPrevi
     structureChanged: res.structure_changed === true,
     source: res.source ? mapSharedExamDetail(res.source) : null,
     sourceStructure: res.source ? structureFromExam(res.source) : null,
-    exercises: (res.exercises ?? []).map((e: any) => ({
+    exercises: (res.exercises ?? []).map((e) => ({
       kind: e.kind,
       sourceExerciseId: e.source_exercise_id ?? null,
       ownExerciseId: e.own_exercise_id ?? null,
@@ -254,7 +257,7 @@ function resyncPickBody(pick: ExamResyncPick) {
 
 /** The fork as the update with `pick` would leave it; writes nothing. */
 export async function resyncMergePreview(examId: string, pick: ExamResyncPick): Promise<ExamMergePreviewData> {
-  return mapMergePreview(await api.post<any>(`/exams/${examId}/resync/merge-preview`, resyncPickBody(pick), QUIET));
+  return mapMergePreview(await api.post<ApiSchemas['ExamMergePreview']>(`/exams/${examId}/resync/merge-preview`, resyncPickBody(pick), QUIET));
 }
 
 /**
@@ -262,7 +265,7 @@ export async function resyncMergePreview(examId: string, pick: ExamResyncPick): 
  * @throws ApiError 409 `ERR_EXAM_SOURCE_CHANGED` (review again) or `ERR_EXAM_LOCALLY_MODIFIED` (retry with `force`).
  */
 export async function resyncExam(examId: string, choice: ExamResyncChoice): Promise<ExamRecord> {
-  const raw = await api.post<any>(
+  const raw = await api.post<ExamApi>(
     `/exams/${examId}/resync`,
     {
       ...resyncPickBody(choice),
