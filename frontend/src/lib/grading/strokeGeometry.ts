@@ -74,10 +74,23 @@ function wrapParagraph(paragraph: string, max: number): string[] {
   return lines;
 }
 
-/** The lines a text stroke draws: the closing remark as its one line, any other text mark wrapped. */
+/** The lines a text stroke draws: the closing remark as its one line, any other text mark wrapped; capped like the teacher's input, since an agent-written layer is not (#462). */
 export function strokeLines(stroke: Pick<VectorStroke, 'text' | 'remark'>): string[] {
-  const text = stroke.text ?? '';
-  return stroke.remark ? [text] : markLines(text);
+  const text = String(stroke.text ?? '');
+  return stroke.remark ? [text.slice(0, REMARK_MAX)] : markLines(text).slice(0, TEXT_MARK_LINES);
+}
+
+/** A text mark's font size, within the teacher's largest size. */
+export function markFontPx(stroke: Pick<VectorStroke, 'fontPx'>): number {
+  const px = stroke.fontPx;
+  return typeof px === 'number' && Number.isFinite(px) && px > 0 ? Math.min(px, TEXT_MARK_SIZES.large) : TEXT_MARK_SIZES.normal;
+}
+
+/** A decrypted annotation layer; strokes without points (a damaged or agent-written layer) are dropped, so one bad stroke never breaks a page (#462). @throws when the layer is not a list of strokes. */
+export function parseStrokeLayer(bytes: Uint8Array): VectorStroke[] {
+  const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (!Array.isArray(raw)) throw new Error('Annotation layer is not a list of strokes');
+  return raw.filter((st): st is VectorStroke => Array.isArray(st?.points) && st.points.length > 0);
 }
 
 /** Box of text starting at x on baseline y. */
@@ -92,7 +105,7 @@ export function markBox(stroke: Pick<VectorStroke, 'tool' | 'points' | 'text' | 
   const p = stroke.points[0];
   if (!p) return null;
   if (stroke.tool === 'text') {
-    const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+    const px = markFontPx(stroke);
     const lines = strokeLines(stroke);
     const widest = lines.reduce((a, b) => (b.length > a.length ? b : a), '');
     const box = textBox(p.x, p.y, px, widest, HAND_ADVANCE);

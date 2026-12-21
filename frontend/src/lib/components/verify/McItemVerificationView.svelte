@@ -42,6 +42,8 @@
   let currentScoreRecord: ExerciseScoreRecord | null = $state.raw(null);
   let currentNeighbourRects: Array<[number, number, number, number]> = $state.raw([]);
   let scanPdfBytes: Uint8Array | null = $state.raw(null);
+  // The scan `scanPdfBytes` holds (submission id and scan IV): the next item of the same student reuses it instead of decrypting the scan again (#483).
+  let scanPdfOf: string | null = null;
   let showEndOfQueueModal = $state(false);
   const guard = createLoadGuard();
   // The shown item's guard: a save that resolves after Next must not write into the next item.
@@ -120,7 +122,9 @@
       ]);
       const exercise = exercises.find((e) => e.id === exerciseId) ?? null;
       let bytes: Uint8Array | null = null;
-      if (submission) {
+      const scanOf = submission ? `${submission.id}:${submission.scanIv}` : null;
+      if (scanOf && scanOf === scanPdfOf) bytes = scanPdfBytes;
+      else if (submission) {
         try {
           bytes = await decryptScan(submission);
         } catch (err) {
@@ -132,6 +136,7 @@
       else if (!submission) errorMsg = translate("scanning.verifyItem.submissionNotFound");
       currentExercise = exercise;
       scanPdfBytes = bytes;
+      scanPdfOf = bytes ? scanOf : null;
       currentScoreRecord = scores.find((s) => s.exerciseId === exerciseId) ?? null;
       currentNeighbourRects = neighbourRectsOf(scores, exerciseId);
       const index = activeQueueItems.findIndex((i) => i.submissionId === submissionId && i.exerciseId === exerciseId);
@@ -202,7 +207,10 @@
   });
   // A locked session drops whatever was read ahead under its key.
   const stopSessionWatch = sessionStore.subscribe((s) => {
-    if (!s.sessionKey) prefetch.clear();
+    if (!s.sessionKey) {
+      prefetch.clear();
+      scanPdfOf = null;
+    }
   });
   onDestroy(stopSessionWatch);
 
