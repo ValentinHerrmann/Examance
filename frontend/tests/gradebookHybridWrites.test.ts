@@ -71,6 +71,18 @@ describe('gradebook writes in hybrid mode', () => {
     ]);
   });
 
+  it('counts a note on an open AI suggestion as a teacher edit: still open, but no longer the agent\'s (#467)', async () => {
+    const open: GradeEntryRecord = { id: 'e1', itemId: 'item-1', studentId: 'a', value: 2, agent: { note: 'klar', at: '2026-12-01T10:00:00.000Z' } };
+    const w = await writer();
+    await gradeEntryRepository.save(open, key);
+    w.reset(await stored(), new Set());
+    await w.saveNote(item, 'a', 'nachgefragt');
+    const [entry] = await stored();
+    expect(entry.note).toBe('nachgefragt');
+    expect(entry.agent?.confirmedAt).toBeUndefined();
+    expect(entry.agent?.editedAt).toBeTruthy();
+  });
+
   it('removes the team copies on "✕" instead of storing empty grades (A17)', async () => {
     const w = await writer();
     w.reset([], new Set());
