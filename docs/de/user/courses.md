@@ -9,7 +9,7 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 ## Kurs anlegen und Schüler eintragen {#create}
 
 - **Neuer Kurs** legt einen Kurs an: Name (zum Beispiel *10a Mathematik*), Fach, Schuljahr, Jahrgangsstufe und Notizen.
-- **Klassenliste übernehmen** funktioniert wie auf der Seite [Schüler einer Prüfung](students.md#student-data): Mebis-Liste, eingefügte Liste oder Artemis-Kurs. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen.
+- **Klassenliste übernehmen** funktioniert wie auf der Seite [Schüler einer Prüfung](students.md#student-data): Mebis-Liste, eingefügte Liste oder Artemis-Kurs. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen. Passt ein Name zu mehreren Schüler:innen (oder steht ein Name zweimal in der Liste), rät Examance nicht: Sie wählen für jede solche Zeile, wen sie meint, oder legen sie als neue:n Schüler:in an.
 - **Schüler hinzufügen** legt eine einzelne Person von Hand an.
 - **Bearbeiten** ändert Name, Schülernummer, Mebis-ID, Artemis-ID, E-Mail-Adresse, [Zeitzuschlag und Großdruck (A3)](students.md#special-needs), für eine Zeile oder mehrere angekreuzte auf einmal. Zeitzuschlag und Großdruck gelten ab dann für jede Prüfung, in die Sie die Schüler:innen übernehmen.
 - **Reihenfolge** und die Pfeile in einer Zeile legen die Nummern in der Kursliste fest; sie werden in Prüfungen übernommen und auf Aufkleber gedruckt.

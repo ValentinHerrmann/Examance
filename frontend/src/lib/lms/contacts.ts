@@ -135,11 +135,18 @@ function contactsById(contacts: readonly Contact[], left: Set<Contact>): Map<str
   return byId;
 }
 
-/** Pairs students with contacts: by the id of the contact's source first, then by unambiguous name; a repeated id counts once. */
+/** A list row whose name fits several students, or a name listed more often than students carry it: the teacher picks (#468). */
+export interface AmbiguousContact {
+  contact: Contact;
+  /** The students with the contact's name, in list order. */
+  students: StudentRecord[];
+}
+
+/** Pairs students with contacts: by the id of the contact's source first, then by name where one student and one row share it; a repeated id counts once. Any other mix of a name goes to `ambiguous` (never silently to the first student, never also to `unmatchedContacts`). */
 export function matchContacts(
   students: readonly StudentRecord[],
   contacts: readonly Contact[]
-): { matches: ContactMatch[]; unmatchedStudents: StudentRecord[]; unmatchedContacts: Contact[] } {
+): { matches: ContactMatch[]; ambiguous: AmbiguousContact[]; unmatchedStudents: StudentRecord[]; unmatchedContacts: Contact[] } {
   const left = new Set(contacts);
   const byId = contactsById(contacts, left);
   const matches: ContactMatch[] = [];
@@ -156,14 +163,26 @@ export function matchContacts(
       left.delete(contact);
     } else pending.push(student);
   }
-  const unmatchedStudents: StudentRecord[] = [];
+  const named = new Map<string, StudentRecord[]>();
   for (const student of pending) {
     const key = nameKey(student.studentName);
-    const candidates = key ? [...left].filter((c) => nameKey(c.name) === key) : [];
-    if (candidates.length === 1) {
-      matches.push({ student, contact: candidates[0] });
-      left.delete(candidates[0]);
-    } else unmatchedStudents.push(student);
+    if (key) named.set(key, [...(named.get(key) ?? []), student]);
   }
-  return { matches, unmatchedStudents, unmatchedContacts: [...left] };
+  const rows = new Map<string, Contact[]>();
+  for (const c of left) {
+    const key = nameKey(c.name);
+    if (named.has(key)) rows.set(key, [...(rows.get(key) ?? []), c]);
+  }
+  const ambiguous: AmbiguousContact[] = [];
+  const byName = new Set<StudentRecord>();
+  for (const [key, same] of rows) {
+    const candidates = named.get(key) ?? [];
+    for (const contact of same) left.delete(contact);
+    if (candidates.length === 1 && same.length === 1) {
+      matches.push({ student: candidates[0], contact: same[0] });
+      byName.add(candidates[0]);
+    } else ambiguous.push(...same.map((contact) => ({ contact, students: candidates })));
+  }
+  const unmatchedStudents = pending.filter((s) => !byName.has(s));
+  return { matches, ambiguous, unmatchedStudents, unmatchedContacts: [...left] };
 }

@@ -16,7 +16,7 @@ vi.mock('#lib/api/integrations', async (importOriginal) => ({
   sendResultMails: vi.fn(async () => []),
 }));
 
-const { planImport, listedStudent, mergeStudents, duplicateCandidates, editWarnings, numberStudents, nextClassPosition, positionLabel, renumberStudents, moveStudent } = await import('#lib/students/classList');
+const { planImport, resolveImport, listedStudent, mergeStudents, duplicateCandidates, editWarnings, numberStudents, nextClassPosition, positionLabel, renumberStudents, moveStudent } = await import('#lib/students/classList');
 const { mergeScannedStudent } = await import('#lib/scan/saveBooklet');
 const { shareCode } = await import('#lib/sharing/sendRun');
 const { createDelivery } = await import('#lib/sharing/delivery');
@@ -54,6 +54,25 @@ describe('class list import', () => {
     const plan = planImport([anna], [{ name: 'Anna Muster', id: '4711', email: 'anna@tum.de', source: 'artemis' }]);
     expect(plan.add).toEqual([]);
     expect(plan.update).toEqual([{ student: anna, changes: { email: 'anna@tum.de', artemisId: '4711' } }]);
+  });
+
+  it('writes a same-name row only to the student the teacher picks (#468)', () => {
+    const one = student('Muster, Max', 'Muster, Max_AAAAAA', { fromList: true });
+    const two = { ...student('Muster, Max', 'Muster, Max_BBBBBB', { fromList: true }), pseudonymHmac: 'h-two' };
+    const plan = planImport([one, two], [{ name: 'Max Muster', id: null, email: 'max@x.de', source: 'list' }]);
+    expect(plan.update).toEqual([]);
+    expect(plan.add).toEqual([]);
+    expect(plan.ambiguous.map((a) => a.students)).toEqual([[one, two]]);
+    expect(resolveImport(plan, ['h-two']).update).toEqual([{ student: two, changes: { email: 'max@x.de' } }]);
+    const asNew = resolveImport(plan, [null]);
+    expect(asNew.update).toEqual([]);
+    expect(asNew.add.map((c) => c.email)).toEqual(['max@x.de']);
+    expect(asNew.ambiguous).toEqual([]);
+    // A student picked for two rows takes only the first; the other row becomes a new student.
+    const rows = planImport([one], [{ name: 'Max Muster', id: null, email: 'a@x.de', source: 'list' }, { name: 'Max Muster', id: null, email: 'b@x.de', source: 'list' }]);
+    const both = resolveImport(rows, [one.pseudonymHmac, one.pseudonymHmac]);
+    expect(both.update).toEqual([{ student: one, changes: { email: 'a@x.de' } }]);
+    expect(both.add.map((c) => c.email)).toEqual(['b@x.de']);
   });
 
   it('keys a listed student by the sticker payload a scan reads back', async () => {

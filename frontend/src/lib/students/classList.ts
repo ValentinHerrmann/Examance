@@ -3,7 +3,7 @@
 import { markAllOverrides } from '#lib/courses/examOverrides';
 import type { StudentRecord } from '#lib/db/schema';
 import type { TranslationKey } from '#lib/i18n/types';
-import { matchContacts, nameKey, type Contact, type ContactSource } from '#lib/lms/contacts';
+import { matchContacts, nameKey, type AmbiguousContact, type Contact, type ContactSource } from '#lib/lms/contacts';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { newTrashGroup } from '#lib/trash/group';
@@ -24,29 +24,46 @@ export interface ImportPlan {
   unchanged: number;
   /** Artemis usernames of matched students by pseudonym key; only course students store them (issue #387). */
   logins: Map<string, string>;
+  /** Rows whose name several students carry: the teacher picks (`resolveImport`) before anything is written (#468). */
+  ambiguous: AmbiguousContact[];
 }
 
 const ID_FIELD: Partial<Record<ContactSource, 'mebisId' | 'artemisId'>> = { mebis: 'mebisId', artemis: 'artemisId' };
 const idField = (contact: Contact): 'mebisId' | 'artemisId' | null => ID_FIELD[contact.source] ?? null;
 
-/** What importing *contacts* would change: matched students (by id of the same source, else by name) get the list's address and id, the rest becomes new students. A Mebis list and an Artemis course for the same class therefore meet on one row each. */
+/** Adds what *contact* changes on *student* to *plan*. */
+function planMatch(plan: ImportPlan, student: StudentRecord, contact: Contact): void {
+  if (contact.login) plan.logins.set(student.pseudonymHmac, contact.login);
+  const changes: Partial<StudentRecord> = {};
+  if (contact.email && contact.email !== student.email) changes.email = contact.email;
+  const field = idField(contact);
+  const id = normalizeLmsId(contact.id);
+  if (field && id && normalizeLmsId(student[field]) !== id) changes[field] = id;
+  if (!student.fromList) changes.fromList = true;
+  if (Object.keys(changes).length) plan.update.push({ student, changes });
+  else plan.unchanged++;
+}
+
+/** What importing *contacts* would change: matched students (by id of the same source, else by name) get the list's address and id, the rest becomes new students; same-name rows wait in `ambiguous`. A Mebis list and an Artemis course for the same class therefore meet on one row each. */
 export function planImport(students: readonly StudentRecord[], contacts: readonly Contact[]): ImportPlan {
-  const { matches, unmatchedContacts } = matchContacts(students, contacts);
-  const update: ImportPlan['update'] = [];
-  const logins = new Map<string, string>();
-  let unchanged = 0;
-  for (const { student, contact } of matches) {
-    if (contact.login) logins.set(student.pseudonymHmac, contact.login);
-    const changes: Partial<StudentRecord> = {};
-    if (contact.email && contact.email !== student.email) changes.email = contact.email;
-    const field = idField(contact);
-    const id = normalizeLmsId(contact.id);
-    if (field && id && normalizeLmsId(student[field]) !== id) changes[field] = id;
-    if (!student.fromList) changes.fromList = true;
-    if (Object.keys(changes).length) update.push({ student, changes });
-    else unchanged++;
-  }
-  return { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update, unchanged, logins };
+  const { matches, ambiguous, unmatchedContacts } = matchContacts(students, contacts);
+  const plan: ImportPlan = { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update: [], unchanged: 0, logins: new Map(), ambiguous };
+  for (const { student, contact } of matches) planMatch(plan, student, contact);
+  return plan;
+}
+
+/** The plan with the teacher's pick for each `ambiguous` row: *picks[i]* is the chosen student's `pseudonymHmac`, or null for a new student; a student picked twice counts once (the UI forbids it). */
+export function resolveImport(plan: ImportPlan, picks: readonly (string | null | undefined)[]): ImportPlan {
+  const next: ImportPlan = { ...plan, add: [...plan.add], update: [...plan.update], logins: new Map(plan.logins), ambiguous: [] };
+  const taken = new Set<string>();
+  plan.ambiguous.forEach(({ contact, students }, i) => {
+    const student = students.find((s) => s.pseudonymHmac === picks[i] && !taken.has(s.pseudonymHmac));
+    if (student) {
+      taken.add(student.pseudonymHmac);
+      planMatch(next, student, contact);
+    } else if (formatStudentName(contact.name)) next.add.push(contact);
+  });
+  return next;
 }
 
 /** A new listed student: the sticker payload is the pseudonym's raw value (*raw*, a course student's minted one, issue #374; else built from the LMS id or a random one, never from the name, so homonyms never share a pseudonym); the id is also stored as the Mebis or Artemis id of its source. */

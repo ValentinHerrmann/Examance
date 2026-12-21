@@ -9,7 +9,7 @@ Under **Courses** (in the navigation bar) you manage your classes and courses wi
 ## Create a course and add students {#create}
 
 - **New course** creates a course: name (for example *10a Maths*), subject, school year, grade and notes.
-- **Use a class list** works as on an [exam's Students page](students.md#student-data): a Mebis list, a pasted list or an Artemis course. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name.
+- **Use a class list** works as on an [exam's Students page](students.md#student-data): a Mebis list, a pasted list or an Artemis course. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name. If a name fits several students (or the list holds a name twice), Examance does not guess: pick who each such row means, or add it as a new student.
 - **Add student** adds a single student by hand.
 - **Edit** changes name, student number, Mebis ID, Artemis ID, e-mail address, [time extension and large print (A3)](students.md#special-needs), for one row or several ticked ones at once. Time extension and large print then apply to every exam you take the students into.
 - **Order** and the arrows in a row set the numbers in the course list; exams take them over and print them on the stickers.

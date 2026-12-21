@@ -105,6 +105,27 @@ describe('matchContacts', () => {
     expect(result.unmatchedContacts.map((x) => x.name)).toEqual(['Neu, Nora']);
   });
 
+  it('leaves a name that several students or rows carry to the teacher instead of the first student (#468)', () => {
+    const one = student('Muster, Max', 'Muster, Max_AAAAAA');
+    const two = student('Muster, Max', 'Muster, Max_BBBBBB');
+    const erika = student('Beispiel, Erika');
+    const result = matchContacts([one, two, erika], [
+      { name: 'Max Muster', id: null, email: 'max@x.de', source: 'list' },
+      { name: 'Erika Beispiel', id: null, email: 'erika@x.de', source: 'list' },
+    ]);
+    expect(result.matches.map((m) => m.student)).toEqual([erika]);
+    expect(result.ambiguous).toEqual([{ contact: expect.objectContaining({ email: 'max@x.de' }), students: [one, two] }]);
+    expect(result.unmatchedContacts).toEqual([]);
+    expect(result.unmatchedStudents).toEqual([one, two]);
+    // Two rows of one name and one student: which row is the student is the teacher's call too.
+    const twice = matchContacts([one], [
+      { name: 'Max Muster', id: null, email: 'a@x.de', source: 'list' },
+      { name: 'Muster, Max', id: null, email: 'b@x.de', source: 'list' },
+    ]);
+    expect(twice.ambiguous.map((a) => [a.contact.email, a.students])).toEqual([['a@x.de', [one]], ['b@x.de', [one]]]);
+    expect(twice.unmatchedContacts).toEqual([]);
+  });
+
   it('ignores name order and case', () => {
     expect(nameKey('Muster, Max')).toBe(nameKey('max  MUSTER'));
   });
