@@ -238,10 +238,7 @@ async def verify_authentication(
         require_user_verification=True,
     )
 
-    # A counter that goes backwards is the spec's clone signal. A constant 0 means the authenticator does not count at all, which most platform ones do not — rejecting that would break every iCloud-keychain passkey.
-    if stored.sign_count > 0 and verified.new_sign_count < stored.sign_count:
-        raise CeremonyError("This passkey's counter went backwards; it may have been cloned.")
-
+    # The library refuses a counter that did not go up (the clone signal) and accepts a constant 0; tests/test_webauthn.py pins both for the locked version.
     stored.sign_count = verified.new_sign_count
     # The authenticator signed over this RP ID, which fills in credentials registered before it was recorded.
     stored.rp_id = rp_id

@@ -266,6 +266,26 @@ async def test_student_scopes_drop_out_without_switch_or_server_results(
     assert env.status_code == 403
 
 
+@pytest.mark.parametrize(("student_data", "allowed"), [(True, True), (False, False)])
+async def test_hybrid_results_read_still_reads_the_anonymised_statistics(
+    client_factory: ClientFactory, db: AsyncSession, student_data: bool, allowed: bool
+) -> None:
+    """Regression (#480): statistics always live on the server, so hybrid mode alone no longer blocks them; the admin switch still does, and results stay blocked."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=student_data, storage_mode="hybrid")
+    exam = await cookie.post(f"{V1}/exams", json={"title": "E", "retention_until": "2027-12-31"})
+    exam_id = exam.json()["id"]
+    raw, _ = await _insert_token(db, teacher, ["results:read"], envelope=True)
+
+    for url in (f"{V1}/exams/{exam_id}/statistics", f"{V1}/statistics"):
+        res = await bare.get(url, headers=_bearer(raw))
+        assert res.status_code == (200 if allowed else 403), res.text
+    scores = await bare.get(f"{V1}/exams/{exam_id}/scores", headers=_bearer(raw))
+    assert scores.status_code == 403
+    who = await bare.get(f"{V1}/agent/whoami", headers=_bearer(raw))
+    assert who.json()["effective_scopes"] == []
+
+
 async def test_scores_write_without_results_read_is_refused(
     client_factory: ClientFactory, db: AsyncSession
 ) -> None:
@@ -459,7 +479,7 @@ async def test_write_tokens_may_update_groups_and_duplicate_exams(
 async def test_results_token_gets_no_scans_or_annotations_from_the_list(
     client_factory: ClientFactory, db: AsyncSession
 ) -> None:
-    """Regression: `include_scans` and the annotation layer leaked to `results:read` tokens."""
+    """Regression: the annotation layer leaked to `results:read` tokens."""
     cookie, bare = await client_factory(2)
     teacher = await _teacher(cookie, db, student_data=True)
     exam = await cookie.post(f"{V1}/exams", json={"title": "E", "retention_until": "2027-12-31"})
@@ -484,18 +504,13 @@ async def test_results_token_gets_no_scans_or_annotations_from_the_list(
     row = listed.json()[0]
     assert row["annotation_ciphertext_b64"] is None
     assert row["has_annotations"] is True
-    refused = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(results))
-    assert refused.status_code == 403
-    assert _code(refused) == "ERR_AGENT_SCOPE"
     layers = await bare.get(url, params={"include_annotations": "true"}, headers=_bearer(results))
     assert layers.status_code == 403
     assert _code(layers) == "ERR_AGENT_SCOPE"
 
     scans, _ = await _insert_token(db, teacher, ["scans:read"], envelope=True)
-    both = {"include_scans": "true", "include_annotations": "true"}
-    listed = await bare.get(url, params=both, headers=_bearer(scans))
+    listed = await bare.get(url, params={"include_annotations": "true"}, headers=_bearer(scans))
     assert listed.status_code == 200, listed.text
-    assert listed.json()[0]["scan_ciphertext_b64"] is not None
     assert listed.json()[0]["annotation_ciphertext_b64"] is not None
 
 

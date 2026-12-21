@@ -1516,9 +1516,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
 
     if (!subId) {
       if (method === 'GET') {
-        const withScans = query.get('include_scans') === 'true';
         const withAnnotations = query.get('include_annotations') === 'true';
-        return ok(rows.map((sub) => submissionResponse(sub, withScans, withAnnotations)));
+        return ok(rows.map((sub) => submissionResponse(sub, false, withAnnotations)));
       }
       return method === 'POST' ? upsertSubmission(examId, rows, body) : undefined;
     }

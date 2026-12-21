@@ -58,7 +58,7 @@ An edit that deletes anything waits for `RegradeWarning` (danger dialog listing 
 
 ## Sharing
 
-Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a copy is a fork and may be shared again, `docs/dev/exam_sharing.md`), `GET /shared` (never names the owner; grouped by fork network, unchanged forks hidden), `POST /{id}/copy`, `POST /{id}/resync`: takes the source when the copy is unchanged since the last sync (`synced_fingerprint`, canonical JSON SHA-256), else `409 ERR_CRITERION_SHEET_CHANGED` unless `force`. No contributions.
+Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a copy is a fork and may be shared again, `docs/dev/exam_sharing.md`), `GET /shared` (never names the owner; grouped by fork network, unchanged forks hidden), `POST /{id}/copy`, `POST /{id}/resync`: takes the source when the copy is unchanged since the last sync (`synced_fingerprint`, canonical JSON SHA-256), else `409 ERR_CRITERION_SHEET_CHANGED` unless `force`. It takes the source as it is when the request arrives: there is no source preview and no reviewed source fingerprint, so a source edit after the teacher saw "new version" comes along (owner decision on #477; revisit once a diff view exists). No contributions.
 
 ## Agent scopes, trash, GDPR
 

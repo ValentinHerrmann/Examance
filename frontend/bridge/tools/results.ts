@@ -58,6 +58,12 @@ function lockedExercises(own: ExerciseRecord[], rows: ExerciseScoreRecord[]): st
   return ids.length ? ids : undefined;
 }
 
+/** Statistics are anonymised server records: in hybrid mode the server still hands them to `results:read` and decides the admin switch itself (issue #480). */
+export function requireStatisticsScope(ctx: Pick<StudentContext, 'scopes' | 'storageMode' | 'requested'>): void {
+  if (ctx.storageMode === 'hybrid' && ctx.requested.has('results:read')) return;
+  requireStudentScope(ctx, 'results:read');
+}
+
 export function registerResultTools(ctx: StudentContext): void {
   if (!ctx.requested.has('results:read')) return;
 
@@ -135,7 +141,7 @@ export function registerResultTools(ctx: StudentContext): void {
     },
     (args) =>
       answer(ctx, 'statistics_get', async () => {
-        requireStudentScope(ctx, 'results:read');
+        requireStatisticsScope(ctx);
         const [row, k] = await Promise.all([ctx.api.get<{ payload_ciphertext_b64: string; payload_iv_b64: string; computed_at: string }>(`/exams/${idPart(args.exam_id)}/statistics`), ctx.keys.get()]);
         return openJson(k.key, base64ToUint8Array(row.payload_ciphertext_b64), base64ToUint8Array(row.payload_iv_b64), BYTES_AAD.examStats(args.exam_id), k.fallbackKeys);
       }),

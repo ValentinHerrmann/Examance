@@ -43,7 +43,7 @@ Security, privacy and authentication come first. Every feature is off until it i
 | Admin switches | `allow_agent_access` and `allow_agent_student_data`, both **default off**, on `teachers` and `allowed_email_domains`. |
 | Scopes | Fine-grained per token, all off by default (table below). |
 | Student data | All four student scopes can be toggled per token. Each needs the student admin switch, `all-server` mode, and an acknowledgement that it may be used only with a local/self-hosted LLM. `scores:write` shows a **loud legal warning**: the EU AI Act lists AI that evaluates learning outcomes as high-risk (Annex III), and GDPR Art. 22 applies. |
-| Hybrid mode | Student scopes are greyed out with the reason. Bridge tools answer "results are stored only in your browser". There is no browser relay. |
+| Hybrid mode | Student scopes are greyed out with the reason. Bridge tools answer "results are stored only in your browser". There is no browser relay. Exception (issue #480): a token with `results:read` still reads the statistics routes (anonymised, always on the server) through the internal grant `statistics:anonymised` (`capabilities.agent_extra_scopes`, never on a token, not in `effective_scopes`); `statistics_get` runs (`requireStatisticsScope`). |
 | Key transport | The token string is `exa_<id>.<serverSecret>[.<keySecret>]`. The server only ever receives `exa_<id>.<serverSecret>`. `keySecret` unwraps an `agent` key envelope that the browser created. |
 | Compile | WASM engine in Node first, then a local `xelatex`, then the server (needs `compile:server` and `server_latex`). |
 | Agent scores | Handled like semi-automatic MC readings: they count and show as open items in the verify step. **On top of that**, result links, e-mail/Artemis delivery and grade export are blocked until every agent suggestion is confirmed. |
@@ -112,7 +112,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - `GET /agent/whoami` (effective scopes, storage mode, server version, minimum bridge version).
   - `GET /agent/envelope` (only with a student scope).
 - **Admin:** turning `agent_access` off revokes all of the account's tokens and deletes their envelopes (`services/account_features.py`).
-- **Scans stay `scans:read` (round 5 fix):** the submission list is open to `results:read` too, so `list_submissions` refuses `include_scans` and blanks the annotation fields for a token without `scans:read` (`agent_lacks` in `dependencies.py`, `request.state.agent_scopes`; test `test_results_token_gets_no_scans_or_annotations_from_the_list`).
+- **Scans stay `scans:read` (round 5 fix):** the submission list is open to `results:read` too, so `list_submissions` (which never carries scans, issue #492) refuses `include_annotations` and blanks the annotation fields for a token without `scans:read` (`agent_lacks` in `dependencies.py`, `request.state.agent_scopes`; test `test_results_token_gets_no_scans_or_annotations_from_the_list`).
 - **Release block:** the server cannot see `source: 'agent'` inside encrypted scores, so release is blocked client-side. Server-side enforcement is impossible by design.
 
 ### Browser

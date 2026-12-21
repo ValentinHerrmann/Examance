@@ -170,9 +170,10 @@ registration ceremony itself returns, where the provider evaluates PRF at creati
 assertion follow (issue #71). The wrap is round-trip-checked before it is stored, and
 a wrap that later fails to open is re-sealed by the sign-in heal path.
 
-`sign_count` is stored and checked: a counter that goes backwards is the spec's
-clone signal. A constant `0` means the authenticator does not count at all, which
-most platform ones do not, so only a *decrease from a non-zero value* is rejected.
+`sign_count` is stored and checked by py_webauthn: once either side is non-zero, a
+counter that does not go up (the spec's clone signal) is rejected. A constant `0`
+means the authenticator does not count at all, which most platform ones do not, so
+that is accepted. `tests/test_webauthn.py` pins this for the locked library version.
 
 **Relying-party ID is per stack.** `WEBAUTHN_RP_ID` defaults to the `FRONTEND_URL`
 host. Production and preview are different registrable domains, so a passkey
@@ -409,7 +410,12 @@ is deleted afterwards, and neither persisted nor logged. The finished PDF (or er
 backend's memory until the requesting teacher's poll fetches it once, at most 2 minutes, and is
 then dropped; another account's poll gets 404 (`app/services/compile_jobs.py`). Student data is never part
 of a compile request. It requires a sign-in and the `server_latex` capability of the account (§5; the server answers `403 ERR_FEATURE_NOT_ALLOWED` without it), and
-enabling it asks for consent once (`storagePolicy.serverCompileConsent`). The choice is a per-browser preference, independent of the storage mode.
+there is no separate consent step: choosing "server" in the settings is the choice. It is a per-browser
+preference (default `local`), independent of the storage mode, and `effectiveLatexCompilation()`
+uses it only while the account has `server_latex`. With the browser engine chosen, a compile whose
+engine fails (not a LaTeX error) goes to the server without asking when the account has
+`server_latex` (`fallBackToServer` in `lib/latex/compiler.ts`); the app then offers, once per tab,
+to compile on the server from now on.
 A failed compile answers `422 ERR_COMPILE_FAILED` with the full TeX log (`log`, temp-dir path
 replaced by `./`, capped at 256 KB) to the requesting teacher only, so it can be shown in the UI
 (issue #166); server logs keep only the short `!` diagnostic, never the log.

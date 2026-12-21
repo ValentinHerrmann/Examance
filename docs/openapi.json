@@ -8537,7 +8537,7 @@
           "submissions"
         ],
         "summary": "List Submissions",
-        "description": "List all non-deleted submissions for an exam.",
+        "description": "List all non-deleted submissions for an exam, without their scans: `has_scan` tells whether one exists and `GET \u2026/submissions/{sub_id}/scan` fetches its bytes.",
         "operationId": "list_submissions_api_v1_exams__exam_id__submissions_get",
         "parameters": [
           {
@@ -8549,18 +8549,6 @@
               "format": "uuid",
               "title": "Exam Id"
             }
-          },
-          {
-            "name": "include_scans",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "description": "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes on demand.",
-              "default": false,
-              "title": "Include Scans"
-            },
-            "description": "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes on demand."
           },
           {
             "name": "include_annotations",
@@ -17584,6 +17572,7 @@
           },
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },

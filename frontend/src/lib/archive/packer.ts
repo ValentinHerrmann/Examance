@@ -42,6 +42,7 @@ import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { encodeBinary } from './binary';
 import { api } from '#lib/api/client';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
+import { sha256Hex } from '#lib/crypto/hex';
 import { addMissing, bump, newReport, type ArchiveReport } from './report';
 import { exportExamLogo, type ArchivedExamLogo } from '#lib/latex/logo';
 
@@ -220,6 +221,8 @@ async function scopedAuditTargets(
   if (!onlyExams) return null;
   return new Set<string>([
     ...exams.map((e) => e.id),
+    // Exports logged before issue #473 named the exam by its SHA-256.
+    ...(await Promise.all(exams.map((e) => sha256Hex(e.id)))),
     // Audit entries name a student by its join key (gdpr/erasure.ts, subjectAccess.ts).
     ...(await Promise.all(students.filter((s) => s.pseudonymHmac).map(joinKey))),
     ...submissions.map((s) => s.id),

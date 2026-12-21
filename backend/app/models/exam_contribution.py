@@ -24,8 +24,9 @@ class ExamContribution(Base):
     contributor_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    source_exam_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
+    # NULL once the exam was erased for good: the proposal stays, closed, for its contributor (issue #475).
+    source_exam_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("exams.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # No FK: the fork may be deleted; the proposal must outlive that.
     from_exam_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)

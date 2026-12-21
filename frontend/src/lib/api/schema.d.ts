@@ -2282,7 +2282,7 @@ export interface paths {
         };
         /**
          * List Submissions
-         * @description List all non-deleted submissions for an exam.
+         * @description List all non-deleted submissions for an exam, without their scans: `has_scan` tells whether one exists and `GET …/submissions/{sub_id}/scan` fetches its bytes.
          */
         get: operations["list_submissions_api_v1_exams__exam_id__submissions_get"];
         put?: never;
@@ -4970,7 +4970,10 @@ export interface components {
             jwt: string;
             /** User Id */
             user_id: number;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Message */
             message?: string | null;
@@ -14648,8 +14651,6 @@ export interface operations {
     list_submissions_api_v1_exams__exam_id__submissions_get: {
         parameters: {
             query?: {
-                /** @description Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes on demand. */
-                include_scans?: boolean;
                 /** @description Include annotation_ciphertext_b64 for every submission. Off by default (issue #414): has_annotations tells whether a layer exists and annotation_iv_b64 which one, so a client fetches a layer only when it opens that submission (GET /exams/{id}/submissions/{sub_id}). */
                 include_annotations?: boolean;
             };

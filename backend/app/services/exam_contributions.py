@@ -352,7 +352,7 @@ async def parts_of(row: ExamContribution, db: AsyncSession) -> list[ExerciseCont
 
 async def staleness(row: ExamContribution, db: AsyncSession) -> ex_contrib.Staleness:
     """Whether the original moved on since the contributor's last sync; gone when deleted or trashed."""
-    original = await db.get(Exam, row.source_exam_id)
+    original = await db.get(Exam, row.source_exam_id) if row.source_exam_id else None
     if original is None or original.deleted_at is not None or original.teacher_id != row.owner_id:
         return ex_contrib.Staleness(True, True)
     fps = await sharing.fingerprints_of([original], db)
@@ -391,6 +391,21 @@ async def close_pending(
     )
     await ex_contrib.close_parts(db, ids, part_status or status)
     return rowcount(res)
+
+
+async def close_for_erased_exams(db: AsyncSession, exam_ids: Sequence[uuid.UUID]) -> None:
+    """Before exams are erased for good: their pending proposals close as rejected and every proposal lets go of its exam, so the contributor keeps the record (issue #475)."""
+    ids = list(exam_ids)
+    if not ids:
+        return
+    await close_pending(db, (ExamContribution.source_exam_id.in_(ids),), "rejected")
+    # The FK sets NULL too; done here as well because SQLite (tests) does not enforce it.
+    await db.execute(
+        update(ExamContribution)
+        .where(ExamContribution.source_exam_id.in_(ids))
+        .values(source_exam_id=None)
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def decide_without_merge(

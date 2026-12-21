@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from app.migration_helpers import strip_trash, without_tables
+
 _VERSIONS = Path(__file__).parent.parent / "alembic" / "versions"
 
 
@@ -32,7 +34,8 @@ def _payload(rows: dict[str, list[dict[str, Any]]]) -> bytes:
     [("0082_gradebook", ("grade_items", "grade_entries")), ("0085_participation_notes", ("participation_notes",))],
 )
 def test_without_tables_strips_rows_and_counts(migration: str, tables: tuple[str, ...]) -> None:
-    strip = _load(migration)._without_tables
+    assert _load(migration).strip_trash is strip_trash
+    strip = without_tables
     rows = {"courses": [{"id": "c"}], **{t: [{"id": "x"}] for t in tables}}
     label = {"title": "10a", "counts": {"courses": 1, **dict.fromkeys(tables, 1)}}
     stripped = strip(_payload(rows), label, tables)
@@ -43,8 +46,7 @@ def test_without_tables_strips_rows_and_counts(migration: str, tables: tuple[str
 
 
 def test_without_tables_leaves_unrelated_entries_alone() -> None:
-    strip = _load("0085_participation_notes")._without_tables
-    assert strip(_payload({"courses": [{"id": "c"}]}), {}, ("participation_notes",)) is None
+    assert without_tables(_payload({"courses": [{"id": "c"}]}), {}, ("participation_notes",)) is None
 
 
 class _FakeOp:
@@ -137,3 +139,14 @@ def test_0038_loads_without_app_imports() -> None:
     module = _load("0038_scan_blob_storage")
     assert not hasattr(module, "settings")
     assert not hasattr(module, "move_scans")
+
+
+def test_0099_knows_the_bundled_default_logo() -> None:
+    """0099 must not read the logo from disk (#481); its pinned hash has to stay that file's."""
+    import hashlib
+
+    module = _load("0099_default_logo_rows")
+    logo = (Path(__file__).parent.parent / "latex-assets" / "img" / "logo_mtg.pdf").read_bytes()
+    assert hashlib.sha256(logo).hexdigest() == module.DEFAULT_LOGO_SHA256
+    assert len(logo) == module.DEFAULT_LOGO_SIZE
+    assert module.default_logo_copies([("copy", logo), ("own", b"%PDF other"), ("none", None)]) == ["copy"]

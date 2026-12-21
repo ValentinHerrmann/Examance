@@ -6,6 +6,7 @@ import {
   BOTTOM_STRIP_HEIGHT_PT,
   bottomColumns,
   captionHeight,
+  finishReview,
   layoutBlocks,
   NO_REVIEW_PRINT,
   pointsText,
@@ -16,6 +17,7 @@ import {
   stripFrame,
   STRIP_WIDTH_PT,
   stripGeometry,
+  stripLayout,
   toggleReviewOption,
   type ReviewLabels,
 } from '../src/lib/export/reviewPrint';
@@ -23,7 +25,7 @@ import { DEFAULT_REVIEW_PRINT } from '../src/lib/export/reviewPrintDefaults';
 import { drawScissorLine, SCISSORS_GAP } from '../src/lib/pdf/labelKit';
 import { parseReviewPrint } from '../src/lib/export/reviewPrintPrefs';
 
-const labels: ReviewLabels = { review: 'Einsicht', points: 'P.', objection: 'Einwand', reply: 'Antwort', truncated: '(Anhang)', title: 'Einsicht' };
+const labels: ReviewLabels = { review: 'Einsicht', points: 'P.', objection: 'Einwand', reply: 'Antwort', truncated: '(Anhang)', title: 'Einsicht', more: '{count} weitere' };
 const font = { widthOfTextAtSize: (t: string, size: number) => t.length * size * 0.5 };
 const item = (over: Partial<GradingReviewItem> = {}): GradingReviewItem => ({ key: 'e1', label: '3', objection: 'Why?', reply: 'Because.', pointsBefore: 3, pointsAfter: 4, ...over });
 
@@ -51,6 +53,29 @@ describe('reviewPrint (issue #226)', () => {
     const [a, b] = layout.blocks;
     expect(b.top).toBeLessThan(a.top - a.lines.length * layout.size * 1.2 + 0.001);
     expect(a.lines.join(' ')).toContain('(Anhang)');
+  });
+
+  it('names the items a full strip leaves out instead of dropping them silently (#473)', () => {
+    const many = Array.from({ length: 30 }, (_, i) => item({ key: `e${i}`, objection: 'word '.repeat(30) }));
+    const o = { width: 100, pageTop: 200, bottom: 20, sizes: [8, 6], tops: many.map(() => null) };
+    const strip = stripLayout(font, many, labels, o);
+    expect(strip.omitted).toBeGreaterThan(0);
+    expect(strip.shown.length + strip.omitted).toBe(many.length);
+    expect(strip.marker).toBe(`${strip.omitted} weitere`);
+    const lineH = strip.layout.size * 1.2;
+    // Every shown block is whole and clears the marker line.
+    for (const b of strip.shown) expect(b.top - b.lines.length * lineH).toBeGreaterThanOrEqual(o.bottom + 6 * 1.2);
+    expect(stripLayout(font, [item()], labels, { ...o, tops: [null] })).toMatchObject({ omitted: 0, marker: null });
+  });
+
+  it('adds the summary page when a strip left items out, even if it was not chosen (#473)', async () => {
+    const lib = await import('pdf-lib');
+    const doc = await lib.PDFDocument.create();
+    const helvetica = await doc.embedFont(lib.StandardFonts.Helvetica);
+    await finishReview(lib, doc, helvetica, [item()], NO_REVIEW_PRINT, 0);
+    expect(doc.getPageCount()).toBe(0);
+    await finishReview(lib, doc, helvetica, [item()], NO_REVIEW_PRINT, 2);
+    expect(doc.getPageCount()).toBe(1);
   });
 
   it('finds part boxes and falls back to the exercise box', () => {

@@ -112,7 +112,7 @@ async def _agent_teacher(
 ) -> Teacher:
     """The account behind an agent token, only on a route the scope table lists for one of its effective scopes (default deny, services/agent_scopes.py)."""
     from app.services.agent_scopes import required_scopes
-    from app.services.capabilities import agent_scope_allowed
+    from app.services.capabilities import agent_extra_scopes, agent_scope_allowed
 
     context = await _authenticate_agent(request, db, raw, access_token)
     required = required_scopes(request.method, request.scope.get("route"))
@@ -121,7 +121,7 @@ async def _agent_teacher(
     # Agents never erase for good; GDPR erasure stays a decision made in the app.
     if request.query_params.get("permanent", "").lower() not in ("", "false", "0"):
         raise agent_scope_refused("Agent tokens cannot delete permanently.")
-    if not required & set(context.scopes):
+    if not required & (set(context.scopes) | agent_extra_scopes(context.teacher, context.token.scopes)):
         held = sorted(required & set(context.token.scopes))
         reason = agent_scope_allowed(context.teacher, held[0]) if held else "missing_scope"
         raise agent_scope_refused(

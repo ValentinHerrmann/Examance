@@ -28,13 +28,14 @@ from app.config import settings
 from app.dependencies import get_teaching_teacher
 from app.errors import api_error
 from app.models.exam import Exam
+from app.models.exam_contribution import ExamContribution
 from app.models.exercise import Exercise
 from app.models.exercise_group import ExerciseGroup
 from app.models.scan_submission import ScanSubmission
 from app.models.teacher import Teacher
 from app.models.trash_item import TrashItem
 from app.services import audit as audit_svc
-from app.services import blob_store, exam_statistics
+from app.services import blob_store, exam_contributions, exam_statistics
 from app.services.capabilities import require_server_results_writable
 from app.services.tokens import rowcount
 from app.services.trash_snapshots import (
@@ -397,6 +398,28 @@ async def _release_blobs(db: AsyncSession, refs: set[str], leaving: set[uuid.UUI
         blob_store.delete_after_commit(db, ref)
 
 
+async def _keep_proposal_records(db: AsyncSession, items: Sequence[TrashItem]) -> None:
+    """Proposals a trashed exam took along come back closed as rejected when it is erased for good, so their contributors keep the record (issue #475)."""
+    table = table_of("exam_contributions")
+    rows: list[dict[str, Any]] = []
+    for item in items:
+        # Callers load entries with the payload deferred.
+        payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
+        if payload is not None:
+            rows += [decode_row(table, raw) for raw in decode_doc(payload).get("rows", {}).get(table.name, [])]
+    if not rows:
+        return
+    people = {r[k] for r in rows for k in ("owner_id", "contributor_id")}
+    alive = set(await db.scalars(select(Teacher.id).where(Teacher.id.in_(people))))
+    kept: list[uuid.UUID] = []
+    for row in rows:
+        if {row["owner_id"], row["contributor_id"]} <= alive and not await _exists(db, table, {"id": row["id"]}):
+            await db.execute(insert(table).values(**{**row, "source_exam_id": None}))
+            kept.append(row["id"])
+    if kept:
+        await exam_contributions.close_pending(db, (ExamContribution.id.in_(kept),), "rejected")
+
+
 async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool = False) -> None:
     """Erase entries now; their scan files go after the commit unless a live row or another entry still points at them. Exams erased for good (not *restored*) take their unkept statistics along."""
     if not items:
@@ -409,6 +432,7 @@ async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool 
         if gone:
             gone -= set(await db.scalars(select(Exam.id).where(Exam.id.in_(gone))))
         await exam_statistics.forget_exams(db, gone)
+        await _keep_proposal_records(db, [i for i in items if i.kind == "exam" and i.exam_id in gone])
     id_list = list(ids)
     for start in range(0, len(id_list), CHUNK):
         await db.execute(delete(TrashItem).where(TrashItem.id.in_(id_list[start : start + CHUNK])))

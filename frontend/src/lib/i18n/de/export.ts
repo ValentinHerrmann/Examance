@@ -82,6 +82,7 @@ export const exportNs = {
             reply: 'Antwort',
             truncated: '… (vollständiger Text im Anhang)',
             truncatedNoAttachment: '… (gekürzt)',
+            more: '{count} weitere, siehe letzte Seite',
         },
     },
     exam: {

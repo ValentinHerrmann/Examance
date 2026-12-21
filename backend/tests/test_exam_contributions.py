@@ -324,3 +324,20 @@ async def test_a_trashed_original_keeps_its_proposals_for_a_restore(setup) -> No
     assert detail["status"] == "pending"
     assert detail["header"]["topic"] == "Brüche besser"
     assert sorted(p["latex_body"] for p in detail["parts"]) == ["\\BE Teil A besser", "\\BE Zusatz"]
+
+
+@pytest.mark.asyncio
+async def test_an_original_erased_from_the_trash_closes_its_proposals(setup) -> None:
+    """Regression for issue #475: erasing the trashed original for good made the proposals sent to it vanish; the contributor now sees them closed."""
+    a, b, exam = setup["a"], setup["b"], setup["exam"]
+    state = await _changed_fork(a, b, exam)
+    sent = await _propose(b, state["fork"]["id"])
+    assert (await a.delete(f"{EXAMS}/{exam['id']}")).status_code == 204
+    (group,) = (await a.get("/api/v1/trash")).json()["groups"]
+    assert (await a.delete(f"/api/v1/trash/{group['group_id']}")).status_code == 204
+
+    (mine,) = [p for p in (await b.get(PROPOSALS, params={"direction": "outgoing"})).json() if p["id"] == sent["id"]]
+    assert (mine["status"], mine["target_gone"]) == ("rejected", True)
+    detail = (await b.get(f"{PROPOSALS}/{sent['id']}")).json()
+    assert detail["header"] is None
+    assert all(p["status"] == "rejected" for p in detail["parts"])

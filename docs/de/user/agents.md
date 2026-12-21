@@ -79,7 +79,7 @@ Drucklayout, Schülerinnen und Schüler, Scannen und Korrigieren bleiben in der 
 
 ## Schülerdaten {#student-data}
 
-Die elf Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren, Kurse und Bewertungsbögen lesen, Bewertungsbögen einsetzen, Kriterien vorschlagen, Sitzpläne lesen, Sitzpläne bearbeiten, mündliche Mitarbeit lesen) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
+Die elf Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren, Kurse und Bewertungsbögen lesen, Bewertungsbögen einsetzen, Kriterien vorschlagen, Sitzpläne lesen, Sitzpläne bearbeiten, mündliche Mitarbeit lesen) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen; ein Zugang, der **Ergebnisse lesen** schon hat, liest dort weiterhin die anonymisierte Statistik, denn sie liegt immer auf dem Server.
 
 Diese Berechtigungen sind **nur für eine lokale oder selbst betriebene KI** gedacht: Schülerdaten dürfen keinen Cloud-KI-Dienst erreichen. Der Dialog lässt Sie das bestätigen und markiert die betroffenen Berechtigungen. Der Connector gibt Schülerdaten außerdem nur weiter, wenn er mit `--allow-student-data` gestartet wird.
 

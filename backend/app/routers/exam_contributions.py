@@ -65,7 +65,9 @@ async def _pairs(db: AsyncSession, stmt: Any) -> dict[Any, Any]:
 
 
 async def _staleness(row: ExamContribution, incoming: bool, db: AsyncSession) -> Staleness:
-    """Derived from the author's current exam, so only the author gets it."""
+    """Derived from the author's current exam, so only the author gets it; an exam erased for good shows as gone on both sides."""
+    if row.source_exam_id is None:
+        return Staleness(False, True)
     if incoming and row.status == "pending":
         return await contrib.staleness(row, db)
     return Staleness(False, False)

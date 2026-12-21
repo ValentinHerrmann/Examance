@@ -79,7 +79,7 @@ Print layout, students, scanning and grading stay in the app.
 
 ## Student data {#student-data}
 
-The eleven student-data permissions (results, names, reading scans, suggesting points, marking scans, courses and criterion sheets, using criterion sheets, suggesting criteria, reading seating plans, editing seating plans, reading oral participation) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
+The eleven student-data permissions (results, names, reading scans, suggesting points, marking scans, courses and criterion sheets, using criterion sheets, suggesting criteria, reading seating plans, editing seating plans, reading oral participation) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data; an access that already has **Read results** still reads the anonymised statistics there, because they always live on the server.
 
 These permissions are meant **only for a local or self-hosted AI**: student data must not reach a cloud AI service. The dialog asks you to confirm this and highlights the permissions it applies to. The connector itself passes on student data only when started with `--allow-student-data`.
 

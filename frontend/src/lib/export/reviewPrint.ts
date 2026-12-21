@@ -64,6 +64,8 @@ export interface ReviewLabels {
   reply: string;
   truncated: string;
   title: string;
+  /** "{count} more, see summary": the strip's marker for items that did not fit; `{count}` is filled in when drawn. */
+  more: string;
 }
 
 /** PDF output follows the interface language here, as the teacher prints for their own use; the cut-off marker points to the attachment only when there is one. */
@@ -75,6 +77,7 @@ export function reviewLabels(attached = true): ReviewLabels {
     reply: translate('export.review.pdf.reply'),
     truncated: translate(attached ? 'export.review.pdf.truncated' : 'export.review.pdf.truncatedNoAttachment'),
     title: translate('export.review.pdf.title'),
+    more: translate('export.review.pdf.more'),
   };
 }
 
@@ -170,15 +173,37 @@ export function layoutBlocks(
   return last;
 }
 
-function drawBlocks(lib: PdfLib, page: PDFPage, font: PDFFont, layout: BlockLayout, x: number, bottom: number): void {
+/** A strip's layout: the blocks drawn in full and how many items were left out, with the marker line naming them (issue #473). */
+export interface StripLayout {
+  layout: BlockLayout;
+  /** Blocks that fit in full; the rest are left out, never drawn cut off at the bottom. */
+  shown: PlacedBlock[];
+  omitted: number;
+  marker: string | null;
+}
+
+const fitsAbove = (block: PlacedBlock, size: number, bottom: number) => block.top - block.lines.length * size * 1.2 >= bottom;
+
+/** Lays the items out like `layoutBlocks`; when they do not all fit, one line at the bottom is kept for "N more, see summary". */
+export function stripLayout(font: Measure, items: readonly GradingReviewItem[], labels: ReviewLabels, o: Parameters<typeof layoutBlocks>[3]): StripLayout {
+  const first = layoutBlocks(font, items, labels, o);
+  if (first.fits) return { layout: first, shown: first.blocks, omitted: 0, marker: null };
+  const size = o.sizes.at(-1) ?? 6;
+  const layout = layoutBlocks(font, items, labels, { ...o, bottom: o.bottom + size * 1.2 });
+  const shown = layout.blocks.filter((b) => fitsAbove(b, layout.size, o.bottom + size * 1.2));
+  const omitted = layout.blocks.length - shown.length;
+  return { layout, shown, omitted, marker: omitted > 0 ? labels.more.replace('{count}', String(omitted)) : null };
+}
+
+/** Draws *strip* from *x* down to *bottom*, the marker on the bottom line; returns how many items it left out. */
+function drawStripLayout(lib: PdfLib, page: PDFPage, font: PDFFont, strip: StripLayout, x: number, bottom: number, width: number): number {
+  const { layout } = strip;
   const lineH = layout.size * 1.2;
-  for (const block of layout.blocks) {
-    block.lines.forEach((text, i) => {
-      const y = block.top - layout.size - i * lineH;
-      if (y < bottom) return;
-      page.drawText(text, { x, y, size: layout.size, font, color: lib.rgb(...INK) });
-    });
+  for (const block of strip.shown) {
+    block.lines.forEach((text, i) => page.drawText(text, { x, y: block.top - layout.size - i * lineH, size: layout.size, font, color: lib.rgb(...INK) }));
   }
+  if (strip.marker) page.drawText(fitText(font, strip.marker, layout.size, width), { x, y: bottom, size: layout.size, font, color: lib.rgb(...INK) });
+  return strip.omitted;
 }
 
 export interface PlacedItem {
@@ -283,23 +308,23 @@ function drawStripFrame(lib: PdfLib, page: PDFPage, font: PDFFont, frame: StripF
   return captionHeight(lines.length);
 }
 
-/** Fills the 55 mm strip on the outer side with the items level with their score boxes, below the caption. */
-export function drawStrip(lib: PdfLib, page: PDFPage, font: PDFFont, placed: readonly PlacedItem[], labels: ReviewLabels, geom: StripGeometry): void {
+/** Fills the 55 mm strip on the outer side with the items level with their score boxes, below the caption; returns how many items did not fit. */
+export function drawStrip(lib: PdfLib, page: PDFPage, font: PDFFont, placed: readonly PlacedItem[], labels: ReviewLabels, geom: StripGeometry): number {
   const { height } = page.getSize();
   const margin = 24;
   const frame = stripFrame(geom);
-  if (!frame) return;
+  if (!frame) return 0;
   const width = STRIP_WIDTH_PT - 2 * STRIP_PAD;
   const caption = drawStripFrame(lib, page, font, frame, { x: frame.rect.x + STRIP_PAD, top: height - STRIP_PAD, width });
   const clean = sanitized(font, placed.map((p) => p.item), labels);
-  const layout = layoutBlocks(font, clean.items, clean.labels, {
+  const strip = stripLayout(font, clean.items, clean.labels, {
     width,
     pageTop: Math.min(height - margin, height - STRIP_PAD - caption),
     bottom: margin,
     sizes: [8, 7, 6.5, 6],
     tops: placed.map((p) => p.y1),
   });
-  drawBlocks(lib, page, font, layout, frame.rect.x + STRIP_PAD, margin);
+  return drawStripLayout(lib, page, font, strip, frame.rect.x + STRIP_PAD, margin, width);
 }
 
 const COLUMN_GAP = 6;
@@ -337,25 +362,27 @@ export function bottomColumns(xs: readonly number[], width: number): StripColumn
   return out;
 }
 
-/** Fills the bottom strip (`BOTTOM_STRIP_HEIGHT_PT` high, from y = 0) below its caption with the items side by side in reading order, each under its score box's x where it fits. */
-export function drawBottomStrip(lib: PdfLib, page: PDFPage, font: PDFFont, placed: readonly PlacedItem[], labels: ReviewLabels, geom: StripGeometry): void {
+/** Fills the bottom strip (`BOTTOM_STRIP_HEIGHT_PT` high, from y = 0) below its caption with the items side by side in reading order, each under its score box's x where it fits; returns how many items did not fit. */
+export function drawBottomStrip(lib: PdfLib, page: PDFPage, font: PDFFont, placed: readonly PlacedItem[], labels: ReviewLabels, geom: StripGeometry): number {
   const { width } = page.getSize();
   const frame = stripFrame(geom);
-  if (!frame) return;
+  if (!frame) return 0;
   const caption = drawStripFrame(lib, page, font, frame, { x: STRIP_PAD, top: BOTTOM_STRIP_HEIGHT_PT - STRIP_PAD, width: width - 2 * STRIP_PAD });
   const sorted = [...placed].sort((a, b) => a.x0 - b.x0 || b.y1 - a.y1);
   const clean = sanitized(font, sorted.map((p) => p.item), labels);
+  let omitted = 0;
   for (const col of bottomColumns(sorted.map((p) => p.x0), width)) {
     const items = clean.items.slice(col.from, col.to);
-    const layout = layoutBlocks(font, items, clean.labels, {
+    const strip = stripLayout(font, items, clean.labels, {
       width: col.w,
       pageTop: BOTTOM_STRIP_HEIGHT_PT - STRIP_PAD - caption,
       bottom: STRIP_PAD,
       sizes: [7, 6.5, 6, 5.5],
       tops: items.map(() => null),
     });
-    drawBlocks(lib, page, font, layout, col.x, STRIP_PAD);
+    omitted += drawStripLayout(lib, page, font, strip, col.x, STRIP_PAD, col.w);
   }
+  return omitted;
 }
 
 export interface StripGeometry {
@@ -393,9 +420,20 @@ export function appendSummaryPage(lib: PdfLib, doc: PDFDocument, font: PDFFont, 
   drawBlocks(lib, page, font, layout, margin, margin);
 }
 
-/** The parts of the review that follow the scan pages: the summary page and the full-thread attachment, each when chosen. */
-export async function finishReview(lib: PdfLib, doc: PDFDocument, font: PDFFont, items: readonly GradingReviewItem[], options: ReviewPrintOptions): Promise<void> {
+function drawBlocks(lib: PdfLib, page: PDFPage, font: PDFFont, layout: BlockLayout, x: number, bottom: number): void {
+  const lineH = layout.size * 1.2;
+  for (const block of layout.blocks) {
+    block.lines.forEach((text, i) => {
+      const y = block.top - layout.size - i * lineH;
+      if (y < bottom) return;
+      page.drawText(text, { x, y, size: layout.size, font, color: lib.rgb(...INK) });
+    });
+  }
+}
+
+/** The parts of the review that follow the scan pages: the summary page and the full-thread attachment, each when chosen; the summary also when a strip left *omitted* items out (its marker points there). */
+export async function finishReview(lib: PdfLib, doc: PDFDocument, font: PDFFont, items: readonly GradingReviewItem[], options: ReviewPrintOptions, omitted = 0): Promise<void> {
   const labels = reviewLabels(options.attach);
-  if (options.summary) appendSummaryPage(lib, doc, font, items, labels);
+  if (options.summary || omitted > 0) appendSummaryPage(lib, doc, font, items, labels);
   if (options.attach) await doc.attach(new TextEncoder().encode(reviewAttachmentText(items, labels)), REVIEW_ATTACHMENT_NAME, { mimeType: 'text/plain' });
 }

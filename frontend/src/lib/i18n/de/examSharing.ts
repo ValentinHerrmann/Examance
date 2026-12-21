@@ -80,6 +80,7 @@ export const examSharing = {
         partCount: '{count} Aufgabe(n)',
         kindGroup: 'Neue Aufgabe',
         kindRemoved: 'Entfernen',
+        erasedNote: 'Die ursprüngliche Prüfung wurde endgültig gelöscht; der Vorschlag wurde deshalb geschlossen.',
         targetGoneShort: 'Original gelöscht',
         contributeIntro: 'Wählen Sie, was Sie der Person vorschlagen, von der Sie die Prüfung übernommen haben. Geänderte Aufgaben werden ihr als neue Version vorgeschlagen, von Ihnen ergänzte als neue Aufgabe. Sie entscheidet und kann den Vorschlag vorher bearbeiten.',
         unavailable: 'Das Original dieser Prüfung wird nicht mehr geteilt; Sie können nichts mehr vorschlagen.',

@@ -112,6 +112,8 @@
       {/if}
       {#if item.decisionNote}
         <span class="min-w-0 break-words text-sm text-muted">{$t("exercises.contributions.note", { note: item.decisionNote })}</span>
+      {:else if isExam(item) && item.status === "rejected" && item.targetGone}
+        <span class="min-w-0 break-words text-sm text-muted">{$t("examSharing.proposals.erasedNote")}</span>
       {/if}
     </div>
     <div class="flex shrink-0 flex-wrap gap-2">

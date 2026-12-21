@@ -215,7 +215,7 @@ async def test_student_and_submission_upsert(client: AsyncClient, db: AsyncSessi
 async def test_list_submissions_omits_scan_by_default(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    """The list endpoint must not ship every submission's scan PDF by default — only has_scan (a cheap presence flag), and the real bytes when a caller opts in with include_scans=true or fetches the single submission."""
+    """The list endpoint must not ship every submission's scan PDF by default — only has_scan (a cheap presence flag); the bytes come one scan at a time."""
     await _create_teacher_and_login(client, db, "listscans@example.com")
 
     e_resp = await client.post(
@@ -254,16 +254,14 @@ async def test_list_submissions_omits_scan_by_default(
     assert subs[0]["scan_iv_b64"] is None
     assert subs[0]["has_scan"] is True
 
-    # Opt-in: the real bytes come back.
-    list_resp_full = await client.get(
-        f"/api/v1/exams/{exam_id}/submissions?include_scans=true"
-    )
+    # Regression (#492): the list never carries scans, not even on request; one scan comes from `/scan`.
+    list_resp_full = await client.get(f"/api/v1/exams/{exam_id}/submissions?include_scans=true")
     assert list_resp_full.status_code == 200
-    subs_full = list_resp_full.json()
-    assert subs_full[0]["scan_ciphertext_b64"] == base64.b64encode(
-        b"EncryptedScanBytes"
-    ).decode()
-    assert subs_full[0]["has_scan"] is True
+    assert list_resp_full.json()[0]["scan_ciphertext_b64"] is None
+    sub_id = list_resp_full.json()[0]["id"]
+    scan = await client.get(f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scan")
+    assert scan.status_code == 200
+    assert scan.content == b"EncryptedScanBytes"
 
 
 @pytest.mark.asyncio

@@ -155,14 +155,6 @@ async def list_submissions(
     db: DB,
     request: Request,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
-    include_scans: Annotated[bool, Query(description=(
-            "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by "
-            "default: the scan PDF is the bulk of a submission's payload, so an "
-            "overview listing all of an exam's submissions must not ship every "
-            "scan just to show a table. Use has_scan for a presence indicator, "
-            "and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes "
-            "on demand."
-        ))] = False,
     include_annotations: Annotated[bool, Query(description=(
             "Include annotation_ciphertext_b64 for every submission. Off by default "
             "(issue #414): has_annotations tells whether a layer exists and "
@@ -170,10 +162,10 @@ async def list_submissions(
             "opens that submission (GET /exams/{id}/submissions/{sub_id})."
         ))] = False,
 ) -> list[SubmissionResponse]:
-    """List all non-deleted submissions for an exam."""
+    """List all non-deleted submissions for an exam, without their scans: `has_scan` tells whether one exists and `GET …/submissions/{sub_id}/scan` fetches its bytes."""
     # A `results:read` agent token reaches this list too; scans and annotations stay `scans:read` (issue #361).
     no_scans = agent_lacks(request, SCANS_READ)
-    if (include_scans or include_annotations) and no_scans:
+    if include_annotations and no_scans:
         raise agent_scope_refused("This agent token lacks the permission to read scans.")
     query = select(ScanSubmission, ScanSubmission.annotation_ciphertext.is_not(None)).where(
         ScanSubmission.exam_id == exam.id,
@@ -183,14 +175,12 @@ async def list_submissions(
         # The layers are the bulk of a list without scans; never read them from the database.
         query = query.options(defer(ScanSubmission.annotation_ciphertext))
     rows = (await db.execute(query)).tuples().all()
-    scans = {s.id: await load_scan(db, s) for s, _ in rows} if include_scans else {}
     return [
         _to_response(
             s,
             pseudonym_version=exam.pseudonym_version,
             annotations_present=None if include_annotations else layered,
-            scan_ciphertext_b64=encode_b64_or_none(scans.get(s.id)),
-            scan_iv_b64=encode_b64_or_none(s.scan_iv) if include_scans else None,
+            scan_iv_b64=None,
             **({"annotation_ciphertext_b64": None, "annotation_iv_b64": None} if no_scans else {}),
         )
         for s, layered in rows
