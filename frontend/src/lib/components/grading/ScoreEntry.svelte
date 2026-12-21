@@ -5,7 +5,7 @@
   import { t } from "#lib/i18n";
   import ScoreRow from "./ScoreRow.svelte";
   import { exerciseParts, hasPartValues, partOverrideKey, REST_KEY, restMax } from "#lib/grading/partScores";
-  import { agentRowOf, exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
+  import { agentRowOf, exerciseTag, resetExercise, resetPart, scoresLoaded, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { mcCheckHref } from "#lib/utils/links";
@@ -53,6 +53,7 @@
     {@const locked = mc && mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
     <div class="divide-y divide-line">
     <ScoreRow
+      loading={!scoresLoaded($gradingStore)}
       value={$gradingStore.scoreInputs[ex.id]}
       max={ex.maxPoints}
       active={!hasParts && isTarget(ex, "")}
@@ -81,6 +82,7 @@
     </ScoreRow>
     {#each exerciseParts(ex) as part (part.label)}
       <ScoreRow
+        loading={!scoresLoaded($gradingStore)}
         nested
         value={parts?.[part.label]}
         max={part.max}
@@ -101,6 +103,7 @@
     {#if showRest(ex)}
       {@const rest = parts?.[REST_KEY]}
       <ScoreRow
+        loading={!scoresLoaded($gradingStore)}
         nested
         value={rest}
         max={ex.maxPoints}

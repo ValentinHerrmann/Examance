@@ -2,7 +2,7 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { activeTarget, gradingTargets, keepTargets, skipMc, stepActive, targetTag, type GradingTarget, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { agentRowOf, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
+  import { agentRowOf, resetExercise, resetPart, scoresLoaded, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { exerciseParts, partOverrideKey } from "#lib/grading/partScores";
   import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
@@ -74,6 +74,7 @@
   <div class="min-w-0 flex-1">
     {#if target && withInput}
       <ScoreRow
+        loading={!scoresLoaded($gradingStore)}
         value={value(target)}
         max={target.max}
         active={false}

@@ -69,6 +69,8 @@ export interface GradingState {
 
   /** MC/SC/TF answer review state — omitted for exercises with no stored score yet. */
   mcState: Record<string, McAnswerState>;
+  /** Submission whose stored scores fill the score inputs; null while they load, and score edits are refused meanwhile (#461). */
+  scoresSubmissionId: string | null;
 
   // Modal status
   showLastSubModal: boolean;
@@ -106,6 +108,7 @@ const INITIAL_STATE: GradingState = {
   partInputs: {},
   activePartLabel: '',
   mcState: {},
+  scoresSubmissionId: null,
   showLastSubModal: false,
   drawTool: 'pen',
   penColor: '#ef4444',
@@ -184,6 +187,10 @@ function createGradingStore() {
 
     setMcState(mcState: Record<string, McAnswerState>) {
       update((s) => ({ ...s, mcState }));
+    },
+
+    setScoresSubmissionId(id: string | null) {
+      update((s) => ({ ...s, scoresSubmissionId: id }));
     },
 
     setMcStateForExercise(exerciseId: string, state: McAnswerState) {

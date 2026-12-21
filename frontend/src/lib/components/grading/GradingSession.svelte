@@ -288,6 +288,7 @@
     // Overlapping loads (fast Next clicks) must not let an older one win.
     const seq = ++loadSeq;
     loadedFor = null;
+    gradingStore.setScoresSubmissionId(null);
     gradingStore.setManualOverride({});
     gradingStore.setScoreInputs({});
     gradingStore.setPartInputs({});
@@ -331,7 +332,8 @@
     gradingStore.setScoreInputs(sheet.scoreInputs);
     gradingStore.setPartInputs(sheet.partInputs);
     gradingStore.setMcState(sheet.mcState);
-    // Edits made while the scores loaded could not save yet (scoresNotLoaded): save them now.
+    gradingStore.setScoresSubmissionId(sub.id);
+    // Anything marked dirty while the scores loaded could not save yet (scoresNotLoaded): save it now.
     if (get(gradingStore).isDirty) autosave.schedule();
   }
 

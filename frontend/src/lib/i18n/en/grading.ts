@@ -226,6 +226,7 @@ export const grading: Translations['grading'] = {
         manualEdit: 'Manually edited',
         partRowLabel: 'Part {label})',
         sumOfParts: 'Follows from the parts once all of them are graded',
+        scoresLoading: 'The saved scores are still loading …',
         mcReadonly: 'MC points follow from the ticked answers; change them in “Check automatic results” → MC detection.',
         mcCheck: 'Check MC',
         mcCheckNoReading: 'The scan has no usable reading of this question, so the MC check cannot check it: type the points here.',

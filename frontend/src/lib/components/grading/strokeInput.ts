@@ -49,8 +49,11 @@ const DRAG_SLOP = 6;
 
 type Drag = { origin: VectorStroke; page: number; start: Point; at: ClientPoint; moved: boolean };
 
-/** While a scan loads the store still holds the previous student's strokes: a mark then would land on (and score) the wrong student (#461). */
-const canEdit = () => get(gradingStore).strokesSubmissionId !== null;
+/** While a scan loads the store still holds the previous student's strokes: a mark then would land on (and score) the wrong student; while the scores load, the load would overwrite a stamp's score (#461). */
+const canEdit = () => {
+  const s = get(gradingStore);
+  return s.strokesSubmissionId !== null && s.scoresSubmissionId !== null;
+};
 
 function sample(e: PointerEvent): PointerSample {
   return { pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY, button: e.button };
