@@ -188,7 +188,7 @@
       if (stagingId && (autosaving || !session.resourcesCommitted)) {
         void exerciseResourceRepository.deleteForExercise(stagingId);
       }
-      if (autosaving) void session.finish();
+      if (autosaving) session.finish();
       onClose?.();
     },
   });
@@ -244,7 +244,7 @@
     if (!autosaving || !isOpen || session.finished) return;
     const stagingId = session.stagingId;
     void autosave.flush().then(async () => {
-      await session.finish();
+      session.finish();
       await exerciseResourceRepository.deleteForExercise(stagingId);
     });
   });

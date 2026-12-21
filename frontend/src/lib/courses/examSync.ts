@@ -133,17 +133,20 @@ export interface SyncChoices {
   removeLeft: ReadonlySet<string>;
 }
 
-/** Writes a sync plan: the chosen new rows get the course's sticker payload (so stickers match across exams), updates are merged onto the row as stored now (the plan was read when the preview opened, #465), chosen exam-only changes go back to the course, and the chosen left students without a scan go to the trash. */
-export async function applyExamSync(examId: string, plan: SyncPlan, choices: SyncChoices, key: CryptoKey | null): Promise<void> {
-  const stored = new Map((await studentRepository.getByExamId(examId, key)).map((r) => [r.pseudonymHmac, r]));
-  for (const member of plan.add) {
-    if (!choices.add.has(member.student.id)) continue;
+/** Adds the chosen new members with the course's sticker payload; a row taken over meanwhile (another tab) stays as stored. */
+async function addChosen(examId: string, members: SyncPlan["add"], stored: ReadonlyMap<string, unknown>, key: CryptoKey | null): Promise<void> {
+  for (const member of members) {
     const { student } = member;
     const row = await listedStudent(examId, contactOf(student), student.stickerRaw); // NOSONAR: one row at a time keeps the order
-    // Taken over meanwhile (another tab): the stored row stays.
     if (stored.has(row.pseudonymHmac)) continue;
     await studentRepository.save(synced({ ...row, mebisId: student.mebisId, artemisId: student.artemisId }, member).next, key); // NOSONAR: one row at a time keeps the order and the error report simple
   }
+}
+
+/** Writes a sync plan: the chosen new rows get the course's sticker payload (so stickers match across exams), updates are merged onto the row as stored now (the plan was read when the preview opened, #465), chosen exam-only changes go back to the course, and the chosen left students without a scan go to the trash. */
+export async function applyExamSync(examId: string, plan: SyncPlan, choices: SyncChoices, key: CryptoKey | null): Promise<void> {
+  const stored = new Map((await studentRepository.getByExamId(examId, key)).map((r) => [r.pseudonymHmac, r]));
+  await addChosen(examId, plan.add.filter((m) => choices.add.has(m.student.id)), stored, key);
   // A row gone since the preview stays gone.
   for (const update of plan.update) {
     const now = stored.get(update.row.pseudonymHmac);

@@ -123,7 +123,7 @@ export class EditorSession {
   }
 
   /** Once per autosaving session, whichever way it ends: one refresh of the parent and the share question. */
-  async finish(): Promise<void> {
+  finish(): void {
     if (this.finishedFlag) return;
     this.finishedFlag = true;
     const record = this.savedRecord;
