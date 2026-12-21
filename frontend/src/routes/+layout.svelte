@@ -10,7 +10,6 @@
   import {
     sessionStore,
     isUnlocked,
-    isAuthenticated,
     markSessionReady,
   } from "#lib/stores/session";
   import { vaultIntegrityStore } from "#lib/stores/vaultIntegrity";
@@ -350,7 +349,6 @@
     <AppNavbar variant="minimal" helpUnseen={!$helpSeen} onHelpClick={() => openHelp()} />
   {:else if !isGradeActive || showFocusNav}
     <AppNavbar
-      authenticated={$isAuthenticated}
       userRole={$sessionStore.role}
       userEmail={$sessionStore.email}
       storageMode={$storagePolicyStore.storageMode}

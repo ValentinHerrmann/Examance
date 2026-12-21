@@ -76,6 +76,18 @@ describe('runPseudonymRekey', () => {
       expect((await decryptStudent(rows[0], key)).studentName).toBe('Carla');
     });
 
+    it('fills the kept row from the merged one, so no e-mail or time extension is lost (F08 #11)', async () => {
+      const raw = 'student-uuid-8';
+      await putLocalStudent(student(raw, { email: 'eva@example.org', timeExtension: { value: 15, unit: 'min' } as never }));
+      await putLocalStudent(student(await pseudonymBase(raw), { studentName: 'Eva', studentNumber: '7' }));
+
+      await runPseudonymRekey();
+
+      const rows = await db.examStudents.toArray();
+      expect(rows).toHaveLength(1);
+      expect(await decryptStudent(rows[0], key)).toMatchObject({ studentName: 'Eva', studentNumber: '7', email: 'eva@example.org', timeExtension: { value: 15, unit: 'min' } });
+    });
+
     it('leaves an exam whose rows do not open untouched (never re-seals blanks)', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await db.examStudents.put({ ...student('raw-x'), payloadCt: new Uint8Array(32).fill(9), payloadIv: new Uint8Array(12) });

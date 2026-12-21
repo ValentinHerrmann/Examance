@@ -36,6 +36,7 @@ from app.schemas.exam_sharing import (
 from app.schemas.fork_network import NetworkInfo
 from app.services import audit as audit_svc
 from app.services import exam_merge_preview as merge_preview
+from app.services import exam_resync as resync
 from app.services import exam_sharing as sharing
 from app.services import exercise_sharing as ex_sharing
 from app.services import fork_network
@@ -194,7 +195,7 @@ async def exam_sync_status(db: DB, teacher: SharingTeacher) -> list[ExamSyncStat
     out: list[ExamSyncStatusItem] = []
     for fork in forks:
         src_fp = fps.get(fork.copied_from_exam_id) if fork.copied_from_exam_id else None
-        state: sharing.SyncState = "update_available"
+        state: resync.SyncState = "update_available"
         if src_fp is None:
             state = "source_unavailable"
         elif src_fp == fork.synced_fingerprint:
@@ -331,7 +332,7 @@ async def mark_exam_share_asked(db: DB, exam: OwnExam) -> None:
 @router.get("/{exam_id}/resync-preview")
 async def exam_resync_preview(db: DB, exam: OwnExam, teacher: SharingTeacher) -> ExamResyncPreview:
     """How an own fork differs from its parent: header, and per exercise new, changed, unchanged or removed, with the fingerprint the resync must echo."""
-    plan = await sharing.plan_resync(exam, teacher, db)
+    plan = await resync.plan_resync(exam, teacher, db)
     source = None
     structure_changed = False
     droppable: set[uuid.UUID] = set()
@@ -341,7 +342,7 @@ async def exam_resync_preview(db: DB, exam: OwnExam, teacher: SharingTeacher) ->
         mine = await structure_of(exam.id, db)
         ours = rekey(mine, {str(o): str(s) for o, s in plan.matched.items()})
         structure_changed = structure_differs(ours, await structure_of(plan.source.exam.id, db))
-        droppable = await sharing.parent_removed(plan, db)
+        droppable = await resync.parent_removed(plan, db)
     return ExamResyncPreview(
         exam_id=exam.id,
         state=plan.state,
@@ -368,7 +369,7 @@ async def exam_resync_merge_preview(
     body: ExamResyncPreviewRequest, db: DB, exam: OwnExam, teacher: SharingTeacher
 ) -> ExamMergePreview:
     """The fork as an update with these choices would leave it, for its compiled preview; writes nothing."""
-    plan = await sharing.plan_resync(exam, teacher, db)
+    plan = await resync.plan_resync(exam, teacher, db)
     return await merge_preview.resync_preview(
         plan,
         db,
@@ -386,8 +387,8 @@ async def resync_exam(
     request: Request, body: ExamResyncRequest, db: DB, exam: OwnExam, teacher: SharingTeacher
 ) -> ExamResponse:
     """Bring an own fork up to its parent: always allowed, graded exercises keep their row, versions with submissions stay. 409 when the parent changed since the reviewed preview or the fork was changed (unless forced)."""
-    plan = await sharing.plan_resync(exam, teacher, db)
-    await sharing.apply_resync(
+    plan = await resync.plan_resync(exam, teacher, db)
+    await resync.apply_resync(
         plan,
         teacher,
         db,

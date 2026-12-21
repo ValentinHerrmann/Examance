@@ -1,6 +1,4 @@
-"""Files attached to an exercise so its LaTeX can reference them (\\includegraphics, \\input).
-
-Stored in plaintext, exactly like latex_body; see docs/data_flow_and_security.md."""
+"""Files an exercise's LaTeX references (\\includegraphics, \\input); plaintext like latex_body (docs/data_flow_and_security.md)."""
 from __future__ import annotations
 
 import uuid

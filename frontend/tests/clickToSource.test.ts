@@ -100,6 +100,12 @@ describe('printedView', () => {
     expect(v.at[2]).toEqual([1, 8]);
     expect(v.at[6]).toEqual([2, 0]);
   });
+
+  // Regression (#470): `\\%` is a line break followed by a comment, `\%` a printed percent.
+  it('starts a comment after a line break and prints an escaped percent', () => {
+    expect(printedView(['a\\\\% note']).text).toBe('a  ');
+    expect(printedView(['5\\% b']).text).toBe('5% b ');
+  });
 });
 
 describe('rangeOf', () => {

@@ -2,6 +2,7 @@
 import { openAnnotation, sealAnnotation } from '#lib/db/dbEncryption';
 import type { SubmissionRecord } from '#lib/db/schema';
 import type { VectorStroke } from './gradingStore';
+import { parseStrokeLayer } from './strokeGeometry';
 
 type LayerFields = Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'hasAnnotations'>;
 
@@ -15,7 +16,7 @@ export async function loadSubmissionStrokes(
   const layer = sub.annotationCt || sub.hasAnnotations === false ? sub : await readLayer(sub);
   if (!layer?.annotationCt || !layer.annotationIv || !keys.sessionKey) return [];
   const bytes = await openAnnotation(layer.id, layer.annotationCt, layer.annotationIv, keys.sessionKey, keys.fallbackSessionKey);
-  return JSON.parse(new TextDecoder().decode(bytes));
+  return parseStrokeLayer(bytes);
 }
 
 /** What a save writes to the layer: the sealed marks, a clear of a stored layer, or nothing (strokes still from another student, or no marks and none stored). */

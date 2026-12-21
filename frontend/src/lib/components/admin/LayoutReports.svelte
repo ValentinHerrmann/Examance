@@ -20,6 +20,7 @@
   import { fmt } from "#lib/utils/format";
   import { Alert, Badge, Button, ConfirmDialog, Field, Modal, TableScroller, Textarea } from "#lib/components/ui";
   import PdfEmbedViewer from "#lib/components/PdfEmbedViewer.svelte";
+  import { createLoadGuard } from "#lib/utils/loadGuard";
 
   interface Props {
     /** Reports the open count, for the tab badge. */
@@ -44,17 +45,24 @@
   let resolveNote = $state("");
   let deleting = $state(false);
 
+  // A quick filter switch or a second report opened meanwhile must not be overwritten by the slower earlier answer (#472).
+  const lists = createLoadGuard();
+  const reports = createLoadGuard();
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
   async function load() {
+    const stale = lists.begin();
     loading = true;
     error = "";
     try {
       const page = await listLayoutReports(filter);
+      if (stale()) return;
       items = page.items;
       onOpenCount?.(page.open_count);
     } catch (err) {
-      error = translate("layoutReport.admin.loadFailed", { message: apiErrorMessage(err, "") });
+      if (!stale()) error = translate("layoutReport.admin.loadFailed", { message: apiErrorMessage(err, "") });
     } finally {
-      loading = false;
+      if (!stale()) loading = false;
     }
   }
 
@@ -69,10 +77,12 @@
   }
 
   async function openReport(id: string) {
+    const stale = reports.begin();
     busy = true;
     error = "";
     copied = false;
     revokePdfs();
+    const urls: Record<string, string> = {};
     try {
       const report = await getLayoutReport(id);
       const decoder = new TextDecoder();
@@ -80,9 +90,12 @@
       for (const file of report.files.filter((f) => f.mime_type === "text/x-tex")) {
         texFiles.push({ filename: file.filename, source: decoder.decode(await fileBytes(report, file)) });
       }
-      const urls: Record<string, string> = {};
       for (const file of report.files.filter((f) => f.mime_type === "application/pdf")) {
         urls[file.id] = URL.createObjectURL(new Blob([await fileBytes(report, file)], { type: "application/pdf" }));
+      }
+      if (stale()) {
+        for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+        return;
       }
       pdfUrls = urls;
       shownPdfId = report.files.find((f) => urls[f.id])?.id ?? null;
@@ -90,13 +103,16 @@
       newIssueUrl = layoutReportIssueUrl(repoUrl, report, texFiles);
       detail = report;
     } catch (err) {
-      error = translate("layoutReport.admin.actionFailed", { message: apiErrorMessage(err, "") });
+      for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+      if (!stale()) error = translate("layoutReport.admin.actionFailed", { message: apiErrorMessage(err, "") });
     } finally {
-      busy = false;
+      if (!stale()) busy = false;
     }
   }
 
   function back() {
+    reports.begin();
+    busy = false;
     detail = null;
     revokePdfs();
     void load();
@@ -120,7 +136,8 @@
   async function copyMarkdown() {
     await navigator.clipboard.writeText(markdown);
     copied = true;
-    setTimeout(() => (copied = false), 2000);
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => (copied = false), 2000);
   }
 
   async function confirmResolve() {
@@ -159,7 +176,11 @@
   }
 
   onMount(load);
-  onDestroy(revokePdfs);
+  onDestroy(() => {
+    reports.begin();
+    clearTimeout(copiedTimer);
+    revokePdfs();
+  });
 </script>
 
 {#if error}<Alert severity="danger" class="mb-4">{error}</Alert>{/if}

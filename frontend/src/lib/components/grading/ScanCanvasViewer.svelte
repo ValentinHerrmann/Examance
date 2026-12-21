@@ -1,5 +1,6 @@
 <script lang="ts">
   // Scrollable stack of scan + overlay canvases (one pair per page), drawing/erasing, pinch-zoom and finger scroll, lazy PDF page rendering and auto-crop; exposes imperative methods via `bind:this`. Highest-risk area (submission switching, redraw timing): guard every await with `loadSeq`. Pointer routing (pen vs. finger, issue #233) lives in `pointerInput.ts`.
+  import { parseStrokeLayer } from "#lib/grading/strokeGeometry";
   import { cssVar } from "#lib/utils/cssVar";
   import { tick, onMount, onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
@@ -314,7 +315,7 @@
     gradingStore.setStrokesSubmissionId(subId);
     undoer.reset();
     if (annBytes) {
-      persistStrokes(JSON.parse(new TextDecoder().decode(annBytes)));
+      persistStrokes(parseStrokeLayer(annBytes));
       painter.redrawAll();
       if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser" && s.tool !== "text")) {
         recalcScores();

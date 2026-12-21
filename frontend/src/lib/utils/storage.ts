@@ -1,16 +1,4 @@
-/** Safe wrappers around localStorage/sessionStorage: some browsers report `typeof localStorage === 'object'` but throw SecurityError on access (Firefox private mode, Safari ITP). Import from here, never the globals; `safe*` never throw. `setItemOrThrow` is the exception: a swallowed write of the vault's salt/nonce would silently blank every record next unlock. */
-
-/** Thrown by `setItemOrThrow` when the value could not be persisted. */
-export class StorageWriteError extends Error {
-  constructor(key: string, cause?: unknown) {
-    super(
-      `Could not write "${key}" to browser storage. This browser is in private ` +
-        `mode, has site data blocked, or is out of quota.`
-    );
-    this.name = 'StorageWriteError';
-    this.cause = cause;
-  }
-}
+/** Safe wrappers around localStorage/sessionStorage: some browsers report `typeof localStorage === 'object'` but throw SecurityError on access (Firefox private mode, Safari ITP). Import from here, never the globals; they never throw. */
 
 function safeGet(store: Storage, key: string): string | null {
   try {
@@ -74,19 +62,6 @@ export const safeLocalStorage = {
   getItem: (key: string): string | null => ls() ? safeGet(ls()!, key) : null,
   setItem: (key: string, value: string): void => { if (ls()) safeSet(ls()!, key, value); },
   removeItem: (key: string): void => { if (ls()) safeRemove(ls()!, key); },
-  /** Write, or throw `StorageWriteError`. Use for values whose loss costs data — the local vault's salt and nonce above all — and never for UI preferences. Reads the value back, because a quota failure is not always an exception. */
-  setItemOrThrow: (key: string, value: string): void => {
-    const store = ls();
-    if (!store) throw new StorageWriteError(key);
-    try {
-      store.setItem(key, value);
-    } catch (err) {
-      throw new StorageWriteError(key, err);
-    }
-    if (safeGet(store, key) !== value) {
-      throw new StorageWriteError(key);
-    }
-  },
   /** True when localStorage is accessible in this browser context. */
   isAvailable: (): boolean => ls() !== null,
 };

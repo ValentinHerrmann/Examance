@@ -3,6 +3,7 @@
 import type { TranslationKey } from '#lib/i18n';
 import type { ModuleName } from '#lib/stores/capabilities';
 import { api } from './client';
+import { readAllPages, type OffsetPage } from './paging';
 
 /** The switches an admin sets per account. Exams and exercises always live on the server and need none. Keys mirror `AccountFeatures` in backend/app/schemas/admin.py; the UI renders them in this order. */
 export const ACCOUNT_FEATURES = ['server_results', 'server_latex', 'exercise_sharing', 'result_delivery', 'student_signup', 'agent_access', 'agent_student_data'] as const;
@@ -47,15 +48,9 @@ export interface AllowedDomain {
 
 /** Every account, newest first. The server answers at most 200 per page. */
 export async function listUsers(): Promise<AdminUser[]> {
-  const users: AdminUser[] = [];
-  for (;;) {
-    const page = await api.get<{ items: AdminUser[]; total: number }>(
-      `/admin/users?limit=200&offset=${users.length}`,
-      { silentError: true },
-    );
-    users.push(...page.items);
-    if (page.items.length === 0 || users.length >= page.total) return users;
-  }
+  const read = (offset: number, limit: number) =>
+    api.get<OffsetPage<AdminUser>>(`/admin/users?limit=${limit}&offset=${offset}`, { silentError: true });
+  return (await readAllPages(read, 200)).items;
 }
 
 /** Invites `email`: the account is created approved and receives a set-password link. */

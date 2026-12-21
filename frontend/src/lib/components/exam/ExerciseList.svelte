@@ -7,7 +7,6 @@
 
 <script lang="ts">
   import type { ExerciseRecord } from '#lib/db/schema';
-  import { variantPoints } from '#lib/latex/scoreParser';
   import { sumMaxPoints } from '#lib/grading/examTotals';
   import { mcSubLabel } from '#lib/grading/mcGroupLabels';
   import { variantOf, versionOf } from '#lib/components/exam/ExerciseLabel.svelte';
@@ -71,17 +70,14 @@
       .filter((e): e is ExerciseRecord => Boolean(e));
   }
 
-  /** Points of the whole exam as the list shows them, for the summary line. */
+  /** Points of the whole exam: the stored maxima grading and the Overview use (#466), so every view shows one total. */
   let totalPoints = $derived(
     sumMaxPoints(exercises.filter((ex) => !mcGroups.some((g) => g.memberIds.includes(ex.id)))) +
       mcGroups.reduce((sum, g) => sum + groupPoints(g), 0),
   );
 
   function groupPoints(group: McGroup): number {
-    return memberExercises(group).reduce(
-      (sum, ex) => sum + variantPoints(ex),
-      0,
-    );
+    return sumMaxPoints(memberExercises(group));
   }
 
   // Card per item (issue #212): number dot, name in the text colour (wraps, never cut off) and points on the first line; coloured chips with icons and the actions on the second, so on a phone the name gets the full width.

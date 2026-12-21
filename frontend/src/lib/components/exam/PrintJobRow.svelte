@@ -117,7 +117,7 @@
     {/if}
 
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
-      <Checkbox checked={valid} disabled={busy || !hasStamps || !canTick} onChange={onTick} label={$t("exam.print.job.printed")} />
+      <Checkbox checked={valid} disabled={busy || !hasStamps || !canTick} onRequest={onTick} label={$t("exam.print.job.printed")} />
       {#if valid}
         <Badge size="xs" severity="success">{$t("exam.print.job.printedAt", { date: $fmt.dateTime(printedAt) })}</Badge>
       {:else if changed}

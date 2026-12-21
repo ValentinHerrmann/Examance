@@ -31,10 +31,10 @@ describe('loadSubmissionStrokes', () => {
   const iv = new Uint8Array([2]);
 
   it('reads a row without its layer through readLayer and leaves the row untouched (#461)', async () => {
-    vi.mocked(openAnnotation).mockResolvedValueOnce(new TextEncoder().encode('[{"tool":"pen"}]'));
+    vi.mocked(openAnnotation).mockResolvedValueOnce(new TextEncoder().encode('[{"tool":"pen","points":[{"x":1,"y":1}]}]'));
     const row = sub();
     const readLayer = vi.fn(async () => sub({ annotationCt: ct, annotationIv: iv }));
-    expect(await loadSubmissionStrokes(row, readLayer, keys)).toEqual([{ tool: 'pen' }]);
+    expect(await loadSubmissionStrokes(row, readLayer, keys)).toEqual([{ tool: 'pen', points: [{ x: 1, y: 1 }] }]);
     expect(readLayer).toHaveBeenCalledWith(row);
     expect(openAnnotation).toHaveBeenLastCalledWith('s1', ct, iv, key, null);
     expect(row.annotationIv).toBeUndefined();

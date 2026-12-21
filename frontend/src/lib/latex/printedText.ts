@@ -38,7 +38,8 @@ export function printedView(lines: string[], firstLine = 1): PrintedView {
   lines.forEach((src, i) => {
     const line = firstLine + i;
     let c = 0;
-    while (c < src.length && !(src[c] === '%' && src[c - 1] !== '\\')) c = step(src, c, line, put);
+    // `\%` is consumed as a control symbol, so any `%` reached here starts a comment, also after `\\` (#470).
+    while (c < src.length && src[c] !== '%') c = step(src, c, line, put);
     put(' ', line, src.length);
   });
   return view;

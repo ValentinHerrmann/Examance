@@ -5,6 +5,13 @@ import { loginOptions, verifyLogin, type CeremonyOptions } from "#lib/api/webaut
 import { timed } from "#lib/auth/unlockTrace";
 import { translate } from "#lib/i18n";
 import { assertedCredentialId, authenticate, type AssertionResult, type AuthenticateOptions } from "#lib/webauthn/client";
+import {
+  EnvelopeFactorMissingError,
+  openAcceptingChange,
+  openWithPasskey,
+  openWithRecoveryCode,
+  type OpenedVault,
+} from "#lib/services/keyEnvelopeService";
 
 export interface PasskeyUnwrap {
   credentialIdB64: string;
@@ -58,4 +65,31 @@ export function codeFactorError(err: unknown): string {
   // A wrong code is retryable, an expired step is not: "invalid" would have the teacher retype into a dead sign-in.
   if (code === "ERR_STEP_EXPIRED") return translate("security.factors.expired");
   return translate("security.factors.invalid");
+}
+
+/** The passkey holds no copy it can open: retrying it cannot help, only the recovery code can. */
+export class PasskeyKeyMissingError extends Error {}
+
+/** Opens the vault for a password reset with the passkey's copy, else the recovery code (#472). Only a missing or unopenable passkey copy becomes `PasskeyKeyMissingError`; everything else (network, a changed envelope set) rethrows unchanged so the same passkey can be retried. */
+export async function openResetVault(
+  teacherId: string,
+  unwrap: PasskeyUnwrap | null,
+  recoveryCode: string,
+  confirmChange: () => Promise<boolean>,
+): Promise<OpenedVault> {
+  try {
+    return await openAcceptingChange(
+      () =>
+        unwrap
+          ? openWithPasskey(teacherId, unwrap.credentialIdB64, unwrap.prfOutput)
+          : openWithRecoveryCode(teacherId, recoveryCode),
+      confirmChange,
+    );
+  } catch (err) {
+    // OperationError: AES-GCM refused the passkey's copy, which is as final as a missing one (matched by name: DOMException realms differ).
+    const gcmRefused = err instanceof Error && err.name === "OperationError";
+    const noCopy = err instanceof EnvelopeFactorMissingError || gcmRefused;
+    if (unwrap && noCopy) throw new PasskeyKeyMissingError();
+    throw err;
+  }
 }
