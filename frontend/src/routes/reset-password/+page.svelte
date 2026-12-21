@@ -6,15 +6,18 @@
   import { t, translate } from "#lib/i18n";
   import { startReset, submitBackupCode, submitTotp, type AuthStep } from "#lib/api/mfa";
   import { isSupported as passkeysSupported } from "#lib/webauthn/client";
-  import { codeFactorError, signInWithPasskey, type PasskeyUnwrap } from "#lib/services/secondFactor";
+  import {
+    codeFactorError,
+    openResetVault,
+    PasskeyKeyMissingError,
+    signInWithPasskey,
+    type PasskeyUnwrap,
+  } from "#lib/services/secondFactor";
   import { envelopeSetToDto } from "#lib/api/keyEnvelopes";
   import { prewarmArgon2 } from "#lib/crypto/keyDerivation";
   import {
     buildResetEnvelopeSet,
     EnvelopeChangedError,
-    openAcceptingChange,
-    openWithPasskey,
-    openWithRecoveryCode,
     pinEnvelopeSet,
   } from "#lib/services/keyEnvelopeService";
   import { EnvelopeChangedDialog, FactorChooser, SetupCodesDialog } from "#lib/components/security";
@@ -153,25 +156,6 @@
     }
   }
 
-  class PasskeyKeyMissing extends Error {}
-
-  /** Opens the data key with the passkey's copy, else the recovery code. A passkey without a usable copy drops back to the recovery-code field instead of only retrying the same passkey (#472); a changed envelope set is the substitution alarm and stays as it is. */
-  async function openVault(teacherId: string, unwrap: typeof passkeyUnwrap) {
-    try {
-      return await openAcceptingChange(
-        () =>
-          unwrap
-            ? openWithPasskey(teacherId, unwrap.credentialIdB64, unwrap.prfOutput)
-            : openWithRecoveryCode(teacherId, recoveryCode),
-        () => envelopeDialog.open(),
-      );
-    } catch (openErr) {
-      if (!unwrap || openErr instanceof EnvelopeChangedError) throw openErr;
-      passkeyUnwrap = null;
-      throw new PasskeyKeyMissing();
-    }
-  }
-
   /** Step three: recover the data key and finish. The re-wrapped key goes with the new password in one request; skipping it leaves old data sealed. */
   async function finishReset(withRecovery: boolean) {
     recoveryErrorMsg = "";
@@ -185,7 +169,7 @@
       let builtSet: Awaited<ReturnType<typeof buildResetEnvelopeSet>> | null = null;
 
       if (withRecovery) {
-        const vault = await openVault(step.id, passkeyUnwrap);
+        const vault = await openResetVault(step.id, passkeyUnwrap, recoveryCode, () => envelopeDialog.open());
         builtSet = await buildResetEnvelopeSet(step.id, vault, newPassword);
         envelopeDto = envelopeSetToDto(builtSet.set);
         mintedCode = builtSet.recoveryCode;
@@ -208,8 +192,11 @@
       recoveryCode = "";
       issuedRecoveryCode = mintedCode;
     } catch (err: unknown) {
-      if (err instanceof PasskeyKeyMissing) recoveryErrorMsg = translate("security.reset.passkeyNoKey");
-      else
+      if (err instanceof PasskeyKeyMissingError) {
+        // Drop the passkey so the recovery-code field shows; any other error keeps it for a retry.
+        passkeyUnwrap = null;
+        recoveryErrorMsg = translate("security.reset.passkeyNoKey");
+      } else
         recoveryErrorMsg =
           err instanceof EnvelopeChangedError
             ? translate("security.envelope.changedBody")

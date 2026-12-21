@@ -32,7 +32,7 @@
   import AllowedDomains from "#lib/components/admin/AllowedDomains.svelte";
   import MaintenanceControl from "#lib/components/admin/MaintenanceControl.svelte";
   import LayoutReports from "#lib/components/admin/LayoutReports.svelte";
-  import { listLayoutReports } from "#lib/api/layoutReports";
+  import { openLayoutReportCount } from "#lib/api/layoutReports";
   import { page } from "$app/state";
 
   type Notice = { severity: "success" | "warning" | "danger"; text: string } | null;
@@ -84,7 +84,7 @@
     loadError = "";
     try {
       [users, domains] = await Promise.all([listUsers(), listAllowedDomains()]);
-      void listLayoutReports("open").then((r) => (openReports = r.open_count), () => {});
+      void openLayoutReportCount().then((n) => (openReports = n), () => {});
       if (!tabChosen && users.some((u) => u.approved_at === null)) tab = "pending";
     } catch (err) {
       loadError = apiErrorMessage(err, translate("admin.loadFailed"));

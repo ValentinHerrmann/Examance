@@ -91,6 +91,7 @@
       // A poll that started before or during the action answers with older state: drop it.
       loads.begin();
       data = next;
+      loadError = "";
       void refreshMaintenance();
     } catch (err) {
       error = apiErrorMessage(err, translate(failKey));

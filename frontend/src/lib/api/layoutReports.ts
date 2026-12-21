@@ -89,6 +89,12 @@ export async function listLayoutReports(status: 'open' | 'done'): Promise<Layout
   return { ...last, items };
 }
 
+/** The open count alone (tab badge): one row requested, `open_count` comes with every page. */
+export async function openLayoutReportCount(): Promise<number> {
+  const page = await api.get<LayoutReportPage>('/admin/layout-reports?status=open&limit=1&offset=0', { silentError: true });
+  return page.open_count;
+}
+
 export function getLayoutReport(id: string): Promise<LayoutReportDetail> {
   return api.get<LayoutReportDetail>(`/admin/layout-reports/${id}`, { silentError: true });
 }
