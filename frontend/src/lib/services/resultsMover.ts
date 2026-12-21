@@ -19,7 +19,8 @@ import {
 import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
 import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
-import { studentServerPayload } from '#lib/repositories/studentRepository';
+import { asKeyed, studentServerPayload } from '#lib/repositories/studentRepository';
+import { bytesEqual } from '#lib/utils/bytes';
 import { fetchServerSubmissions, submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
 import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
@@ -150,20 +151,31 @@ function assertReadable(results: ExamResults): void {
 // Writing each side
 // ---------------------------------------------------------------------------------------------------
 
-/** The moved students, each merged with this browser's row of the same student under the other pseudonym version (its empty fields filled from it), and the keys of those rows, which must go: one row per student (F08 #15). A row that does not open is never merged nor dropped. */
-async function withLocalTwins(students: StudentRecord[], k: CryptoKey): Promise<{ students: StudentRecord[]; stale: [string, string][] }> {
+/** The moved students, each merged with this browser's row of the same student under the other pseudonym version (its empty fields filled from it, a version-1 row's raw id and base included), and those rows as read, which must go: one row per student (F08 #15). A row that does not open is never merged nor dropped. */
+async function withLocalTwins(students: StudentRecord[], k: CryptoKey): Promise<{ students: StudentRecord[]; stale: StudentRecord[] }> {
   const examIds = [...new Set(students.map((s) => s.examId))];
   const moving = new Set(students.map((s) => `${s.examId}|${s.pseudonymHmac}`));
-  const local = (await Promise.all(examIds.map((id) => db.examStudents.where('examId').equals(id).toArray()))).flat();
-  const others = (await Promise.all(local.filter((r) => !moving.has(`${r.examId}|${r.pseudonymHmac}`)).map((r) => decryptStudent(r, k)))).filter((r) => !r.decryptFailed);
+  const local = (await Promise.all(examIds.map((id) => db.examStudents.where('examId').equals(id).toArray()))).flat().filter((r) => !moving.has(`${r.examId}|${r.pseudonymHmac}`));
+  const opened = await Promise.all(local.map((r) => decryptStudent(r, k)));
+  const others = opened.filter((r) => !r.decryptFailed);
   if (others.length === 0) return { students, stale: [] };
+  const sealedRow = new Map(opened.map((o, i) => [o, local[i]]));
   const twins = new Map<string, StudentRecord[]>();
   (await joinKeys(others)).forEach((jk, i) => twins.set(jk, [...(twins.get(jk) ?? []), others[i]]));
   const found = await Promise.all(students.map(async (s) => twins.get(await joinKey(s)) ?? []));
+  // A version-1 twin holds its raw id only in the plain column: key it first so the merge carries the raw id and base.
+  const donors = await Promise.all(found.map((rows) => Promise.all(rows.map(asKeyed))));
   return {
-    students: students.map((s, i) => (found[i].length ? mergeStudentFields(s, found[i]) : s)),
-    stale: found.flat().map((t): [string, string] => [t.examId, t.pseudonymHmac]),
+    students: students.map((s, i) => (found[i].length ? mergeStudentFields(s, donors[i]) : s)),
+    stale: found.flat().map((t) => sealedRow.get(t)!),
   };
+}
+
+/** Keys of the *stale* rows still stored exactly as read; a row changed since stays (compare-and-swap, as in the re-key). */
+async function unchangedKeys(stale: StudentRecord[]): Promise<[string, string][]> {
+  const keys = stale.map((r): [string, string] => [r.examId, r.pseudonymHmac]);
+  const now = await db.examStudents.bulkGet(keys);
+  return keys.filter((_, i) => now[i] && bytesEqual(now[i].payloadCt, stale[i].payloadCt));
 }
 
 async function writeLocal(results: ExamResults): Promise<void> {
@@ -175,7 +187,7 @@ async function writeLocal(results: ExamResults): Promise<void> {
   const reviews = await Promise.all(results.reviews.map((r) => encryptReview(r, k)));
   // Rows keep the server's pseudonym version; the re-key after the move keys any version-1 ones (issue #177).
   await db.transaction('rw', [db.examStudents, ...submissionTables(), db.exerciseScores, db.gradingReviews], async () => {
-    await db.examStudents.bulkDelete(stale);
+    await db.examStudents.bulkDelete(await unchangedKeys(stale));
     await db.examStudents.bulkPut(students);
     await putSubmissionRows(submissions);
     // Rows are identified by (submission, exercise) in both stores: keep a local row's id when one exists.
