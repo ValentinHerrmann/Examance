@@ -16,7 +16,7 @@ export const lms: Translations['lms'] = {
             newNames: 'New: {names}',
             apply: 'Apply',
             failed: 'The class list could not be saved.',
-            ambiguous: 'These rows match several students by name. Choose who each row means:',
+            ambiguous: 'These rows match one or more students by name, or are listed more than once. Choose who each row means:',
             ambiguousPick: 'Match for {name}',
             ambiguousChoose: 'Please choose …',
             ambiguousNew: 'Add as a new student',

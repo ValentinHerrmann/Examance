@@ -6,7 +6,7 @@ vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} })
 vi.mock('#lib/students/classList', () => ({ listedStudent: vi.fn() }));
 vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn(async () => undefined) }));
 
-const { applyRollover, courseSectionYear, courseSpan, courseYearsText, newRolloverProgress, nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
+const { applyRollover, continueRollover, courseSectionYear, courseSpan, courseYearsText, newRolloverProgress, nextSchoolYear, nextTitle, rolloverSuccessor, schoolYearText } = await import('#lib/courses/rollover');
 const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { applyExamSync, planExamSync, resetOverrides } = await import('#lib/courses/examSync');
@@ -85,6 +85,54 @@ describe('applyRollover (#468)', () => {
     expect(rosterRepos.courseRepository.save).toHaveBeenLastCalledWith(next, null, {});
     expect(next.title).toBe('11a');
     expect(saved.map((e) => [e.courseId, e.studentId, e.classPosition])).toEqual([[next.id, 'a', 1], [next.id, 'b', 2], [next.id, 'c', 3]]);
+  });
+});
+
+describe('applyRollover after a refused create', () => {
+  it('keeps the form editable and retries with the changed name under the reserved id', async () => {
+    // Regression: a refused create marked the course as existing, so the dialog locked name, year and students.
+    const courses: CourseRecord[] = [];
+    let refuse = true;
+    rosterRepos.courseRepository.save = vi.fn(async (c: CourseRecord) => {
+      if (refuse) {
+        refuse = false;
+        throw new Error('refused');
+      }
+      courses.push(c);
+    });
+    rosterRepos.courseRepository.getById = vi.fn(async (id: string) => courses.find((c) => c.id === id));
+    rosterRepos.enrolmentRepository.getAll = vi.fn(async () => []);
+    rosterRepos.enrolmentRepository.save = vi.fn(async () => undefined);
+    const choice = { title: 'bad', schoolYear: '', studentIds: [], archiveOld: false };
+    const progress = newRolloverProgress();
+    await expect(applyRollover({ id: 'c1', title: '10a' } as CourseRecord, [], choice, null, progress)).rejects.toThrow('refused');
+    expect(progress.stored).toBe(false);
+    const reserved = progress.course?.id;
+    const next = await applyRollover({ id: 'c1', title: '10a' } as CourseRecord, [], { ...choice, title: '11a' }, null, progress);
+    expect(next).toMatchObject({ id: reserved, title: '11a' });
+    expect(rosterRepos.courseRepository.save).toHaveBeenLastCalledWith(next, null, { isNew: true });
+    expect(progress.stored).toBe(true);
+  });
+});
+
+describe('continuing an earlier rollover', () => {
+  it('finds the running follow-up course and enrols only the students it misses', async () => {
+    const old = { id: 'c1', title: '10a' } as CourseRecord;
+    const successor = { id: 'c2', title: '11a', predecessorId: 'c1' } as CourseRecord;
+    expect(rolloverSuccessor([old, { ...successor, archivedAt: '2026-01-01' }], old)).toBeUndefined();
+    expect(rolloverSuccessor([old, successor], old)).toBe(successor);
+    const saved: EnrolmentRecord[] = [{ id: 'e', courseId: 'c2', studentId: 'a' }];
+    rosterRepos.courseRepository.save = vi.fn(async () => undefined);
+    rosterRepos.courseRepository.getById = vi.fn(async () => successor);
+    rosterRepos.enrolmentRepository.getAll = vi.fn(async () => saved);
+    rosterRepos.enrolmentRepository.save = vi.fn(async (e: EnrolmentRecord) => {
+      saved.push(e);
+    });
+    const members = ['a', 'b'].map((id, i) => ({ student: student(id), enrolment: enrolment(id, { classPosition: i + 1 }) }));
+    const next = await applyRollover(old, members, { title: 'ignored', schoolYear: '', studentIds: ['a', 'b'], archiveOld: false }, null, continueRollover(successor));
+    expect(next).toBe(successor);
+    expect(rosterRepos.courseRepository.save).toHaveBeenCalledWith(successor, null, {});
+    expect(saved.map((e) => [e.courseId, e.studentId, e.classPosition])).toEqual([['c2', 'a', undefined], ['c2', 'b', 2]]);
   });
 });
 

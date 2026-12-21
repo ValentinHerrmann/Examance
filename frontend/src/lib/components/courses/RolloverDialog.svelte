@@ -1,13 +1,14 @@
 <script lang="ts">
   /** Takes a course into the next school year (issue #374): a new course with the ticked students in their order; the old course is archived only when ticked, and every student keeps their history. */
   import { failureText } from "#lib/utils/errorText";
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Button, Checkbox, Field, Modal, TableScroller, TextInput } from "#lib/components/ui";
   import type { CourseRecord } from "#lib/db/schema";
   import { isActive, type CourseMember } from "#lib/courses/courseRoster";
-  import { applyRollover, newRolloverProgress, nextSchoolYear, nextTitle, rolloverDefaults } from "#lib/courses/rollover";
+  import { applyRollover, continueRollover, newRolloverProgress, nextSchoolYear, nextTitle, rolloverDefaults, rolloverSuccessor } from "#lib/courses/rollover";
+  import { courseRepository } from "#lib/repositories/rosterRepository";
   import { sessionStore } from "#lib/stores/session";
   import { Selection } from "#lib/utils/selection.svelte";
   import { formatStudentName } from "#lib/utils/studentQr";
@@ -33,9 +34,28 @@
   let busy = $state(false);
   let error = $state("");
   // Kept across retries: a retry finishes the course the failed run created (#468).
-  const progress = newRolloverProgress();
-  /** The new course exists, so its name, year and students are fixed. */
+  let progress = newRolloverProgress();
+  /** The new course is stored, so its name, year and students are fixed. */
   let resuming = $state(false);
+  /** A running follow-up course from an earlier run (cancelled or reloaded half-way), offered to continue. */
+  let successor = $state<CourseRecord | undefined>();
+
+  onMount(async () => {
+    try {
+      successor = rolloverSuccessor(await courseRepository.getAll(get(sessionStore).sessionKey), start.course);
+    } catch {
+      // Not offered: the teacher can still create a new course.
+    }
+  });
+
+  function continueSuccessor() {
+    if (!successor) return;
+    progress = continueRollover(successor);
+    title = successor.title;
+    schoolYear = successor.schoolYear ?? "";
+    resuming = true;
+    successor = undefined;
+  }
 
   const memberLabel = (m: CourseMember) => {
     const name = formatStudentName(m.student.studentName);
@@ -49,7 +69,7 @@
       const studentIds = members.filter((m) => picked.has(m.student.id)).map((m) => m.student.id);
       onDone(await applyRollover(course, members, { title, schoolYear, studentIds, archiveOld }, get(sessionStore).sessionKey, progress));
     } catch (err) {
-      resuming = !!progress.course;
+      resuming = progress.stored;
       error = failureText($t("courses.rollover.failed"), err);
     } finally {
       busy = false;
@@ -60,7 +80,13 @@
 <Modal open={true} size="medium" title={$t("courses.rollover.title")} onClose={busy ? undefined : onClose} {error}>
   <div class="flex min-w-0 flex-col gap-3">
     <p class="m-0 text-sm text-muted">{$t("courses.rollover.intro")}</p>
-    {#if resuming}<p class="m-0 text-sm">{$t("courses.rollover.resumeHint")}</p>{/if}
+    {#if resuming}<p class="m-0 text-sm">{$t("courses.rollover.resumeHint")}</p>
+    {:else if successor}
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <p class="m-0">{$t("courses.rollover.successorHint", { title: successor.title })}</p>
+        <Button variant="outlined" disabled={busy} onClick={continueSuccessor}>{$t("courses.rollover.continueSuccessor")}</Button>
+      </div>
+    {/if}
     <div class="grid min-w-0 grid-cols-1 gap-3 @md:grid-cols-2">
       <Field label={$t("courses.rollover.newTitle")} required>
         {#snippet children({ id })}<TextInput {id} bind:value={title} maxlength={100} disabled={busy || resuming} />{/snippet}

@@ -26,6 +26,8 @@ export interface ImportPlan {
   logins: Map<string, string>;
   /** Rows whose name several students carry: the teacher picks (`resolveImport`) before anything is written (#468). */
   ambiguous: AmbiguousContact[];
+  /** The list as read, so rows resolved as new students keep their place in the file's order. */
+  order: readonly Contact[];
 }
 
 const ID_FIELD: Partial<Record<ContactSource, 'mebisId' | 'artemisId'>> = { mebis: 'mebisId', artemis: 'artemisId' };
@@ -47,7 +49,7 @@ function planMatch(plan: ImportPlan, student: StudentRecord, contact: Contact): 
 /** What importing *contacts* would change: matched students (by id of the same source, else by name) get the list's address and id, the rest becomes new students; same-name rows wait in `ambiguous`. A Mebis list and an Artemis course for the same class therefore meet on one row each. */
 export function planImport(students: readonly StudentRecord[], contacts: readonly Contact[]): ImportPlan {
   const { matches, ambiguous, unmatchedContacts } = matchContacts(students, contacts);
-  const plan: ImportPlan = { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update: [], unchanged: 0, logins: new Map(), ambiguous };
+  const plan: ImportPlan = { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update: [], unchanged: 0, logins: new Map(), ambiguous, order: contacts };
   for (const { student, contact } of matches) planMatch(plan, student, contact);
   return plan;
 }
@@ -63,6 +65,8 @@ export function resolveImport(plan: ImportPlan, picks: readonly (string | null |
       planMatch(next, student, contact);
     } else if (formatStudentName(contact.name)) next.add.push(contact);
   });
+  const position = new Map(plan.order.map((c, i) => [c, i]));
+  next.add.sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
   return next;
 }
 

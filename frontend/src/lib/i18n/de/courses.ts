@@ -93,6 +93,8 @@ export const courses = {
         failed: 'Der neue Kurs konnte nicht angelegt werden.',
         resume: 'Fortsetzen',
         resumeHint: 'Der neue Kurs ist schon angelegt. „Fortsetzen“ trägt die noch fehlenden Schüler:innen ein, ohne einen zweiten Kurs anzulegen.',
+        successorHint: 'Es gibt schon den Folgekurs „{title}“, vielleicht aus einem nicht beendeten Durchgang. Setzen Sie ihn fort, um nur die noch fehlenden Schüler:innen einzutragen, oder legen Sie einen weiteren Kurs an.',
+        continueSuccessor: 'Diesen Kurs fortsetzen',
     },
     history: {
         title: 'Verlauf: {name}',

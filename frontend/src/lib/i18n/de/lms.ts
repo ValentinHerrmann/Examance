@@ -14,7 +14,7 @@ export const lms = {
             newNames: 'Neu: {names}',
             apply: 'Übernehmen',
             failed: 'Die Klassenliste konnte nicht gespeichert werden.',
-            ambiguous: 'Diese Zeilen passen dem Namen nach zu mehreren Schüler:innen. Wählen Sie für jede Zeile, wen sie meint:',
+            ambiguous: 'Diese Zeilen passen dem Namen nach zu einer oder mehreren Schüler:innen oder stehen mehrfach in der Liste. Wählen Sie für jede Zeile, wen sie meint:',
             ambiguousPick: 'Zuordnung für {name}',
             ambiguousChoose: 'Bitte wählen …',
             ambiguousNew: 'Neue:n Schüler:in anlegen',

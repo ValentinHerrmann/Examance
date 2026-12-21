@@ -75,6 +75,13 @@ describe('class list import', () => {
     expect(both.add.map((c) => c.email)).toEqual(['b@x.de']);
   });
 
+  it('keeps a same-name row resolved as new in its place in the file (#468)', () => {
+    // Regression: such rows were added after all other new rows, so the class numbers broke the file order.
+    const row = (name: string) => ({ name, id: null, email: null, source: 'list' as const });
+    const plan = planImport([student('Max Muster'), student('Max Muster')], [row('Anders, Anna'), row('Max Muster'), row('Zett, Zoe')]);
+    expect(resolveImport(plan, [null]).add.map((c) => c.name)).toEqual(['Anders, Anna', 'Max Muster', 'Zett, Zoe']);
+  });
+
   it('keys a listed student by the sticker payload a scan reads back', async () => {
     const withId = await listedStudent('e1', { name: 'Muster, Anna', id: '6028356', email: 'a@x.de', source: 'mebis' });
     expect(withId).toMatchObject({ pseudonymRaw: 'Muster, Anna_6028356', email: 'a@x.de', fromList: true, studentName: 'Muster, Anna', mebisId: '6028356' });

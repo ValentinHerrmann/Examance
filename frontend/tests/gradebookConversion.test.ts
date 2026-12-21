@@ -152,6 +152,22 @@ describe("remapTeams", () => {
   });
 });
 
+describe("remapRowPicks", () => {
+  it("points an imported exam item's row picks at the students and rows written", async () => {
+    // Regression: picks kept the archive's student ids and pseudonyms, so every re-sit showed "?" again after a cross-account import.
+    const { remapRowPicks } = await import("../src/lib/archive/rosterImport");
+    const rekeyed = new Map([["p-old", "p-new"]]);
+    const picks = { "old-a": "p-old", gone: "p-old", "old-b": "p-unknown" };
+    const students = new Map([["old-a", "new-a"], ["old-b", "new-b"]]);
+    const keys = remapRowPicks(picks, students, (p) => p);
+    expect(keys).toEqual({ "new-a": "p-old", "new-b": "p-unknown" });
+    expect(remapRowPicks(keys, null, (p) => rekeyed.get(p))).toEqual({ "new-a": "p-new" });
+    expect(remapRowPicks({ a: "x" }, new Map([["a", "a"]]), (p) => p)).toEqual({ a: "x" });
+    expect(remapRowPicks({ gone: "x" }, students, (p) => p)).toBeUndefined();
+    expect(remapRowPicks(undefined, students, (p) => p)).toBeUndefined();
+  });
+});
+
 describe("moveOntoStored", () => {
   const stored: GradeEntryRecord = { id: "stored", itemId: "i", studentId: "s", value: 3, note: "late", criteria: { r: { value: 2 } } };
   const typed: GradeEntryRecord = { id: "fresh", itemId: "i", studentId: "s", value: 2 };

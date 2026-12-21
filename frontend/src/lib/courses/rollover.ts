@@ -59,17 +59,27 @@ export interface RolloverChoice {
 
 /** What a rollover has written so far; handed back in on a retry, so the retry finishes the same course instead of creating a second one (#468). */
 export interface RolloverProgress {
+  /** The course a run tried to create; its id is kept so a retry never creates a second one. */
   course: CourseRecord | null;
+  /** `course` is known to be stored: from then on its name, year and students are fixed. */
+  stored: boolean;
   /** Students already enrolled in `course`. */
   enrolled: Set<string>;
 }
 
-export const newRolloverProgress = (): RolloverProgress => ({ course: null, enrolled: new Set() });
+export const newRolloverProgress = (): RolloverProgress => ({ course: null, stored: false, enrolled: new Set() });
+
+/** A follow-up course of *course* that is still running, e.g. left half-filled by a run that was cancelled or reloaded. */
+export const rolloverSuccessor = (courses: readonly CourseRecord[], course: Pick<CourseRecord, 'id'>): CourseRecord | undefined =>
+  courses.find((c) => c.predecessorId === course.id && !c.archivedAt);
+
+/** Progress that continues *successor*: a run enrols only the students it still misses. */
+export const continueRollover = (successor: CourseRecord): RolloverProgress => ({ course: successor, stored: true, enrolled: new Set() });
 
 /** The new course of a rollover, not stored yet. */
-function followUp(course: CourseRecord, choice: RolloverChoice): CourseRecord {
+function followUp(course: CourseRecord, choice: RolloverChoice, id: string): CourseRecord {
   return {
-    id: crypto.randomUUID(),
+    id,
     title: choice.title.trim(),
     schoolYear: choice.schoolYear.trim() || undefined,
     subject: course.subject,
@@ -91,14 +101,16 @@ export async function applyRollover(
   progress: RolloverProgress = newRolloverProgress()
 ): Promise<CourseRecord> {
   const resumed = progress.course;
-  const next = resumed ?? followUp(course, choice);
+  // Until the course is known stored, a retry takes the form as it is now, under the id already reserved.
+  const next = resumed && progress.stored ? resumed : followUp(course, choice, resumed?.id ?? crypto.randomUUID());
   progress.course = next;
   if (resumed) {
     // The failed run may have reached the server before its error: create only a missing course, and count the enrolments it already stored.
-    const stored = await courseRepository.getById(next.id, key);
-    await courseRepository.save(next, key, stored ? {} : { isNew: true });
+    progress.stored ||= !!(await courseRepository.getById(next.id, key));
+    await courseRepository.save(next, key, progress.stored ? {} : { isNew: true });
     for (const e of await enrolmentRepository.getAll(key)) if (e.courseId === next.id) progress.enrolled.add(e.studentId);
   } else await courseRepository.save(next, key, { isNew: true });
+  progress.stored = true;
   const chosen = new Set(choice.studentIds);
   // Positions follow the chosen students' class order, so a resumed run numbers exactly as an uninterrupted one.
   for (const [i, member] of classOrder(members).filter((m) => chosen.has(m.student.id)).entries()) {
