@@ -5,7 +5,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 ## Scores, saving and backup
 
 - Every score save → `grading/scoreService.ts` (`saveSubmissionScores`, `createStudentWithSubmission`).
-- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student).
+- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student). One read shared by two readers of the same record → `createKeyedOnce({ keepLast: true })` (the grade page's annotation layer).
 - Both manual-grading directions → `manual-grading/ScoreGrid` (`orientation`).
 - Grading score rows (exercise and part) → `grading/ScoreRow`.
 - Score edits → `grading/scoreEdits.ts`.
