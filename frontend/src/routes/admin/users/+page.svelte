@@ -144,8 +144,9 @@
     rejecting = null;
   }
 
-  function handleToggleUserFeature(user: AdminUser, change: Partial<AccountFeatures>) {
-    // Optimistic; a failure puts the row back.
+  function handleToggleUserFeature(clicked: AdminUser, change: Partial<AccountFeatures>) {
+    // Optimistic onto the row as shown now, not as captured at click time (#472); a failure puts that row back.
+    const user = users.find((u) => u.id === clicked.id) ?? clicked;
     replaceUser({ ...user, features: { ...user.features, ...change } });
     return run(
       "accounts",

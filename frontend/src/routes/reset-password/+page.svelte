@@ -153,6 +153,25 @@
     }
   }
 
+  class PasskeyKeyMissing extends Error {}
+
+  /** Opens the data key with the passkey's copy, else the recovery code. A passkey without a usable copy drops back to the recovery-code field instead of only retrying the same passkey (#472); a changed envelope set is the substitution alarm and stays as it is. */
+  async function openVault(teacherId: string, unwrap: typeof passkeyUnwrap) {
+    try {
+      return await openAcceptingChange(
+        () =>
+          unwrap
+            ? openWithPasskey(teacherId, unwrap.credentialIdB64, unwrap.prfOutput)
+            : openWithRecoveryCode(teacherId, recoveryCode),
+        () => envelopeDialog.open(),
+      );
+    } catch (openErr) {
+      if (!unwrap || openErr instanceof EnvelopeChangedError) throw openErr;
+      passkeyUnwrap = null;
+      throw new PasskeyKeyMissing();
+    }
+  }
+
   /** Step three: recover the data key and finish. The re-wrapped key goes with the new password in one request; skipping it leaves old data sealed. */
   async function finishReset(withRecovery: boolean) {
     recoveryErrorMsg = "";
@@ -166,15 +185,7 @@
       let builtSet: Awaited<ReturnType<typeof buildResetEnvelopeSet>> | null = null;
 
       if (withRecovery) {
-        const teacherId = step.id;
-        const unwrap = passkeyUnwrap;
-        const vault = await openAcceptingChange(
-          () =>
-            unwrap
-              ? openWithPasskey(teacherId, unwrap.credentialIdB64, unwrap.prfOutput)
-              : openWithRecoveryCode(teacherId, recoveryCode),
-          () => envelopeDialog.open(),
-        );
+        const vault = await openVault(step.id, passkeyUnwrap);
         builtSet = await buildResetEnvelopeSet(step.id, vault, newPassword);
         envelopeDto = envelopeSetToDto(builtSet.set);
         mintedCode = builtSet.recoveryCode;
@@ -197,10 +208,12 @@
       recoveryCode = "";
       issuedRecoveryCode = mintedCode;
     } catch (err: unknown) {
-      recoveryErrorMsg =
-        err instanceof EnvelopeChangedError
-          ? translate("security.envelope.changedBody")
-          : apiErrorMessage(err, translate("auth.resetPassword.errors.failed"));
+      if (err instanceof PasskeyKeyMissing) recoveryErrorMsg = translate("security.reset.passkeyNoKey");
+      else
+        recoveryErrorMsg =
+          err instanceof EnvelopeChangedError
+            ? translate("security.envelope.changedBody")
+            : apiErrorMessage(err, translate("auth.resetPassword.errors.failed"));
     } finally {
       isSubmitting = false;
     }
@@ -223,7 +236,7 @@
       onTotp={handleSecondFactor}
       onPassword={async () => {}}
       onPasskey={handlePasskeyFactor}
-      errorMsg={factorErrorMsg}
+      bind:errorMsg={factorErrorMsg}
     />
   {:else if stage === "key"}
     <h2 class="m-0 text-lg font-semibold text-content">{$t("security.reset.keyTitle")}</h2>

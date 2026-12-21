@@ -2,6 +2,7 @@
 
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { api } from './client';
+import { readAllPages } from './paging';
 
 export type LayoutReportKind = 'exam' | 'exercise';
 
@@ -80,8 +81,12 @@ export interface LayoutReportPage {
   open_count: number;
 }
 
-export function listLayoutReports(status: 'open' | 'done'): Promise<LayoutReportPage> {
-  return api.get<LayoutReportPage>(`/admin/layout-reports?status=${status}&limit=200`, { silentError: true });
+/** Every report of *status*, newest first, across all pages (the server answers at most 200 per page). */
+export async function listLayoutReports(status: 'open' | 'done'): Promise<LayoutReportPage> {
+  const read = (offset: number, limit: number) =>
+    api.get<LayoutReportPage>(`/admin/layout-reports?status=${status}&limit=${limit}&offset=${offset}`, { silentError: true });
+  const { items, last } = await readAllPages(read, 200);
+  return { ...last, items };
 }
 
 export function getLayoutReport(id: string): Promise<LayoutReportDetail> {

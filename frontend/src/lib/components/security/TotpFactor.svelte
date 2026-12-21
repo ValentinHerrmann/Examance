@@ -8,7 +8,7 @@
     errorMsg?: string;
   }
 
-  let { onSubmit, errorMsg = "" }: Props = $props();
+  let { onSubmit, errorMsg = $bindable("") }: Props = $props();
 
   let code = $state("");
   let useBackupCode = $state(false);

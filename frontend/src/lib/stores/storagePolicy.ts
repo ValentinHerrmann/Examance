@@ -3,10 +3,11 @@ import { safeLocalStorage } from '#lib/utils/storage';
 import { translate } from '#lib/i18n';
 
 /** Where an account keeps its grading results (docs/dev/storage_modes.md). Exams and exercises always live on the server; `hybrid` keeps students, submissions and scores in one browser only. Which modes an account may choose comes from the server (`lib/stores/capabilities.ts`), never from a hard-coded list. */
-export type StorageMode = 'all-server' | 'hybrid';
+export const STORAGE_MODES = ['all-server', 'hybrid'] as const;
+export type StorageMode = (typeof STORAGE_MODES)[number];
 
 export function isStorageMode(value: unknown): value is StorageMode {
-    return value === 'all-server' || value === 'hybrid';
+    return (STORAGE_MODES as readonly unknown[]).includes(value);
 }
 
 export interface StoragePolicy {
