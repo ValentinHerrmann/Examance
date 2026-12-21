@@ -19,7 +19,7 @@
       "label": "Backend tests",
       "color": "#6DA13F",
       "files": 86,
-      "lines": 14650
+      "lines": 14673
     },
     {
       "key": "frontend_tests",
@@ -45,6 +45,6 @@
   ],
   "total": {
     "files": 2070,
-    "lines": 234840
+    "lines": 234863
   }
 }
