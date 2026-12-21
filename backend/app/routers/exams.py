@@ -525,7 +525,10 @@ async def update_exam(
     teacher: CurrentTeacher,
     db: DB,
 ) -> ExamResponse:
-    """Update exam details and exercise links."""
+    """Update exam details and exercise links; a stale `expected_updated_at` answers 412 `ERR_SEALED_ROW_STALE`."""
+    if body.expected_updated_at is not None:
+        sealed_rows.require_unchanged(exam.updated_at, body.expected_updated_at)
+    exam.updated_at = sealed_rows.now()
     _apply_exam_fields(body, exam)
     if "course_id" in body.model_fields_set:
         exam.course_id = (
