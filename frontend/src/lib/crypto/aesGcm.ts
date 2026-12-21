@@ -1,4 +1,4 @@
-/** AES-256-GCM helpers. SECURITY INVARIANTS: every encrypt() draws a fresh random 12-byte IV via crypto.getRandomValues; IVs are never reused or taken from external input; decrypt needs the IV stored with the ciphertext; a tampered ciphertext makes decrypt() throw (GCM auth failure). */
+/** AES-256-GCM helpers. SECURITY INVARIANTS: every encrypt() draws a fresh random 12-byte IV via crypto.getRandomValues; IVs are never reused or taken from external input (the one exception, `encryptWithIv`, serves a key that encrypts once); decrypt needs the IV stored with the ciphertext; a tampered ciphertext makes decrypt() throw (GCM auth failure). */
 
 export interface EncryptResult {
   /** AES-256-GCM ciphertext (includes 16-byte GCM authentication tag appended by Web Crypto). */
@@ -20,14 +20,12 @@ function gcmParams(iv: ArrayBuffer, additionalData?: Uint8Array): AesGcmParams {
 }
 
 /** Encrypt with AES-256-GCM using a fresh random 12-byte IV per call; `additionalData` binds the ciphertext to its context. */
-export async function encrypt(
-  key: CryptoKey,
-  plaintext: Uint8Array,
-  customIv?: Uint8Array,
-  additionalData?: Uint8Array
-): Promise<EncryptResult> {
-  const iv = customIv ?? crypto.getRandomValues(new Uint8Array(12)); // Fresh random IV — never reuse
+export async function encrypt(key: CryptoKey, plaintext: Uint8Array, additionalData?: Uint8Array): Promise<EncryptResult> {
+  return encryptWithIv(key, plaintext, crypto.getRandomValues(new Uint8Array(12)), additionalData);
+}
 
+/** Only for a key that encrypts exactly once (the archive's per-file key, derived from the header nonce the format also uses as IV); every other caller takes `encrypt`. */
+export async function encryptWithIv(key: CryptoKey, plaintext: Uint8Array, iv: Uint8Array, additionalData?: Uint8Array): Promise<EncryptResult> {
   const plaintextBuffer = toArrayBuffer(plaintext);
 
   const ciphertextBuffer = await crypto.subtle.encrypt(
@@ -84,15 +82,6 @@ export async function decrypt(
   throw primaryErr || new Error('Decryption failed: no valid key provided');
 }
 
-/**
- * Encrypt JSON-serializable data with AES-256-GCM.
- */
-export async function encryptJson<T>(data: T, key: CryptoKey, customIv?: Uint8Array): Promise<EncryptResult> {
-  const jsonStr = JSON.stringify(data);
-  const bytes = new TextEncoder().encode(jsonStr);
-  return encrypt(key, bytes, customIv);
-}
-
 /** Safe Uint8Array to Base64 string converter (chunks array to prevent call stack size exceeded). */
 export function uint8ArrayToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -114,13 +103,6 @@ export function stripBase64Padding(b64: string): string {
 /** Encode Uint8Array to base64url string (for JSON serialization). */
 export function toBase64url(bytes: Uint8Array): string {
   return stripBase64Padding(uint8ArrayToBase64(bytes).replaceAll('+', '-').replaceAll('/', '_'));
-}
-
-/** Decode base64url string to Uint8Array. */
-export function fromBase64url(b64: string): Uint8Array {
-  const padded = b64.replaceAll('-', '+').replaceAll('_', '/');
-  const binary = atob(padded);
-  return new Uint8Array(binary.length).map((_, i) => binary.codePointAt(i) ?? 0);
 }
 
 /** Decodes Base64/Base64URL (chunked, trims whitespace, restores padding, maps - and _) to a Uint8Array. */
