@@ -184,6 +184,7 @@ export const security = {
         keySkipConfirm: 'Trotzdem zurücksetzen',
         working: 'Wird zurückgesetzt …',
         passkeyRecovered: 'Ihr Passkey hat den Datenschlüssel geöffnet — ein Wiederherstellungscode ist nicht nötig.',
+        passkeyNoKey: 'Dieser Passkey enthält keine Kopie Ihres Datenschlüssels. Geben Sie stattdessen Ihren Wiederherstellungscode ein.',
     },
     passkey: {
         title: 'Passkeys',

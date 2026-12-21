@@ -11,6 +11,8 @@
     invalid?: boolean;
     name?: string | undefined;
     onChange?: ((checked: boolean) => void) | undefined;
+    /** For a state saved asynchronously: the click is cancelled and the box follows `checked` once the caller commits, so a failed save shows the old state (#472). Never for a state that changes inside the click: the browser restores the old box after a cancelled click. */
+    onRequest?: (checked: boolean) => void;
     class?: string;
     children?: Snippet;
   }
@@ -25,6 +27,8 @@
     name = undefined,
     onChange = undefined,
     onchange = undefined,
+    onclick = undefined,
+    onRequest = undefined,
     class: className = "",
     children,
     ...rest
@@ -44,6 +48,12 @@
     {required}
     bind:checked
     aria-invalid={invalid ? "true" : undefined}
+    onclick={(e) => {
+      onclick?.(e);
+      if (!onRequest) return;
+      e.preventDefault();
+      onRequest(!checked);
+    }}
     onchange={(e) => {
       onChange?.(checked);
       onchange?.(e);

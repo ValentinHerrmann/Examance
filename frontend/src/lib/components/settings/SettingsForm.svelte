@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { StorageMode } from "#lib/stores/storagePolicy";
-  import { t, LOCALES, LOCALE_LABELS, type Locale } from "#lib/i18n";
+  import { STORAGE_MODES, type StorageMode } from "#lib/stores/storagePolicy";
+  import { t, LOCALES, LOCALE_LABELS, type Locale, type TranslationKey } from "#lib/i18n";
   import { themePreference, setThemePreference, THEME_PREFERENCES } from "#lib/stores/theme";
   import { Alert, Badge, Card, OptionTile } from "#lib/components/ui";
   import { apiErrorMessage } from "#lib/api/client";
@@ -67,6 +67,11 @@
   }
 
   const sectionId = "scroll-mt-16 lg:scroll-mt-4";
+  // Every mode is shown; the ones this account may not choose (`allowedModes`, from capabilities) stay disabled.
+  const MODE_COPY: Record<StorageMode, { title: TranslationKey; text: TranslationKey; tip: TranslationKey }> = {
+    "all-server": { title: "settings.storage.allServerTitle", text: "settings.storage.allServerText", tip: "help.tips.storageServer" },
+    hybrid: { title: "settings.storage.hybridTitle", text: "settings.storage.hybridText", tip: "help.tips.storageHybrid" },
+  };
   const options = "flex flex-col gap-3";
   const description = "mt-0 mb-4 text-sm text-muted";
 </script>
@@ -80,30 +85,20 @@
     </h2>
     <p class={description}>{$t("settings.storage.description")}</p>
     <div class={options}>
-      <OptionTile
-        name="storageMode"
-        value="all-server"
-        checked={storageMode === "all-server"}
-        disabled={!allowedModes.includes("all-server")}
-        icon={dataPlaceIcons["all-server"]}
-        title={$t("settings.storage.allServerTitle")}
-        text={$t("settings.storage.allServerText")}
-        onRequest={() => onStorageModeChange("all-server")}
-      >
-        {#snippet titleExtra()}<InfoTip text={$t("help.tips.storageServer")} topic="storageModes" />{/snippet}
-      </OptionTile>
-      <OptionTile
-        name="storageMode"
-        value="hybrid"
-        checked={storageMode === "hybrid"}
-        disabled={!allowedModes.includes("hybrid")}
-        icon={dataPlaceIcons.hybrid}
-        title={$t("settings.storage.hybridTitle")}
-        text={$t("settings.storage.hybridText")}
-        onRequest={() => onStorageModeChange("hybrid")}
-      >
-        {#snippet titleExtra()}<InfoTip text={$t("help.tips.storageHybrid")} topic="storageModes" />{/snippet}
-      </OptionTile>
+      {#each STORAGE_MODES as mode (mode)}
+        <OptionTile
+          name="storageMode"
+          value={mode}
+          checked={storageMode === mode}
+          disabled={!allowedModes.includes(mode)}
+          icon={dataPlaceIcons[mode]}
+          title={$t(MODE_COPY[mode].title)}
+          text={$t(MODE_COPY[mode].text)}
+          onRequest={() => onStorageModeChange(mode)}
+        >
+          {#snippet titleExtra()}<InfoTip text={$t(MODE_COPY[mode].tip)} topic="storageModes" />{/snippet}
+        </OptionTile>
+      {/each}
     </div>
     {#if allowedModes.length < 2}
       <p class="m-0 mt-3 text-xs text-muted">{$t("storagePolicy.notEnabled")}</p>

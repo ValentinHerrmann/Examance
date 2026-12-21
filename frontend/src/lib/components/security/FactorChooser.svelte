@@ -27,7 +27,7 @@
     onPassword,
     onPasskey,
     onLegacyPasskey,
-    errorMsg = "",
+    errorMsg = $bindable(""),
     passkeyPending = false
   }: Props = $props();
 
@@ -92,7 +92,7 @@
 </script>
 
 {#if chosen === "totp"}
-  <TotpFactor onSubmit={onTotp} {errorMsg} />
+  <TotpFactor onSubmit={onTotp} bind:errorMsg />
 {:else if chosen === "password"}
   <PasswordFactor onSubmit={onPassword} {errorMsg} />
 {:else}
