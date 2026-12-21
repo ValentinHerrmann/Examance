@@ -97,7 +97,6 @@ router = APIRouter(
 )
 
 
-
 async def _live_submission(
     sub_id: uuid.UUID,
     db: DB,

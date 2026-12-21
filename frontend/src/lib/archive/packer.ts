@@ -342,8 +342,7 @@ export async function packProject(
     ...sheetsAndRooms,
   };
 
-  // 5. Encrypt payload with fresh archive session key using header nonce as IV. Bytes are encoded
-  // explicitly (`binary.ts`): plain JSON turned every Uint8Array into an unreadable object.
+  // 5. Encrypt with a fresh archive key, header nonce as IV; bytes encoded explicitly (`binary.ts`) because plain JSON garbles Uint8Arrays.
   const archiveSessionKey = await deriveSessionKey(masterKey, nonce);
   const encryptedPayload = await encryptWithIv(archiveSessionKey, new TextEncoder().encode(JSON.stringify(encodeBinary(archivePayload))), nonce);
 
