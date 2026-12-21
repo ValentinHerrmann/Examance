@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
 
+from app.services.latex_comments import comment_start
+
 PackageKind = Literal["package", "tikzlibrary", "pgfplotslibrary"]
 LayerSource = Literal["account", "exercise", "auto"]
 PACKAGE_KINDS: tuple[PackageKind, ...] = ("package", "tikzlibrary", "pgfplotslibrary")
@@ -207,21 +209,11 @@ def _collect(entries: list[PackageEntry], code: str) -> None:
                 entries.append(entry)
 
 
-def _comment_start(line: str) -> int:
-    """Where one line's comment starts, or -1: a `%` after an even backslash run, so `\\\\%` starts one and `\\%` does not (#470)."""
-    backslashes = 0
-    for i, ch in enumerate(line):
-        if ch == "%" and backslashes % 2 == 0:
-            return i
-        backslashes = backslashes + 1 if ch == "\\" else 0
-    return -1
-
-
 def _scan_line(entries: list[PackageEntry], code: str) -> str | None:
     """Collect one line's commands outside comments and verbatim; returns an open verbatim end."""
     # Whichever comes first, a comment or a verbatim environment, ends the scannable part.
     while True:
-        comment = _comment_start(code)
+        comment = comment_start(code)
         begin = _VERBATIM_BEGIN.search(code)
         if not begin or (comment >= 0 and comment < begin.start()):
             _collect(entries, code[:comment] if comment >= 0 else code)

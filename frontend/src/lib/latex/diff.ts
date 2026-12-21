@@ -1,5 +1,5 @@
 /** Pure LaTeX side-by-side diff engine; depends only on the decoration types from LatexEditor (no Svelte, DOM or stores). */
-import { diffWords } from "diff";
+import { diffArrays, diffWords } from "diff";
 import type {
   DiffDecorationConfig,
   DiffLineDecoration,
@@ -257,26 +257,53 @@ export function computeSideBySideDiff(
     return { leftLines, rightLines };
   }
 
-  // Identical leading and trailing lines pair up as they are: only the lines between them need the quadratic alignment (#470).
-  let head = 0;
-  while (head < N && head < M && a[head] === b[head]) head++;
-  let tail = 0;
-  while (tail < N - head && tail < M - head && a[N - 1 - tail] === b[M - 1 - tail]) tail++;
-  const n = N - head - tail;
-  const m = M - head - tail;
-
-  const simMatrix: number[][] = Array.from({ length: n }, () => new Array(m).fill(0));
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < m; j++) {
-      simMatrix[i][j] = alignSimilarity(a[head + i], b[head + j]);
+  const ops: DiffOp[] = [];
+  let i = 0;
+  let j = 0;
+  let removed = 0;
+  let added = 0;
+  const flushHunk = () => {
+    ops.push(...alignHunk(a, b, i, j, removed, added));
+    i += removed;
+    j += added;
+    removed = 0;
+    added = 0;
+  };
+  // Exact line equality first (Myers): only the changed hunks between identical lines need the similarity alignment (#470).
+  for (const part of diffArrays(a, b)) {
+    if (part.removed) removed += part.count;
+    else if (part.added) added += part.count;
+    else {
+      flushHunk();
+      for (let k = 0; k < part.count; k++) ops.push({ op: "MATCH", i: i++, j: j++ });
     }
   }
+  flushHunk();
+  return opsToLines(ops, a, b);
+}
 
+/** Upper bound on edit-distance cells for one hunk; above it the hunk shows as plain deletions and insertions. */
+const HUNK_CELL_BUDGET = 20_000_000;
+
+/** Aligns the changed lines a[i0, i0+n) against b[j0, j0+m) by similarity, pairing edited lines as modifications. */
+function alignHunk(a: string[], b: string[], i0: number, j0: number, n: number, m: number): DiffOp[] {
+  if (n === 0 && m === 0) return [];
+  const left = a.slice(i0, i0 + n);
+  const right = b.slice(j0, j0 + m);
+  const chars = (lines: string[]) => lines.reduce((sum, line) => sum + line.length + 1, 0);
+  if (chars(left) * chars(right) > HUNK_CELL_BUDGET) {
+    return [
+      ...left.map((_, k): DiffOp => ({ op: "DELETE", i: i0 + k, j: -1 })),
+      ...right.map((_, k): DiffOp => ({ op: "INSERT", i: -1, j: j0 + k })),
+    ];
+  }
+  const simMatrix = left.map((x) => right.map((y) => alignSimilarity(x, y)));
   const steps = alignmentSteps(simMatrix, n, m);
-  const middle = backtraceOps(steps, simMatrix, n, m).map((op) => ({ ...op, i: op.i < 0 ? op.i : op.i + head, j: op.j < 0 ? op.j : op.j + head }));
-  const prefix: DiffOp[] = Array.from({ length: head }, (_, k) => ({ op: "MATCH", i: k, j: k }));
-  const suffix: DiffOp[] = Array.from({ length: tail }, (_, k) => ({ op: "MATCH", i: N - tail + k, j: M - tail + k }));
-  return opsToLines([...prefix, ...middle, ...suffix], a, b);
+  return backtraceOps(steps, simMatrix, n, m).map((op) => ({
+    ...op,
+    i: op.i < 0 ? op.i : op.i + i0,
+    j: op.j < 0 ? op.j : op.j + j0,
+  }));
 }
 
 const DEFAULT_LINE_HEIGHT_PX = 24;

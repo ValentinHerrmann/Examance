@@ -8,10 +8,18 @@ export const BEFORE_DUMP = '\\def\\ExamanceDeferFonts{}\\def\\encodingdefault{OT
 export const AFTER_DUMP = '\n\\csname endofdump\\endcsname\n\\def\\encodingdefault{TU}\\fontencoding{TU}\\RequirePackage{libertine}\\selectfont\n';
 /** Lines `withFormat` inserts before the document body; SyncTeX counts them (texrunner `FORMAT_LINE_SHIFT`, issue #347). */
 export const FORMAT_LINE_SHIFT = (BEFORE_DUMP + AFTER_DUMP).split('\n').length - 1;
-/** The log with its `l.<n>` lines numbered as in the document sent, not the format wrapper TeX read (texrunner `document_log`, #470). */
-export function documentLog(log: string, shift: number): string {
+/** The log with the `l.<n>` lines of the wrapped `tex` numbered as in the document sent, not the format wrapper TeX read (texrunner `document_log`, #470). */
+export function documentLog(log: string, shift: number, tex: string): string {
   if (!shift) return log;
-  return log.replace(/^l\.(\d+)/gm, (whole, n: string) => (Number(n) > shift ? `l.${Number(n) - shift}` : whole));
+  const source = tex.split('\n');
+  return log.replace(/^l\.(\d+)(?: (.*))?$/gm, (whole, n: string, echoed: string | undefined) => {
+    const line = Number(n);
+    // Same probe as sourceMap.mapLine: lines TeX reports for \input files or packages keep their number.
+    const probe = (echoed ?? '').trim().slice(-40);
+    if (line <= shift || line > source.length || (probe && !source[line - 1].includes(probe))) return whole;
+    const rest = echoed === undefined ? '' : ' ' + echoed;
+    return `l.${line - shift}${rest}`;
+  });
 }
 /** The server's TeX flags (texrunner `_TEX_FLAGS`). */
 export const TEX_FLAGS = ['-no-shell-escape', '-no-parse-first-line', '-interaction=nonstopmode', '-halt-on-error'];

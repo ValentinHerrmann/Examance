@@ -404,9 +404,9 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
   }
 
   /** xdvipdfmx after a successful XeTeX run, then the answer: the PDF with aux files and missing figures, or the failure with its log. */
-  async function finish(rt: Runtime, s: Session, last: RunResult, args: string[], t: Timings, synctexLineShift: number): Promise<CompileAnswer> {
+  async function finish(rt: Runtime, s: Session, last: RunResult, args: string[], t: Timings, synctexLineShift: number, tex: string): Promise<CompileAnswer> {
     // Error lines name the document's own lines, as the source map counts them.
-    const log = documentLog(dec.decode(last.outputs.get('/work/main.log') ?? new Uint8Array()) || last.stdout, synctexLineShift);
+    const log = documentLog(dec.decode(last.outputs.get('/work/main.log') ?? new Uint8Array()) || last.stdout, synctexLineShift, tex);
     const xetexStep: CompileStep = { cmd: args.join(' '), log, stdout: last.stdout, exit_code: last.exitCode };
     const xdv = last.outputs.get('/work/main.xdv');
     const st = s.engine.stats();
@@ -463,7 +463,7 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
     }
     s.engine.onPage = undefined;
     if (drawing) await reportPageCount(rt, last, drawing.prepared, events);
-    return finish(rt, s, last, args, t, format ? FORMAT_LINE_SHIFT : 0);
+    return finish(rt, s, last, args, t, format ? FORMAT_LINE_SHIFT : 0, tex);
   }
 
   return {
