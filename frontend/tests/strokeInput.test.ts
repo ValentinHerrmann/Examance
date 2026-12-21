@@ -37,6 +37,7 @@ beforeEach(() => {
   gradingStore.setDrawTool('check');
   gradingStore.setActivePart('', '');
   gradingStore.setStrokesSubmissionId('sub-1');
+  gradingStore.setScoresSubmissionId('sub-1');
 });
 
 describe('while a scan loads (#461)', () => {
@@ -51,6 +52,27 @@ describe('while a scan loads (#461)', () => {
     t.input.down(t.ev('pointerdown', 300, 300));
     t.input.end(t.ev('pointerup', 300, 300, 0));
     expect(t.strokes()).toHaveLength(2);
+  });
+});
+
+describe('while the scores load (#461)', () => {
+  it('places no stamp: the score load would overwrite its score', () => {
+    gradingStore.setScoresSubmissionId(null);
+    const t = setup([mark()]);
+    t.input.down(t.ev('pointerdown', 300, 300));
+    t.input.end(t.ev('pointerup', 300, 300, 0));
+    expect(t.strokes()).toHaveLength(1);
+  });
+
+  it('still takes a pen stroke, which sets no score', () => {
+    gradingStore.setScoresSubmissionId(null);
+    gradingStore.setDrawTool('pen');
+    const t = setup([]);
+    t.input.down(t.ev('pointerdown', 300, 300));
+    t.input.move(t.ev('pointermove', 340, 320));
+    t.input.move(t.ev('pointermove', 380, 360));
+    t.input.end(t.ev('pointerup', 380, 360, 0));
+    expect(t.strokes()).toHaveLength(1);
   });
 });
 

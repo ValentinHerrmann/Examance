@@ -1,15 +1,14 @@
 <script lang="ts">
   import { pastedScore } from "#lib/grading/scoreInput";
-  import { SHOW_ROSTER_TAB } from "#lib/grading/manualRoster";
   import { studentsHref } from "#lib/utils/links";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
-  import { createStudentWithSubmission, saveSubmissionScores } from "#lib/grading/scoreService";
+  import { saveSubmissionScores, submissionForStudent } from "#lib/grading/scoreService";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
-  import { detectColumns, duplicateRows, matchPastedStudent, pastedCells } from "#lib/grading/pasteImport";
+  import { detectColumns, duplicateRoles, matchPastedStudent, pastedCells, pastedValues, type DuplicateRole } from "#lib/grading/pasteImport";
+  import { mcOwnedExerciseIds } from "#lib/grading/mcBoxOptions";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
-  import { submissionRepository } from "#lib/repositories/submissionRepository";
   import type {
     ExerciseRecord,
     ExerciseScoreRecord,
@@ -28,6 +27,8 @@
     exercisesOf?: (sub: SubmissionRecord) => ExerciseRecord[];
     students?: StudentRecord[];
     submissions?: SubmissionRecord[];
+    /** Per submission id, the exercises whose score the MC check owns: marked in the preview, never imported (#461). */
+    mcOwned?: Map<string, Set<string>>;
     onClose?: () => void;
     onImportComplete?: () => void;
   }
@@ -38,6 +39,7 @@
     exercisesOf,
     students = [],
     submissions = [],
+    mcOwned = new Map(),
     onClose = () => {},
     onImportComplete = () => {},
   }: Props = $props();
@@ -50,21 +52,24 @@
   let numberColIdx = $state(-1);
   let hasHeader = $state(false);
   let matrix: string[][] = $state.raw([]);
-  // Off while the roster tab is hidden: unknown names are skipped, students come from the Students page (issue #212).
-  let autoCreateStudents = $state(SHOW_ROSTER_TAB);
 
   interface ParsedRow {
     rawName: string;
     rawNumber?: string;
     matchedStudent?: StudentRecord;
-    isNew: boolean;
     /** Several students share the name: never imported. */
     ambiguous: boolean;
-    /** Another pasted row names the same student; the later row wins. */
-    duplicate: boolean;
+    /** Another pasted row names the same student: the last such row wins, the earlier ones are not imported. */
+    duplicate?: DuplicateRole;
     /** Null for an empty cell, NaN for text that is not a number (shown as invalid and never imported). */
     scores: (number | null)[];
     cells: string[];
+  }
+
+  /** A preview cell's style: invalid text in red, a value that is not imported struck through. */
+  function cellClass(invalid: boolean, skipped: boolean): string {
+    if (invalid) return "font-bold text-danger-fg";
+    return skipped ? "text-muted line-through" : "";
   }
 
   /** A preview cell: "-" when empty, the pasted text when it is not a number, else the number. */
@@ -78,8 +83,8 @@
   let headerCells = $derived(matrix[0] ?? []);
   let columnOptions = $derived(headerCells.map((cell, i) => ({ value: String(i), label: hasHeader && cell ? cell : $t("grading.manual.paste.columnN", { n: i + 1 }) })));
 
-  // Plain (only read by executeImport, which mutates it and the parent's `submissions` in place).
-  let submissionMap = new Map<string, SubmissionRecord>();
+  // Raw: the preview reads it; executeImport mutates it and the parent's `submissions` in place.
+  let submissionMap = $state.raw(new Map<string, SubmissionRecord>());
   // Only the newest build may write, so a slower stale build cannot overwrite a newer map.
   let submissionMapSeq = 0;
 
@@ -121,17 +126,25 @@
         rawName,
         rawNumber,
         matchedStudent: match.student,
-        isNew: !match.student && !match.ambiguous,
         ambiguous: match.ambiguous,
-        duplicate: false,
         scores: exerciseScores,
         cells: scoreCells,
       });
     }
 
-    const dup = duplicateRows(rows.map((r) => r.matchedStudent));
-    parsedRows = rows.map((r, i) => (dup.has(i) ? { ...r, duplicate: true } : r));
+    const roles = duplicateRoles(rows.map((r) => r.matchedStudent));
+    parsedRows = rows.map((r, i) => ({ ...r, duplicate: roles.get(i) }));
   }
+
+  /** Whether a pasted cell holds a score the MC check owns for the row's student: shown, but never imported. */
+  function mcLocked(row: ParsedRow, idx: number): boolean {
+    const sub = row.matchedStudent ? submissionMap.get(row.matchedStudent.pseudonymHmac) : undefined;
+    const ex = exercises[idx];
+    return !!sub && !!ex && row.scores[idx] !== null && !!mcOwned.get(sub.id)?.has(ex.id);
+  }
+
+  let importedRows = $derived(parsedRows.filter((r) => r.matchedStudent && r.duplicate !== "superseded"));
+  let mcSkipped = $derived(importedRows.reduce((n, row) => n + row.scores.filter((_, idx) => mcLocked(row, idx)).length, 0));
 
   let importing = $state(false);
   let importError = $state("");
@@ -143,7 +156,7 @@
     try {
       await importRows();
     } catch (err) {
-      // Rows written so far stay; a retry reuses them (students created here are remembered on their row).
+      // Rows written so far stay; a retry writes them again.
       importError = (err as Error)?.message || String(err);
       return;
     } finally {
@@ -164,50 +177,20 @@
     }
 
     for (const row of parsedRows) {
-      let sub: SubmissionRecord | undefined;
-      if (row.matchedStudent) {
-        sub = submissionMap.get(row.matchedStudent.pseudonymHmac);
-      } else if (autoCreateStudents && !row.ambiguous) {
-        const created = await createStudentWithSubmission(examId, {
-          studentName: row.rawName,
-          studentNumber: row.rawNumber || undefined,
-          fallbackCode: undefined,
-        });
-        row.matchedStudent = created.student;
-        sub = created.submission;
-        submissions.push(sub);
-        submissionMap.set(created.student.pseudonymHmac, sub);
-      } else {
-        continue;
-      }
-
-      if (!sub && row.matchedStudent) {
-        sub = {
-          id: crypto.randomUUID(),
-          examId,
-          // The student's own stored key and version, so the two rows stay linked.
-          pseudonymHmac: row.matchedStudent.pseudonymHmac,
-          pseudonymVersion: row.matchedStudent.pseudonymVersion,
-          createdAt: new Date().toISOString(),
-          ...(row.matchedStudent.versionId ? { versionId: row.matchedStudent.versionId } : {}),
-        };
-        await submissionRepository.save(sub, key);
+      // Unknown names are skipped (students come from the Students page); of several rows for one student only the last counts.
+      if (!row.matchedStudent || row.duplicate === "superseded") continue;
+      let sub = submissionMap.get(row.matchedStudent.pseudonymHmac);
+      if (!sub) {
+        sub = await submissionForStudent(examId, row.matchedStudent);
         submissions.push(sub);
         submissionMap.set(row.matchedStudent.pseudonymHmac, sub);
       }
-      if (!sub) continue;
 
-      // Only valid pasted values are written; blank or out-of-range cells leave the stored score as it is.
-      // Columns of exercises outside the student's version are not written.
+      // Blank or out-of-range cells, exercises outside the student's version and MC scores the MC check owns (checked on the fresh read) keep the stored score.
       const own = new Set((exercisesOf?.(sub) ?? exercises).map((ex) => ex.id));
-      const values = new Map<string, number | null>();
-      exercises.forEach((ex, idx) => {
-        const val = row.scores[idx];
-        if (own.has(ex.id) && typeof val === "number" && !isNaN(val) && val >= 0 && val <= ex.maxPoints) values.set(ex.id, val);
-      });
-      await saveSubmissionScores(examId, sub, [...own], values, {
-        existing: existingBySub.get(sub.id) ?? new Map(),
-      });
+      const existing = existingBySub.get(sub.id) ?? new Map<string, ExerciseScoreRecord>();
+      const values = pastedValues(exercises, row.scores, own, mcOwnedExerciseIds(exercises, existing.values()));
+      await saveSubmissionScores(examId, sub, [...own], values, { existing });
     }
   }
 
@@ -264,11 +247,10 @@
       {#if parsedRows.some((r) => r.duplicate || r.ambiguous)}
         <Alert severity="warning" class="mb-3">{$t("grading.manual.paste.duplicatesWarning")}</Alert>
       {/if}
-      {#if SHOW_ROSTER_TAB}
-        <div class="mb-3 flex items-center gap-4">
-          <Checkbox bind:checked={autoCreateStudents} label={$t("grading.manual.paste.autoCreate")} />
-        </div>
-      {:else if parsedRows.some((r) => !r.matchedStudent)}
+      {#if mcSkipped > 0}
+        <Alert severity="info" class="mb-3">{$t("grading.manual.paste.mcSkipped", { count: mcSkipped })}</Alert>
+      {/if}
+      {#if parsedRows.some((r) => !r.matchedStudent)}
         <Alert severity="info" class="mb-3">
           {$t("grading.manual.paste.notOnStudentsPage", { count: parsedRows.filter((r) => !r.matchedStudent).length })}
           {#snippet actions()}
@@ -295,12 +277,12 @@
                 <td>
                   {#if row.ambiguous}
                     <Badge severity="danger" size="xs">{$t("grading.manual.paste.ambiguous")}</Badge>
+                  {:else if row.duplicate === "superseded"}
+                    <Badge severity="secondary" size="xs">{$t("grading.manual.paste.superseded")}</Badge>
                   {:else if row.duplicate}
                     <Badge severity="warning" size="xs">{$t("grading.manual.paste.duplicate")}</Badge>
                   {:else if row.matchedStudent}
                     <Badge severity="success" size="xs">{$t("grading.manual.paste.matched")}</Badge>
-                  {:else if autoCreateStudents}
-                    <Badge severity="warning" size="xs">{$t("grading.manual.paste.newStudent")}</Badge>
                   {:else}
                     <Badge severity="secondary" size="xs">{$t("grading.manual.paste.skipped")}</Badge>
                   {/if}
@@ -310,7 +292,8 @@
                 {#each row.scores as score, idx}
                   {@const maxP = exercises[idx]?.maxPoints || 0}
                   {@const isInvalid = score !== null && (Number.isNaN(score) || score < 0 || score > maxP)}
-                  <td class={isInvalid ? "font-bold text-danger-fg" : ""}>
+                  {@const locked = mcLocked(row, idx)}
+                  <td class={cellClass(isInvalid, locked || row.duplicate === "superseded")} title={locked ? $t("grading.manual.paste.mcCellSkipped") : undefined}>
                     {shownScore(score, row.cells[idx])}
                   </td>
                 {/each}
@@ -324,13 +307,8 @@
     <div class="py-6 text-center">
       <h3 class="mt-0 text-lg font-semibold text-content">{$t("grading.manual.paste.readyTitle")}</h3>
       <p class="text-content">
-        {$t("grading.manual.paste.importingRecords", { count: parsedRows.length })}
+        {$t("grading.manual.paste.importingRecords", { count: importedRows.length })}
       </p>
-      {#if parsedRows.some((r) => r.isNew && autoCreateStudents)}
-        <p class="text-sm text-warning-fg">
-          {$t("grading.manual.paste.newStudentsWarning", { count: parsedRows.filter((r) => r.isNew).length })}
-        </p>
-      {/if}
     </div>
   {/if}
 

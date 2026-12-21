@@ -137,7 +137,7 @@ Not every exam needs scans. On the **Paper grading** step you enter points direc
 - **Exercise-first entry**: all students for one exercise, then the next exercise.
 - **Student-first entry**: all exercises of one student, then the next student.
 - **Students**: the exam's students come from the [Students page](./students#student-data); add missing ones there.
-- **Import from Excel (Ctrl+V)**: select the cells in Excel or Google Sheets, copy them and paste them here. Examance shows a preview, where you can change which columns hold the name and the student ID, and then fills the grid. Pasted rows that match no student on the Students page are skipped, with a hint; so are names that several students share, unless the student ID decides. When two rows name the same student, the preview marks them and the last one wins.
+- **Import from Excel (Ctrl+V)**: select the cells in Excel or Google Sheets, copy them and paste them here. Examance shows a preview, where you can change which columns hold the name and the student ID, and then fills the grid. Pasted rows that match no student on the Students page are skipped, with a hint; so are names that several students share, unless the student ID decides. When two rows name the same student, only the last one is imported; the preview marks the earlier ones as replaced. MC scores the MC check sets from the ticked answers are not imported: the preview crosses them out and says so. In the grid these scores are read-only; change them in the MC check.
 
 Every score saves as soon as you leave its field or press Enter; next to it an icon shows the state (spinner: saving, tick: saved, warning sign: failed; tap or hover it for the details). **Previous** and **Next student** save before they switch.
 

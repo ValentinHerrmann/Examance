@@ -178,3 +178,10 @@ describe('score box positions (issue #187)', () => {
     expect(mapScorePositions(ids, [page([])])).toEqual({});
   });
 });
+
+describe('buildExamLatex exam type (#495)', () => {
+  it('prints the neutral "Prüfung" for an exam that names no type, and a named type as is', () => {
+    expect(buildExamLatex(base, '', 'sans,punkte', [])).toContain('\\Testart{Prüfung}');
+    expect(buildExamLatex({ ...base, testart: 'Kurzarbeit' }, '', 'sans,punkte', [])).toContain('\\Testart{Kurzarbeit}');
+  });
+});

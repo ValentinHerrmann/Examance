@@ -6,7 +6,7 @@ Status: **signed off 2026-10-31, implemented** (issues #177, #178). Both change 
 
 - `pseudonym_hmac` is `ensure64CharHex(raw)` = unkeyed `SHA-256(raw)` (`lib/crypto/hmac.ts`); 64-character inputs pass through unchanged. `docs/data_flow_and_security.md` promises a keyed, per-exam HMAC (`hmacPseudonymId`), which is never called.
 - Raw values are guessable: QR stickers carry names or school ids (`lib/workers/qrWorker.ts` takes any payload as `pseudonymId`). Whoever holds the server database can hash candidate names and link submissions to students.
-- Hybrid Dexie keeps raw values in plaintext index columns: `students.pseudonymId` (primary key) and `submissions.pseudonymHash` (`RosterManager`/`PasteImportModal` store the raw id there).
+- Hybrid Dexie keeps raw values in plaintext index columns: `students.pseudonymId` (primary key) and `submissions.pseudonymHash` (`submissionForStudent` in `grading/scoreService.ts` stores the raw id there).
 - AAD binds only scores (`lib/db/dbEncryption.ts`, `score:v1:<submission>:<exercise>`); every other codec can have its ciphertext swapped between rows by whoever writes the store (server in all-server mode, any script with IndexedDB access in hybrid).
 
 ## Key derivation and the new HMAC
