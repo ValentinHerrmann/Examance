@@ -6,13 +6,14 @@
  */
 import { TREE_ROOT, type Tree } from './tree';
 import { firstInvalidated, type TraceEntry } from './trace';
+import { cloneState, lineEnd, normalize, writeOut, type Fd, type OutFile } from './files';
+import { applyXor, combineXor, encodeXor, PAGE, pageHasher, zeroPageHash } from './pageDelta';
 
 // Emscripten's musl uses WASI errno numbers (texpresso's C host returns Linux ones).
 const E = { ACCES: 2, BADF: 8, EXIST: 20, INVAL: 28, IO: 29, ISDIR: 31, NOENT: 44, NOSYS: 52, NOTDIR: 54, NOTTY: 59, SPIPE: 70 };
 const O_ACCMODE = 3, O_TRUNC = 0o1000, O_APPEND = 0o2000;
 const AT_FDCWD = -100;
 const S_IFDIR = 0o040000, S_IFREG = 0o100000;
-const PAGE = 4096;
 const EMPTY = new Uint8Array(0);
 const CWD = '/work';
 /** provenance.c's channel for shipped pages: one write per page, never stored. */
@@ -44,22 +45,6 @@ class ExitSignal {
 const LONGJMP = Symbol('longjmp');
 
 type Exports = Record<string, any> & { memory: WebAssembly.Memory };
-
-/** A file the engine wrote; `frozen` is the length a checkpoint holds, writes below it copy the buffer first. */
-interface OutFile {
-  data: Uint8Array;
-  len: number;
-  frozen: number;
-}
-interface Fd {
-  path: string;
-  kind: 'tree' | 'input' | 'output' | 'dir';
-  /** Null for a tree file not fetched yet: the first read unwinds and waits for it. */
-  data: Uint8Array | null;
-  out: OutFile | null;
-  pos: number;
-  size: number;
-}
 
 interface Checkpoint {
   traceLen: number;
@@ -295,7 +280,7 @@ export class TexEngine {
       const h = hash(p);
       hashes[p] = h;
       // A page new since growth counts as moved unless it is zero.
-      const before = prev && p < prev.length ? prev[p] : zeroPageHash;
+      const before = prev && p < prev.length ? prev[p] : zeroPageHash();
       if (h === before) continue;
       if (first) this.firstLayerPage(p, pages);
       else this.layerPage(p, pages, words);
@@ -878,117 +863,4 @@ export class TexEngine {
   imp__emscripten_runtime_keepalive_clear(): void {
     // The host drives the module itself; there is no runtime keepalive to clear.
   }
-}
-
-/** SIMD page hasher importing the engine's memory (source: pageHash.wat); about 5x faster than hashing in JS. */
-const PAGE_HASH_WASM = 'AGFzbQEAAAABBgFgAX8BfwIPAQNlbnYGbWVtb3J5AgAAAwIBAAcIAQRoYXNoAAAK6AEB5QECAn8FeyAAQQx0IQEgAUGAIGohAv0MkwEAAZMBAAGTAQABkwEAASEH/QzFnRyBxZ0cgcWdHIHFnRyBIQMgAyEEIAMhBSADIQYDQCADIAH9AAQA/VEgB/21ASEDIAQgAf0ABBD9USAH/bUBIQQgBSAB/QAEIP1RIAf9tQEhBSAGIAH9AAQw/VEgB/21ASEGIAFBwABqIgEgAkkNAAsgAyAE/VEgB/21ASAF/VEgB/21ASAG/VEgB/21ASEDIAP9GwAgA/0bAXNBk4OACGwgA/0bAnNBk4OACGwgA/0bA3NBk4OACGwL';
-let pageHashModule: WebAssembly.Module | null = null;
-let zeroPageHash = 0;
-
-function pageHasher(memory: WebAssembly.Memory): (page: number) => number {
-  if (!pageHashModule) {
-    pageHashModule = new WebAssembly.Module(Uint8Array.from(atob(PAGE_HASH_WASM), (c) => c.codePointAt(0) ?? 0));
-    const probe = new WebAssembly.Instance(pageHashModule, { env: { memory: new WebAssembly.Memory({ initial: 1 }) } });
-    zeroPageHash = (probe.exports.hash as (p: number) => number)(0);
-  }
-  const inst = new WebAssembly.Instance(pageHashModule, { env: { memory } });
-  return inst.exports.hash as (page: number) => number;
-}
-
-/** Scratch for encodeXor: a page's worst case is one run of all words plus its two header words. */
-const XOR_SCRATCH = new Uint32Array((PAGE >> 2) + 2);
-const XOR_WORDS = new Int32Array(PAGE >> 2);
-const ZERO_WORDS = new Int32Array(PAGE >> 2);
-
-/** A page's XOR against `prev` (zero when null) as runs: [start, length, words…]…, word offsets within the page. */
-function encodeXor(words: Int32Array, o: number, prev: Int32Array | null): Uint32Array {
-  const base = prev ?? ZERO_WORDS;
-  for (let i = 0; i < XOR_WORDS.length; i++) XOR_WORDS[i] = words[o + i] ^ base[i];
-  return encodeRuns(XOR_WORDS);
-}
-
-function encodeRuns(x: Int32Array): Uint32Array {
-  const n = x.length;
-  let w = 0;
-  for (let i = 0; i < n; ) {
-    if (x[i] === 0) {
-      i++;
-      continue;
-    }
-    let end = i;
-    while (end < n && x[end] !== 0) end++;
-    // Scattered changes would need more header words than the page has: then the whole page goes as one run.
-    if (w + 2 + (end - i) > XOR_SCRATCH.length) return fullRun(x);
-    XOR_SCRATCH[w++] = i;
-    XOR_SCRATCH[w++] = end - i;
-    for (; i < end; i++) XOR_SCRATCH[w++] = x[i];
-  }
-  return XOR_SCRATCH.slice(0, w);
-}
-
-function fullRun(x: Int32Array): Uint32Array {
-  const out = new Uint32Array(x.length + 2);
-  out[1] = x.length;
-  out.set(x, 2);
-  return out;
-}
-
-function applyXor(words: Int32Array, o: number, delta: Uint32Array): void {
-  for (let k = 0; k < delta.length; ) {
-    const start = delta[k];
-    const len = delta[k + 1];
-    for (let i = 0; i < len; i++) words[o + start + i] ^= delta[k + 2 + i];
-    k += 2 + len;
-  }
-}
-
-/** The single delta that applying `a` then `b` amounts to. */
-function combineXor(a: Uint32Array, b: Uint32Array): Uint32Array {
-  const page = new Int32Array(PAGE >> 2);
-  applyXor(page, 0, a);
-  applyXor(page, 0, b);
-  return encodeXor(page, 0, null);
-}
-
-function writeOut(f: Fd, bytes: Uint8Array): void {
-  const out = f.out!;
-  if (f.pos < out.frozen) {
-    // A checkpoint still points at these bytes: write into a copy (f.out stays the same record, so other fds see it).
-    out.data = out.data.slice();
-    out.frozen = 0;
-  }
-  const end = f.pos + bytes.length;
-  if (end > out.data.length) {
-    const grown = new Uint8Array(Math.max(end, out.data.length * 2));
-    grown.set(out.data.subarray(0, out.len));
-    out.data = grown;
-  }
-  out.data.set(bytes, f.pos);
-  f.pos = end;
-  out.len = Math.max(out.len, end);
-}
-
-/** Copies fds and output records together, so a copied fd points at the copied record of its file. */
-function cloneState(fds: Map<number, Fd>, outputs: Map<string, OutFile>): { fds: Map<number, Fd>; outputs: Map<string, OutFile> } {
-  const remap = new Map<OutFile, OutFile>();
-  const copyOut = (f: OutFile) => remap.get(f) ?? remap.set(f, { ...f }).get(f)!;
-  const outs = new Map([...outputs].map(([k, f]) => [k, copyOut(f)]));
-  return { fds: new Map([...fds].map(([k, f]) => [k, { ...f, out: f.out ? copyOut(f.out) : null }])), outputs: outs };
-}
-
-/** End of the line starting at `pos` (after its newline), or the end of the file. */
-function lineEnd(src: Uint8Array, pos: number): number {
-  const nl = src.indexOf(10, pos);
-  return nl < 0 ? src.length : nl + 1;
-}
-
-
-function normalize(p: string): string {
-  const out: string[] = [];
-  for (const part of p.split('/')) {
-    if (!part || part === '.') continue;
-    if (part === '..') out.pop();
-    else out.push(part);
-  }
-  return `/${out.join('/')}`;
 }

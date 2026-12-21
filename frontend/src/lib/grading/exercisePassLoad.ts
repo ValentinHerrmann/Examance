@@ -6,7 +6,7 @@ import { exercisesForSubmission, uniqueExercises } from "#lib/exam/versions";
 import { scoreRepository } from "#lib/repositories/scoreRepository";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { loadReviewOverview } from "#lib/sharing/reviewOverview";
-import { studentNeedsGrading, type ObjectionRow, type PassStudent } from "./exercisePass";
+import { examOrder, studentNeedsGrading, type ObjectionRow, type PassStudent } from "./exercisePass";
 
 export interface PassData {
   exam: ExamRecord;
@@ -44,6 +44,18 @@ function rowsBySubmission(rows: readonly ExerciseScoreRecord[]): Map<string, Exe
 export function openSubmissions(exam: ExamRecord, all: ExerciseRecord[], submissions: readonly SubmissionRecord[], rows: readonly ExerciseScoreRecord[]): Set<string> {
   const bySub = rowsBySubmission(rows);
   return new Set(submissions.filter((sub) => studentNeedsGrading(exercisesForSubmission(all, exam, sub), bySub.get(sub.id) ?? [])).map((sub) => sub.id));
+}
+
+/** The full review's order and open students from one read of every score row; a failed read only costs "Next ungraded", never the review. */
+export async function fullReviewWalk(examId: string, exam: ExamRecord | null, allExercises: ExerciseRecord[], all: readonly SubmissionRecord[], scoresRead: Promise<ExerciseScoreRecord[]> | null): Promise<{ order: string[]; open: Set<string> }> {
+  const order = examOrder(examId, all.map((s) => s.id));
+  if (!exam || !scoresRead) return { order, open: new Set() };
+  try {
+    return { order, open: openSubmissions(exam, allExercises, all, await scoresRead) };
+  } catch (err) {
+    console.error("[grade] open students did not load:", err);
+    return { order, open: new Set() };
+  }
 }
 
 async function loadObjections(examId: string): Promise<ObjectionRow[] | null> {
