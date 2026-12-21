@@ -33,6 +33,7 @@ from app.schemas.exercise_sharing import (
 from app.services import account_mail, shared_networks
 from app.services import audit as audit_svc
 from app.services import exercise_contributions as contributions
+from app.services import exercise_resync as resync
 from app.services import exercise_sharing as sharing
 from app.services.capabilities import ensure_exercise_sharing, require_exercise_sharing
 from app.services.exercise_library import filtered, get_own_group, group_of
@@ -111,7 +112,7 @@ async def get_sync_status(
             removed_variants=plan.count("removed"),
             local_variants=plan.count("local"),
         )
-        for plan in await sharing.plan_groups(teacher, db)
+        for plan in await resync.plan_groups(teacher, db)
     ]
 
 
@@ -270,7 +271,7 @@ async def resync_preview(
     teacher: Annotated[Teacher, Depends(require_exercise_sharing)],
 ) -> ResyncPreviewResponse:
     """Per variant of a copied group: own current row, source current row and the source fingerprint the resync request must echo."""
-    plan = await sharing.plan_group(teacher, db, group_id)
+    plan = await resync.plan_group(teacher, db, group_id)
     emails = await _owner_emails([v.source for v in plan.variants if v.source], db)
     return ResyncPreviewResponse(
         group_id=plan.group.id,
@@ -299,14 +300,14 @@ async def resync_group(
     teacher: Annotated[Teacher, Depends(require_exercise_sharing)],
 ) -> list[ExerciseResponse]:
     """Bring a copied group up to its source: changed variants become new versions (the old row stays for the exams that link it), new source variants new rows. 409 if the source changed since the reviewed preview."""
-    plan = await sharing.plan_group(teacher, db, group_id, lock=True)
+    plan = await resync.plan_group(teacher, db, group_id, lock=True)
     if plan.state == "source_unavailable":
         raise api_error(
             status.HTTP_404_NOT_FOUND,
             "The source of this exercise is no longer shared.",
             "ERR_SHARE_SOURCE_UNAVAILABLE",
         )
-    created = await sharing.apply_resync(
+    created = await resync.apply_resync(
         plan,
         body.source_fingerprints,
         db,

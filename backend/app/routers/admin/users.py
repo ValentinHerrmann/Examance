@@ -24,12 +24,6 @@ from app.models.key_envelope import KeyEnvelope
 from app.models.refresh_token import RefreshToken
 from app.models.registration_request import RegistrationRequest
 from app.models.teacher import Teacher
-from app.routers.admin.features import (
-    apply_features,
-    features_of,
-    patch_features,
-    withdraw_agent_rights,
-)
 from app.schemas.admin import (
     AccountFeaturesUpdate,
     AdminApproveRequest,
@@ -45,6 +39,12 @@ from app.services import audit as audit_svc
 from app.services import mfa as mfa_svc
 from app.services import webauthn as webauthn_svc
 from app.services.account_deletion import delete_account, ensure_not_last_admin
+from app.services.account_features import (
+    apply_features,
+    features_of,
+    patch_features,
+    withdraw_agent_rights,
+)
 from app.services.app_modules import clean_blocked
 from app.services.password_reset import create_and_send_reset_token
 from app.services.tokens import rowcount

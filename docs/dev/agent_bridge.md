@@ -111,7 +111,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - `GET/POST /user/agent-tokens` and `DELETE /user/agent-tokens/{id}`, cookie session only. The list also returns every scope's availability (`scopes`: `student_data`, `requires`, `unavailable_reason`), which the dialog renders.
   - `GET /agent/whoami` (effective scopes, storage mode, server version, minimum bridge version).
   - `GET /agent/envelope` (only with a student scope).
-- **Admin:** turning `agent_access` off revokes all of the account's tokens and deletes their envelopes (`routers/admin/features.py`).
+- **Admin:** turning `agent_access` off revokes all of the account's tokens and deletes their envelopes (`services/account_features.py`).
 - **Scans stay `scans:read` (round 5 fix):** the submission list is open to `results:read` too, so `list_submissions` refuses `include_scans` and blanks the annotation fields for a token without `scans:read` (`agent_lacks` in `dependencies.py`, `request.state.agent_scopes`; test `test_results_token_gets_no_scans_or_annotations_from_the_list`).
 - **Release block:** the server cannot see `source: 'agent'` inside encrypted scores, so release is blocked client-side. Server-side enforcement is impossible by design.
 
