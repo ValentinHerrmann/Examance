@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/svelte";
-import { tick } from "svelte";
+import { probe, settle } from "./stubs/probe";
 import { writable } from "svelte/store";
 import type { McVerificationStats } from "../../src/lib/grading/mcVerification";
 
@@ -20,10 +20,6 @@ vi.mock("../../src/lib/services/trainingDonation", () => ({ flushAll: vi.fn(), f
 const { default: McItemVerificationView } = await import("../../src/lib/components/verify/McItemVerificationView.svelte");
 const { openScan } = await import("../../src/lib/db/dbEncryption");
 
-const probe = () => (globalThis as { __probeProps?: Record<string, unknown> }).__probeProps!;
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await tick();
-};
 
 afterEach(cleanup);
 
