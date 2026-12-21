@@ -72,6 +72,7 @@ export const trash = {
         already_exists: 'existiert inzwischen wieder',
         changed_since: 'wurde inzwischen neu bearbeitet und bleibt, wie es ist',
         gone: 'existiert nicht mehr',
+        locked: 'konnte in dieser Sitzung nicht entschlüsselt werden und bleibt im Papierkorb',
         pseudonym_changed: 'stammt aus der Zeit vor der Umstellung der Pseudonyme',
         detached: 'zurück, aber ohne eine inzwischen gelöschte Verknüpfung',
         older_version: 'zurück als ältere Version, weil es inzwischen eine neuere gibt',

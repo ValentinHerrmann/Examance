@@ -1,5 +1,5 @@
 /** Selective resync of a sheet use with its library sheet (issue #437, docs/dev/criterion_sheets.md): what changed, the snapshot with only the chosen changes, and what that does to given grades. Pure. */
-import type { GradeEntryRecord, GradeItemRecord, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection } from '#lib/db/schema';
+import type { CourseScale, GradeEntryRecord, GradeItemRecord, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection } from '#lib/db/schema';
 import { levelsOf, rubricMax, sleepCells } from './rubrics';
 import { rubricEntryValue } from './sheetUse';
 import { plainCopy } from '#lib/utils/plainCopy';
@@ -256,21 +256,21 @@ function entryLosses(entry: GradeEntryRecord, rows: ReadonlySet<string>, modeSwi
 
 const hasGrade = (e: GradeEntryRecord) => e.value !== undefined || Object.values(e.criteria ?? {}).some(filled);
 
-/** What putting *content* on the use's *items* does to *entries*: columns of grades no longer in it, rows gone, levels gone, a mode switch. */
-export function resyncImpact(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], content: RubricContent): ResyncImpact {
+/** What putting *content* on the use's *items* does to *entries* (results as whole grades on the course *scale*): columns of grades no longer in it, rows gone, levels gone, a mode switch. */
+export function resyncImpact(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], content: RubricContent, scale: CourseScale | undefined): ResyncImpact {
   const impact: ResyncImpact = { lost: [], dormant: new Map(), changed: [] };
   for (const item of items) {
     const old = item.rubric;
     if (!old) continue;
     const mine = entries.filter((e) => e.itemId === item.id);
     const grade = content.grades.find((g) => g.id === old.gradeId);
-    if (grade) columnImpact(impact, item, mine, content, new Set(rowIndex(grade).keys()));
+    if (grade) columnImpact(impact, item, mine, content, new Set(rowIndex(grade).keys()), scale);
     else for (const e of mine.filter(hasGrade)) impact.lost.push({ itemId: item.id, studentId: e.studentId, reason: 'column', rowIds: [] });
   }
   return impact;
 }
 
-function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: readonly GradeEntryRecord[], content: RubricContent, rows: ReadonlySet<string>): void {
+function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: readonly GradeEntryRecord[], content: RubricContent, rows: ReadonlySet<string>, scale: CourseScale | undefined): void {
   const old = item.rubric as NonNullable<GradeItemRecord['rubric']>;
   const modeSwitch = old.content.mode !== content.mode;
   const next: GradeItemRecord = { ...item, rubric: { ...old, content } };
@@ -287,7 +287,7 @@ function columnImpact(impact: ResyncImpact, item: GradeItemRecord, entries: read
       impact.dormant.set(item.id, forItem);
     }
     if (e.override || !e.criteria) continue;
-    const to = rubricEntryValue(next, sleepCells(e.criteria, toSleep), undefined);
+    const to = rubricEntryValue(next, sleepCells(e.criteria, toSleep), undefined, scale);
     if (to !== e.value) impact.changed.push({ itemId: item.id, studentId: e.studentId, from: e.value, to });
   }
 }

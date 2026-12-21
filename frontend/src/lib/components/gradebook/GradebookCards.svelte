@@ -5,6 +5,7 @@
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
   import type { GradebookRow, GradebookSort, GradebookView } from "#lib/gradebook/gradebookView";
+  import { timeline } from "#lib/gradebook/insights";
   import GradebookCard from "./GradebookCard.svelte";
   import GradebookClassCard from "./GradebookClassCard.svelte";
   import GradeItemPopover from "./GradeItemPopover.svelte";
@@ -26,6 +27,9 @@
   }
 
   let { scheme, items, view, rows, valueOf, finals, readonly, courseId, sort, onSortChange, onCell, onEditItem, onStudent = undefined }: Props = $props();
+
+  /** The year's counting items in time order, sorted once for every card's trend line. */
+  let yearLine = $derived(timeline(scheme, items, "year"));
 
   /** The item whose details popover is open, with where its icon was tapped. */
   let info = $state.raw<{ item: GradeItemRecord; at: { x: number; y: number } } | null>(null);
@@ -55,7 +59,7 @@
   </Field>
   <GradebookClassCard {scheme} {view} {valueOf} onInfo={showInfo} />
   {#each rows as row (row.sid)}
-    <GradebookCard {scheme} {items} {view} {row} {valueOf} {finals} {readonly} {onCell} {onStudent} onInfo={showInfo} />
+    <GradebookCard {scheme} {items} {view} {row} {valueOf} {yearLine} {finals} {readonly} {onCell} {onStudent} onInfo={showInfo} />
   {/each}
 </div>
 

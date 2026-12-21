@@ -105,30 +105,32 @@ def upgrade() -> None:
     op.create_index("ix_scan_submissions_version_id", "scan_submissions", ["version_id"])
 
 
+# Downgrade data steps: each exam keeps its first version in print order, which need not be labelled A (A can be dropped or relabelled). Portable SQL, so the regression test runs it on SQLite.
+_KEEP_FIRST_VERSION = (
+    "DELETE FROM exam_exercises WHERE version_id <> (SELECT v.id FROM exam_versions v"
+    " WHERE v.exam_id = exam_exercises.exam_id ORDER BY v.order_index, v.label LIMIT 1)",
+    "DELETE FROM exam_mc_groups WHERE version_id <> (SELECT v.id FROM exam_versions v"
+    " WHERE v.exam_id = exam_mc_groups.exam_id ORDER BY v.order_index, v.label LIMIT 1)",
+    "UPDATE exams SET page_breaks = (SELECT v.page_breaks FROM exam_versions v"
+    " WHERE v.exam_id = exams.id ORDER BY v.order_index, v.label LIMIT 1)",
+)
+
+
 def downgrade() -> None:
+    # Lossy: only each exam's first version survives (other versions' links would collide on the old key); scans keep their exam but lose the version link.
+    op.add_column("exams", sa.Column("page_breaks", sa.JSON(), nullable=True))
+    for statement in _KEEP_FIRST_VERSION:
+        op.execute(statement)
     op.drop_index("ix_scan_submissions_version_id", table_name="scan_submissions")
     op.drop_constraint("fk_scan_submissions_version_id", "scan_submissions", type_="foreignkey")
     op.drop_column("scan_submissions", "version_id")
-    # Only version A survives; scans of other versions keep their exam but lose the version link.
-    op.execute(
-        "DELETE FROM exam_mc_groups"
-        " WHERE version_id IN (SELECT id FROM exam_versions WHERE label <> 'A')"
-    )
     op.drop_index("ix_exam_mc_groups_version_id", table_name="exam_mc_groups")
     op.drop_constraint("fk_exam_mc_groups_version_id", "exam_mc_groups", type_="foreignkey")
     op.drop_column("exam_mc_groups", "version_id")
-    # Only version A survives a downgrade: other versions' links would collide on the old key.
-    op.execute(
-        "DELETE FROM exam_exercises e USING exam_versions v WHERE v.id = e.version_id AND v.label <> 'A'"
-    )
     op.drop_index("ix_exam_exercises_exam_id", table_name="exam_exercises")
     op.drop_constraint("exam_exercises_pkey", "exam_exercises", type_="primary")
     op.create_primary_key("exam_exercises_pkey", "exam_exercises", ["exam_id", "exercise_id"])
     op.drop_constraint("fk_exam_exercises_version_id", "exam_exercises", type_="foreignkey")
     op.drop_column("exam_exercises", "version_id")
-    op.add_column("exams", sa.Column("page_breaks", sa.JSON(), nullable=True))
-    op.execute(
-        "UPDATE exams SET page_breaks = v.page_breaks FROM exam_versions v WHERE v.exam_id = exams.id AND v.label = 'A'"
-    )
     op.drop_index("ix_exam_versions_exam_id", table_name="exam_versions")
     op.drop_table("exam_versions")
