@@ -23,11 +23,13 @@ describe('renderPdfPages', () => {
   const created: HTMLCanvasElement[] = [];
   let rendering = 0;
   let maxRendering = 0;
+  const cleanup = vi.fn();
 
   beforeEach(() => {
     created.length = 0;
     rendering = 0;
     maxRendering = 0;
+    cleanup.mockClear();
     const make = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string, opts?: ElementCreationOptions) => {
       const el = make(tag, opts);
@@ -39,6 +41,7 @@ describe('renderPdfPages', () => {
     const page = {
       getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
       getAnnotations: async () => [],
+      cleanup,
       render: () => {
         rendering++;
         maxRendering = Math.max(maxRendering, rendering);
@@ -68,6 +71,8 @@ describe('renderPdfPages', () => {
     await doc.renderPage(1, 800);
     await doc.renderPage(3, 800);
     expect(getDocument).toHaveBeenCalledTimes(1);
+    // The document stays open, so each rendered page must free pdf.js's cached operator list and images.
+    expect(cleanup).toHaveBeenCalledTimes(2);
     expect(destroy).not.toHaveBeenCalled();
     doc.close();
     expect(destroy).toHaveBeenCalledTimes(1);

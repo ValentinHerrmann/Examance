@@ -69,7 +69,12 @@ async function thumbnailOf(doc: any, n: number, scale: number): Promise<Rendered
 async function pageUrlAt(doc: any, n: number, widthPx: number): Promise<string> {
   const page = await doc.getPage(n);
   const base = page.getViewport({ scale: 1 });
-  return pageToUrl(page, Math.min(widthPx, MAX_WIDTH_PX) / base.width);
+  try {
+    return await pageToUrl(page, Math.min(widthPx, MAX_WIDTH_PX) / base.width);
+  } finally {
+    // An open document would otherwise keep every rendered page's operator list and images.
+    page.cleanup();
+  }
 }
 
 /** Page *n* (1-based) rendered *widthPx* device pixels wide. */

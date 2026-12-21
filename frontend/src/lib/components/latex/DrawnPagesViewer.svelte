@@ -104,10 +104,11 @@
       try {
         url = await current.doc.renderPage(i + 1, px); // NOSONAR: one page at a time keeps the main thread responsive
       } catch (err) {
-        // A replaced PDF is closed under a running render.
-        if (pdf === current) throw err;
+        // A replaced PDF (or one closed on unmount) is closed under a running render.
+        if (pdf === current && !destroyed) throw err;
         url = "";
       }
+      if (destroyed) return;
       if (pdf !== current) {
         // A newer PDF came meanwhile: start over with it.
         again = true;
