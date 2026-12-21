@@ -19,9 +19,9 @@ export interface SeriesPoint {
   value: number;
 }
 
-/** One student's counting values in *scope*, in time order; items without a value are left out. */
-export function studentSeries(scheme: GradingScheme, items: readonly GradeItemRecord[], studentId: string, valueOf: ValueOf, scope: string): SeriesPoint[] {
-  return timeline(scheme, items, scope).flatMap((item) => {
+/** One student's counting values along *line* (a `timeline`, computed once for all students); items without a value are left out. */
+export function studentSeries(line: readonly GradeItemRecord[], studentId: string, valueOf: ValueOf): SeriesPoint[] {
+  return line.flatMap((item) => {
     const value = valueOf(item.id, studentId);
     return value === null ? [] : [{ item, value }];
   });

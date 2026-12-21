@@ -5,7 +5,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 ## Scores, saving and backup
 
 - Every score save → `grading/scoreService.ts` (`saveSubmissionScores`, `createStudentWithSubmission`).
-- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student).
+- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student). One read shared by two readers of the same record → `createKeyedOnce({ keepLast: true })` (the grade page's annotation layer).
 - Both manual-grading directions → `manual-grading/ScoreGrid` (`orientation`).
 - Grading score rows (exercise and part) → `grading/ScoreRow`.
 - Score edits → `grading/scoreEdits.ts`.
@@ -69,7 +69,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 - Exercise editor from a list or grading page → `exercises/LazyExerciseEditorModal` (loads CodeMirror on open, #414).
 - Confirms → `ui/ConfirmDialog` (`busy`, `error`, `confirmDisabled`).
-- Confirm, prompt or notice from plain code or an event handler (never the browser's `confirm`/`prompt`/`alert`) → `stores/appDialogs.ts` `askConfirm`/`askText`/`tellUser`, shown by `common/AppDialogHost` (last in the root layout, `Modal` `topmost`), which cancels every open request on navigation and lock (`dismissAllDialogs`); a confirm that runs a failing action and must show its error inline stays a `ConfirmDialog` with `busy`/`error`. `navigationStore`'s `beforeNavigate` guard is the one native `confirm` left (it must answer synchronously).
+- Confirm, prompt or notice from plain code or an event handler (never the browser's `confirm`/`prompt`/`alert`) → `stores/appDialogs.ts` `askConfirm`/`askText`/`tellUser`, shown by `common/AppDialogHost` (last in the root layout, `Modal` `topmost`), which cancels every open request on navigation and lock (`dismissAllDialogs`); a confirm that runs a failing action and must show its error inline stays a `ConfirmDialog` with `busy`/`error`. `navigationStore`'s `beforeNavigate` guard is the one native `confirm` left (it must answer synchronously). A page's own leave guard lets the lock and sign-out through with `navigationStore.mayGuardLeave` and continues a confirmed move with `resumeNavigation` (back/forward, other origins).
 - Focus kept inside a dialog or drawer (Tab, Shift+Tab) → `utils/focusTrap.ts` `trapTab` (`ui/Modal`, `layout/NavDrawer`).
 - Field hint, error and required state reach the control through `ui/Field` (`aria-describedby`, `aria-invalid`, `aria-required`, set on the element with the field's id).
 - Icon-badge dialogs → `ui/HeroDialog`.
@@ -221,6 +221,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
 - Byte sizes → `utils/format.ts` `formatBytes`.
 - Typed decimals → `utils/parseDecimal.ts` (strict).
+- A grade label or decimal grade as a whole grade (an exact half to the better grade; "2+" keeps 2) → `analytics/gradingKey.ts` `wholeGrade`; the scale a key grades in → `keyScale`; a key label on another course scale → `gradebook/scales.ts` `labelToScale` (#467); a key label read exactly (statistics) → `gradeNumber`; the course scale an item is stored on now → `gradebook/scales.ts` `itemCourseScale`.
 - Rounding to two decimals and printed points (decimal comma: scans, stamps, PDFs) → `utils/decimals.ts` `round2` / `formatPoints` (#485; pure, so LaTeX builders and the bridge use it; never `Math.round(x * 100) / 100` inline).
 - Small pure helpers (#485, #486, #487; frontend part of #490), one keeper each, never re-typed inline: an error's message → `utils/errorText.ts` `errorText(err)` (an API error's server text stays `apiErrorMessage`); an API error's HTTP status → `errorStatus(err)` in the same file; one decimal → `utils/decimals.ts` `round1`; byte equality → `utils/bytes.ts` `bytesEqual`; mean of the present values → `utils/mean.ts` `meanOf`; JSON deep copy that also takes Svelte proxies → `utils/plainCopy.ts`; local `YYYY-MM-DD` of a `Date` → `utils/isoDay.ts` `isoDay` (UTC-based `toISOString()` stays only where the day is meant in UTC); a pause → `utils/sleep.ts` `sleep`; the school year's August start → `utils/listSections.ts` `SCHOOL_YEAR_START_MONTH`; HTTP errors a batch collected as report lines → `stores/httpErrorStore.ts` `describeHttpErrors`; a scan-list row → `scan/scanActions.ts` `ScannedSubmissionItem` (table, preview, merge and straighten dialogs and the scan page); a PDF's bytes as an object URL → `latex/pdfPreview.ts` `pdfBytesToUrl`.
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
