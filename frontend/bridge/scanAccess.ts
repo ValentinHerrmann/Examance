@@ -6,11 +6,10 @@ import { BYTES_AAD, openBytes, openJson, sealBytes } from '#lib/crypto/recordCod
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { findVersion, pageCodeLabel } from '#lib/exam/versions';
 import type { ExamRecord, OmrTemplatePayload, SubmissionRecord } from '#lib/db/schema';
-import { mapApiToSubmissionRecord } from '#lib/repositories/resultMapping';
 import { ApiError } from './api';
 import type { RecordKeys } from './keys';
 import { pagePixels, type PagePixels } from './marks';
-import { loadExam } from './results';
+import { loadExam, loadSubmission, submissionPath } from './results';
 import { idPart } from './tools/common';
 import type { StudentContext } from './tools/student';
 
@@ -25,8 +24,6 @@ interface PinRow {
   payload_ciphertext_b64: string;
   payload_iv_b64: string;
 }
-
-export const submissionPath = (examId: string, subId: string) => `/exams/${idPart(examId)}/submissions/${idPart(subId)}`;
 
 /** The sealed scan as raw bytes with its IV header (issue #414); null when the submission has none. */
 async function sealedScan(ctx: StudentContext, examId: string, subId: string): Promise<{ ct: Uint8Array; iv: string } | null> {
@@ -99,16 +96,6 @@ export async function pinnedLayout(ctx: StudentContext, exam: ExamRecord, sub: S
     }
   }
   return null;
-}
-
-/** The one submission's row (needs scans:read), not the exam's whole list: a class run calls this per submission. */
-async function loadSubmission(ctx: StudentContext, examId: string, subId: string): Promise<SubmissionRecord> {
-  try {
-    return mapApiToSubmissionRecord(await submissionRow(ctx, examId, subId), examId);
-  } catch (err: unknown) {
-    if (err instanceof ApiError && err.status === 404) throw new Error(`No submission ${subId} in this exam.`);
-    throw err;
-  }
 }
 
 /** The exam, the submission and the exercises of its version. */
