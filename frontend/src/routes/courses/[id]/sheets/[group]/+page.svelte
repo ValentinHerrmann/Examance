@@ -231,7 +231,7 @@
 
     <div class="@container flex min-h-0 flex-1 flex-col">
       {#if tab === "sheet"}
-        <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
+        <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} scale={scheme?.scale} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
       {:else if tab === "plan"}
         {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
         {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={$moduleOn("seating_plans") ? activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId) : undefined} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}

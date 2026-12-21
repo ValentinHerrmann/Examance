@@ -6,6 +6,7 @@ import { openRecord, SCORE_CODEC, STUDENT_CODEC } from '#lib/crypto/recordCodec'
 import { buildSubmissionMapWith } from '#lib/utils/submissionJoin';
 import { formatStudentName } from '#lib/utils/studentQr';
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
+import { ApiError } from './api';
 import type { KeyRing } from './keys';
 import { idPart, type ToolContext } from './tools/common';
 
@@ -23,6 +24,24 @@ export async function loadExam(ctx: ToolContext, examId: string): Promise<ExamDa
 export async function loadSubmissions(ctx: ToolContext, examId: string): Promise<SubmissionRecord[]> {
   const rows = await ctx.api.get<any[]>(`/exams/${idPart(examId)}/submissions`);
   return rows.map((row) => mapApiToSubmissionRecord(row, examId));
+}
+
+export const submissionPath = (examId: string, subId: string) => `/exams/${idPart(examId)}/submissions/${idPart(subId)}`;
+
+/** One submission without its scan: read alone with scans:read, else picked from the exam's list (all results:read reaches); a class run calls this per submission. */
+export async function loadSubmission(ctx: ToolContext, examId: string, subId: string): Promise<SubmissionRecord> {
+  const missing = () => new Error(`No submission ${subId} in this exam.`);
+  if (!ctx.scopes.has('scans:read')) {
+    const sub = (await loadSubmissions(ctx, examId)).find((s) => s.id === subId);
+    if (!sub) throw missing();
+    return sub;
+  }
+  try {
+    return mapApiToSubmissionRecord(await ctx.api.get(submissionPath(examId, subId), { include_scan: false }), examId);
+  } catch (err: unknown) {
+    if (err instanceof ApiError && err.status === 404) throw missing();
+    throw err;
+  }
 }
 
 /** Every score row of the exam, opened; a row that does not open keeps `decryptFailed` and is never written back. */

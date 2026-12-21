@@ -234,6 +234,12 @@ Taschenrechner erlaubt.`)).toEqual(['Viel Erfolg!', 'Bitte sauber schreiben.', '
     expect(infoTextLines(String.raw`Zeit: $45$\,min\vspace{2mm} \hspace*{1cm}gut`)).toEqual(['Zeit: 45 min gut']);
   });
 
+  // Regression (#470): `\\%` is a line break followed by a comment, which the preview printed as text.
+  it('drops a comment right after a forced line break', () => {
+    expect(infoTextLines(String.raw`Viel Erfolg!\\% intern
+Bitte 5\% Rand lassen.`)).toEqual(['Viel Erfolg!', 'Bitte 5% Rand lassen.']);
+  });
+
   it('an empty info text gives no lines', () => {
     expect(infoTextLines('')).toEqual([]);
     expect(infoTextLines('  \n ')).toEqual([]);

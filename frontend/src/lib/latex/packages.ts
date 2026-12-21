@@ -1,5 +1,6 @@
 /** LaTeX packages chosen in Examance: account and exercise levels (issue #108). `resolvePackages` merges them into one set without option clashes and `withPackages` writes it before `\documentclass` (packages.sty loads it before hyperref). Rules: docs/dev/latex_packages.md. Mirrors backend/app/services/latex_packages.py; keep in sync. The rule tables come from one file both sides read (`backend/app/services/latex_package_rules.json`). */
 import RULES from '../../../../backend/app/services/latex_package_rules.json';
+import { mapComments } from './mcOptions';
 
 export type PackageKind = "package" | "tikzlibrary" | "pgfplotslibrary";
 export type LayerSource = "account" | "exercise" | "auto";
@@ -168,7 +169,6 @@ const PACKAGE_OPTIONS = String.raw`(?:\[([^[\]{}]*(?:\{[^{}]*\}[^[\]{}]*)*)\]\s*
 const PACKAGE_COMMAND = new RegExp(String.raw`${PACKAGE_NAME}${PACKAGE_OPTIONS}\{([^{}]*)\}`, "g");
 const VERBATIM_BEGIN = /\\begin\s*\{(verbatim\*?|Verbatim|lstlisting|minted|comment)\}/;
 const INLINE_VERBATIM = /\\(?:verb\*?|lstinline(?:\[[^\]]*\])?)(?:\{[^}]*\}|([^\sa-zA-Z{]).*?\1)/g;
-const COMMENT = /(?<!\\)%/;
 type PackageCommand = "usepackage" | "usetikzlibrary" | "usepgfplotslibrary";
 const COMMAND_KIND: Record<PackageCommand, PackageKind> = {
   usepackage: "package",
@@ -202,14 +202,20 @@ function collect(entries: LatexPackageEntry[], code: string): void {
   }
 }
 
+/** Where one line's comment starts, or -1; the keeper `mapComments` decides, so `\\%` starts one and `\%` does not (#470). */
+function commentStart(line: string): number {
+  const kept = mapComments(line, () => "");
+  return kept.length < line.length ? kept.length : -1;
+}
+
 /** Collects one line's commands outside comments and verbatim; returns an open verbatim end. */
 function scanLine(entries: LatexPackageEntry[], code: string): string | null {
   // Whichever comes first, a comment or a verbatim environment, ends the scannable part.
   for (;;) {
-    const comment = COMMENT.exec(code);
+    const comment = commentStart(code);
     const begin = VERBATIM_BEGIN.exec(code);
-    if (!begin || (comment && comment.index < begin.index)) {
-      collect(entries, comment ? code.slice(0, comment.index) : code);
+    if (!begin || (comment >= 0 && comment < begin.index)) {
+      collect(entries, comment >= 0 ? code.slice(0, comment) : code);
       return null;
     }
     collect(entries, code.slice(0, begin.index));

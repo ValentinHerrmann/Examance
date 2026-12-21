@@ -265,6 +265,21 @@ describe('compileCache', () => {
       expect(compileSpy).toHaveBeenCalledTimes(2);
     });
 
+    it('runs one compile for the same document asked for twice at once (#470)', async () => {
+      let finish: (r: CompileResult) => void = () => {};
+      const compileSpy = vi
+        .spyOn(compilerModule, 'compileLatex')
+        .mockImplementation(() => new Promise<CompileResult>((resolve) => (finish = resolve)));
+      const key: CompileCacheKey = { kind: 'exercise', id: 'ex-twice', variant: 'angabe' };
+      const first = compileWithCache(key, 'same', true);
+      const second = compileWithCache(key, 'same', true);
+      await vi.waitFor(() => expect(compileSpy).toHaveBeenCalledTimes(1));
+      finish({ pdfBytes: new Uint8Array([0x25]), usedFallback: false, engineUsed: 'local' });
+      const [a, b] = await Promise.all([first, second]);
+      expect(compileSpy).toHaveBeenCalledTimes(1);
+      expect(b.pdfBytes).toEqual(a.pdfBytes);
+    });
+
     it('compiles again on the server when an exercise file was replaced under the same name (#470)', async () => {
       const compileSpy = vi
         .spyOn(compilerModule, 'compileLatex')

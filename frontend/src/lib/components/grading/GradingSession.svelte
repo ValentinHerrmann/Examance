@@ -40,6 +40,7 @@
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
   import { gradingStore, type GradingState, type McAnswerState, type VectorStroke } from "#lib/grading/gradingStore";
+  import { parseStrokeLayer } from "#lib/grading/strokeGeometry";
   import type { PartScores } from "#lib/grading/partScores";
   import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
@@ -57,6 +58,7 @@
   import { palmGuard } from "#lib/components/grading/palmGuard";
   import { penSeenStore } from "#lib/stores/penInput";
   import { createAutosave } from "#lib/utils/autosave";
+  import { createKeyedOnce } from "#lib/utils/keyedOnce";
   import { fullReviewStartHref } from "#lib/utils/links";
   import { initReviews, resetReviews, showReview } from "#lib/sharing/reviewService";
   import { exercisesForSubmission, uniqueExercises, versionIdOf } from "#lib/exam/versions";
@@ -367,22 +369,27 @@
   async function loadStrokesFor(sub: SubmissionRecord): Promise<VectorStroke[]> {
     const { sessionKey, fallbackSessionKey } = get(sessionStore);
     // A row read without its layer must never read as "no strokes"; the layer comes without the scan (the viewer reads that).
-    const layer = sub.annotationCt || sub.hasAnnotations === false ? sub : await submissionRepository.getById(examId, sub.id, sessionKey, { scan: false });
-    if (layer && layer !== sub) {
-      // The save's compare-and-set must name the layer these strokes came from, not the older list row's.
-      sub.annotationCt = layer.annotationCt;
-      sub.annotationIv = layer.annotationIv;
-      sub.hasAnnotations = Boolean(layer.annotationCt);
-    }
+    const layer = sub.annotationCt || sub.hasAnnotations === false ? sub : await readLayer(sub);
     if (!layer?.annotationCt || !layer.annotationIv || !sessionKey) return [];
     const bytes = await openAnnotation(layer.id, layer.annotationCt, layer.annotationIv, sessionKey, fallbackSessionKey);
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return parseStrokeLayer(bytes);
   }
 
-  function handleSubmissionHydrated(fullSub: SubmissionRecord) {
-    const next = [...submissions];
-    next[currentIndex] = fullSub;
-    submissions = next;
+  // One read of a student's layer, shared by the score load and the viewer: two reads could straddle an AI agent's write and disagree (#461).
+  const layerReads = createKeyedOnce<SubmissionRecord | null>({ keepLast: true });
+
+  /** The student's row with its annotation layer (no scan); fills the list row once, so the save's compare-and-set names the layer the strokes came from. */
+  async function readLayer(sub: SubmissionRecord): Promise<SubmissionRecord | null> {
+    const layer = await layerReads.run(sub.id, () => submissionRepository.getById(examId, sub.id, get(sessionStore).sessionKey, { scan: false }));
+    const index = submissions.findIndex((s) => s.id === sub.id);
+    const row = submissions[index];
+    // A row already filled (and maybe saved since) is never set back to this read.
+    if (layer && row && !row.annotationCt && row.hasAnnotations !== false) {
+      const next = [...submissions];
+      next[index] = { ...layer, hasAnnotations: Boolean(layer.annotationCt) };
+      submissions = next;
+    }
+    return layer;
   }
 
   /** Saves the current student's annotations and scores; throws for the autosave's status line. An AI agent's marks written meanwhile are merged in and the save runs once more (issue #361). */
@@ -552,6 +559,7 @@
     if (!currentSub) return;
     // The reload resets the inputs; unsaved strokes stay, so keep the unsaved-changes prompt armed.
     const wasDirty = get(gradingStore).isDirty;
+    layerReads.forget();
     await initExerciseScores(currentSub);
     if (wasDirty) gradingStore.markDirty();
   }
@@ -594,7 +602,7 @@
       {gradedCount}
       {totalMaxPoints}
       {gradedMaxPoints}
-      onSubmissionHydrated={handleSubmissionHydrated}
+      {readLayer}
       saveStatus={$autosave}
       onPrev={prevStudent}
       onNext={nextStudent}
