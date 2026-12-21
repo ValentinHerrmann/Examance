@@ -107,8 +107,14 @@ def copy_of(source: CriterionSheet, teacher: Teacher, network_root: uuid.UUID | 
     )
 
 
-def resync(copy: CriterionSheet, source: CriterionSheet, *, force: bool) -> None:
-    """Take the source's content; a copy changed since its last sync needs *force*, else 409 so the teacher decides."""
+def resync(copy: CriterionSheet, source: CriterionSheet, *, force: bool, reviewed: str | None = None) -> None:
+    """Take the source's content; a source changed since the *reviewed* preview is refused, and a copy changed since its last sync needs *force*."""
+    if reviewed is not None and fingerprint(source.content) != reviewed:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The original changed meanwhile; review the update again.",
+            "ERR_CRITERION_SHEET_SOURCE_CHANGED",
+        )
     if not force and fingerprint(copy.content) != copy.synced_fingerprint:
         raise api_error(
             status.HTTP_409_CONFLICT,

@@ -4,14 +4,18 @@ from __future__ import annotations
 import base64
 import uuid
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.exam_contribution import ExamContribution
 from app.models.exercise import Exercise
 from app.models.exercise_group import ExerciseGroup
+from app.services import account_deletion, trash
+from app.services.exam_contributions import EXAM_ERASED_NOTE
 
 from .test_exam_sharing import API, EXAMS, RETENTION, _fork, _status, setup  # noqa: F401
 
@@ -324,3 +328,37 @@ async def test_a_trashed_original_keeps_its_proposals_for_a_restore(setup) -> No
     assert detail["status"] == "pending"
     assert detail["header"]["topic"] == "Brüche besser"
     assert sorted(p["latex_body"] for p in detail["parts"]) == ["\\BE Teil A besser", "\\BE Zusatz"]
+
+
+@pytest.mark.asyncio
+async def test_an_original_erased_from_the_trash_closes_its_proposals(setup) -> None:
+    """Regression for issue #475: erasing the trashed original for good made the proposals sent to it vanish; the contributor now sees them closed."""
+    a, b, exam = setup["a"], setup["b"], setup["exam"]
+    state = await _changed_fork(a, b, exam)
+    sent = await _propose(b, state["fork"]["id"])
+    assert (await a.delete(f"{EXAMS}/{exam['id']}")).status_code == 204
+    (group,) = (await a.get("/api/v1/trash")).json()["groups"]
+    assert (await a.delete(f"/api/v1/trash/{group['group_id']}")).status_code == 204
+
+    (mine,) = [p for p in (await b.get(PROPOSALS, params={"direction": "outgoing"})).json() if p["id"] == sent["id"]]
+    assert (mine["status"], mine["target_gone"]) == ("rejected", True)
+    assert mine["decision_note"] == EXAM_ERASED_NOTE
+    assert mine["part_count"] == 2
+    detail = (await b.get(f"{PROPOSALS}/{sent['id']}")).json()
+    assert detail["header"] is None
+    assert [p["status"] for p in detail["parts"]] == ["rejected", "rejected"]
+    assert all(p["latex_body"] is None for p in detail["parts"])
+
+
+@pytest.mark.asyncio
+async def test_account_deletion_does_not_bring_back_the_proposals_it_erases(setup, db: AsyncSession, monkeypatch) -> None:
+    """The owner's trash goes with the account: its proposals are not inserted again only to be cascaded away (#481)."""
+    a, b, exam, owner = setup["a"], setup["b"], setup["exam"], setup["owner"]
+    state = await _changed_fork(a, b, exam)
+    sent = await _propose(b, state["fork"]["id"])
+    assert (await a.delete(f"{EXAMS}/{exam['id']}")).status_code == 204
+
+    monkeypatch.setattr(trash, "_keep_proposal_records", AsyncMock(side_effect=AssertionError("proposal records kept for a deleted owner")))
+    await account_deletion.delete_account(db, owner, actor=owner)
+    await db.commit()
+    assert await db.scalar(select(ExamContribution).where(ExamContribution.id == uuid.UUID(sent["id"]))) is None

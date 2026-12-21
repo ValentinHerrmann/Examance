@@ -443,3 +443,33 @@ async def test_hard_deleted_exam_keeps_only_kept_statistics(retention_db) -> Non
     remaining = await _statistics_ids(retention_db)
     assert kept in remaining
     assert dropped not in remaining
+
+
+@pytest.mark.asyncio
+async def test_an_erased_exam_closes_the_proposals_sent_to_it(retention_db) -> None:
+    """Regression (#475): erasing an exam for good cascaded other teachers' pending proposals away without a word."""
+    from app.models.exam_contribution import ExamContribution
+
+    later = date.today() + timedelta(days=30)
+    exam = await _seed_exam(retention_db, retention_until=later, with_children=False)
+    exam.deleted_at = datetime.now(UTC) - timedelta(days=settings.RETENTION_GRACE_DAYS + 2)
+    contributor = Teacher(email=unique_email("proposer"), role="teacher", approved_at=datetime.now(UTC))
+    retention_db.add(contributor)
+    await retention_db.flush()
+    pending = ExamContribution(
+        owner_id=exam.teacher_id, contributor_id=contributor.id, source_exam_id=exam.id,
+        header={"topic": "x"}, structure={"items": []},
+    )
+    retention_db.add(pending)
+    await retention_db.commit()
+    pending_id, exam_id = pending.id, exam.id
+
+    await retention.run()
+
+    retention_db.expire_all()
+    row = await retention_db.get(ExamContribution, pending_id)
+    assert row is not None
+    assert (row.status, row.source_exam_id, row.header, row.structure) == ("rejected", None, None, None)
+    assert row.decision_note == "Closed automatically: the original exam was deleted for good."
+    assert row.decided_at is not None
+    assert await retention_db.get(Exam, exam_id) is None

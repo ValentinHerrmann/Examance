@@ -65,6 +65,9 @@ export const admin = {
         intro: 'Das Konto ist sofort freigegeben; die Person erhält einen Link, um ihr Passwort festzulegen. Die Adresse gilt damit als bestätigt.',
         submit: 'Einladung senden',
         sending: 'Einladung wird gesendet…',
+        adminTitle: 'Mit Admin-Rechten einladen?',
+        adminMessage: '{email} bekommt Admin-Rechte und kann damit alle Konten und den Server verwalten.',
+        adminConfirm: 'Als Admin einladen',
     },
     accounts: {
         title: 'Konten',

@@ -52,6 +52,8 @@ STUDENT_SCOPES = (
     PARTICIPATION_READ,
 )
 ALL_SCOPES = CONTENT_SCOPES + STUDENT_SCOPES
+# Never on a token: `capabilities.agent_extra_scopes` grants it to `results:read` that only hybrid mode blocks, since the anonymised statistics always live on the server (issue #480).
+STATISTICS_ANONYMISED = "statistics:anonymised"
 # Scopes that only make sense with others: every edit reads the row first (issue #378: MC answer keys, exam item lists), suggestions sit in sealed rows the bridge must read first, and marks on a scan come with the score row they add up to.
 SCOPE_REQUIRES: dict[str, tuple[str, ...]] = {
     EXERCISES_WRITE: (EXERCISES_READ,),
@@ -105,6 +107,7 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("DELETE", f"{_V1}/criterion-sheets/{{sheet_id}}"): frozenset({RUBRICS_WRITE}),
     ("GET", f"{_V1}/criterion-sheets/shared"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/copy"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/criterion-sheets/{{sheet_id}}/resync-preview"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/resync"): frozenset({LIBRARY_SHARED}),
     # Shared exams (issue #251): browse, read, fork and resync forks; sharing stays the teacher's consent.
     ("GET", f"{_V1}/exams/shared"): frozenset({LIBRARY_SHARED}),
@@ -152,8 +155,8 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ),
     # The pinned print layout tells the agent where exercises and parts sit on the page.
     ("GET", f"{_V1}/exams/{{exam_id}}/omr-template-pins"): frozenset({SCANS_READ}),
-    ("GET", f"{_V1}/statistics"): frozenset({RESULTS_READ}),
-    ("GET", f"{_V1}/exams/{{exam_id}}/statistics"): frozenset({RESULTS_READ}),
+    ("GET", f"{_V1}/statistics"): frozenset({RESULTS_READ, STATISTICS_ANONYMISED}),
+    ("GET", f"{_V1}/exams/{{exam_id}}/statistics"): frozenset({RESULTS_READ, STATISTICS_ANONYMISED}),
     # Courses and gradebook (criterion sheet uses, issues #387, #440), ciphertext only; grades only as suggestions, items deleted only to the trash and only without grades (routers/gradebook.py).
     ("GET", f"{_V1}/courses"): _COURSE_READ,
     ("GET", f"{_V1}/roster/students"): _COURSE_READ,

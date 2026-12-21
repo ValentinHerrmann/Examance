@@ -163,7 +163,7 @@ async def delete_account(
             .values(teacher_id=None, exercise_group_id=None, is_public=False, shared_at=None)
         )
 
-    # The trash cascades with the account; its scan files of already deleted exams go now too.
+    # The trash cascades with the account; its scan files of already deleted exams go now too. Proposals it holds are the owner's and go with the account.
     await trash.purge(
         db,
         list(
@@ -171,6 +171,7 @@ async def delete_account(
                 select(TrashItem).where(TrashItem.teacher_id == teacher.id).options(defer(TrashItem.payload))
             )
         ),
+        keep_proposals=False,
     )
 
     # Written before the row disappears; audit_svc snapshots the email.

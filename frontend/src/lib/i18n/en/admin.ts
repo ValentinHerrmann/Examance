@@ -67,6 +67,9 @@ export const admin: Translations['admin'] = {
         intro: 'The account is approved right away; the person receives a link to choose a password. The address counts as confirmed.',
         submit: 'Send invitation',
         sending: 'Sending invitation…',
+        adminTitle: 'Invite with admin rights?',
+        adminMessage: '{email} gets admin rights and can then manage all accounts and the server.',
+        adminConfirm: 'Invite as admin',
     },
     accounts: {
         title: 'Accounts',

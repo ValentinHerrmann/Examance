@@ -401,3 +401,79 @@ async def test_no_new_passkeys_for_the_old_address(db: AsyncSession, moved_domai
         await svc.registration_options(db, teacher, "https://examance.valentin-herrmann.com")
     handle, _ = await svc.registration_options(db, teacher, "https://examance.de")
     assert handle.endswith("~" + NEW_RP)
+
+
+def _signed_assertion(key: Any, credential_id: bytes, challenge: bytes, sign_count: int) -> str:
+    """A real ES256 passkey assertion with *sign_count*, as a browser would send it."""
+    import base64
+    import hashlib
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app.config import settings
+
+    def b64(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    client_data = json.dumps(
+        {"type": "webauthn.get", "challenge": b64(challenge), "origin": settings.FRONTEND_ORIGINS[0]}
+    ).encode()
+    # RP ID hash, flags user present + user verified, big-endian counter.
+    auth_data = hashlib.sha256(settings.WEBAUTHN_RP_ID.encode()).digest() + b"\x05" + sign_count.to_bytes(4, "big")
+    signature = key.sign(auth_data + hashlib.sha256(client_data).digest(), ec.ECDSA(hashes.SHA256()))
+    return json.dumps({
+        "id": b64(credential_id),
+        "rawId": b64(credential_id),
+        "type": "public-key",
+        "response": {"authenticatorData": b64(auth_data), "clientDataJSON": b64(client_data), "signature": b64(signature)},
+        "clientExtensionResults": {},
+    })
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("stored", "presented", "accepted"),
+    [(5, 4, False), (5, 5, False), (5, 6, True), (0, 0, True), (0, 3, True)],
+)
+async def test_the_passkey_counter_must_go_up_unless_the_authenticator_never_counts(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch, stored: int, presented: int, accepted: bool
+) -> None:
+    """Regression (#493): our own counter check was dropped as unreachable; this pins the locked library's check, so an upgrade that loosens it fails here."""
+    import base64
+    import secrets
+    from unittest.mock import AsyncMock
+
+    import cbor2
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app.config import settings
+    from app.models.webauthn_credential import WebAuthnCredential
+
+    teacher = await create_teacher(db, f"counter-{stored}-{presented}@example.com")
+    key = ec.generate_private_key(ec.SECP256R1())
+    numbers = key.public_key().public_numbers()
+    cose = cbor2.dumps({1: 2, 3: -7, -1: 1, -2: numbers.x.to_bytes(32, "big"), -3: numbers.y.to_bytes(32, "big")})
+    credential = WebAuthnCredential(
+        credential_id=secrets.token_bytes(16),
+        teacher_id=teacher.id,
+        public_key=cose,
+        sign_count=stored,
+        prf_salt=secrets.token_bytes(32),
+        supports_prf=True,
+    )
+    db.add(credential)
+    await db.commit()
+
+    monkeypatch.setattr(webauthn_svc, "_take_challenge", AsyncMock(return_value=True))
+    challenge = secrets.token_bytes(32)
+    challenge_b64 = base64.urlsafe_b64encode(challenge).decode().rstrip("=")
+    response = _signed_assertion(key, credential.credential_id, challenge, presented)
+    handle = webauthn_svc._issue_handle(settings.WEBAUTHN_RP_ID)
+
+    if accepted:
+        used = await webauthn_svc.verify_authentication(db, handle, challenge_b64, response)
+        assert used.sign_count == presented
+    else:
+        with pytest.raises(Exception, match="sign count"):
+            await webauthn_svc.verify_authentication(db, handle, challenge_b64, response)

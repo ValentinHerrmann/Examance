@@ -2253,6 +2253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/criterion-sheets/{sheet_id}/resync-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Criterion Sheet Resync
+         * @description The source an update would take, with the fingerprint to send back with the resync.
+         */
+        get: operations["preview_criterion_sheet_resync_api_v1_criterion_sheets__sheet_id__resync_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/criterion-sheets/{sheet_id}/resync": {
         parameters: {
             query?: never;
@@ -2264,7 +2284,7 @@ export interface paths {
         put?: never;
         /**
          * Resync Criterion Sheet
-         * @description Take the source's current content into an own copy (409 when the copy was changed, unless forced).
+         * @description Take the source's current content into an own copy (409 when the source changed since the preview, or the copy was changed unless forced).
          */
         post: operations["resync_criterion_sheet_api_v1_criterion_sheets__sheet_id__resync_post"];
         delete?: never;
@@ -2282,7 +2302,7 @@ export interface paths {
         };
         /**
          * List Submissions
-         * @description List all non-deleted submissions for an exam.
+         * @description List all non-deleted submissions for an exam, without their scans: `has_scan` tells whether one exists and `GET …/submissions/{sub_id}/scan` fetches its bytes.
          */
         get: operations["list_submissions_api_v1_exams__exam_id__submissions_get"];
         put?: never;
@@ -5413,6 +5433,24 @@ export interface components {
              * @default false
              */
             force: boolean;
+            /**
+             * Source Fingerprint
+             * @description The source the teacher previewed (resync-preview); 409 `ERR_CRITERION_SHEET_SOURCE_CHANGED` when it changed since.
+             */
+            source_fingerprint?: string | null;
+        };
+        /**
+         * CriterionSheetResyncPreview
+         * @description What "Update" would take: the source's current content and its fingerprint to echo in the resync request.
+         */
+        CriterionSheetResyncPreview: {
+            /** Source Name */
+            source_name: string;
+            source_content: components["schemas"]["RubricContent"];
+            /** Source Fingerprint */
+            source_fingerprint: string;
+            /** Locally Modified */
+            locally_modified: boolean;
         };
         /** CriterionSheetSharing */
         CriterionSheetSharing: {
@@ -14608,6 +14646,39 @@ export interface operations {
             };
         };
     };
+    preview_criterion_sheet_resync_api_v1_criterion_sheets__sheet_id__resync_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriterionSheetResyncPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     resync_criterion_sheet_api_v1_criterion_sheets__sheet_id__resync_post: {
         parameters: {
             query?: never;
@@ -14648,8 +14719,6 @@ export interface operations {
     list_submissions_api_v1_exams__exam_id__submissions_get: {
         parameters: {
             query?: {
-                /** @description Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes on demand. */
-                include_scans?: boolean;
                 /** @description Include annotation_ciphertext_b64 for every submission. Off by default (issue #414): has_annotations tells whether a layer exists and annotation_iv_b64 which one, so a client fetches a layer only when it opens that submission (GET /exams/{id}/submissions/{sub_id}). */
                 include_annotations?: boolean;
             };

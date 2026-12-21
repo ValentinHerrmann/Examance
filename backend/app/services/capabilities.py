@@ -1,7 +1,7 @@
 """What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209), `allow_student_signup` (issue #434), `allow_agent_access` and `allow_agent_student_data` (issue #361), and the app modules an admin blocked (issue #219, `services/app_modules.py`). The frontend renders from `capabilities_for`; endpoints enforce it."""
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 
 from fastapi import Depends, HTTPException, status
@@ -15,6 +15,8 @@ from app.services.agent_scopes import (
     ALL_SCOPES,
     COMPILE_SERVER,
     LIBRARY_SHARED,
+    RESULTS_READ,
+    STATISTICS_ANONYMISED,
     STUDENT_SCOPES,
 )
 from app.services.app_modules import MODULE_NEEDS, module_blocked
@@ -168,6 +170,16 @@ def agent_scope_allowed(teacher: Teacher, scope: str) -> str | None:
         if teacher.storage_mode != "all-server":
             return "storage_mode"
     return None
+
+
+def agent_extra_scopes(teacher: Teacher, token_scopes: Collection[str]) -> frozenset[str]:
+    """Grants on top of the effective scopes: `results:read` blocked only by hybrid mode still reads the anonymised statistics, which always live on the server (issue #480)."""
+    if RESULTS_READ not in token_scopes or teacher.storage_mode != "hybrid":
+        return frozenset()
+    # Only the mode may block: the admin switches still apply.
+    if agent_scope_allowed(teacher, RESULTS_READ) != "storage_mode":
+        return frozenset()
+    return frozenset({STATISTICS_ANONYMISED})
 
 
 def ensure_module(teacher: Teacher, name: str) -> None:

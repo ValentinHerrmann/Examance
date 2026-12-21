@@ -6,6 +6,7 @@
   import { t } from "#lib/i18n";
   import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Menu, MenuItem, PageHeader, PageShell, Spinner, Tabs, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
+  import SheetResyncDialog from "#lib/components/rubrics/SheetResyncDialog.svelte";
   import ForkNetworkList from "#lib/components/forks/ForkNetworkList.svelte";
   import {
     copyCriterionSheet,
@@ -13,12 +14,10 @@
     deleteCriterionSheet,
     listCriterionSheets,
     listSharedCriterionSheets,
-    resyncCriterionSheet,
     setCriterionSheetShared,
     type CriterionSheet,
     type SharedCriterionSheet,
   } from "#lib/api/criterionSheets";
-  import { ApiError } from "#lib/api/client";
   import type { RubricContent } from "#lib/db/schema";
   import { emptyRubric, rowsOf } from "#lib/gradebook/rubrics";
   import { downloadRubricPdf } from "#lib/gradebook/rubricPrint";
@@ -120,18 +119,6 @@
       tab = "own";
     });
 
-  const resync = (sheet: CriterionSheet, force = false) =>
-    act(async () => {
-      try {
-        put(await resyncCriterionSheet(sheet.id, force));
-        resyncing = null;
-      } catch (err) {
-        // The copy was changed since its last sync: the teacher decides.
-        if (!force && err instanceof ApiError && err.status === 409) resyncing = sheet;
-        else throw err;
-      }
-    });
-
   const remove = () =>
     act(async () => {
       if (!deleting) return;
@@ -204,7 +191,7 @@
                   </Menu>
                 {/if}
                 {#if sheet.updateAvailable}
-                  <Button size="sm" variant="text" icon={actionIcons.compile} disabled={busy} onClick={() => resync(sheet)}>{$t("rubrics.actions.resync")}</Button>
+                  <Button size="sm" variant="text" icon={actionIcons.compile} disabled={busy} onClick={() => (resyncing = sheet)}>{$t("rubrics.actions.resync")}</Button>
                 {/if}
                 {#if sheet.isPublic}
                   <Button size="sm" variant="text" icon={actionIcons.share} disabled={busy} onClick={() => share(sheet, false)}>{$t("rubrics.actions.unshare")}</Button>
@@ -256,14 +243,6 @@
   onCancel={() => (deleting = null)}
 />
 
-<ConfirmDialog
-  open={!!resyncing}
-  title={$t("rubrics.resyncTitle")}
-  message={$t("rubrics.resyncMessage")}
-  confirmText={$t("rubrics.resyncConfirm")}
-  cancelText={$t("common.cancel")}
-  severity="danger"
-  {busy}
-  onConfirm={() => resyncing && resync(resyncing, true)}
-  onCancel={() => (resyncing = null)}
-/>
+{#if resyncing}
+  <SheetResyncDialog sheet={resyncing} onDone={put} onClose={() => (resyncing = null)} />
+{/if}

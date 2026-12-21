@@ -34,6 +34,7 @@ from app.models.trash_item import TrashItem
 from app.services import (
     agent_tokens,
     blob_store,
+    exam_contributions,
     exam_statistics,
     result_deliveries,
     result_shares,
@@ -336,6 +337,7 @@ async def run(*, dry_run: bool = False) -> int:
                 update(Exercise).where(Exercise.exam_id.in_(purge_exam_ids)).values(exam_id=None)
             )
             await exam_statistics.forget_exams(db, purge_exam_ids)
+            await exam_contributions.close_for_erased_exams(db, purge_exam_ids)
             await db.execute(delete(Exam).where(purge_exam_filter))
 
         await trash.purge(db, expired_trash)

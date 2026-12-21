@@ -30,6 +30,9 @@ import { encrypt } from '../src/lib/crypto/aesGcm';
 import { sessionStore } from '../src/lib/stores/session';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import { eraseStudent } from '../src/lib/gdpr/erasure';
+import { logExportAction } from '../src/lib/gdpr/exportAudit';
+import { sealAuditEntry } from '../src/lib/gdpr/audit';
+import { sha256Hex } from '../src/lib/crypto/hex';
 import { keyFromRaw, pseudonymBase } from '../src/lib/crypto/pseudonymKey';
 import { checkRetention } from '../src/lib/gdpr/retention';
 import { hkdfMasterKey } from './helpers/keys';
@@ -367,6 +370,20 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     expect(payload.exercises.map((e: any) => e.id)).toEqual(['ex-a']);
     // Keyed per exam in the archive (payload v5); the raw id travels sealed inside it.
     expect(payload.students.map((s: any) => s.pseudonymRaw)).toEqual(['stu-a']);
+  });
+
+  it('keeps the chosen exam\'s export log entries, new and from before #473, in its archive', async () => {
+    await saveExamEncrypted(exam('exam-a', 'A'), testKey);
+    await saveExamEncrypted(exam('exam-b', 'B'), testKey);
+    await logExportAction('exam-a', 'CSV', testKey);
+    await logExportAction('exam-b', 'CSV', testKey);
+    // Regression (#473): exports used to log the exam by its SHA-256, which a scoped archive never matched.
+    await db.auditLog.add(await sealAuditEntry('EXPORT', await sha256Hex('exam-a'), 'Grade export in format: PDF', testKey));
+
+    const { blob } = await packProject(testPassword, undefined, { examIds: ['exam-a'] });
+    const payload = await decryptArchive(new Uint8Array(await blob.arrayBuffer()), testPassword);
+    expect(payload.auditLogs.map((a: any) => a.note).sort()).toEqual(['Grade export in format: CSV', 'Grade export in format: PDF']);
+    expect(payload.auditLogs.find((a: any) => a.note.endsWith('CSV')).targetId).toBe('exam-a');
   });
 
   it('links an exercise the account already owns on the server instead of copying it', async () => {

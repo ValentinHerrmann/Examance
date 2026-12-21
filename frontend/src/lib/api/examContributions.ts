@@ -91,6 +91,9 @@ export interface ExamAcceptChoice {
   retentionUntil?: string;
 }
 
+/** The server's system note on a proposal closed because its exam was erased for good (`services/exam_contributions.py` `EXAM_ERASED_NOTE`); shown as translated text. */
+export const EXAM_ERASED_NOTE = 'Closed automatically: the original exam was deleted for good.';
+
 function toSummary(raw: any): ExamContributionSummary {
   return {
     id: raw.id,

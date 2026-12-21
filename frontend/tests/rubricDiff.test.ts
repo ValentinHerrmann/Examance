@@ -42,6 +42,16 @@ describe('selective resync (#437)', () => {
     expect(keys).toEqual(['levels:', 'rowAdded:d', 'rowChanged:a', 'rowRemoved:c', 'rowWeight:b', 'sectionRemoved:s2'].sort((x, y) => x.localeCompare(y)));
   });
 
+  it('sees reordered grades as a change and takes the order when chosen', () => {
+    const g = (id: string) => ({ id, title: id, sections: [] });
+    const a: RubricContent = { mode: 'points', levels: [0, 1], grades: [g('x'), g('y'), g('z')] };
+    const b: RubricContent = { ...a, grades: [g('z'), g('x'), g('y')] };
+    const changes = diffRubric(a, b);
+    expect(changes.map((c) => c.key)).toEqual(['gradeMoved:z']);
+    expect(mergeRubric(a, b, new Set(['gradeMoved:z'])).grades.map((x) => x.id)).toEqual(['z', 'x', 'y']);
+    expect(mergeRubric(a, b, new Set()).grades.map((x) => x.id)).toEqual(['x', 'y', 'z']);
+  });
+
   it('takes over only the chosen changes', () => {
     const merged = mergeRubric(snapshot, library, new Set(['rowChanged:a', 'rowAdded:d']));
     const rows = merged.grades[0].sections.flatMap((s) => s.rows);

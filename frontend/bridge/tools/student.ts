@@ -9,7 +9,7 @@ export interface StudentContext extends ToolContext {
 }
 
 /** Throws the reason when *scope* is requested but not in effect. */
-export function requireStudentScope(ctx: StudentContext, scope: string): void {
+export function requireStudentScope(ctx: Pick<StudentContext, 'scopes' | 'storageMode'>, scope: string): void {
   const reason = studentScopeBlocked(ctx, scope);
   if (reason) throw new Error(reason);
 }

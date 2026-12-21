@@ -6,7 +6,7 @@ import { plainCopy } from '#lib/utils/plainCopy';
 
 export type RubricChangeKind =
   | 'mode' | 'levels' | 'intro' | 'showTeamModes'
-  | 'gradeAdded' | 'gradeRemoved' | 'gradeRenamed'
+  | 'gradeAdded' | 'gradeRemoved' | 'gradeRenamed' | 'gradeMoved'
   | 'sectionAdded' | 'sectionRemoved' | 'sectionChanged' | 'sectionMoved'
   | 'rowAdded' | 'rowRemoved' | 'rowChanged' | 'rowWeight' | 'rowMoved';
 
@@ -106,17 +106,29 @@ function diffGrade(snap: RubricGrade, lib: RubricGrade, ctx: RowContext): Rubric
 
 /** Every difference from a use's snapshot to the library sheet, grades matched by id; rows and sections are matched within their grade. */
 export function diffRubric(snapshot: RubricContent, library: RubricContent, adjusted: readonly string[] = []): RubricChange[] {
+  return [...diffSheetFields(snapshot, library), ...diffGrades(snapshot, library, new Set(adjusted))];
+}
+
+/** Sheet-wide differences: mode, point levels, intro and the team-mode switch. */
+function diffSheetFields(snapshot: RubricContent, library: RubricContent): RubricChange[] {
   const out: RubricChange[] = [];
   if (snapshot.mode !== library.mode) out.push({ key: 'mode:', kind: 'mode', title: library.mode });
   if (snapshot.mode === library.mode && library.mode === 'points' && !same(levelsOf(snapshot), levelsOf(library))) out.push({ key: 'levels:', kind: 'levels', title: levelsOf(library).join(', ') });
   if ((snapshot.intro ?? '') !== (library.intro ?? '')) out.push({ key: 'intro:', kind: 'intro', title: library.intro ?? '' });
   if ((snapshot.showTeamModes ?? true) !== (library.showTeamModes ?? true)) out.push({ key: 'showTeamModes:', kind: 'showTeamModes', title: '' });
-  const kept = new Set(adjusted);
+  return out;
+}
+
+/** Grades added, changed, moved or removed, matched by id. */
+function diffGrades(snapshot: RubricContent, library: RubricContent, kept: ReadonlySet<string>): RubricChange[] {
+  const out: RubricChange[] = [];
   for (const grade of library.grades) {
     const old = snapshot.grades.find((g) => g.id === grade.id);
     if (!old) out.push({ key: `gradeAdded:${grade.id}`, kind: 'gradeAdded', gradeId: grade.id, title: grade.title });
     else out.push(...diffGrade(old, grade, { gradeId: grade.id, snapContent: snapshot, libContent: library, adjusted: kept }));
   }
+  const order = keptOrder(snapshot.grades.map((g) => g.id), library.grades.map((g) => g.id));
+  for (const grade of library.grades) if (snapshot.grades.some((g) => g.id === grade.id) && !order.has(grade.id)) out.push({ key: `gradeMoved:${grade.id}`, kind: 'gradeMoved', gradeId: grade.id, title: grade.title });
   for (const grade of snapshot.grades) if (!library.grades.some((g) => g.id === grade.id)) out.push({ key: `gradeRemoved:${grade.id}`, kind: 'gradeRemoved', gradeId: grade.id, title: grade.title });
   return out;
 }
@@ -189,11 +201,8 @@ function setField<K extends keyof RubricRow>(row: RubricRow, field: K, value: Ru
   else row[field] = plainCopy(value);
 }
 
-/** The snapshot with only the *selected* changes of `diffRubric`; a mode switch takes the whole library sheet. */
-export function mergeRubric(snapshot: RubricContent, library: RubricContent, selected: ReadonlySet<string>): RubricContent {
-  if (snapshot.mode !== library.mode && selected.has('mode:')) return plainCopy(library);
-  const picked = (key: string) => selected.has(key);
-  const out: RubricContent = plainCopy(snapshot);
+/** Applies the chosen sheet-wide changes of `diffSheetFields` (all but the mode). */
+function mergeSheetFields(out: RubricContent, library: RubricContent, picked: (key: string) => boolean): void {
   if (picked('levels:')) out.levels = plainCopy(library.levels);
   if (picked('intro:')) {
     if (library.intro) out.intro = library.intro;
@@ -203,6 +212,14 @@ export function mergeRubric(snapshot: RubricContent, library: RubricContent, sel
     if (library.showTeamModes === false) out.showTeamModes = false;
     else delete out.showTeamModes;
   }
+}
+
+/** The snapshot with only the *selected* changes of `diffRubric`; a mode switch takes the whole library sheet. */
+export function mergeRubric(snapshot: RubricContent, library: RubricContent, selected: ReadonlySet<string>): RubricContent {
+  if (snapshot.mode !== library.mode && selected.has('mode:')) return plainCopy(library);
+  const picked = (key: string) => selected.has(key);
+  const out: RubricContent = plainCopy(snapshot);
+  mergeSheetFields(out, library, picked);
   const libOrder = library.grades.map((g) => g.id);
   out.grades = snapshot.grades
     .filter((g) => library.grades.some((l) => l.id === g.id) || !picked(`gradeRemoved:${g.id}`))
@@ -210,6 +227,10 @@ export function mergeRubric(snapshot: RubricContent, library: RubricContent, sel
       const lib = library.grades.find((l) => l.id === g.id);
       return lib ? mergeGrade(g, lib, library, picked) : plainCopy(g);
     });
+  for (const g of library.grades) {
+    const idx = out.grades.findIndex((x) => x.id === g.id);
+    if (idx >= 0 && picked(`gradeMoved:${g.id}`)) insertByOrder(out.grades, out.grades.splice(idx, 1)[0], libOrder);
+  }
   for (const g of library.grades) if (!out.grades.some((x) => x.id === g.id) && picked(`gradeAdded:${g.id}`)) insertByOrder(out.grades, plainCopy(g), libOrder);
   return out;
 }

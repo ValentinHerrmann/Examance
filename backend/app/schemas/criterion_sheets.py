@@ -108,6 +108,19 @@ class CriterionSheetResync(BaseModel):
 
     # Take the source's content even though the copy was changed since the last sync.
     force: bool = False
+    source_fingerprint: str | None = Field(
+        None, min_length=64, max_length=64, description="The source the teacher previewed (resync-preview); 409 `ERR_CRITERION_SHEET_SOURCE_CHANGED` when it changed since."
+    )
+
+
+class CriterionSheetResyncPreview(BaseModel):
+    """What "Update" would take: the source's current content and its fingerprint to echo in the resync request."""
+
+    source_name: str
+    source_content: RubricContent
+    source_fingerprint: str
+    # The copy was changed since its last sync: taking the source overwrites those edits (needs force).
+    locally_modified: bool
 
 
 class CriterionSheetResponse(BaseModel):

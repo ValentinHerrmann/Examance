@@ -81,6 +81,7 @@ export const examSharing: Translations['examSharing'] = {
         partCount: '{count} exercise(s)',
         kindGroup: 'New exercise',
         kindRemoved: 'Removal',
+        erasedNote: 'The original exam was deleted for good, so the proposal was closed.',
         targetGoneShort: 'Original deleted',
         contributeIntro: 'Choose what to propose to the person you copied the exam from. Changed exercises are proposed as a new version, exercises you added as a new exercise. They decide and can edit the proposal first.',
         unavailable: 'The original of this exam is no longer shared; you can no longer propose anything.',

@@ -104,6 +104,8 @@ interface RenderContext {
   reviewItems: GradingReviewItem[];
   reviewOptions: ReviewPrintOptions;
   labels: ReviewLabels;
+  /** Review items the strips left out so far; any forces the summary page their marker points to. */
+  omitted: number;
 }
 
 /** Per-exercise inputs of the overlays: OMR state, scores and part scores. */
@@ -123,8 +125,8 @@ function scoreInputsOf(scores: ExerciseScoreRecord[]) {
 function drawReviewOnPage(c: RenderContext, pdfPage: PDFPage, placed: PlacedItem[], geom: StripGeometry): void {
   if (!c.headerFont || placed.length === 0) return;
   if (c.reviewOptions.short) drawShortNotes(c.lib, pdfPage, c.headerFont, placed, c.labels, { x: geom.imageX, y: geom.imageY });
-  if (geom.sideX !== null) drawStrip(c.lib, pdfPage, c.headerFont, placed, c.labels, geom);
-  else if (geom.bottom) drawBottomStrip(c.lib, pdfPage, c.headerFont, placed, c.labels, geom);
+  if (geom.sideX !== null) c.omitted += drawStrip(c.lib, pdfPage, c.headerFont, placed, c.labels, geom);
+  else if (geom.bottom) c.omitted += drawBottomStrip(c.lib, pdfPage, c.headerFont, placed, c.labels, geom);
 }
 
 /** Burns strokes, OMR and score boxes onto a page canvas and appends it; `pointsPerPixel` maps pixels to PDF pt. `alignBoxes` is false for scans that are not the printed booklet page for page. */
@@ -223,12 +225,13 @@ export async function renderGradedPdf(
     lib, out, strokes, mcState, scoreInputs, exercises, letters, boxes, boxValues, headerFont, reviewItems, reviewOptions,
     studentName: options.studentName,
     labels: reviewLabels(reviewOptions.attach),
+    omitted: 0,
   };
 
   if (isPdfBytes(scanBytes)) await addPdfScan(c, scanBytes);
   else await addPngScan(c, scanBytes);
 
-  if (headerFont && reviewItems.length > 0) await finishReview(lib, out, headerFont, reviewItems, reviewOptions);
+  if (headerFont && reviewItems.length > 0) await finishReview(lib, out, headerFont, reviewItems, reviewOptions, c.omitted);
 
   // The original A3 booklet scan attached at ingest travels with every graded copy (issue #220): no scanned page is ever dropped.
   if (isPdfBytes(scanBytes)) await carryAttachments(lib, await lib.PDFDocument.load(scanBytes, { ignoreEncryption: true }), out);

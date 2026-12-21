@@ -6,7 +6,7 @@ The 2026-11 code review found second implementations of the same job, several of
 
 | Job | Keeper | Replaced copies | Behaviour change |
 |---|---|---|---|
-| Hex and SHA-256 hex | `crypto/hex.ts` (`bytesToHex`, `sha256Hex`) | `crypto/hmac.ts`, `crypto/pseudonymKey.ts`, `crypto/sri.ts`, `gdpr/exportAudit.ts`, `grading/mcExerciseHash.ts`, `grading/omrTemplatePrep.ts`, `latex/assets.ts`, `latex/compileCache.ts`, `sharing/shareCrypto.ts` | none (same digests) |
+| Hex and SHA-256 hex | `crypto/hex.ts` (`bytesToHex`, `sha256Hex`) | `crypto/hmac.ts`, `crypto/pseudonymKey.ts`, `crypto/sri.ts`, `grading/mcExerciseHash.ts`, `grading/omrTemplatePrep.ts`, `latex/assets.ts`, `latex/compileCache.ts`, `sharing/shareCrypto.ts` | none (same digests) |
 | Blob download | `utils/download.ts` (`downloadBlob`, `downloadUrl`) | the copy in `stats/chartExport.ts` (moved), `latex/CompileLogButton`, `routes/settings`, `admin/LayoutReports` | the object URL is revoked after the click everywhere; revoking it at once could cancel the download |
 | File-name slug | `export/zip.ts` `slug` | chart names (`stats/ChartCard`), the grade CSV (`analytics/csvExport.ts`) | "Prüfung" becomes `Pruefung` in chart and CSV names too, not `Pr_fung` |
 | Exam file names (issue #337) | `export/fileName.ts` (`examFileName`, `examFileBase`, fixed German `FILE_KIND` suffixes) | every exam download built its own name from the slugged title (print, stickers and copies, ZIP export and its contents, CSV, charts, Examtimer, sharing, Mebis, scans, Archive tab, PDF previews) | `<yyyy-mm-dd>_<Fach>_<Kurs>_<Testart>_<Nr>[_student][_kind]`, `0000-00-00` without a full date, the title without metadata; multi-exam ZIPs and workspace backups keep the export date |

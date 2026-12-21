@@ -3,6 +3,7 @@
   /** Taking over library changes into a sheet use one by one (issue #437): every change has a checkbox, and grading that would stop counting is listed loudly and needs a confirmation. */
   import { t } from "#lib/i18n";
   import { Alert, Button, Checkbox } from "#lib/components/ui";
+  import RubricChangeList from "#lib/components/rubrics/RubricChangeList.svelte";
   import type { CriterionSheet } from "#lib/api/criterionSheets";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { CourseScale, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
@@ -33,20 +34,7 @@
   let modeSwitch = $derived(changes.some((c) => c.kind === "mode") && selected.has("mode:"));
   let merged = $derived(snapshot ? mergeRubric(snapshot.content, library.content, selected) : null);
   let impact = $derived(merged ? resyncImpact(items, entries, merged, scale) : null);
-  let groups = $derived.by(() => {
-    const titleOf = (gradeId: string) => library.content.grades.find((g) => g.id === gradeId)?.title ?? snapshot?.content.grades.find((g) => g.id === gradeId)?.title ?? "";
-    const out: { id: string; title: string; changes: RubricChange[] }[] = [{ id: "", title: $t("gradebook.resync.sheetWide"), changes: [] }];
-    for (const change of changes) {
-      const id = change.gradeId ?? "";
-      let group = out.find((g) => g.id === id);
-      if (!group) {
-        group = { id, title: titleOf(id), changes: [] };
-        out.push(group);
-      }
-      group.changes.push(change);
-    }
-    return out.filter((g) => g.changes.length);
-  });
+  const titleOf = (gradeId: string) => library.content.grades.find((g) => g.id === gradeId)?.title ?? snapshot?.content.grades.find((g) => g.id === gradeId)?.title ?? "";
 
   const nameOf = (studentId: string) => members.find((m) => m.student.id === studentId)?.student.studentName ?? "?";
   const columnOf = (itemId: string) => items.find((i) => i.id === itemId)?.title ?? "";
@@ -54,12 +42,6 @@
     const r = items.find((i) => i.id === itemId)?.rubric;
     const rows = r ? rowsOf(r.content.grades.find((g) => g.id === r.gradeId)) : [];
     return rowIds.map((id) => rows.find((row) => row.id === id)?.title ?? "?").join(", ");
-  }
-
-  function detail(change: RubricChange): string {
-    if (change.kind === "rowWeight") return `${change.from} → ${change.to}`;
-    if (change.fields?.length) return change.fields.map((f) => $t(`gradebook.resync.fields.${f}`)).join(", ");
-    return "";
   }
 
   function toggle(key: string, on: boolean) {
@@ -101,23 +83,14 @@
   </div>
   <p class="m-0 text-sm text-muted">{$t("gradebook.resync.intro")}</p>
 
-  {#each groups as group (group.id)}
-    <fieldset class="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
-      <legend class="mb-1 text-sm font-semibold">{group.title}</legend>
-      {#each group.changes as change (change.key)}
-        <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <Checkbox
-            checked={selected.has(change.key) || (modeSwitch && change.kind !== "mode")}
-            disabled={busy || (modeSwitch && change.kind !== "mode")}
-            onChange={(on) => toggle(change.key, on)}
-            label={$t(`gradebook.resync.kinds.${change.kind}`, { title: change.title })}
-          />
-          {#if detail(change)}<span class="text-xs text-muted">{detail(change)}</span>{/if}
-          {#if change.adjusted}<span class="text-xs text-warning-fg">{$t("gradebook.resync.adjusted")}</span>{/if}
-        </div>
-      {/each}
-    </fieldset>
-  {/each}
+  <RubricChangeList
+    {changes}
+    {titleOf}
+    {selected}
+    locked={(change) => modeSwitch && change.kind !== "mode"}
+    disabled={busy}
+    onToggle={toggle}
+  />
 
   {#if impact?.lost.length}
     <Alert severity="danger" title={$t("gradebook.resync.lostTitle", { count: impact.lost.length })}>
