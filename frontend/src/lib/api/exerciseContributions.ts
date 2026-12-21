@@ -4,6 +4,7 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import type { LatexResourceFile } from '#lib/latex/resources';
 import { api } from './client';
+import type { ApiSchemas } from './schemas';
 
 export type ContributionStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
 
@@ -49,7 +50,7 @@ export interface ContributionDetail extends ContributionSummary {
   files: ContributionFile[];
 }
 
-function toSummary(raw: any): ContributionSummary {
+function toSummary(raw: ApiSchemas['ContributionSummary']): ContributionSummary {
   return {
     id: raw.id,
     direction: raw.direction,
@@ -68,13 +69,13 @@ function toSummary(raw: any): ContributionSummary {
 }
 
 export async function listContributions(direction: 'incoming' | 'outgoing'): Promise<ContributionSummary[]> {
-  const rows = await api.get<any[]>(`/exercises/contributions?direction=${direction}`, { silentError: true });
+  const rows = await api.get<ApiSchemas['ContributionSummary'][]>(`/exercises/contributions?direction=${direction}`, { silentError: true });
   return rows.map(toSummary);
 }
 
 /** Pending proposals: the incoming total (tab badge) and per own group (library tag). */
 export async function loadContributionSummary(): Promise<{ incomingPending: number; byGroup: Map<string, PendingForGroup> }> {
-  const res = await api.get<{ incoming_pending: number; pending_by_group: any[] }>('/exercises/contributions/summary', {
+  const res = await api.get<ApiSchemas['ContributionCount']>('/exercises/contributions/summary', {
     silentError: true,
   });
   return {
@@ -84,13 +85,13 @@ export async function loadContributionSummary(): Promise<{ incomingPending: numb
 }
 
 /** Pure: one proposal detail; also the exercise parts of an exam proposal. */
-export function mapContributionDetail(raw: any): ContributionDetail {
+export function mapContributionDetail(raw: ApiSchemas['ContributionDetail']): ContributionDetail {
   return {
     ...toSummary(raw),
     latexBody: raw.latex_body ?? null,
     maxPoints: Number(raw.max_points ?? 0),
     base: raw.base ? mapApiToExerciseRecord(raw.base) : null,
-    files: ((raw.files ?? []) as any[]).map((f) => ({ filename: f.filename, change: f.change, resourceId: f.resource_id ?? null })),
+    files: (raw.files ?? []).map((f) => ({ filename: f.filename, change: f.change, resourceId: f.resource_id ?? null })),
   };
 }
 
@@ -105,7 +106,7 @@ export async function loadContributionFiles(path: string, files: ContributionFil
 }
 
 export async function loadContribution(id: string): Promise<ContributionDetail> {
-  return mapContributionDetail(await api.get<any>(`/exercises/contributions/${id}`, { silentError: true }));
+  return mapContributionDetail(await api.get<ApiSchemas['ContributionDetail']>(`/exercises/contributions/${id}`, { silentError: true }));
 }
 
 /** Proposes variants of an own linked copy (changed ones as versions, added ones as variants). */
