@@ -64,7 +64,7 @@ export const gradebook: Translations['gradebook'] = {
         termStart: 'Starts on (DD.MM.)',
         removeTerm: 'Remove period',
         removeCategoryTitle: 'Remove category?',
-        removeCategoryBody: '{count} grade(s) count in “{name}” so far. After saving they count in the default category: exams in the one marked “Exams”, everything else in the first other category.',
+        removeCategoryBody: '{count} grade(s) count in “{name}” so far. After saving they count in the default category: exams in “{exams}”, everything else in “{others}”.',
         removeTermTitle: 'Remove period?',
         removeTermBody: '{count} grade(s) count in “{name}” so far. After saving they fall into the remaining periods by their date.',
         removeConfirm: 'Remove',

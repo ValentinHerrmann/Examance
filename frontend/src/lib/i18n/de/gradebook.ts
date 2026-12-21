@@ -62,7 +62,7 @@ export const gradebook = {
         termStart: 'Beginnt am (TT.MM.)',
         removeTerm: 'Zeitraum entfernen',
         removeCategoryTitle: 'Kategorie entfernen?',
-        removeCategoryBody: '{count} Bewertung(en) zählen bisher in „{name}“. Nach dem Speichern zählen sie in der Standardkategorie: Prüfungen in der als „Prüfungen“ markierten, alle anderen in der ersten übrigen Kategorie.',
+        removeCategoryBody: '{count} Bewertung(en) zählen bisher in „{name}“. Nach dem Speichern zählen sie in der Standardkategorie: Prüfungen in „{exams}“, alle anderen in „{others}“.',
         removeTermTitle: 'Zeitraum entfernen?',
         removeTermBody: '{count} Bewertung(en) zählen bisher in „{name}“. Nach dem Speichern ordnen sie sich nach ihrem Datum in die übrigen Zeiträume ein.',
         removeConfirm: 'Entfernen',

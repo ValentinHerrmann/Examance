@@ -6,7 +6,7 @@
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, itemsCountedIn, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { riskThresholdOf } from "#lib/gradebook/insights";
@@ -149,8 +149,12 @@
 
   let removalMessage = $derived.by(() => {
     if (!pendingRemoval) return "";
-    const body = pendingRemoval.kind === "term" ? "gradebook.scheme.removeTermBody" : "gradebook.scheme.removeCategoryBody";
-    return $t(body, { count: pendingRemoval.count, name: pendingRemoval.name });
+    const { kind, id, count, name } = pendingRemoval;
+    if (kind === "term") return $t("gradebook.scheme.removeTermBody", { count, name });
+    // Where the grades go once it is gone: the defaults of the remaining categories.
+    const rest = { categories: draft.categories.filter((c) => c.id !== id) };
+    const nameOf = (cid: string | undefined) => rest.categories.find((c) => c.id === cid)?.name ?? "";
+    return $t("gradebook.scheme.removeCategoryBody", { count, name, exams: nameOf(defaultCategory("exam", rest)), others: nameOf(defaultCategory("other", rest)) });
   });
 
   function dropEntry(kind: "category" | "term", id: string) {

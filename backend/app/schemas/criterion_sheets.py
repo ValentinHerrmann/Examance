@@ -68,7 +68,7 @@ class RubricContent(_Content):
 
 
 def _weights_positive(content: RubricContent | None) -> None:
-    """Grades mode: a row weight of 0 would drop the row from the mean (#467); checked on writes only, so stored sheets still load."""
+    """Grades mode: a row weight of 0 would drop the row from the mean (#467); checked on edits only, so stored sheets still load and a backup with an old sheet still restores (POST)."""
     if content is None or content.mode != "grades":
         return
     if any(r.weight is not None and r.weight <= 0 for g in content.grades for s in g.sections for r in s.rows):
@@ -81,11 +81,6 @@ class CriterionSheetIn(BaseModel):
     id: uuid.UUID | None = None
     name: str = Field(min_length=1, max_length=200)
     content: RubricContent
-
-    @model_validator(mode="after")
-    def _positive_weights(self) -> CriterionSheetIn:
-        _weights_positive(self.content)
-        return self
 
 
 class CriterionSheetPatch(BaseModel):

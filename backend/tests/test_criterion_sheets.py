@@ -88,19 +88,22 @@ async def test_content_with_duplicate_ids_or_falling_levels_is_refused(
     assert (await client.post(URL, json={"name": "x", "content": content})).status_code == 422
 
 
-async def test_grades_sheet_with_a_zero_weight_is_refused_on_write(
+async def test_grades_sheet_edit_with_a_zero_weight_is_refused(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    """Row weights must be > 0 (#467); a points sheet ignores weights, and negative factors stay allowed."""
+    """Row weights must be > 0 on an edit (#467); a create still takes an old sheet, so a backup restores."""
     await sign_in(client, db, unique_email("sheet-weight"))
     content = _content()
     content["mode"] = "grades"
     content["grades"][0]["sections"][0]["rows"][0]["weight"] = 0
-    assert (await client.post(URL, json={"name": "x", "content": content})).status_code == 422
+    old = await client.post(URL, json={"name": "x", "content": content})
+    assert old.status_code == 201
+    assert (await client.get(f"{URL}/{old.json()['id']}")).status_code == 200
+    for weight in (0, -1):
+        content["grades"][0]["sections"][0]["rows"][0]["weight"] = weight
+        assert (await client.patch(f"{URL}/{old.json()['id']}", json={"content": content})).status_code == 422
     content["grades"][0]["sections"][0]["rows"][0]["weight"] = 0.5
-    sheet = (await client.post(URL, json={"name": "x", "content": content})).json()
-    content["grades"][0]["sections"][0]["rows"][0]["weight"] = -1
-    assert (await client.patch(f"{URL}/{sheet['id']}", json={"content": content})).status_code == 422
+    assert (await client.patch(f"{URL}/{old.json()['id']}", json={"content": content})).status_code == 200
 
 
 async def test_patch_with_a_stale_expected_updated_at_is_refused(

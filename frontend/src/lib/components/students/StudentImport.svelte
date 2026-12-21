@@ -49,7 +49,7 @@
 
   /** A student to tell same-name students apart: number in the list, then e-mail or LMS id. */
   const candidateLabel = (s: StudentRecord) =>
-    [formatStudentName(s.studentName), s.classPosition && `Nr. ${s.classPosition}`, s.email ?? s.mebisId ?? s.artemisId ?? s.studentNumber].filter(Boolean).join(" · ");
+    [formatStudentName(s.studentName), s.classPosition && `${$t("lms.students.colNumberShort")} ${s.classPosition}`, s.email ?? s.mebisId ?? s.artemisId ?? s.studentNumber].filter(Boolean).join(" · ");
 
   const fromArtemis = (list: ArtemisStudent[]) => received(list.map((s) => ({ name: s.name, id: String(s.id), email: s.email, login: s.login, source: "artemis" as const })), "Artemis");
 
