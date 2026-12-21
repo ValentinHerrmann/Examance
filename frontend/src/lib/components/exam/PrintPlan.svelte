@@ -26,7 +26,7 @@
   import { compileExtraSheet } from "#lib/exam/examPreview";
   import { fmt } from "#lib/utils/format";
   import { contentHref, studentsHref } from "#lib/utils/links";
-  import { examStepHref } from "#lib/components/layout/examNavItems";
+  import { examStepHref } from "#lib/exam/steps";
   import { examChecksState } from "#lib/stores/shell";
   import { saveExamChecks } from "#lib/exam/examChecksService";
   import {

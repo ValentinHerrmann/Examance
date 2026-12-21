@@ -13,7 +13,7 @@
   import { exercisesOfVersion } from "#lib/exam/versions";
   import { loadExamSubmissions } from "#lib/exam/loadExam";
   import { continueStep } from "#lib/exam/examProgress";
-  import { EXAM_STEPS, examStepHref } from "#lib/components/layout/examNavItems";
+  import { EXAM_STEPS, examStepHref } from "#lib/exam/steps";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { deleteScans } from "#lib/scan/scanActions";
   import { examRepository } from "#lib/repositories/examRepository";

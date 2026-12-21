@@ -24,7 +24,8 @@
 
   let open = $state(false);
   let wrapper: HTMLElement | undefined = $state();
-  const id = `infotip-${Math.random().toString(36).slice(2, 9)}`;
+  const uid = $props.id();
+  const id = `infotip-${uid}`;
 
   function close() {
     open = false;

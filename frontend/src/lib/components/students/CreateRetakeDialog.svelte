@@ -1,5 +1,6 @@
 <script lang="ts">
   /** "Create retake", the one way to make a retake (issues #339, #348, #405): the next retake version, filled from the first version with other variants of equal points, for the chosen students (preselected: those without a paper); everyone else without a planned version stays on the base version. Opened through `open()` from the Content, Students and Print steps. */
+  import { failureText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Alert, Button, Checkbox, Field, Modal, Spinner, TableScroller, TextInput, actionIcons } from "#lib/components/ui";
@@ -55,7 +56,7 @@
       const map = await buildSubmissionMap(await submissionRepository.getByExamId(target.id, key), students);
       chosen = new Set(students.filter((st) => !map.has(st.pseudonymHmac)).map((st) => st.pseudonymHmac));
     } catch (err) {
-      error = `${$t("lms.students.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.loadFailed"), err);
       readFailed = true;
     } finally {
       loading = false;
@@ -120,7 +121,7 @@
       exam = null;
       onDone(version);
     } catch (err) {
-      error = `${$t("versions.print.retake.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("versions.print.retake.failed"), err);
     } finally {
       busy = false;
     }

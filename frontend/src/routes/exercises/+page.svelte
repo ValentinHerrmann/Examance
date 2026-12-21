@@ -4,13 +4,12 @@
   import { sharedFromQuestion } from "#lib/exercise-library/askToShare";
   import { onMount, tick, untrack } from "svelte";
   import { db } from "#lib/db/db";
-  import { sessionStore, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore, awaitSessionReady, isAuthenticated } from "#lib/stores/session";
   import { featuresStore } from "#lib/stores/capabilities";
   import { page } from "$app/state";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { apiErrorMessage } from "#lib/api/client";
   import { get } from "svelte/store";
-  import { isServerBacked } from "#lib/utils/serverBacked";
   import { countActiveFilters, facetOptions, filterSections, matchesExerciseFilters, uniqueSorted } from "#lib/utils/listFilter";
   import { GROUP_SORT_KEYS, SORT_STORAGE, loadSort, saveSort, sortGroups } from "#lib/utils/listSort";
   import { t, translate, type TranslationKey } from "#lib/i18n";
@@ -228,7 +227,7 @@
 
   /** Which own copies have changes at their shared source. Online only; a failure keeps the last answer. */
   async function refreshSyncStatus() {
-    if (!sharingAvailable || !isServerBacked()) return;
+    if (!sharingAvailable || !get(isAuthenticated)) return;
     try {
       syncStatus = new Map((await loadSyncStatus()).map((s) => [s.groupId, s]));
       const summary = await loadContributionSummary();

@@ -6,7 +6,7 @@
   import { minWidth } from "#lib/stores/viewport";
   import { sidebarPreference, setSidebarCollapsed, type ExamNavContext } from "#lib/stores/shell";
   import { Icon, Tooltip } from "#lib/components/ui";
-  import { examNavItems } from "./examNavItems";
+  import { examNavItems } from "#lib/exam/steps";
   import ExamStepBadge from "./ExamStepBadge.svelte";
 
   /** Exam navigation (Artemis course sidebar): exam context, the exam's steps, a collapse toggle (64px rail). Shown from `lg`; below that the items live in the nav drawer. Without a saved preference: rail at `lg` and on the grade page, open from `xl`. */

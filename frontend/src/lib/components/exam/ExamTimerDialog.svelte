@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Hands the exam's working time and time extensions to the room timer Examtimer (issue #265): as a link opened in a new tab (data in the URL fragment) or as a file to import there. Opened through `open(exam)` from the Overview and the Students page. */
+  import { failureText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { faUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -34,7 +35,7 @@
     try {
       students = await studentRepository.getByExamId(target.id, get(sessionStore).sessionKey);
     } catch (err) {
-      error = `${$t("lms.students.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.loadFailed"), err);
     }
   }
 

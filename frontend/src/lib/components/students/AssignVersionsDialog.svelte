@@ -1,5 +1,6 @@
 <script lang="ts">
   /** "Assign versions" on the Students step (issues #339, #348): gives many students their version at once (alternating in list order, in blocks or randomly), with a preview of exactly what is saved. Opened through `open()`. */
+  import { failureText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Alert, Badge, Button, Checkbox, Modal, OptionTile, Spinner, TableScroller } from "#lib/components/ui";
@@ -64,7 +65,7 @@
       const map = await buildSubmissionMap(await submissionRepository.getByExamId(target.id, key), list);
       withPaper = new Set(list.filter((st) => map.has(st.pseudonymHmac)).map((st) => st.pseudonymHmac));
     } catch (err) {
-      error = `${$t("lms.students.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.loadFailed"), err);
       readFailed = true;
     } finally {
       loading = false;
@@ -93,7 +94,7 @@
       exam = null;
       onDone();
     } catch (err) {
-      error = `${$t("versions.assign.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("versions.assign.failed"), err);
       // Some rows may already be saved: the list shows the real state.
       onDone();
     } finally {

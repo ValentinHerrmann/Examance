@@ -7,7 +7,7 @@
   import { goto } from "$app/navigation";
   import { faForward, faUserPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, ConfirmDialog, Menu, MenuItem, Panel, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, ConfirmDialog, Menu, MenuItem, Card, actionIcons } from "#lib/components/ui";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import CourseRoster from "#lib/components/courses/CourseRoster.svelte";
@@ -138,7 +138,7 @@
           <StudentImport students={rows} apply={importPlan} intro={$t("courses.import.intro")} storedNote={$t("courses.import.storedNote")} onImported={reload} />
         </div>
       {/if}
-      <Panel title={$t("courses.detail.exams")}>
+      <Card variant="bordered" title={$t("courses.detail.exams")}>
         {#if exams.length === 0}
           <p class="m-0 text-sm text-muted">{$t("courses.detail.noExams")}</p>
         {:else}
@@ -151,19 +151,19 @@
             {/each}
           </ul>
         {/if}
-      </Panel>
+      </Card>
       {#if predecessor || successors.length}
-        <Panel title={$t("courses.detail.years")}>
+        <Card variant="bordered" title={$t("courses.detail.years")}>
           <ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm">
             {#if predecessor}<li>{$t("courses.detail.previous")}: <a href={courseHref(predecessor.id)} class="text-accent">{predecessor.title}</a> {courseYearsText(predecessor) ?? ""}</li>{/if}
             {#each successors as next (next.id)}<li>{$t("courses.detail.next")}: <a href={courseHref(next.id)} class="text-accent">{next.title}</a> {courseYearsText(next) ?? ""}</li>{/each}
           </ul>
-        </Panel>
+        </Card>
       {/if}
     </div>
-    <Panel title={$t("courses.detail.students", { count: members.length })}>
+    <Card variant="bordered" title={$t("courses.detail.students", { count: members.length })}>
       <CourseRoster course={current} {members} courses={data?.courses ?? []} enrolments={data?.enrolments ?? []} {readonly} onChanged={reload} />
-    </Panel>
+    </Card>
   {/snippet}
 </CoursePageFrame>
 

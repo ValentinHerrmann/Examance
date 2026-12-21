@@ -3,7 +3,7 @@
   import type { StepStatus } from "#lib/exam/examProgress";
   import { Badge, Icon } from "#lib/components/ui";
   import { t, type TranslationKey } from "#lib/i18n";
-  import type { ExamStep } from "./examNavItems";
+  import type { ExamStep } from "#lib/exam/steps";
 
   /** A step's status in the exam sidebar, drawer and exam-list cards: an attention count, a count (or x/y), or a check when done without a count. */
   interface Props {

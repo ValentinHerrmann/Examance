@@ -29,23 +29,18 @@
     ExamRecord,
   } from "#lib/db/schema";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
-  import {
-    loadExamEncrypted,
-    loadExamExercisesEncrypted,
-    openAnnotation,
-    sealAnnotation,
-  } from "#lib/db/dbEncryption";
+  import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import { annotationWrite, loadSubmissionStrokes } from "#lib/grading/annotationLayer";
   import { examTotals } from "#lib/grading/examTotals";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
   import { gradingStore, type GradingState, type McAnswerState, type VectorStroke } from "#lib/grading/gradingStore";
-  import { parseStrokeLayer } from "#lib/grading/strokeGeometry";
   import type { PartScores } from "#lib/grading/partScores";
   import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { examOrder, nextOpenIndex, studentNeedsGrading, unitKeeps, unitNeedsGrading } from "#lib/grading/exercisePass";
-  import { openSubmissions } from "#lib/grading/exercisePassLoad";
+  import { nextOpenIndex, studentNeedsGrading, unitKeeps, unitNeedsGrading } from "#lib/grading/exercisePass";
+  import { fullReviewWalk } from "#lib/grading/exercisePassLoad";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
   import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
@@ -154,7 +149,7 @@
       return;
     }
     const key = get(sessionStore).sessionKey;
-    // Independent reads run together (issue #414); the list carries no scans and no annotation layers, each student's layer comes when it opens (loadStrokesFor).
+    // Independent reads run together (issue #414); the list carries no scans and no annotation layers, each student's layer comes when it opens (loadSubmissionStrokes).
     const subsRead = submissionRepository.getByExamId(examId, key);
     const scoresRead = scope ? null : scoreRepository.getByExamId(examId, key);
     // Handled where they are awaited; these keep a failed exam read from leaving them unhandled.
@@ -170,7 +165,7 @@
       const all = await subsRead;
       const byId = new Map(all.map((s) => [s.id, s]));
       // The full review walks the same exam-wide order as every pass.
-      const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, scoresRead);
+      const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullReviewWalk(examId, exam, allExercises, all, scoresRead);
       // A page left meanwhile must not set the next grade page's store.
       if (disposed) return;
       submissions = walk.order.map((id) => byId.get(id)).filter((s) => s !== undefined);
@@ -201,18 +196,6 @@
       await initExerciseScores(submissions[get(gradingStore).currentIndex]);
     }
   });
-
-  /** The full review's order and open students from one read of every score row; a failed read only costs "Next ungraded", never the review. */
-  async function fullWalk(all: SubmissionRecord[], scoresRead: Promise<ExerciseScoreRecord[]> | null): Promise<{ order: string[]; open: Set<string> }> {
-    const order = examOrder(examId, all.map((s) => s.id));
-    if (!exam || !scoresRead) return { order, open: new Set() };
-    try {
-      return { order, open: openSubmissions(exam, allExercises, all, await scoresRead) };
-    } catch (err) {
-      console.error("[grade] open students did not load:", err);
-      return { order, open: new Set() };
-    }
-  }
 
   /** After a save: whether the saved student still needs grading, from the values just written. */
   function updateOpen(sub: SubmissionRecord, subExercises: ExerciseRecord[], values: Map<string, number | null>, parts: Record<string, PartScores>, mcState: Record<string, McAnswerState>) {
@@ -329,7 +312,7 @@
     // Check strokes/annotations for exercises with active stamps. Read them from `sub` itself: the canvas loads the new submission's strokes asynchronously, so the store still holds the previous student's strokes at this point.
     let subStrokes: VectorStroke[];
     try {
-      subStrokes = await loadStrokesFor(sub);
+      subStrokes = await loadSubmissionStrokes(sub, readLayer, get(sessionStore));
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[grade] annotations did not open:", err);
@@ -364,16 +347,6 @@
   let scoresLoadError = $state("");
   /** Set when the submission list failed to load: shown instead of the "no submissions" text. */
   let submissionsLoadError = $state("");
-
-  /** @throws when the stored layer does not open: reading it as "no strokes" would let a save drop stamp-derived scores. */
-  async function loadStrokesFor(sub: SubmissionRecord): Promise<VectorStroke[]> {
-    const { sessionKey, fallbackSessionKey } = get(sessionStore);
-    // A row read without its layer must never read as "no strokes"; the layer comes without the scan (the viewer reads that).
-    const layer = sub.annotationCt || sub.hasAnnotations === false ? sub : await readLayer(sub);
-    if (!layer?.annotationCt || !layer.annotationIv || !sessionKey) return [];
-    const bytes = await openAnnotation(layer.id, layer.annotationCt, layer.annotationIv, sessionKey, fallbackSessionKey);
-    return parseStrokeLayer(bytes);
-  }
 
   // One read of a student's layer, shared by the score load and the viewer: two reads could straddle an AI agent's write and disagree (#461).
   const layerReads = createKeyedOnce<SubmissionRecord | null>({ keepLast: true });
@@ -449,22 +422,12 @@
     }
     // The layer this page started from: the server refuses the write when an AI agent changed it since (412).
     const ifAnnotationIv = ownsStrokes ? (sub.annotationIv ?? null) : undefined;
-    // Encrypt annotations. "No strokes" and "no key" differ: saving without a session key must refuse, not silently clear the teacher's corrections.
-    let clearAnnotations = false;
-    let annotation: Pick<SubmissionRecord, "annotationCt" | "annotationIv" | "hasAnnotations"> | undefined;
+    // "No strokes" and "no key" differ: saving without a session key must refuse, not silently clear the teacher's corrections.
     if (!$sessionStore.sessionKey) {
       throw new Error(translate("grading.page.saveLocked"));
     }
     // The new layer reaches `sub` only through a successful save: a failed one must leave the stored IV and "has marks" for the retry.
-    if (ownsStrokes && strokes.length > 0) {
-      const annJson = JSON.stringify(strokes);
-      const encAnn = await sealAnnotation(sub.id, new TextEncoder().encode(annJson), $sessionStore.sessionKey);
-      annotation = { annotationCt: encAnn.ct, annotationIv: encAnn.iv, hasAnnotations: true };
-    } else if (ownsStrokes && (sub.annotationCt || sub.hasAnnotations)) {
-      // Only a stored layer is cleared: every autosave of a mark-free student would otherwise put an empty entry into the trash.
-      annotation = { annotationCt: undefined, annotationIv: undefined, hasAnnotations: false };
-      clearAnnotations = true;
-    }
+    const { annotation, clearAnnotations } = await annotationWrite(sub, strokes, ownsStrokes, $sessionStore.sessionKey);
 
     // One path for rows, total and the all-server total (M2); OMR rows are carried forward, never cleared.
     await saveSubmissionScores(

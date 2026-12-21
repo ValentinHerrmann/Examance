@@ -8,3 +8,8 @@ export function errorStatus(err: unknown): number | undefined {
   const status = (err as { status?: unknown } | null | undefined)?.status;
   return typeof status === 'number' ? status : undefined;
 }
+
+/** A failure line: *prefix* followed by the error's message when an Error was thrown (anything else adds nothing). */
+export function failureText(prefix: string, err: unknown): string {
+  return `${prefix} ${err instanceof Error ? err.message : ''}`.trim();
+}

@@ -3,7 +3,7 @@ import type { ModuleName, ModuleState } from '../src/lib/stores/capabilities';
 import { applyModuleSwitch, courseTabsShown, moduleDepth, moduleEnabledIn, moduleNeeds, modulesForPath } from '../src/lib/modules/modules';
 import { courseStartHref } from '../src/lib/utils/links';
 import { continueStep, nextStep } from '../src/lib/exam/examProgress';
-import { examNavItems, stepNumber } from '../src/lib/components/layout/examNavItems';
+import { examNavItems, stepNumber } from '#lib/exam/steps';
 import { shownTasks, type HomeTask } from '../src/lib/home/homeData';
 
 // Mirrors MODULE_NEEDS in backend/app/services/app_modules.py.

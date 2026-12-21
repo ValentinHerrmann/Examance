@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Takes a course into the next school year (issue #374): a new course with the ticked students in their order; the old course is archived only when ticked, and every student keeps their history. */
+  import { failureText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
@@ -44,7 +45,7 @@
       const studentIds = members.filter((m) => picked.has(m.student.id)).map((m) => m.student.id);
       onDone(await applyRollover(course, members, { title, schoolYear, studentIds, archiveOld }, get(sessionStore).sessionKey));
     } catch (err) {
-      error = `${$t("courses.rollover.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("courses.rollover.failed"), err);
     } finally {
       busy = false;
     }

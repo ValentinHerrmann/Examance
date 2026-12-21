@@ -1,6 +1,8 @@
 <script lang="ts">
   // Admin inbox of layout problem reports (issue #134). The GitHub text never carries the reporter.
   import { downloadUrl } from "#lib/utils/download";
+  import { createCopyState } from "#lib/utils/copyState.svelte";
+  import { pdfBytesToUrl } from "#lib/latex/pdfPreview";
   import { onDestroy, onMount } from "svelte";
   import { faArrowLeft, faCheck, faCopy, faDownload, faTrash, faUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
   import { apiErrorMessage } from "#lib/api/client";
@@ -39,7 +41,7 @@
   let newIssueUrl = $state("");
   let pdfUrls: Record<string, string> = $state({});
   let shownPdfId: string | null = $state(null);
-  let copied = $state(false);
+  const clipboard = createCopyState();
   let busy = $state(false);
   let resolving = $state(false);
   let resolveNote = $state("");
@@ -48,7 +50,6 @@
   // A quick filter switch or a second report opened meanwhile must not be overwritten by the slower earlier answer (#472).
   const lists = createLoadGuard();
   const reports = createLoadGuard();
-  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function load() {
     const stale = lists.begin();
@@ -80,7 +81,7 @@
     const stale = reports.begin();
     busy = true;
     error = "";
-    copied = false;
+    clipboard.reset();
     revokePdfs();
     const urls: Record<string, string> = {};
     try {
@@ -91,7 +92,7 @@
         texFiles.push({ filename: file.filename, source: decoder.decode(await fileBytes(report, file)) });
       }
       for (const file of report.files.filter((f) => f.mime_type === "application/pdf")) {
-        urls[file.id] = URL.createObjectURL(new Blob([await fileBytes(report, file)], { type: "application/pdf" }));
+        urls[file.id] = pdfBytesToUrl(new Uint8Array(await fileBytes(report, file)));
       }
       if (stale()) {
         for (const url of Object.values(urls)) URL.revokeObjectURL(url);
@@ -133,13 +134,6 @@
     }
   }
 
-  async function copyMarkdown() {
-    await navigator.clipboard.writeText(markdown);
-    copied = true;
-    clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => (copied = false), 2000);
-  }
-
   async function confirmResolve() {
     if (!detail) return;
     busy = true;
@@ -178,7 +172,6 @@
   onMount(load);
   onDestroy(() => {
     reports.begin();
-    clearTimeout(copiedTimer);
     revokePdfs();
   });
 </script>
@@ -258,8 +251,8 @@
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="m-0 text-sm font-semibold">{$t("layoutReport.admin.githubTitle")}</h3>
           <div class="ml-auto flex flex-wrap gap-2">
-            <Button size="sm" variant="outlined" icon={copied ? faCheck : faCopy} onClick={copyMarkdown}>
-              {copied ? $t("layoutReport.admin.copied") : $t("layoutReport.admin.copy")}
+            <Button size="sm" variant="outlined" icon={clipboard.copied ? faCheck : faCopy} onClick={() => clipboard.copy(markdown)}>
+              {clipboard.copied ? $t("layoutReport.admin.copied") : $t("layoutReport.admin.copy")}
             </Button>
             <Button size="sm" variant="outlined" icon={faUpRightFromSquare} href={newIssueUrl} target="_blank" rel="noopener noreferrer">
               {$t("layoutReport.admin.openIssue")}

@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Renumbers the class list alphabetically (issue #266), after a confirm: printed stickers keep the numbers they carry. */
+  import { failureText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { faArrowDownAZ } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, Menu, MenuItem } from "#lib/components/ui";
@@ -32,7 +33,7 @@
       pending = null;
       onDone();
     } catch (err) {
-      error = `${$t("lms.students.order.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.order.failed"), err);
     } finally {
       busy = false;
     }

@@ -12,14 +12,16 @@
     disabled?: boolean;
     /** Mark modules the teacher was never asked about. */
     markNew?: boolean;
+    /** Switches only, no descriptions (the admin's block list). */
+    compact?: boolean;
     onToggle: (name: ModuleName, on: boolean) => void;
   }
 
-  let { states, values, disabled = false, markNew = false, onToggle }: Props = $props();
+  let { states, values, disabled = false, markNew = false, compact = false, onToggle }: Props = $props();
   const indents = ["", "ml-6", "ml-12", "ml-18"];
 </script>
 
-<ul class="m-0 flex list-none flex-col gap-3 p-0">
+<ul class="m-0 flex list-none flex-col p-0 {compact ? 'gap-2' : 'gap-3'}">
   {#each states as state (state.name)}
     <li class="flex min-w-0 flex-col gap-0.5 {indents[Math.min(moduleDepth(states, state.name), 3)]}">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
@@ -33,14 +35,16 @@
           <Badge severity="info" size="xs">{$t("modules.question.isNew")}</Badge>
         {/if}
       </div>
-      <p class="m-0 ml-12 text-xs text-muted">
-        {state.blocked ? $t("modules.settings.blocked") : $t(`modules.descriptions.${state.name}`)}
-      </p>
-      {#if !state.blocked && state.needs.length > 1}
-        <!-- The tree shows the first need; the others are named. -->
+      {#if !compact}
         <p class="m-0 ml-12 text-xs text-muted">
-          {$t("modules.settings.alsoNeeds", { names: state.needs.slice(1).map((need) => $t(`modules.names.${need}`)).join(", ") })}
+          {state.blocked ? $t("modules.settings.blocked") : $t(`modules.descriptions.${state.name}`)}
         </p>
+        {#if !state.blocked && state.needs.length > 1}
+          <!-- The tree shows the first need; the others are named. -->
+          <p class="m-0 ml-12 text-xs text-muted">
+            {$t("modules.settings.alsoNeeds", { names: state.needs.slice(1).map((need) => $t(`modules.names.${need}`)).join(", ") })}
+          </p>
+        {/if}
       {/if}
     </li>
   {/each}

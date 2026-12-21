@@ -1,6 +1,6 @@
 /** The cropped scan of an exercise pass (issue #236): which stretch of each page the viewer shows, in template points from the page top. Pure; areas come only from `exerciseRegions.ts`. */
 
-import { pageAndTop, targetRegion, type RegionMap } from "./exerciseRegions";
+import { PAGE_STRIDE, pageAndTop, targetRegion, type RegionMap } from "./exerciseRegions";
 import type { PassUnit } from "./exercisePass";
 import { REST_KEY } from "./partScores";
 
@@ -23,7 +23,7 @@ function unitSpan(map: RegionMap, unit: PassUnit): { start: number; end: number 
 
 /** Whether a template page holds no exercise area, header or points table: then it is writing space. */
 function isWritingPage(map: RegionMap, page: number): boolean {
-  const start = (page - 1) * 100_000;
+  const start = (page - 1) * PAGE_STRIDE;
   const end = start + (map.pageHeights[page - 1] ?? 0);
   const areas = [...map.regions, map.header, map.table].filter((a) => a !== null);
   return !areas.some((a) => a.start < end && a.end > start);

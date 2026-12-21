@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { continueStep, examProgress, nextStep } from '../src/lib/exam/examProgress';
-import { EXAM_STEPS, examNavItems, stepNumber } from '../src/lib/components/layout/examNavItems';
+import { EXAM_STEPS, examNavItems, stepNumber } from '#lib/exam/steps';
 
 describe('examProgress', () => {
   it('leaves unknown counts out instead of showing 0', () => {

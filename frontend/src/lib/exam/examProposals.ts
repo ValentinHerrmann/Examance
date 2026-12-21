@@ -1,12 +1,40 @@
 /** The propose dialog's content for an own forked exam (issue #251): what `/proposable` offers, with the original from the resync preview, the fork's own exercises and both structures. */
 import { loadExamProposable } from '#lib/api/examContributions';
 import { examResyncPreview, fetchSharedExamLogo, loadExamStructure } from '#lib/api/examSharing';
-import type { ExamContributeView } from '#lib/components/exercise-library/ContributeModal.svelte';
 import type { ExamRecord } from '#lib/db/schema';
+import type { ExamStructureView } from '#lib/exam/examStructure';
 import { translate } from '#lib/i18n';
 import { loadExamLogoPreview } from '#lib/latex/logo';
 import { examRepository } from '#lib/repositories/examRepository';
 import { exerciseRepository } from '#lib/repositories/exerciseRepository';
+
+/** One proposable exercise: an own row against the original's (empty for an added one). */
+export interface ContributeRow {
+  /** The own exercise id that is sent. */
+  id: string;
+  /** The original's row it changes; null for an added one. */
+  sourceId: string | null;
+  label: string;
+  kind: 'version' | 'variant' | 'group';
+  original: string;
+  mine: string;
+}
+
+/** The exam kind's content (issue #251): the changed fields, the structure, the proposable exercises and removals. */
+export interface ExamContributeView {
+  examId: string;
+  title: string;
+  /** Content fields (server names, `logo`) that differ from the original. */
+  fields: string[];
+  structure: boolean;
+  original: ExamRecord;
+  mine: ExamRecord;
+  outline: { current: ExamStructureView; proposed: ExamStructureView } | null;
+  logos: { current: () => Promise<Uint8Array | null>; proposed: () => Promise<Uint8Array | null> };
+  rows: ContributeRow[];
+  /** The original's exercises the fork removed. */
+  removed: { id: string; name: string; latex: string }[];
+}
 
 /** Null once the original is no longer shared. */
 export async function loadExamContributeView(exam: ExamRecord, key: CryptoKey | null): Promise<ExamContributeView | null> {
