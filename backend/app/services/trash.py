@@ -446,8 +446,8 @@ async def _keep_proposal_records(db: AsyncSession, items: Sequence[TrashItem]) -
     )
 
 
-async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool = False) -> None:
-    """Erase entries now; their scan files go after the commit unless a live row or another entry still points at them. Exams erased for good (not *restored*) take their unkept statistics along."""
+async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool = False, keep_proposals: bool = True) -> None:
+    """Erase entries now; their scan files go after the commit unless a live row or another entry still points at them. Exams erased for good (not *restored*) take their unkept statistics along; *keep_proposals* False when the owner goes too (account deletion)."""
     if not items:
         return
     ids = {item.id for item in items}
@@ -458,7 +458,8 @@ async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool 
         if gone:
             gone -= set(await db.scalars(select(Exam.id).where(Exam.id.in_(gone))))
         await exam_statistics.forget_exams(db, gone)
-        await _keep_proposal_records(db, [i for i in items if i.kind == "exam" and i.exam_id in gone])
+        if keep_proposals:
+            await _keep_proposal_records(db, [i for i in items if i.kind == "exam" and i.exam_id in gone])
     id_list = list(ids)
     for start in range(0, len(id_list), CHUNK):
         await db.execute(delete(TrashItem).where(TrashItem.id.in_(id_list[start : start + CHUNK])))

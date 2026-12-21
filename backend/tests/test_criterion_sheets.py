@@ -150,6 +150,38 @@ async def test_share_copy_and_resync(client_factory, db: AsyncSession) -> None:
     assert forced.json()["content"]["grades"][0]["sections"][0]["rows"][0]["factor"] == 1
 
 
+async def test_resync_takes_only_the_previewed_source(client_factory, db: AsyncSession) -> None:
+    """Owner decision on #477: a source edited after the preview is refused, so the teacher previews again."""
+    owner, other = await client_factory(2)
+    await sign_in(owner, db, unique_email("sheet-preview-owner"))
+    await sign_in(other, db, unique_email("sheet-preview-other"))
+    sheet = await _create(owner)
+    await owner.put(f"{URL}/{sheet['id']}/sharing", json={"shared": True})
+    copy = (await other.post(f"{URL}/{sheet['id']}/copy")).json()
+    await owner.patch(f"{URL}/{sheet['id']}", json={"content": _content(title="Neu")})
+    preview = await other.get(f"{URL}/{copy['id']}/resync-preview")
+    assert preview.status_code == 200, preview.text
+    seen = preview.json()
+    assert seen["locally_modified"] is False
+    assert seen["source_content"]["grades"][0]["sections"][0]["rows"][0]["title"] == "Neu"
+    # The source changes after the preview: refused, nothing taken.
+    await owner.patch(f"{URL}/{sheet['id']}", json={"content": _content(title="Später")})
+    stale = await other.post(f"{URL}/{copy['id']}/resync", json={"source_fingerprint": seen["source_fingerprint"]})
+    assert stale.status_code == 409
+    assert stale.headers.get("code") == "ERR_CRITERION_SHEET_SOURCE_CHANGED"
+    assert (await other.get(URL)).json()[0]["content"]["grades"][0]["sections"][0]["rows"][0]["title"] == "Vollständigkeit"
+    # The fresh preview's fingerprint is taken.
+    again = (await other.get(f"{URL}/{copy['id']}/resync-preview")).json()
+    taken = await other.post(f"{URL}/{copy['id']}/resync", json={"source_fingerprint": again["source_fingerprint"]})
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["content"]["grades"][0]["sections"][0]["rows"][0]["title"] == "Später"
+    # A local edit shows in the preview; the source check comes before the force check.
+    await other.patch(f"{URL}/{copy['id']}", json={"content": _content(factor=3)})
+    assert (await other.get(f"{URL}/{copy['id']}/resync-preview")).json()["locally_modified"] is True
+    stale = await other.post(f"{URL}/{copy['id']}/resync", json={"source_fingerprint": seen["source_fingerprint"], "force": True})
+    assert stale.headers.get("code") == "ERR_CRITERION_SHEET_SOURCE_CHANGED"
+
+
 async def test_sharing_needs_the_switch_on_both_sides(client_factory, db: AsyncSession) -> None:
     owner_client, other_client = await client_factory(2)
     owner = await sign_in(owner_client, db, unique_email("sheet-gate-owner"))

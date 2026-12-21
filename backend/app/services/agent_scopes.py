@@ -107,6 +107,7 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("DELETE", f"{_V1}/criterion-sheets/{{sheet_id}}"): frozenset({RUBRICS_WRITE}),
     ("GET", f"{_V1}/criterion-sheets/shared"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/copy"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/criterion-sheets/{{sheet_id}}/resync-preview"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/resync"): frozenset({LIBRARY_SHARED}),
     # Shared exams (issue #251): browse, read, fork and resync forks; sharing stays the teacher's consent.
     ("GET", f"{_V1}/exams/shared"): frozenset({LIBRARY_SHARED}),

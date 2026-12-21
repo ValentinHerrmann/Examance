@@ -4,14 +4,17 @@ from __future__ import annotations
 import base64
 import uuid
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.exam_contribution import ExamContribution
 from app.models.exercise import Exercise
 from app.models.exercise_group import ExerciseGroup
+from app.services import account_deletion, trash
 from app.services.exam_contributions import EXAM_ERASED_NOTE
 
 from .test_exam_sharing import API, EXAMS, RETENTION, _fork, _status, setup  # noqa: F401
@@ -345,3 +348,17 @@ async def test_an_original_erased_from_the_trash_closes_its_proposals(setup) -> 
     assert detail["header"] is None
     assert [p["status"] for p in detail["parts"]] == ["rejected", "rejected"]
     assert all(p["latex_body"] is None for p in detail["parts"])
+
+
+@pytest.mark.asyncio
+async def test_account_deletion_does_not_bring_back_the_proposals_it_erases(setup, db: AsyncSession, monkeypatch) -> None:
+    """The owner's trash goes with the account: its proposals are not inserted again only to be cascaded away (#481)."""
+    a, b, exam, owner = setup["a"], setup["b"], setup["exam"], setup["owner"]
+    state = await _changed_fork(a, b, exam)
+    sent = await _propose(b, state["fork"]["id"])
+    assert (await a.delete(f"{EXAMS}/{exam['id']}")).status_code == 204
+
+    monkeypatch.setattr(trash, "_keep_proposal_records", AsyncMock(side_effect=AssertionError("proposal records kept for a deleted owner")))
+    await account_deletion.delete_account(db, owner, actor=owner)
+    await db.commit()
+    assert await db.scalar(select(ExamContribution).where(ExamContribution.id == uuid.UUID(sent["id"]))) is None

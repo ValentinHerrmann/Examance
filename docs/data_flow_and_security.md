@@ -416,6 +416,9 @@ uses it only while the account has `server_latex`. With the browser engine chose
 engine fails (not a LaTeX error) goes to the server without asking when the account has
 `server_latex` (`fallBackToServer` in `lib/latex/compiler.ts`); the app then offers, once per tab,
 to compile on the server from now on.
+On low-memory devices (iPads, 4 GB or less) the preference is set to "server" once, without asking,
+when the account has `server_latex` (`moveToServerOnce`, `settings/LocalLatexNotice`), since the
+browser engine needs about 0.8 GB; Settings shows a hint there, and the teacher can switch back.
 A failed compile answers `422 ERR_COMPILE_FAILED` with the full TeX log (`log`, temp-dir path
 replaced by `./`, capped at 256 KB) to the requesting teacher only, so it can be shown in the UI
 (issue #166); server logs keep only the short `!` diagnostic, never the log.

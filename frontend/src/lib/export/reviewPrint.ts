@@ -404,20 +404,37 @@ export function stripGeometry(strip: ReviewStrip, hasItems: boolean, page: numbe
   return { width: w + STRIP_WIDTH_PT, height: h, imageX: left ? STRIP_WIDTH_PT : 0, imageY: 0, sideX: left ? 0 : w, bottom: false };
 }
 
-/** Appends one A4 page listing every item; long threads shrink, then are cut with a pointer to the attachment. */
+/** Splits the summary into pages: each takes the items that fit in full at the smallest size (at least one, which may then be cut), laid out like `layoutBlocks`, so no item is dropped (#473). */
+export function summaryLayouts(font: Measure, items: readonly GradingReviewItem[], labels: ReviewLabels, o: Omit<Parameters<typeof layoutBlocks>[3], 'tops'>): BlockLayout[] {
+  const size = o.sizes.at(-1) ?? 6;
+  const pages: BlockLayout[] = [];
+  let rest = items;
+  while (rest.length) {
+    let cursor = o.pageTop;
+    let n = 0;
+    for (const item of rest) {
+      const bottom = cursor - itemLines(font, item, labels, size, o.width).length * size * 1.2;
+      if (n > 0 && bottom < o.bottom) break;
+      cursor = bottom - size * 0.8;
+      n++;
+    }
+    const part = rest.slice(0, n);
+    pages.push(layoutBlocks(font, part, labels, { ...o, tops: part.map(() => null) }));
+    rest = rest.slice(n);
+  }
+  return pages;
+}
+
+/** Appends A4 pages listing every item, continued on further pages when needed; long threads shrink, then are cut with a pointer to the attachment. */
 export function appendSummaryPage(lib: PdfLib, doc: PDFDocument, font: PDFFont, items: readonly GradingReviewItem[], labels: ReviewLabels): void {
-  const page = doc.addPage(A4);
   const margin = 40;
   const clean = sanitized(font, items, labels);
-  page.drawText(clean.labels.title, { x: margin, y: A4[1] - margin - 12, size: 12, font, color: lib.rgb(...INK) });
-  const layout = layoutBlocks(font, clean.items, clean.labels, {
-    width: A4[0] - 2 * margin,
-    pageTop: A4[1] - margin - 30,
-    bottom: margin,
-    sizes: [10, 9, 8, 7, 6],
-    tops: clean.items.map(() => null),
-  });
-  drawBlocks(lib, page, font, layout, margin, margin);
+  const layouts = summaryLayouts(font, clean.items, clean.labels, { width: A4[0] - 2 * margin, pageTop: A4[1] - margin - 30, bottom: margin, sizes: [10, 9, 8, 7, 6] });
+  for (const layout of layouts) {
+    const page = doc.addPage(A4);
+    page.drawText(clean.labels.title, { x: margin, y: A4[1] - margin - 12, size: 12, font, color: lib.rgb(...INK) });
+    drawBlocks(lib, page, font, layout, margin, margin);
+  }
 }
 
 function drawBlocks(lib: PdfLib, page: PDFPage, font: PDFFont, layout: BlockLayout, x: number, bottom: number): void {

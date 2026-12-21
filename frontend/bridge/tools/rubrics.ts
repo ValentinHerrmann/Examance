@@ -139,9 +139,14 @@ export function registerRubricTools(ctx: ToolContext): void {
       answer(ctx, 'rubric_copy', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/copy`))),
     );
     server.registerTool(
+      'rubric_resync_preview',
+      { title: 'Preview a criterion sheet update', description: 'The current version of the shared sheet an own copy came from (update_available in rubrics_list): source_content to compare with the copy, locally_modified when the copy was changed since its last update. Pass the returned source_fingerprint to rubric_resync.', inputSchema: { sheet_id: z.string() }, ...READ_TOOL },
+      ({ sheet_id }) => answer(ctx, 'rubric_resync_preview', () => api.get(`/criterion-sheets/${idPart(sheet_id)}/resync-preview`)),
+    );
+    server.registerTool(
       'rubric_resync',
-      { title: 'Update a copied criterion sheet', description: 'Takes the current version of the shared sheet a copy came from (update_available in rubrics_list). Refused when the copy was changed since, unless force; uses already in a course keep their own copy.', inputSchema: { sheet_id: z.string(), force: z.boolean().optional() } },
-      ({ sheet_id, force }) => answer(ctx, 'rubric_resync', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/resync`, { force: force ?? false }))),
+      { title: 'Update a copied criterion sheet', description: 'Takes the version of the shared sheet a copy came from that rubric_resync_preview showed (source_fingerprint). Refused when the original changed since the preview, or when the copy was changed since its last update unless force; uses already in a course keep their own copy.', inputSchema: { sheet_id: z.string(), source_fingerprint: z.string(), force: z.boolean().optional() } },
+      ({ sheet_id, source_fingerprint, force }) => answer(ctx, 'rubric_resync', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/resync`, { force: force ?? false, source_fingerprint }))),
     );
   }
 }

@@ -97,6 +97,7 @@ export const errors: Translations['errors'] = {
         ERR_COURSE_EXISTS: 'A course with this id already exists. Please save again.',
         ERR_COURSE_NOT_FOUND: 'This course does not exist (any more).',
         ERR_CRITERION_SHEET_CHANGED: 'The copy was changed since its last update.',
+        ERR_CRITERION_SHEET_SOURCE_CHANGED: 'The original of this criterion sheet changed in the meantime. Please review the changes again.',
         ERR_CRITERION_SHEET_EXISTS: 'A criterion sheet with this id already exists. Please save again.',
         ERR_CRITERION_SHEET_NOT_FOUND: 'This criterion sheet does not exist (any more).',
         ERR_DOMAIN_NOT_FOUND: 'This domain is not on the list.',

@@ -8461,13 +8461,73 @@
         }
       }
     },
+    "/api/v1/criterion-sheets/{sheet_id}/resync-preview": {
+      "get": {
+        "tags": [
+          "criterion-sheets"
+        ],
+        "summary": "Preview Criterion Sheet Resync",
+        "description": "The source an update would take, with the fingerprint to send back with the resync.",
+        "operationId": "preview_criterion_sheet_resync_api_v1_criterion_sheets__sheet_id__resync_preview_get",
+        "parameters": [
+          {
+            "name": "sheet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sheet Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriterionSheetResyncPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/criterion-sheets/{sheet_id}/resync": {
       "post": {
         "tags": [
           "criterion-sheets"
         ],
         "summary": "Resync Criterion Sheet",
-        "description": "Take the source's current content into an own copy (409 when the copy was changed, unless forced).",
+        "description": "Take the source's current content into an own copy (409 when the source changed since the preview, or the copy was changed unless forced).",
         "operationId": "resync_criterion_sheet_api_v1_criterion_sheets__sheet_id__resync_post",
         "parameters": [
           {
@@ -17572,7 +17632,6 @@
           },
           "file": {
             "type": "string",
-            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -18826,11 +18885,53 @@
             "type": "boolean",
             "title": "Force",
             "default": false
+          },
+          "source_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Fingerprint",
+            "description": "The source the teacher previewed (resync-preview); 409 `ERR_CRITERION_SHEET_SOURCE_CHANGED` when it changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "CriterionSheetResync"
+      },
+      "CriterionSheetResyncPreview": {
+        "properties": {
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "source_content": {
+            "$ref": "#/components/schemas/RubricContent"
+          },
+          "source_fingerprint": {
+            "type": "string",
+            "title": "Source Fingerprint"
+          },
+          "locally_modified": {
+            "type": "boolean",
+            "title": "Locally Modified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_name",
+          "source_content",
+          "source_fingerprint",
+          "locally_modified"
+        ],
+        "title": "CriterionSheetResyncPreview",
+        "description": "What \"Update\" would take: the source's current content and its fingerprint to echo in the resync request."
       },
       "CriterionSheetSharing": {
         "properties": {

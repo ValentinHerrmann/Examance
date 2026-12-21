@@ -17,6 +17,7 @@ from app.schemas.criterion_sheets import (
     CriterionSheetPatch,
     CriterionSheetResponse,
     CriterionSheetResync,
+    CriterionSheetResyncPreview,
     CriterionSheetSharing,
     RubricContent,
     SharedCriterionSheet,
@@ -201,15 +202,33 @@ async def copy_criterion_sheet(
     return _out(row, False)
 
 
+async def _copy_and_source(db: DB, teacher: Teacher, sheet_id: uuid.UUID) -> tuple[CriterionSheet, CriterionSheet]:
+    row = await sheets.own_sheet(db, teacher, sheet_id)
+    if row.copied_from_id is None:
+        raise sheets.not_found()
+    return row, await sheets.shared_sheet(db, teacher, row.copied_from_id)
+
+
+@router.get("/{sheet_id}/resync-preview")
+async def preview_criterion_sheet_resync(
+    sheet_id: uuid.UUID, db: DB, teacher: SharingTeacher
+) -> CriterionSheetResyncPreview:
+    """The source an update would take, with the fingerprint to send back with the resync."""
+    row, source = await _copy_and_source(db, teacher, sheet_id)
+    return CriterionSheetResyncPreview(
+        source_name=source.name,
+        source_content=RubricContent.model_validate(source.content),
+        source_fingerprint=sheets.fingerprint(source.content),
+        locally_modified=sheets.fingerprint(row.content) != row.synced_fingerprint,
+    )
+
+
 @router.post("/{sheet_id}/resync")
 async def resync_criterion_sheet(
     sheet_id: uuid.UUID, body: CriterionSheetResync, db: DB, teacher: SharingTeacher
 ) -> CriterionSheetResponse:
-    """Take the source's current content into an own copy (409 when the copy was changed, unless forced)."""
-    row = await sheets.own_sheet(db, teacher, sheet_id)
-    if row.copied_from_id is None:
-        raise sheets.not_found()
-    source = await sheets.shared_sheet(db, teacher, row.copied_from_id)
-    sheets.resync(row, source, force=body.force)
+    """Take the source's current content into an own copy (409 when the source changed since the preview, or the copy was changed unless forced)."""
+    row, source = await _copy_and_source(db, teacher, sheet_id)
+    sheets.resync(row, source, force=body.force, reviewed=body.source_fingerprint)
     await db.flush()
     return _out(row, False)

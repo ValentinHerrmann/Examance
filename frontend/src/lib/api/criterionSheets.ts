@@ -84,7 +84,21 @@ export async function copyCriterionSheet(id: string): Promise<CriterionSheet> {
   return toSheet(await api.post<RawSheet>(`${BASE}/${id}/copy`, undefined, quiet));
 }
 
-/** Takes the source's content; a copy changed since its last sync answers 409 `ERR_CRITERION_SHEET_CHANGED` unless *force*. */
-export async function resyncCriterionSheet(id: string, force = false): Promise<CriterionSheet> {
-  return toSheet(await api.post<RawSheet>(`${BASE}/${id}/resync`, { force }, quiet));
+/** What "Update" would take into an own copy: the source and the fingerprint to send back with `resyncCriterionSheet`. */
+export interface CriterionSheetResyncPreview {
+  sourceName: string;
+  sourceContent: RubricContent;
+  sourceFingerprint: string;
+  /** The copy was changed since its last sync: taking the source overwrites those edits. */
+  locallyModified: boolean;
+}
+
+export async function previewCriterionSheetResync(id: string): Promise<CriterionSheetResyncPreview> {
+  const raw = await api.get<{ source_name: string; source_content: RubricContent; source_fingerprint: string; locally_modified: boolean }>(`${BASE}/${id}/resync-preview`, quiet);
+  return { sourceName: raw.source_name, sourceContent: raw.source_content, sourceFingerprint: raw.source_fingerprint, locallyModified: raw.locally_modified };
+}
+
+/** Takes the previewed source (*sourceFingerprint*): 409 `ERR_CRITERION_SHEET_SOURCE_CHANGED` when it changed since the preview, 409 `ERR_CRITERION_SHEET_CHANGED` when the copy was changed since its last sync unless *force*. */
+export async function resyncCriterionSheet(id: string, opts: { sourceFingerprint: string; force?: boolean }): Promise<CriterionSheet> {
+  return toSheet(await api.post<RawSheet>(`${BASE}/${id}/resync`, { force: opts.force ?? false, source_fingerprint: opts.sourceFingerprint }, quiet));
 }

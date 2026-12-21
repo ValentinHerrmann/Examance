@@ -18,6 +18,7 @@ import {
   STRIP_WIDTH_PT,
   stripGeometry,
   stripLayout,
+  summaryLayouts,
   toggleReviewOption,
   type ReviewLabels,
 } from '../src/lib/export/reviewPrint';
@@ -76,6 +77,16 @@ describe('reviewPrint (issue #226)', () => {
     expect(doc.getPageCount()).toBe(0);
     await finishReview(lib, doc, helvetica, [item()], NO_REVIEW_PRINT, 2);
     expect(doc.getPageCount()).toBe(1);
+  });
+
+  it('continues the summary on further pages instead of dropping items below the margin (#473)', () => {
+    const many = Array.from({ length: 40 }, (_, i) => item({ key: `e${i}`, objection: 'word '.repeat(30) }));
+    const o = { width: 100, pageTop: 200, bottom: 20, sizes: [8, 6] };
+    const pages = summaryLayouts(font, many, labels, o);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.reduce((n, p) => n + p.blocks.length, 0)).toBe(many.length);
+    for (const p of pages) expect(p.fits).toBe(true);
+    expect(summaryLayouts(font, [item()], labels, o)).toHaveLength(1);
   });
 
   it('finds part boxes and falls back to the exercise box', () => {

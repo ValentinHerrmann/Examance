@@ -98,6 +98,7 @@ export const errors = {
         ERR_COURSE_EXISTS: 'Einen Kurs mit dieser ID gibt es bereits. Bitte speichern Sie erneut.',
         ERR_COURSE_NOT_FOUND: 'Diesen Kurs gibt es nicht (mehr).',
         ERR_CRITERION_SHEET_CHANGED: 'Die Kopie wurde seit der letzten Aktualisierung geändert.',
+        ERR_CRITERION_SHEET_SOURCE_CHANGED: 'Das Original dieses Bewertungsrasters hat sich inzwischen geändert. Bitte prüfen Sie die Änderungen erneut.',
         ERR_CRITERION_SHEET_EXISTS: 'Einen Bewertungsbogen mit dieser ID gibt es bereits. Bitte speichern Sie erneut.',
         ERR_CRITERION_SHEET_NOT_FOUND: 'Diesen Bewertungsbogen gibt es nicht (mehr).',
         ERR_DOMAIN_NOT_FOUND: 'Diese Domain steht nicht auf der Liste.',
