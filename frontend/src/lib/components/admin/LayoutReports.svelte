@@ -119,7 +119,6 @@
     }
   }
 
-
   async function confirmResolve() {
     if (!detail) return;
     busy = true;
