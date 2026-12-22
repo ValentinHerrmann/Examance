@@ -46,21 +46,22 @@ Snapshot builders are `snapshot_*` in `services/trash_snapshots.py`. They only r
 `POST /trash/{group_id}/restore` runs `trash.restore` in one transaction:
 
 1. All entries of the group are decoded. If any touches a result table (`student_identities`, `scan_submissions`, `exercise_scores`) the account needs the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`); restoring results is a result write. A group without result rows (exercises, logos, an exam without results) has no gate.
-2. Rows are inserted in `TABLE_ORDER` (parents first; exercises and their files come before the exam tables, so a restored exercise gets its exam links back, issue #451). A restore **never overwrites** a live row. Skips are reported, not errors:
+2. Rows are inserted in `TABLE_ORDER` (parents first; exercises and their files come before the exam tables, so a restored exercise gets its exam links back, issue #451). A restore **never overwrites** a live row. Skips are reported, not errors. **Only the teacher's own rows** are parents, fill targets or link values: `_is_own` reads the owner from the live row (`_OWNED_BY`, `_OWNED_THROUGH`; a new table in `TABLE_ORDER` needs a rule there), before any check that skips a row for good. A proposal is its owner's and its contributor's. An exam from before issue #65 may link an exercise that is not the teacher's: the capture notes it (`meta.shared_exercises`, always written; an entry without the key accepts the link in an own exam) and the restore links it again. The same for a deleted exercise that such an exam of a colleague links: `meta.linked_exams` notes the exam and its owner, and only links and scores of exactly these exams come back, while the owner is the same. A proposal waits with its exam instead of coming back `detached` (`_KEPT_LINKS`).
 
 | Reason | Meaning |
 |---|---|
 | `already_exists` | the primary key or a unique key is taken again (re-created since, or never deleted) |
-| `parent_missing` | a required parent is gone (the exam, exercise or submission was erased afterwards) |
-| `detached` | a nullable link to a gone parent was cleared and the row restored without it |
+| `parent_missing` | a required parent is gone (the exam, exercise or submission was erased afterwards) or is not the teacher's own |
+| `detached` | a nullable link to a parent that is gone or not the teacher's own was cleared and the row restored without it |
 | `pseudonym_changed` | the exam's `pseudonym_version` differs from the one at capture (a rekey renamed all values since); the old values would match nobody |
 | `older_version` | see below |
 | `changed_since` | a fill target is no longer empty |
 | `gone` | a fill target no longer exists |
+| `waiting` | the row's id is not free for this account at the moment; it stays in the trash with everything that belongs to it (rows whose parent stays are not listed on their own) |
 
 3. **Fills** undo an in-place clear: the captured columns are written back only while the row is still empty (`null` columns are NULL, `equal` columns match, e.g. a logo still at mode `none`). A logo row that is gone is inserted again. Anything the teacher entered after the clear wins.
 4. **Version promotion.** Deleting the current version of an exercise promotes another one (`meta.promoted`). The deleted version becomes current again only if that promoted version is still current (the promotion is undone); otherwise it comes back as a non-current older version (`older_version`). The group row is locked first (`_current_rival`).
-5. The group's entries are removed from the trash (`purge`) and `TRASH_RESTORED` is audited, except an entry with a row skipped as `parent_missing` or `gone`: it stays until its `purge_after`, shrunk to the rows and fills still waiting (with their scan files and counts, so the list shows only what still waits; issue #475), so restoring the parent's group afterwards and then this one again brings the rest back. Erasing an entry for good never forgets the statistics of an exam that is live again. The browser trash keeps skipped entries the same way. Scan files stay on disk (they were kept for the entry).
+5. The group's entries are removed from the trash (`purge`) and `TRASH_RESTORED` is audited, except an entry with a row skipped as `parent_missing`, `gone` or `waiting` (or belonging to one): it stays until its `purge_after`, shrunk to the rows and fills still waiting (with their scan files and counts, so the list shows only what still waits; issue #475), so restoring the parent's group afterwards and then this one again brings the rest back. Erasing an entry for good never forgets the statistics of an exam that is live again. The browser trash keeps skipped entries the same way. Scan files stay on disk (they were kept for the entry).
 
 The response is `{restored: {table: n}, skipped: [{table, id, reason}]}`; the page shows what could not come back.
 
@@ -70,6 +71,7 @@ The response is `{restored: {table: n}, skipped: [{table, id, reason}]}`; the pa
 - Retention step 13 (`services/retention.py`) purges entries with `purge_after < now`. The orphan-blob sweep treats every trash `blob_ref` as referenced (`all_blob_refs`), so a file waits for its entry. `forget_scans_of_exams` is still used by retention step 11 (exam expiry); a teacher's exam delete leaves its files to the entry.
 - Account deletion purges the account's trash first (`services/account_deletion.py`); the FK cascade would only remove the rows, not the files.
 - Foreign or missing groups answer the same `404 ERR_TRASH_NOT_FOUND`. Expired-but-not-yet-purged entries are hidden from the list (`purge_after >= now`).
+- A create with a client-chosen id (exam, exercise, course, criterion sheet) answers its usual 409 while a trash entry outside the teacher's own keeps that id for its restore (`trash.id_reserved`); an archive import then takes a new id.
 - Audit actions: `TRASH_CAPTURED` (target = entry id), `TRASH_RESTORED`, `TRASH_PURGED` (target = group id). Audit entries hash their targets, as elsewhere.
 
 ## What bypasses the trash

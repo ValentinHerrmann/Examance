@@ -16,6 +16,7 @@ from sqlalchemy import (
     Table,
     Uuid,
     delete,
+    or_,
     select,
     tuple_,
 )
@@ -307,7 +308,24 @@ async def snapshot_exercise(
 ) -> Snapshot:
     """One exercise version, its files, and the exam links and scores its delete cascades to."""
     await db.flush()
-    snap = Snapshot(meta={"promoted": str(promoted.id) if promoted else None})
+    # Exams of colleagues that link it (from before issue #65): the restore puts exactly their links and scores back.
+    used_by = [
+        select(ExamExercise.exam_id).where(ExamExercise.exercise_id == ex.id),
+        select(ScanSubmission.exam_id)
+        .join(ExerciseScore, ExerciseScore.submission_id == ScanSubmission.id)
+        .where(ExerciseScore.exercise_id == ex.id),
+    ]
+    linked = await db.execute(
+        select(Exam.id, Exam.teacher_id).where(
+            or_(*(Exam.id.in_(q) for q in used_by)), Exam.teacher_id != ex.teacher_id
+        )
+    )
+    snap = Snapshot(
+        meta={
+            "promoted": str(promoted.id) if promoted else None,
+            "linked_exams": {str(exam_id): str(owner) for exam_id, owner in linked},
+        }
+    )
     await snap.add(db, Exercise, Exercise.id == ex.id)
     await snap.add(db, ExerciseResource, ExerciseResource.exercise_id == ex.id)
     await snap.add(db, ExamExercise, ExamExercise.exercise_id == ex.id)
