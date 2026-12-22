@@ -114,7 +114,7 @@ export const editor = {
         storing: 'Dateien werden gespeichert…',
         dropzone: 'Dateien hierher ziehen oder klicken – PNG, JPG, PDF und jede andere Datei, die das Dokument braucht.',
         hintLead: 'Eine Datei wird über ihren Namen eingebunden, z. B.',
-        hintTail: 'Die Dateien werden beim Speichern der Aufgabe abgelegt. Keine Dateien mit personenbezogenen Daten von Schülern hochladen.',
+        hintTail: 'Die Dateien werden beim Speichern der Aufgabe abgelegt. Keine Dateien mit personenbezogenen Daten von Schüler:innen hochladen.',
         insert: 'Einfügen',
         insertTitle: 'In den LaTeX-Code einfügen',
         rename: 'Umbenennen',

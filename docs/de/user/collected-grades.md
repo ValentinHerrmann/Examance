@@ -11,11 +11,11 @@ Sie legen eine im Notenbuch mit **Neue Note → Sammelnote** an. Sie öffnet sic
 ## Teile und Punkte {#parts}
 
 - **Teil hinzufügen** fragt Titel, Datum, Höchstpunktzahl und bei Bedarf das Datum der Stunde davor ab (siehe [Regeln](#rules)).
-- Tragen Sie die Punkte in die Tabelle ein; **Enter** springt zum nächsten Schüler. Dezimalkommas gehen. Ein Tipp auf den Kopf eines Teils bearbeitet oder löscht ihn.
-- Ein leeres Feld ohne Fehltag zählt als **0**. Bei Schülern, die später in den Kurs aufgenommen wurden, zählen Teile vor ihrem Eintrittstag nicht.
+- Tragen Sie die Punkte in die Tabelle ein; **Enter** springt zur nächsten Person. Dezimalkommas gehen. Ein Tipp auf den Kopf eines Teils bearbeitet oder löscht ihn.
+- Ein leeres Feld ohne Fehltag zählt als **0**. Bei Schüler:innen, die später in den Kurs aufgenommen wurden, zählen Teile vor ihrem Eintrittstag nicht.
 - **Zu prüfen:** Rot markiert und über der Tabelle gezählt sind Einträge, die nicht zusammenpassen: am Testtag gefehlt, aber mit Punkten, oder am Testtag da, aber ohne oder mit 0 Punkten. So fällt ein vergessener Fehltag oder eine fehlende Punktzahl auf.
 - Die letzte Spalte zeigt Prozent und Note. Ein Tipp darauf setzt die Note von Hand; ein leeres Feld rechnet wieder. Eine von Hand gesetzte Note ist mit einem Stift markiert.
-- Am Handy ist jeder Schüler eine Karte mit seinen Teilen.
+- Am Handy ist jede:r Schüler:in eine Karte mit den eigenen Teilen.
 
 Jede Änderung lässt sich im Hinweis unten rückgängig machen.
 
@@ -44,7 +44,7 @@ Notenschlüssel, Gewicht und Kategorie stehen im selben Reiter; eine Änderung r
 
 **Punkte importieren…** liest:
 
-- **Datei**: einen Punkteexport aus Artemis (CSV) oder Mebis. Jede Punktespalte wird ein Teil; die `Max`-Zeile von Artemis gibt die Höchstpunktzahl, Summen und Durchschnitte werden übersprungen, und Schüler werden zuerst über den Artemis-Login, dann über den Namen zugeordnet.
+- **Datei**: einen Punkteexport aus Artemis (CSV) oder Mebis. Jede Punktespalte wird ein Teil; die `Max`-Zeile von Artemis gibt die Höchstpunktzahl, Summen und Durchschnitte werden übersprungen, und Schüler:innen werden zuerst über den Artemis-Login, dann über den Namen zugeordnet.
 - **Einfügen**: eine Liste mit Name und einer Punktespalte je Teil.
 - **Artemis**: Verbinden Sie Ihren Artemis-Kurs, haken Sie die Quizze an und laden Sie die Ergebnisse direkt. Artemis liefert jedes Ergebnis in Prozent; daraus werden mit der Höchstpunktzahl des Teils Punkte, auf eine Nachkommastelle wie im Artemis-Export. Zum Lesen aus Artemis braucht es keine Freigabe durch die Administration.
 
@@ -52,6 +52,6 @@ Wählen Sie je Spalte einen neuen oder einen vorhandenen Teil. Neue Teile brauch
 
 ## Fehltage importieren {#absences}
 
-**Fehltage importieren…** liest den Fehlzeitenbericht Ihrer Schule (CSV mit Name, Vorname, Datum von und Datum bis). Examance übernimmt **nur** die Tage, an denen ein Teil geschrieben wurde, und die Stunden davor, nur für Schüler dieses Kurses und nur als Datum. Gründe, Art der Absenz, andere Tage und andere Schüler werden nie gespeichert, die Datei selbst auch nicht. Die Vorschau zeigt nur Anzahlen.
+**Fehltage importieren…** liest den Fehlzeitenbericht Ihrer Schule (CSV mit Name, Vorname, Datum von und Datum bis). Examance übernimmt **nur** die Tage, an denen ein Teil geschrieben wurde, und die Stunden davor, nur für Schüler:innen dieses Kurses und nur als Datum. Gründe, Art der Absenz, andere Tage und andere Schüler:innen werden nie gespeichert, die Datei selbst auch nicht. Die Vorschau zeigt nur Anzahlen.
 
 Ein Teil-Fehltag („befreit 3. bis 4. Stunde“) zählt nur, wenn diese Stunden Ihre Stunden an diesem Wochentag berühren. Legen Sie zuerst die Teile an und importieren Sie dann; nach neuen Teilen importieren Sie den Bericht erneut.

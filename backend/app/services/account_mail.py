@@ -263,21 +263,21 @@ def _result_link_mail_de(
     sheet: bool,
 ) -> Mail:
     by = f" von {teacher_name}" if teacher_name else ""
-    it = "ihn" if sheet else "sie"
+    it = "es" if sheet else "sie"
     second = (
         f"Öffne {it} über diesen Link und gib diesen Schlüssel ein: {code}"
         if code
         else f"Öffne {it} über diesen Link. Du brauchst dazu zusätzlich deinen persönlichen "
         "Schlüssel oder den Code, den du von deiner Lehrkraft bekommen hast."
     )
-    thing = "Bewertungsbogen" if sheet else "korrigierte Prüfung"
+    thing = "Bewertungsraster" if sheet else "korrigierte Prüfung"
     return _compose(
         to,
         f"Dein {thing}: {exam_title}" if sheet else f"Deine {thing}: {exam_title}",
         [
-            f"Deine Lehrkraft{by} hat dir deinen {thing} „{exam_title}“ freigegeben."
+            f"Deine Lehrkraft{by} hat dir dein {thing} „{exam_title}“ geteilt."
             if sheet
-            else f"Deine Lehrkraft{by} hat dir deine {thing} „{exam_title}“ freigegeben.",
+            else f"Deine Lehrkraft{by} hat dir deine {thing} „{exam_title}“ geteilt.",
             second,
         ],
         link=(f"{thing[0].upper()}{thing[1:]} öffnen", url),
@@ -343,10 +343,10 @@ def bounce_forward_mail(to: str, exam_link: str | None, raw: bytes, message_id: 
             to,
             "Examance: Eine Ergebnis-Mail kam nicht an / A result mail was not delivered",
             [
-                "Eine E-Mail mit dem Link zu einer korrigierten Prüfung oder einem Bewertungsbogen "
+                "Eine E-Mail mit dem Link zu einer korrigierten Prüfung oder einem Bewertungsraster "
                 "konnte nicht zugestellt werden. Die Rückmeldung des Mailservers ist angehängt. "
-                "Beim Senden an die Schüler siehst du, wen es betrifft; korrigiere die Adresse "
-                "und sende erneut.",
+                "Beim Senden an die Schüler:innen sehen Sie, wen es betrifft; korrigieren Sie die "
+                "Adresse und senden Sie erneut.",
                 "An e-mail with the link to a graded exam or assessment sheet could not be "
                 "delivered. The mail server's report is attached. The send page shows who is "
                 "affected; correct the address and send again.",

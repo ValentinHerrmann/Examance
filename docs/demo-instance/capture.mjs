@@ -124,7 +124,7 @@ async function teacher() { // NOSONAR: a linear list of UI steps
   }
   if (want('course')) {
     await go(page, `/courses/${courses['9c']}`);
-    await scrollTo(page, page.getByText(/^Schüler \(\d+\)$/), 330);
+    await scrollTo(page, page.getByText(/^Schüler:innen \(\d+\)$/), 330);
     await shot(page, 'course');
   }
   if (want('rollover')) {

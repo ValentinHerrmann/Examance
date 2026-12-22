@@ -33,7 +33,7 @@ export const help = {
         requirementLevel: 'Anforderungsbereich I: Wiedergeben, II: Anwenden und Übertragen, III: Reflektieren und Problemlösen. Erscheint nur im Erwartungshorizont.',
         partExercises: 'Teilaufgaben a), b), c) erhalten eine eigene Unterüberschrift und ein eigenes Punktekästchen. Eine leere Punktzahl zählt die Bewertungseinheiten der Teilaufgabe.',
         blindGrading: 'Während der Korrektur wird nur das Pseudonym angezeigt, nie der Name. Erst nach dem Korrekturgang werden Ergebnis und Person wieder verknüpft.',
-        pseudonymQr: 'Auf dem Deckblatt jeder Arbeit steht der QR-Code des Schülers, als Aufkleber oder direkt aufgedruckt. Beim Scannen wird der Stapel daran automatisch getrennt und zugeordnet.',
+        pseudonymQr: 'Auf dem Deckblatt jeder Arbeit steht der QR-Code der Person, als Aufkleber oder direkt aufgedruckt. Beim Scannen wird der Stapel daran automatisch getrennt und zugeordnet.',
         gradingKey: 'Der Notenschlüssel bestimmt, ab welcher Punktzahl welche Note gilt — linear, Oberstufen-gewichtet oder mit eigenen Grenzen.',
     },
     topics: {
@@ -48,7 +48,7 @@ export const help = {
                 h: 'Was Examance macht',
                 p1: 'Examance begleitet eine Prüfung über den gesamten Ablauf: Aufgaben sammeln, Prüfung setzen, gescannte Bögen einlesen, anonym korrigieren und auswerten.',
                 p2: 'Alle sensiblen Daten werden im Browser verschlüsselt, bevor sie gespeichert werden. Der Schlüssel wird aus dem Passwort abgeleitet und verlässt das Gerät nicht.',
-                p3: 'Zum Ausprobieren legt „Beispieldaten hinzufügen“ in der noch leeren Prüfungsübersicht Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schülerinnen und Schüler an. Einen schnellen Überblick geben die Poster unter „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.',
+                p3: 'Zum Ausprobieren legt „Beispieldaten hinzufügen“ in der noch leeren Prüfungsübersicht Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schüler:innen an. Einen schnellen Überblick geben die Poster unter „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.',
             },
             s2: {
                 h: 'Der typische Ablauf',
@@ -60,7 +60,7 @@ export const help = {
             },
             home: {
                 h: 'Die Startseite',
-                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler), Ihre Kurse mit ihren offenen Noten dieses Halbjahrs zum Weitermachen und „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
+                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler:innen), Ihre Kurse mit ihren offenen Noten dieses Halbjahrs zum Weitermachen und „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
             },
             s3: {
                 h: 'Hilfe und Dokumentation',
@@ -81,7 +81,7 @@ export const help = {
             summary: 'Einen KI-Agenten wie Claude Code über einen Connector mit Aufgaben und Prüfungen arbeiten lassen.',
             s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem Befehl, den der Dialog mit Ihrem Zugang zeigt, in Ihrem KI-Client ein; für Schülerdaten steht --allow-student-data nach dem Dateipfad. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter.' },
             s2: { h: 'Berechtigungen', p1: 'Jeder Zugang hat eigene Berechtigungen und läuft nach 1 bis 90 Tagen ab. Änderungen an Aufgaben werden als neue Version gespeichert, Gelöschtes landet im Papierkorb, Prüfungen kann ein Agent nicht löschen.' },
-            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs des Schülers, bis Sie sie bestätigen oder ändern.' },
+            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs dieser Person, bis Sie sie bestätigen oder ändern.' },
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },
         },
         storageModes: {
@@ -107,7 +107,7 @@ export const help = {
             },
             s5: {
                 h: 'Gelöschtes zurückholen',
-                p1: 'Was Sie löschen, liegt 7 Tage im Papierkorb (Kontomenü) und lässt sich dort wiederherstellen. Die Server-Kopie, die nach einem Wechsel zu „Hybrid“ übrig bleibt, wird nach 7 Tagen entfernt und lässt sich in der App nicht zurückholen.',
+                p1: 'Was Sie löschen, liegt 7 Tage im Papierkorb (Kontomenü) und lässt sich dort wiederherstellen. Die Server-Kopie, die nach einem Wechsel zu „Hybrid“ übrig bleibt, wird nach 7 Tagen gelöscht und lässt sich in der App nicht zurückholen.',
             },
         },
         exercises: {
@@ -179,7 +179,7 @@ export const help = {
             s2: {
                 h: 'Aufgaben zusammenstellen',
                 p1: '„Neue Prüfung“ fragt die Kopfdaten ab und öffnet die Prüfung. Dort wählen Sie Aufgaben aus der Bibliothek oder schreiben mit „Neue Aufgabe“ eine eigene; die Pfeile ändern die Reihenfolge. „Seitenumbruch einfügen“ beginnt eine Aufgabe auf einer neuen Seite.',
-                p2: '„Duplizieren“ legt eine neue Prüfung mit denselben Aufgaben und Einstellungen an, etwa für eine Parallelklasse. Schüler und Ergebnisse werden nie kopiert.',
+                p2: '„Duplizieren“ legt eine neue Prüfung mit denselben Aufgaben und Einstellungen an, etwa für eine Parallelklasse. Schüler:innen und Ergebnisse werden nie kopiert.',
             },
             s3: {
                 h: 'Notenschlüssel',
@@ -195,11 +195,11 @@ export const help = {
             },
             s6: {
                 h: 'Zeitzuschlag, Großdruck und Timer',
-                p1: 'Tragen Sie bei den Prüfungsdaten die Arbeitszeit und bei Bedarf eine Einlesezeit in Minuten ein. Auf der Seite Schüler bekommt jede Person bei Bedarf einen Zeitzuschlag (in Minuten oder Prozent) und Großdruck (A3). Der Zuschlag steht neben dem Namen auf Aufklebern und Exemplaren, Großdruck-Exemplare kommen als eigene A3-Datei. „Timer“ übergibt Arbeitszeit, Einlesezeit und Zuschläge an den Examtimer im Prüfungsraum.',
+                p1: 'Tragen Sie bei den Prüfungsdaten die Arbeitszeit und bei Bedarf eine Einlesezeit in Minuten ein. Auf der Seite Schüler:innen bekommt jede Person bei Bedarf einen Zeitzuschlag (in Minuten oder Prozent) und Großdruck (A3). Der Zuschlag steht neben dem Namen auf Aufklebern und Exemplaren, Großdruck-Exemplare kommen als eigene A3-Datei. „Timer“ übergibt Arbeitszeit, Einlesezeit und Zuschläge an den Examtimer im Prüfungsraum.',
             },
             s7: {
                 h: 'Gruppen und Nachtermine',
-                p1: 'Mit „+“ neben den Reitern im Schritt Aufgaben legen Sie Gruppe B (bis D) gegen Abschreiben oder einen Nachtermin (N, N2 …) an. Jede Version hat eigene Aufgaben, MC-Blöcke und Seitenumbrüche; Kopfdaten, Layout, Bewertungsmaßstab, Schüler und Ergebnisse bleiben gemeinsam. Der Titel bekommt „– B“, die Seitencodes nennen die Version, und der Scan sortiert jede Seite selbst richtig ein.',
+                p1: 'Mit „+“ neben den Reitern im Schritt Aufgaben legen Sie Gruppe B (bis D) gegen Abschreiben oder einen Nachtermin (N, N2 …) an. Jede Version hat eigene Aufgaben, MC-Blöcke und Seitenumbrüche; Kopfdaten, Layout, Bewertungsmaßstab, Schüler:innen und Ergebnisse bleiben gemeinsam. Der Titel bekommt „– B“, die Seitencodes nennen die Version, und der Scan sortiert jede Seite selbst richtig ein.',
             },
             share: {
                 h: 'Prüfungen teilen und übernehmen',
@@ -231,7 +231,7 @@ export const help = {
             },
             s6: {
                 h: 'QR-Codes',
-                p1: 'Ohne QR-Code ordnet Examance die Seiten nicht von selbst zu. „QR-Codes drucken“ auf der Prüfungsseite druckt einen Etikettenbogen aus einer Namensliste, auf Wunsch mit einem persönlichen Schlüssel, den der Schüler behält. Oder es druckt die Codes direkt auf die Prüfungsexemplare: Die obere rechte Ecke von Seite 1 trägt dann Name und Schlüssel; Sie schneiden sie vor dem Austeilen ab.',
+                p1: 'Ohne QR-Code ordnet Examance die Seiten nicht von selbst zu. „QR-Codes drucken“ auf der Prüfungsseite druckt einen Etikettenbogen aus einer Namensliste, auf Wunsch mit einem persönlichen Schlüssel, den die Person behält. Oder es druckt die Codes direkt auf die Prüfungsexemplare: Die obere rechte Ecke von Seite 1 trägt dann Name und Schlüssel; Sie schneiden sie vor dem Austeilen ab.',
             },
         },
         grading: {
@@ -295,12 +295,12 @@ export const help = {
                 p1: 'Der CSV-Export liefert die Noten für die Notenverwaltung der Schule. „Exportieren“ mit „Lesbares ZIP“ bündelt korrigierte Abgaben als PDF, LaTeX-Quelltext, Zusammenfassung und Noten. Beide enthalten echte Namen und sind unverschlüsselt.',
             },
             s5: {
-                h: 'Mit Schülern teilen',
-                p1: '„Mit Schülern teilen“ auf der Prüfungsseite gibt jedem Schüler einen persönlichen Link zu seiner korrigierten Arbeit, ausgedruckt auf Zetteln zum Austeilen. Auf Wunsch kommt die Musterlösung dazu. Die Schüler sehen beides nur im Browser, ohne Download; verschlüsselt wird im Browser, der Server kann nichts lesen, und die Links laufen ab.',
+                h: 'Mit Schüler:innen teilen',
+                p1: '„Mit Schüler:innen teilen“ auf der Prüfungsseite gibt allen Schüler:innen einen persönlichen Link zu ihrer korrigierten Arbeit, ausgedruckt auf Zetteln zum Austeilen. Auf Wunsch kommt die Musterlösung dazu. Die Schüler:innen sehen beides nur im Browser, ohne Download; verschlüsselt wird im Browser, der Server kann nichts lesen, und die Links laufen ab.',
             },
             s6: {
                 h: 'Einwände gegen die Korrektur',
-                p1: 'Mit „Einwände erlauben bis …“ beim Teilen können Schüler über ihren Link zu jeder (Teil-)Aufgabe einen Einwand schreiben (höchstens 500 Zeichen). Du antwortest auf der Korrekturseite unter der Aufgabe; „Antwort senden“ aktualisiert das Ergebnis unter demselben Link und benachrichtigt den Schüler auf Wunsch per E-Mail. Der Reiter „Einsprüche“ im Schritt Einsicht listet alle offenen und beantworteten Einsprüche mit dem ganzen Gespräch, zuerst ohne Namen.',
+                p1: 'Mit „Einwände erlauben bis …“ beim Teilen können Schüler:innen über ihren Link zu jeder (Teil-)Aufgabe einen Einwand schreiben (höchstens 500 Zeichen). Du antwortest auf der Korrekturseite unter der Aufgabe; „Antwort senden“ aktualisiert das Ergebnis unter demselben Link und benachrichtigt die Person auf Wunsch per E-Mail. Der Reiter „Einsprüche“ im Schritt Einsicht listet alle offenen und beantworteten Einsprüche mit dem ganzen Gespräch, zuerst ohne Namen.',
             },
         },
         analytics: {
@@ -332,11 +332,11 @@ export const help = {
             },
             s2: {
                 h: 'Neue Note',
-                p1: 'Die Kurskarte zeigt bis zu drei noch nicht fertige Noten des Halbjahrs (mit „18/25 bewertet“); antippen macht dort weiter. „Neue Note“ (im Kurs oder auf der Kurskarte) fragt, wie Sie bewerten: Note direkt eintragen, mit Bewertungsbogen (für jede Art von Leistung), Mitarbeit protokollieren oder aus Liste importieren; ein Tipp auf eine der darunter genannten Arten legt sofort los. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; der Stift in der Spaltenüberschrift ändert sie später; der Titel öffnet die Details: bei einem Bewertungsbogen die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlicher Mitarbeit die Mitarbeit. Einfache Noten haben keine eigene Seite: Sie ändern sie direkt in der Tabelle. Rohpunkte stehen als Note in der Tabelle, die Punkte klein darunter. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
+                p1: 'Die Kurskarte zeigt bis zu drei noch nicht fertige Noten des Halbjahrs (mit „18/25 bewertet“); antippen macht dort weiter. „Neue Note“ (im Kurs oder auf der Kurskarte) fragt, wie Sie bewerten: Note direkt eintragen, mit Bewertungsraster (für jede Art von Leistung), Mitarbeit protokollieren oder aus Liste importieren; ein Tipp auf eine der darunter genannten Arten legt sofort los. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; der Stift in der Spaltenüberschrift ändert sie später; der Titel öffnet die Details: bei einem Bewertungsraster die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlicher Mitarbeit die Mitarbeit. Einfache Noten haben keine eigene Seite: Sie ändern sie direkt in der Tabelle. Rohpunkte stehen als Note in der Tabelle, die Punkte klein darunter. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
             },
             s3: {
                 h: 'Noten eintragen',
-                p1: 'Tippen Sie auf eine Zelle der Tabelle: Noten wählen Sie mit 1 bis 6 und auf Wunsch + oder −, Punkte über die Gruppen 15–13 bis 0. Mit Maus und Tastatur tippen Sie „2-“ und Enter, und es geht zum nächsten Schüler. Jede Note wird sofort gespeichert und lässt sich in der Meldung unten rückgängig machen; ✕ entfernt sie. Die Klassenliste (als Liste oder Schüler für Schüler) ist für das Handy im Unterricht gemacht; Gruppen erhalten eine Note, die Sie für einzelne Mitglieder ändern können.',
+                p1: 'Tippen Sie auf eine Zelle der Tabelle: Noten wählen Sie mit 1 bis 6 und auf Wunsch + oder −, Punkte über die Gruppen 15–13 bis 0. Mit Maus und Tastatur tippen Sie „2-“ und Enter, und es geht zur nächsten Person. Jede Note wird sofort gespeichert und lässt sich in der Meldung unten rückgängig machen; ✕ entfernt sie. Die Klassenliste (als Liste oder einzeln nacheinander) ist für das Handy im Unterricht gemacht; Gruppen erhalten eine Note, die Sie für einzelne Mitglieder ändern können.',
             },
             s4: {
                 h: 'Durchschnitte',
@@ -344,23 +344,23 @@ export const help = {
             },
         },
         rubrics: {
-            title: 'Bewertungsbögen',
+            title: 'Bewertungsraster',
             summary: 'Kriterien für Referate und Projekte: Punkte mit Faktor oder eine Note je Kriterium, auch für Gruppen.',
             s1: {
-                h: 'Bogen anlegen',
-                p1: 'Unter „Bewertungsbögen“ legen Sie einen Bogen an. Bei „Punkte pro Kriterium“ bekommt jedes Kriterium Stufen wie 0–3 BE mit einer Beschreibung je Stufe und einen Faktor; ein negativer Faktor ist ein Abzug (etwa −5 für Unpünktlichkeit). Bei „Note pro Kriterium“ bekommt jedes Kriterium eine Note mit Gewicht. Kommentarzeilen nehmen freien Text auf und auf Wunsch eine Bewertung, die wie ein Kriterium zählt. Ein Bogen kann mehrere Noten ergeben, jede aus eigenen Abschnitten.',
+                h: 'Raster anlegen',
+                p1: 'Unter „Bewertungsraster“ legen Sie ein Raster an. Bei „Punkte pro Kriterium“ bekommt jedes Kriterium Stufen wie 0–3 BE mit einer Beschreibung je Stufe und einen Faktor; ein negativer Faktor ist ein Abzug (etwa −5 für Unpünktlichkeit). Bei „Note pro Kriterium“ bekommt jedes Kriterium eine Note mit Gewicht. Kommentarzeilen nehmen freien Text auf und auf Wunsch eine Bewertung, die wie ein Kriterium zählt. Ein Raster kann mehrere Noten ergeben, jede aus eigenen Abschnitten.',
             },
             s2: {
-                h: 'Mit dem Bogen bewerten',
-                p1: 'Im Notenbuch eines Kurses wählen Sie bei „Neue Note“ Referat oder Projekt und dann einen Bogen; die Präsentation bekommt eine eigene Seite. Im Reiter „Plan“ legen Sie vorab Gruppen, Reihenfolge, Tage und Themen fest; „Bewerten“ öffnet am Tag beim ersten offenen Vortrag. Links steht der Plan mit dem Stand (fertig, teilweise, offen), rechts der Bogen: Tippen Sie Stufen oder Noten an und schreiben Sie Kommentare; „Weiter“ folgt dem Plan. Die Gesamtnote rechnet sich von selbst (Punkte über den Notenschlüssel, Noten als gewichteter Durchschnitt); Sie können sie überschreiben. „Ergebnisse“ zeigt alle Noten, „Einstellungen“ Gewicht und Notenschlüssel. „Senden“ gibt jedem Schüler seinen ausgefüllten Bogen als Link oder PDF, wie bei korrigierten Prüfungen (ohne Einwände). Spätere Änderungen am Bogen übernimmt die Präsentation erst auf Wunsch im Reiter „Bogen“.',
+                h: 'Mit dem Raster bewerten',
+                p1: 'Im Notenbuch eines Kurses wählen Sie bei „Neue Note“ Referat oder Projekt und dann ein Raster; die Präsentation bekommt eine eigene Seite. Im Reiter „Plan“ legen Sie vorab Gruppen, Reihenfolge, Tage und Themen fest; „Bewerten“ öffnet am Tag beim ersten offenen Vortrag. Links steht der Plan mit dem Stand (fertig, teilweise, offen), rechts das Raster: Tippen Sie Stufen oder Noten an und schreiben Sie Kommentare; „Weiter“ folgt dem Plan. Die Gesamtnote rechnet sich von selbst (Punkte über den Notenschlüssel, Noten als gewichteter Durchschnitt); Sie können sie überschreiben. „Ergebnisse“ zeigt alle Noten, „Einstellungen“ Gewicht und Notenschlüssel. „Senden“ gibt allen Schüler:innen ihr ausgefülltes Raster als Link oder PDF, wie bei korrigierten Prüfungen (ohne Einwände). Spätere Änderungen am Raster übernimmt die Präsentation erst auf Wunsch im Reiter „Raster“.',
             },
             s3: {
                 h: 'Gruppen',
-                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Bogens. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Bogen fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jedem Schüler).',
+                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Rasters. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Raster fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (für jede:n Schüler:in einzeln).',
             },
             s4: {
                 h: 'Drucken und teilen',
-                p1: 'Drucken Sie einen leeren Bogen; auf der Seite einer Präsentation enthält „Drucken / Exportieren“ den Bogen der gewählten Gruppe, alle ausgefüllten Bögen, den Plan als PDF und die Artemis-Teamdatei. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
+                p1: 'Drucken Sie ein leeres Raster; auf der Seite einer Präsentation enthält „Drucken / Exportieren“ das Raster der gewählten Gruppe, alle ausgefüllten Raster, den Plan als PDF und die Artemis-Teamdatei. Ist Teilen für Ihr Konto erlaubt, können Sie Raster teilen und geteilte Raster anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
             },
         },
         collected: {
@@ -368,7 +368,7 @@ export const help = {
             summary: 'Viele kleine Leistungen wie Kurztests zu einer Note zusammenfassen, mit Regeln für Fehltage und Import aus Artemis oder Mebis.',
             parts: {
                 h: 'Teile und Punkte',
-                p1: 'Im Notenbuch wählen Sie bei „Neue Note“ „Sammelnote“; sie bekommt eine eigene Seite. Unter „Punkte“ legen Sie Teile an (Titel, Datum, Höchstpunktzahl) und tragen die Punkte ein; Enter springt zum nächsten Schüler. Ein leeres Feld ohne Fehltag zählt als 0. Rot markiert und oben gezählt sind Einträge zum Prüfen: am Testtag gefehlt, aber mit Punkten, oder anwesend, aber ohne oder mit 0 Punkten. Rechts stehen Prozent und Note über den Notenschlüssel; ein Tipp darauf setzt die Note von Hand, ein leeres Feld rechnet wieder.',
+                p1: 'Im Notenbuch wählen Sie bei „Neue Note“ „Sammelnote“; sie bekommt eine eigene Seite. Unter „Punkte“ legen Sie Teile an (Titel, Datum, Höchstpunktzahl) und tragen die Punkte ein; Enter springt zur nächsten Person. Ein leeres Feld ohne Fehltag zählt als 0. Rot markiert und oben gezählt sind Einträge zum Prüfen: am Testtag gefehlt, aber mit Punkten, oder anwesend, aber ohne oder mit 0 Punkten. Rechts stehen Prozent und Note über den Notenschlüssel; ein Tipp darauf setzt die Note von Hand, ein leeres Feld rechnet wieder.',
             },
             rules: {
                 h: 'Regeln für Fehltage',
@@ -380,7 +380,7 @@ export const help = {
             },
             absences: {
                 h: 'Fehltage importieren',
-                p1: '„Fehltage importieren…“ liest den Fehlzeitenbericht Ihrer Schule. Übernommen werden nur Tage, an denen ein Teil geschrieben wurde, und die Stunden davor, ohne Grund und ohne andere Schüler; ein Teil-Fehltag zählt nur, wenn er Ihre Stunden berührt.',
+                p1: '„Fehltage importieren…“ liest den Fehlzeitenbericht Ihrer Schule. Übernommen werden nur Tage, an denen ein Teil geschrieben wurde, und die Stunden davor, ohne Grund und ohne andere Schüler:innen; ein Teil-Fehltag zählt nur, wenn er Ihre Stunden berührt.',
             },
         },
         participation: {
@@ -388,39 +388,39 @@ export const help = {
             summary: 'Mündliche Mitarbeit im Unterricht per Tipp festhalten, aus der Liste oder dem Sitzplan, mit vollständigem Protokoll und Notenvorschlag.',
             notes: {
                 h: 'Mitarbeit eintragen',
-                p1: 'Im Kurs unter „Mitarbeit“ tippen Sie einen Schüler in der Liste oder im Sitzplan an und dann eines Ihrer Symbole (auch Noten, wenn „Auch Noten direkt eintragen“ an ist): Der Eintrag ist sofort gespeichert, mit dem Unterrichtsdatum, und lässt sich in der Meldung unten rückgängig machen. Für einen Kommentar schreiben Sie ihn zuerst und speichern dann. Jeder Schüler zeigt seine Einträge als kleine Kürzel, ein Sprechblasen-Symbol steht für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
+                p1: 'Im Kurs unter „Mitarbeit“ tippen Sie eine:n Schüler:in in der Liste oder im Sitzplan an und dann eines Ihrer Symbole (auch Noten, wenn „Auch Noten direkt eintragen“ an ist): Der Eintrag ist sofort gespeichert, mit dem Unterrichtsdatum, und lässt sich in der Meldung unten rückgängig machen. Für einen Kommentar schreiben Sie ihn zuerst und speichern dann. Jede:r Schüler:in zeigt die eigenen Einträge als kleine Kürzel, ein Sprechblasen-Symbol steht für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
             },
             seating: {
                 h: 'Sitzplan',
-                p1: 'Unter „Sitzpläne“ legen Sie bis zu zehn Pläne an: Tippen Sie Felder des Rasters an, um Tische zu setzen (aneinanderliegende Felder bilden einen Tisch), und setzen Sie dann Schüler: erst den Schüler antippen, dann den Platz. „Nur für heute“ ändert die Plätze für einen Tag; am nächsten Tag gilt wieder der gewohnte Plan.',
+                p1: 'Unter „Sitzpläne“ legen Sie bis zu zehn Pläne an: Tippen Sie Felder des Rasters an, um Tische zu setzen (aneinanderliegende Felder bilden einen Tisch), und setzen Sie dann Schüler:innen: erst die Person antippen, dann den Platz. „Nur für heute“ ändert die Plätze für einen Tag; am nächsten Tag gilt wieder der gewohnte Plan.',
             },
             log: {
                 h: 'Protokoll',
-                p1: 'Das Uhr-Symbol öffnet das Protokoll eines Schülers mit allen Einträgen, auch aus früheren Zeiträumen: Unterrichtsdatum, Zeitpunkt der Eingabe und jede frühere Fassung. Gelöschte Einträge bleiben durchgestrichen sichtbar; nur ein Eintrag, der vor höchstens 100 Minuten getippt und nie geändert wurde, wird beim Löschen ganz entfernt. Das Protokoll lässt sich als CSV exportieren.',
+                p1: 'Das Uhr-Symbol öffnet das Protokoll einer Person mit allen Einträgen, auch aus früheren Zeiträumen: Unterrichtsdatum, Zeitpunkt der Eingabe und jede frühere Fassung. Gelöschte Einträge bleiben durchgestrichen sichtbar; nur ein Eintrag, der vor höchstens 100 Minuten getippt und nie geändert wurde, wird beim Löschen ganz entfernt. Das Protokoll lässt sich als CSV exportieren.',
             },
             grade: {
                 h: 'Zeitraum und Notenvorschlag',
-                p1: '„Neuer Zeitraum“ legt eine mündliche Note an, die alle Einträge des laufenden Halbjahrs sammelt. Die Liste zeigt je Schüler die Zahl der Einträge, einen Notenvorschlag und rechts die Mitarbeitsnote: Wählen Sie dort den Vorschlag oder eine andere Note; erst dann zählt sie. Sie ist immer eine ganze Note, nie eine Dezimalzahl. „Alle übernehmen“ setzt alle Vorschläge auf einmal, von Hand gesetzte Noten bleiben. Unter dem Regler-Symbol legen Sie fest, welche Note ein Symbol zählt (etwa + = 1, o = 3, − = 5); der Vorschlag ist der Mittelwert. Eine Mindestzahl an Einträgen stellen Sie in den Einstellungen der Bewertung im Notenbuch ein.',
+                p1: '„Neuer Zeitraum“ legt eine mündliche Note an, die alle Einträge des laufenden Halbjahrs sammelt. Die Liste zeigt je Schüler:in die Zahl der Einträge, einen Notenvorschlag und rechts die Mitarbeitsnote: Wählen Sie dort den Vorschlag oder eine andere Note; erst dann zählt sie. Sie ist immer eine ganze Note, nie eine Dezimalzahl. „Alle übernehmen“ setzt alle Vorschläge auf einmal, von Hand gesetzte Noten bleiben. Unter dem Regler-Symbol legen Sie fest, welche Note ein Symbol zählt (etwa + = 1, o = 3, − = 5); der Vorschlag ist der Mittelwert. Eine Mindestzahl an Einträgen stellen Sie in den Einstellungen der Bewertung im Notenbuch ein.',
             },
         },
         courses: {
-            title: 'Kurse und Schüler',
+            title: 'Kurse und Schüler:innen',
             summary: 'Klassen einmal anlegen, Zeitzuschläge behalten, ins nächste Schuljahr mitnehmen.',
             s1: {
                 h: 'Kurse anlegen',
-                p1: 'Unter „Kurse“ legen Sie Ihre Klassen und Kurse an und importieren die Klassenliste einmal (Mebis, eingefügte Liste oder Artemis). Zeitzuschlag und A3-Druck tragen Sie beim Schüler ein; sie gelten dann für jede Prüfung des Kurses.',
+                p1: 'Unter „Kurse“ legen Sie Ihre Klassen und Kurse an und importieren die Klassenliste einmal (Mebis, eingefügte Liste oder Artemis). Zeitzuschlag und A3-Druck tragen Sie bei der Person ein; sie gelten dann für jede Prüfung des Kurses.',
             },
             s2: {
                 h: 'Prüfungen verknüpfen',
-                p1: 'Wählen Sie den Kurs beim Anlegen der Prüfung oder später in ihren Angaben in der ersten Zeile „Kurs“; Fach, Jahrgangsstufe und Klasse daneben füllt der Kurs aus, ein Klick auf den Stift ändert sie. Auf der Seite „Schüler“ der Prüfung übernehmen Sie die Schüler mit „Schüler aus dem Kurs übernehmen“ (bei leerer Liste öffnet sich das von selbst) und bringen sie später mit „Mit Kurs abgleichen“ auf den neuesten Stand. Was Sie dort nur für diese Prüfung ändern, bleibt beim Abgleich erhalten; vor jedem Abgleich sehen Sie, was sich ändert.',
+                p1: 'Wählen Sie den Kurs beim Anlegen der Prüfung oder später in ihren Angaben in der ersten Zeile „Kurs“; Fach, Jahrgangsstufe und Klasse daneben füllt der Kurs aus, ein Klick auf den Stift ändert sie. Auf der Seite „Schüler:innen“ der Prüfung übernehmen Sie die Schüler:innen mit „Schüler:innen aus dem Kurs übernehmen“ (bei leerer Liste öffnet sich das von selbst) und bringen sie später mit „Mit Kurs abgleichen“ auf den neuesten Stand. Was Sie dort nur für diese Prüfung ändern, bleibt beim Abgleich erhalten; vor jedem Abgleich sehen Sie, was sich ändert.',
             },
             s3: {
                 h: 'Austritte und neues Schuljahr',
-                p1: 'Verlässt ein Schüler den Kurs, tragen Sie den Austritt ein: Er bleibt ausgegraut sichtbar, mit seinen bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ legt einen neuen Kurs mit den gewählten Schülern an und archiviert den alten; der Verlauf jedes Schülers bleibt erhalten.',
+                p1: 'Verlässt ein:e Schüler:in den Kurs, tragen Sie den Austritt ein: Er bleibt ausgegraut sichtbar, mit seinen bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ legt einen neuen Kurs mit den gewählten Schüler:innen an und archiviert den alten; der Verlauf jeder Person bleibt erhalten.',
             },
             s4: {
                 h: 'Datenschutz',
-                p1: 'Nur der Kursname liegt unverschlüsselt auf dem Server. Alle Schülerdaten sind verschlüsselt und liegen dort, wo Ihre Ergebnisse liegen. Nach einer einstellbaren Zeit ohne laufenden Kurs schlägt die Seite vor, ehemalige Schüler zu löschen.',
+                p1: 'Nur der Kursname liegt unverschlüsselt auf dem Server. Alle Schülerdaten sind verschlüsselt und liegen dort, wo Ihre Ergebnisse liegen. Nach einer einstellbaren Zeit ohne laufenden Kurs schlägt die Seite vor, ehemalige Schüler:innen zu löschen.',
             },
         },
         trash: {
@@ -428,12 +428,12 @@ export const help = {
             summary: 'Versehentlich Gelöschtes 7 Tage lang zurückholen.',
             s1: {
                 h: 'Was im Papierkorb landet',
-                p1: 'Fast alles, was Sie löschen, liegt zuerst 7 Tage im Papierkorb: Prüfungen mit ihren Ergebnissen, Aufgaben der Bibliothek (auch einzelne Versionen) und ihre Ressourcendateien, Logos, die Sie entfernen oder zurücksetzen, einzelne Schüler, Scans und Abgaben, Punkte, zurückgesetzte Bewertungen und Anmerkungen, aus einer Prüfung entfernte Aufgaben sowie abgelehnte oder zurückgezogene Vorschläge zu geteilten Aufgaben. Was Sie in einem Zug löschen, erscheint als ein Eintrag.',
+                p1: 'Fast alles, was Sie löschen, liegt zuerst 7 Tage im Papierkorb: Prüfungen mit ihren Ergebnissen, Aufgaben der Bibliothek (auch einzelne Versionen) und ihre Ressourcendateien, Logos, die Sie entfernen oder zurücksetzen, einzelne Schüler:innen, Scans und Abgaben, Punkte, zurückgesetzte Bewertungen und Anmerkungen, aus einer Prüfung entfernte Aufgaben sowie abgelehnte oder zurückgezogene Vorschläge zu geteilten Aufgaben. Was Sie in einem Zug löschen, erscheint als ein Eintrag.',
                 p2: 'Den Papierkorb öffnen Sie im Kontomenü neben den Einstellungen, auf kleinen Bildschirmen im Navigationsmenü.',
             },
             s2: {
                 h: 'Wiederherstellen oder endgültig löschen',
-                p1: '„Wiederherstellen“ bringt zurück, was fehlt. Vorhandenes wird nie überschrieben: Haben Sie dasselbe inzwischen neu angelegt, bleibt die aktuelle Fassung. Konnte etwas nicht zurückkommen, etwa ein Scan, dessen Prüfung nicht mehr existiert, nennt die Seite, was und warum. „Endgültig löschen“ entfernt einen Eintrag sofort samt Scans; ohne das verschwindet er nach 7 Tagen von selbst.',
+                p1: '„Wiederherstellen“ bringt zurück, was fehlt. Vorhandenes wird nie überschrieben: Haben Sie dasselbe inzwischen neu angelegt, bleibt die aktuelle Fassung. Konnte etwas nicht zurückkommen, etwa ein Scan, dessen Prüfung nicht mehr existiert, nennt die Seite, was und warum. „Endgültig löschen“ löscht einen Eintrag sofort samt Scans; ohne das verschwindet er nach 7 Tagen von selbst.',
             },
             s3: {
                 h: 'Hybrid-Modus',
@@ -441,7 +441,7 @@ export const help = {
             },
             s4: {
                 h: 'Was sofort gelöscht wird',
-                p1: 'Die Löschung einer Schülerin oder eines Schülers nach DSGVO in den Einstellungen wirkt sofort und läuft nicht über den Papierkorb, ebenso das Löschen des Kontos und das Leeren des lokalen Arbeitsbereichs. Auch Ergebnisse, deren Aufbewahrungsfrist abläuft, werden direkt entfernt.',
+                p1: 'Die Löschung einer Person nach DSGVO in den Einstellungen wirkt sofort und läuft nicht über den Papierkorb, ebenso das Löschen des Kontos und das Leeren des lokalen Arbeitsbereichs. Auch Ergebnisse, deren Aufbewahrungsfrist abläuft, werden direkt gelöscht.',
                 p2: 'Für ältere Einträge wenden Sie sich an Ihre Administration: Sie kann Einträge aus der nächtlichen Sicherung in Ihren Papierkorb zurückkopieren, solange eine Sicherung aus dieser Zeit noch existiert. Von dort stellen Sie sie wie gewohnt wieder her.',
             },
         },
@@ -478,7 +478,7 @@ export const help = {
             },
             s7: {
                 h: 'Sitzung und Löschung',
-                p1: 'Die Sitzung sperrt sich nach einer Weile ohne Aktivität. Unter Datenlöschung entfernen Sie einzelne Schülerdatensätze (DSGVO-Anfragen); „Konto löschen“ löscht nach Bestätigung per E-Mail Ihr ganzes Konto. Beides ist endgültig und läuft nicht über den Papierkorb.',
+                p1: 'Die Sitzung sperrt sich nach einer Weile ohne Aktivität. Unter Datenlöschung löschen Sie einzelne Schülerdatensätze (DSGVO-Anfragen); „Konto löschen“ löscht nach Bestätigung per E-Mail Ihr ganzes Konto. Beides ist endgültig und läuft nicht über den Papierkorb.',
             },
             s8: {
                 h: 'Updates und Wartung',
@@ -570,7 +570,7 @@ export const help = {
             },
             s3: {
                 h: 'Aufbewahrung',
-                p1: 'Prüfungen tragen eine Aufbewahrungsfrist, nach der sie entfernt werden können. Schülerbezogene Daten lassen sich einzeln löschen, ohne die Statistik der Prüfung zu verlieren. Gelöschtes liegt zunächst 7 Tage im Papierkorb; die DSGVO-Löschung in den Einstellungen wirkt dagegen sofort.',
+                p1: 'Prüfungen tragen eine Aufbewahrungsfrist, nach der sie gelöscht werden können. Schülerbezogene Daten lassen sich einzeln löschen, ohne die Statistik der Prüfung zu verlieren. Gelöschtes liegt zunächst 7 Tage im Papierkorb; die DSGVO-Löschung in den Einstellungen wirkt dagegen sofort.',
             },
             s4: {
                 h: 'Kein Passwort, keine Daten',

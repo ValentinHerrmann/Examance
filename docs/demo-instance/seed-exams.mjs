@@ -89,7 +89,7 @@ async function applyLayout(e) {
 async function takeOverStudents(e) {
   if (done[`students-${e.key}`]) return;
   await page.goto(`${BASE}/exam/${ids[e.key]}/students`);
-  const d = page.getByRole('dialog').filter({ hasText: /Schüler aus/ });
+  const d = page.getByRole('dialog').filter({ hasText: /Schüler:innen aus/ });
   await d.waitFor({ timeout: 30000 });
   await d.getByRole('button', { name: /^Übernehmen$/ }).click();
   await d.waitFor({ state: 'hidden', timeout: 30000 });

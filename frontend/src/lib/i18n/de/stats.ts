@@ -46,7 +46,7 @@ export const stats = {
     },
     exportModal: {
         title: 'Datenexport bestätigen',
-        body: 'Sie exportieren unverschlüsselte Notendaten von Schülern als CSV. Ein unveränderlicher Prüfprotokolleintrag wird erstellt, der diese Aktion erfasst.',
+        body: 'Sie exportieren unverschlüsselte Notendaten von Schüler:innen als CSV. Ein unveränderlicher Prüfprotokolleintrag wird erstellt, der diese Aktion erfasst.',
         confirmButton: 'Ich bestätige, dass ich zum Export dieser Daten berechtigt bin',
         ungraded: 'Nicht bewertet',
         provisional: 'Teilweise korrigiert',
@@ -74,13 +74,13 @@ export const stats = {
         none: 'Keine',
         col: {
             grade: 'Note',
-            student: 'Schüler',
+            student: 'Schüler:in',
             points: 'Punkte',
             boundary: 'Grenze',
             distance: 'Abstand',
         },
         provisional: 'Vorläufig: Punkte der bisher korrigierten Aufgaben.',
-        openAria: 'Anonymen Schüler #{index} in der Korrektur öffnen',
+        openAria: 'Anonyme:n Schüler:in #{index} in der Korrektur öffnen',
     },
     combined: {
         title: 'Noten- und Prozentverteilung',

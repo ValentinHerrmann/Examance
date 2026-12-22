@@ -47,16 +47,16 @@ Sichern Sie im Hybrid-Modus Ihre Ergebnisse regelmäßig mit einem [`.examance`-
 
 ## 4. Mit Beispieldaten ausprobieren {#example-data}
 
-In der noch leeren Prüfungsübersicht legt **Beispieldaten hinzufügen** Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schülerinnen und Schüler an, darunter gescannte. Sie werden nicht geteilt, wie Ihre eigenen Daten gespeichert und verschlüsselt und lassen sich wie jede andere Prüfung und Aufgabe löschen.
+In der noch leeren Prüfungsübersicht legt **Beispieldaten hinzufügen** Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schüler:innen an, darunter gescannte. Sie werden nicht geteilt, wie Ihre eigenen Daten gespeichert und verschlüsselt und lassen sich wie jede andere Prüfung und Aufgabe löschen.
 
 Noch nie mit LaTeX gearbeitet? [Ohne LaTeX-Kenntnisse starten](./exercises#without-latex) zeigt, wie Sie trotzdem Aufgaben schreiben.
 
 ## Sich zurechtfinden {#navigation}
 
-- Die **Startseite** zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, Prüfungen nach ihrem Aufbewahrungsdatum, ehemalige Schüler zum Löschen), Ihre Kurse mit ihren offenen Noten zum Weitermachen und **Note eintragen** und die neuesten Prüfungen mit einer Schaltfläche für ihren nächsten Schritt.
+- Die **Startseite** zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, Prüfungen nach ihrem Aufbewahrungsdatum, ehemalige Schüler:innen zum Löschen), Ihre Kurse mit ihren offenen Noten zum Weitermachen und **Note eintragen** und die neuesten Prüfungen mit einer Schaltfläche für ihren nächsten Schritt.
 - Die **Navigationsleiste** führt zur Startseite, zu den Prüfungen, zur Aufgabenbibliothek, zu den Kursen, zur Auswertung, zu den Einstellungen und zum Hilfebereich. Dort lassen sich auch Sprache und Farbschema umschalten.
-- Jede Prüfung hat eigene nummerierte Schritte in einer Seitenleiste (auf dem Handy: dem Menü), jeweils mit einem Status-Abzeichen: **Aufgaben**, **Layout**, **Schüler**, **Drucken**, **Scans**, **Digitale Korrektur** oder **Papierkorrektur**, **Ergebnisse**, **Einsicht**, **Export**; darüber zeigt die **Übersicht** die Angaben der Prüfung. Jeder Schritt hat oben rechts eine Schaltfläche **Weiter: …**. Siehe [Die Schritte einer Prüfung](./exams#steps).
-- **Viele Namen sind anklickbar.** Aufgaben öffnen sich überall direkt im Editor (im Schritt **Aufgaben**, beim Korrigieren, in der Auswertung); Prüfungen in der Bibliothek öffnen sich als Übersicht mit **In neuem Tab öffnen**. Namen mit dem Symbol **↗**, etwa Schülerinnen und Schüler, öffnen sich in einem neuen Tab, damit ungespeicherte Arbeit im aktuellen Tab erhalten bleibt.
+- Jede Prüfung hat eigene nummerierte Schritte in einer Seitenleiste (auf dem Handy: dem Menü), jeweils mit einem Status-Abzeichen: **Aufgaben**, **Layout**, **Schüler:innen**, **Drucken**, **Scans**, **Digitale Korrektur** oder **Papierkorrektur**, **Ergebnisse**, **Einsicht**, **Export**; darüber zeigt die **Übersicht** die Angaben der Prüfung. Jeder Schritt hat oben rechts eine Schaltfläche **Weiter: …**. Siehe [Die Schritte einer Prüfung](./exams#steps).
+- **Viele Namen sind anklickbar.** Aufgaben öffnen sich überall direkt im Editor (im Schritt **Aufgaben**, beim Korrigieren, in der Auswertung); Prüfungen in der Bibliothek öffnen sich als Übersicht mit **In neuem Tab öffnen**. Namen mit dem Symbol **↗**, etwa Schüler:innen, öffnen sich in einem neuen Tab, damit ungespeicherte Arbeit im aktuellen Tab erhalten bleibt.
 - Das **Arbeitsbereich-Menü** enthält Import, Sicherung und Export Ihres gesamten Arbeitsbereichs.
 
 ## Hilfe und Dokumentation {#help-and-docs}
