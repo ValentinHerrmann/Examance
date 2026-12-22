@@ -1,6 +1,7 @@
 /** The share questions (issues #263, #251): after saving an exercise each own, unshared group is asked once; an exercise added to a shared exam is asked each time; a new exam is asked once. The account can remember each answer. Online only, like all sharing (`lib/api/exerciseSharing.ts`, `lib/api/examSharing.ts`). */
 import { get, writable } from 'svelte/store';
 import { api } from '#lib/api/client';
+import type { ExerciseApi } from '#lib/api/schemas';
 import { markShareAsked, setExerciseSharing, setShareDefault } from '#lib/api/exerciseSharing';
 import { markExamShareAsked, setExamSharing, setShareNewExamsDefault } from '#lib/api/examSharing';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
@@ -55,10 +56,10 @@ export async function askToShare(exerciseId: string, opts: { force?: boolean } =
   const caps = sharingCaps();
   if (!caps) return;
   try {
-    const saved = mapApiToExerciseRecord(await api.get<any>(`/exercises/${exerciseId}`, { silentError: true }));
+    const saved = mapApiToExerciseRecord(await api.get<ExerciseApi>(`/exercises/${exerciseId}`, { silentError: true }));
     const groupId = saved.exerciseGroupId;
     if (!groupId || saved.codeWithheld) return;
-    const rows = (await api.get<any[]>(`/exercises?group_id=${encodeURIComponent(groupId)}`, { silentError: true })).map(mapApiToExerciseRecord);
+    const rows = (await api.get<ExerciseApi[]>(`/exercises?group_id=${encodeURIComponent(groupId)}`, { silentError: true })).map(mapApiToExerciseRecord);
     // Forks may be shared like originals (issue #251); a shared group is never asked, an answered one only when forced.
     if (!rows.length || rows.some((r) => r.isShared || (!opts.force && r.groupShareAsked))) return;
     if (caps.shareNewExercises === true) {

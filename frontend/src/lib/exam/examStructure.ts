@@ -1,5 +1,7 @@
 /** Pure: an exam's order, versions, MC blocks and page breaks by key (issue #251), from an exam payload or an exam proposal's structure, and the side-by-side outline of two of them. */
 
+import { asList } from '#lib/archive/format';
+
 export interface StructureVersion {
   key: string;
   label: string;
@@ -42,6 +44,11 @@ export interface ExamStructureView {
   exercises: Record<string, StructureExercise>;
 }
 
+/** A structure or exam payload row, read loosely: older proposals may lack fields. */
+type Row = Record<string, unknown>;
+const rows = (v: unknown): Row[] => asList<Row>(v);
+const optional = <T>(v: unknown) => (v as T | null | undefined) ?? null;
+
 /** Ids and labels as text; anything else (null, objects) as empty. */
 function str(v: unknown): string {
   if (typeof v === 'string') return v;
@@ -50,38 +57,38 @@ function str(v: unknown): string {
 }
 
 /** An exam proposal's stored structure (`ExamStructure.to_json`); names come from the caller. */
-export function structureFromJson(raw: any, exercises: Record<string, StructureExercise> = {}): ExamStructureView {
+export function structureFromJson(raw: Row | null | undefined, exercises: Record<string, StructureExercise> = {}): ExamStructureView {
   return {
-    versions: (raw?.versions ?? []).map((v: any) => ({ key: str(v.key), label: str(v.label), orderIndex: Number(v.order_index ?? 0), pageBreaks: (v.page_breaks ?? []).map(str) })),
-    groups: (raw?.groups ?? []).map((g: any) => ({ key: str(g.key), versionKey: str(g.version_key), title: str(g.title), orderIndex: Number(g.order_index ?? 0) })),
-    links: (raw?.links ?? []).map((l: any) => ({
+    versions: rows(raw?.versions).map((v) => ({ key: str(v.key), label: str(v.label), orderIndex: Number(v.order_index ?? 0), pageBreaks: asList<unknown>(v.page_breaks).map(str) })),
+    groups: rows(raw?.groups).map((g) => ({ key: str(g.key), versionKey: str(g.version_key), title: str(g.title), orderIndex: Number(g.order_index ?? 0) })),
+    links: rows(raw?.links).map((l) => ({
       exerciseKey: str(l.exercise_key),
       orderIndex: Number(l.order_index ?? 0),
       versionKey: l.version_key ? str(l.version_key) : null,
       groupKey: l.group_key ? str(l.group_key) : null,
-      subIndex: l.sub_index ?? null,
+      subIndex: optional<number>(l.sub_index),
     })),
     exercises,
   };
 }
 
 /** An exam payload (`GET /exams/{id}`, a shared exam, a merge preview); `keyOf` renames exercise ids (a fork's rows to its parent's ids). */
-export function structureFromExam(raw: any, keyOf: (id: string) => string = (id) => id): ExamStructureView {
-  const exerciseIds = new Set<string>((raw?.exercises ?? []).map((e: any) => str(e.id)));
+export function structureFromExam(raw: Row | null | undefined, keyOf: (id: string) => string = (id) => id): ExamStructureView {
+  const exerciseIds = new Set<string>(rows(raw?.exercises).map((e) => str(e.id)));
   const key = (id: string) => (exerciseIds.has(id) ? keyOf(id) : id);
   const exercises: Record<string, StructureExercise> = {};
-  for (const e of raw?.exercises ?? []) {
-    exercises[keyOf(str(e.id))] = { name: str(e.name), latex: str(e.latex_body), variant: e.variant_key ?? null, version: e.version ?? null, points: e.max_points ?? null };
+  for (const e of rows(raw?.exercises)) {
+    exercises[keyOf(str(e.id))] = { name: str(e.name), latex: str(e.latex_body), variant: optional<string>(e.variant_key), version: optional<number>(e.version), points: optional<number>(e.max_points) };
   }
   return {
-    versions: (raw?.versions ?? []).map((v: any) => ({ key: str(v.id), label: str(v.label), orderIndex: Number(v.order_index ?? 0), pageBreaks: (v.page_breaks ?? []).map((k: unknown) => key(str(k))) })),
-    groups: (raw?.mc_groups ?? []).map((g: any) => ({ key: str(g.id), versionKey: str(g.version_id), title: str(g.title), orderIndex: Number(g.order_index ?? 0) })),
-    links: (raw?.exercises ?? []).map((e: any) => ({
+    versions: rows(raw?.versions).map((v) => ({ key: str(v.id), label: str(v.label), orderIndex: Number(v.order_index ?? 0), pageBreaks: asList<unknown>(v.page_breaks).map((k) => key(str(k))) })),
+    groups: rows(raw?.mc_groups).map((g) => ({ key: str(g.id), versionKey: str(g.version_id), title: str(g.title), orderIndex: Number(g.order_index ?? 0) })),
+    links: rows(raw?.exercises).map((e) => ({
       exerciseKey: keyOf(str(e.id)),
       orderIndex: Number(e.order_index ?? 0),
       versionKey: e.version_id ? str(e.version_id) : null,
       groupKey: e.mc_group_id ? str(e.mc_group_id) : null,
-      subIndex: e.sub_index ?? null,
+      subIndex: optional<number>(e.sub_index),
     })),
     exercises,
   };

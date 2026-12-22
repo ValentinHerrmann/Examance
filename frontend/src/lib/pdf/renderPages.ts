@@ -2,6 +2,10 @@
 
 import { releaseCanvas, renderPageToCanvas } from '#lib/utils/canvas';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+
+/** The annotation fields read here; pdf.js types annotations loosely. */
+type LinkAnnotation = { subtype?: string; unsafeUrl?: string; url?: string; rect: number[] };
 
 const MM_PER_PT = 25.4 / 72;
 /** Largest bitmap width of one page, to bound memory on large screens. */
@@ -17,7 +21,7 @@ export interface RenderedPage {
 }
 
 /** Runs *work* on the opened document; pdf.js gets a copy, so the bytes stay usable. */
-async function withDocument<T>(bytes: Uint8Array, work: (doc: any) => Promise<T>): Promise<T> {
+async function withDocument<T>(bytes: Uint8Array, work: (doc: PDFDocumentProxy) => Promise<T>): Promise<T> {
   const pdfjs = await loadPdfjs();
   const task = pdfjs.getDocument({ data: bytes.slice() });
   try {
@@ -27,11 +31,11 @@ async function withDocument<T>(bytes: Uint8Array, work: (doc: any) => Promise<T>
   }
 }
 
-async function pageToCanvas(page: any, scale: number): Promise<HTMLCanvasElement> {
+async function pageToCanvas(page: PDFPageProxy, scale: number): Promise<HTMLCanvasElement> {
   return renderPageToCanvas(page, page.getViewport({ scale }), true);
 }
 
-async function pageToUrl(page: any, scale: number): Promise<string> {
+async function pageToUrl(page: PDFPageProxy, scale: number): Promise<string> {
   const canvas = await pageToCanvas(page, scale);
   const url = canvas.toDataURL('image/png');
   releaseCanvas(canvas);
@@ -52,21 +56,21 @@ export function renderPdfPages(bytes: Uint8Array, pxPerMm = 1.5, only?: Readonly
 }
 
 /** One page's size, links and thumbnail. */
-async function thumbnailOf(doc: any, n: number, scale: number): Promise<RenderedPage> {
+async function thumbnailOf(doc: PDFDocumentProxy, n: number, scale: number): Promise<RenderedPage> {
   const page = await doc.getPage(n);
   const base = page.getViewport({ scale: 1 });
-  const [annotations, url] = await Promise.all([page.getAnnotations() as Promise<any[]>, pageToUrl(page, scale)]);
+  const [annotations, url] = await Promise.all([page.getAnnotations() as Promise<LinkAnnotation[]>, pageToUrl(page, scale)]);
   const links = annotations
     .filter((a) => a.subtype === 'Link' && (a.unsafeUrl ?? a.url))
     .map((a) => {
-      const [x0, y0, x1, y1] = a.rect as number[];
+      const [x0, y0, x1, y1] = a.rect;
       return { uri: String(a.unsafeUrl ?? a.url), x: x0! * MM_PER_PT, y: (base.height - y1!) * MM_PER_PT, w: (x1! - x0!) * MM_PER_PT, h: (y1! - y0!) * MM_PER_PT };
     });
   return { widthMm: base.width * MM_PER_PT, heightMm: base.height * MM_PER_PT, url, links };
 }
 
 /** Page *n* (1-based) of an open document rendered *widthPx* device pixels wide, so it stays sharp where it is shown. */
-async function pageUrlAt(doc: any, n: number, widthPx: number): Promise<string> {
+async function pageUrlAt(doc: PDFDocumentProxy, n: number, widthPx: number): Promise<string> {
   const page = await doc.getPage(n);
   const base = page.getViewport({ scale: 1 });
   try {

@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { saveExerciseEncrypted } from '#lib/db/dbEncryption';
 import { api } from '#lib/api/client';
+import type { ExerciseApi } from '#lib/api/schemas';
 import { sessionStore } from '#lib/stores/session';
 import { exerciseRepository } from '#lib/repositories/exerciseRepository';
 import { parseExerciseScore } from '#lib/latex/scoreParser';
@@ -77,7 +78,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
   const penalty = answers ? draftPenaltyToStore(draft.penalty) : base.penalty || 0;
   const latexTitle = draft.latexTitle ?? base.latexTitle ?? false;
   const nextVersion = (base.version || 1) + 1;
-  const res = (await api.post(`/exercises/${base.id}/new-version`, {
+  const res = await api.post<ExerciseApi>(`/exercises/${base.id}/new-version`, {
     name: draft.name,
     topic_tag: draft.topicTag,
     grade: grade ?? null,
@@ -89,7 +90,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
     latex_title: latexTitle,
     // Null keeps the old version's key: the server cannot clear it here.
     variant_key: variantKey ?? null,
-  })) as any;
+  });
   return {
     id: res.id || crypto.randomUUID(),
     teacherId: res.teacher_id || get(sessionStore).email || 'local-teacher',
@@ -100,7 +101,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
     latexBody: res.latex_body || draft.latexBody,
     maxPoints: res.max_points ?? parseExerciseScore(draft.latexBody) ?? 0,
     version: res.version || nextVersion,
-    questionType: res.question_type || draft.questionType,
+    questionType: (res.question_type || draft.questionType) as ExerciseRecord['questionType'],
     options: answers?.options,
     correctAnswers: answers?.correct,
     penalty: res.penalty ?? penalty,

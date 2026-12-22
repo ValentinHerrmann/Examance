@@ -2,6 +2,7 @@
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord } from '#lib/exam/examMapping';
+import type { ExamApi, ExamMcGroupApi } from '#lib/api/schemas';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { bindVersion, exercisesOfVersion, mcGroupsOfVersion } from '#lib/exam/versions';
 
@@ -36,12 +37,15 @@ export function buildExamItems(exs: ExerciseRecord[], groups: McGroup[]): ExamIt
     .map((entry) => entry.item);
 }
 
-export function mapRemoteMcGroups(rawGroups: any[]): McGroup[] {
-  return rawGroups.map((g: any, idx: number) => ({
+/** An MC group as the API (snake_case) or a stored/archived record (camelCase, members as ids or rows) carries it. */
+export type McGroupWire = Pick<McGroup, 'id' | 'title'> & Partial<ExamMcGroupApi> & Partial<Omit<McGroup, 'memberIds'>> & { members?: (string | { id: string })[] };
+
+export function mapRemoteMcGroups(rawGroups: McGroupWire[]): McGroup[] {
+  return rawGroups.map((g, idx) => ({
     id: g.id,
     title: g.title,
-    scoringText: g.scoring_text ?? g.scoringText,
-    memberIds: (g.member_ids || g.members || []).map((m: any) =>
+    scoringText: (g.scoring_text ?? g.scoringText) as string,
+    memberIds: (g.member_ids || g.members || []).map((m) =>
       typeof m === "string" ? m : m.id,
     ),
     orderIndex: g.order_index ?? g.orderIndex ?? idx + 1,
@@ -76,7 +80,7 @@ export function bindContext(ctx: ExamCompileContext, versionId?: string | null):
 }
 
 /** The context of a server exam payload (`GET /exams/{id}`) plus the library, bound to *versionId*. */
-export function examContextFromApi(remoteExam: any, libraryExercises: ExerciseRecord[], versionId?: string | null): ExamCompileContext {
+export function examContextFromApi(remoteExam: ExamApi, libraryExercises: ExerciseRecord[], versionId?: string | null): ExamCompileContext {
   const exam = mapApiToExamRecord(remoteExam);
   const exercises = remoteExam.exercises.map(mapApiToExerciseRecord);
   const mcGroups = Array.isArray(remoteExam.mc_groups) ? mapRemoteMcGroups(remoteExam.mc_groups) : [];

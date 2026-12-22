@@ -73,7 +73,7 @@ let lastTimestamp = 0;
 export function enqueueRequest(
   url: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  body?: any,
+  body?: unknown,
   headers?: Record<string, string>
 ): void {
   lastTimestamp = Math.max(Date.now(), lastTimestamp + 1);

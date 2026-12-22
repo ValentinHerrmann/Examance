@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "#lib/api/client";
+  import type { ExerciseApi } from "#lib/api/schemas";
   import type { McGroup } from "#lib/db/dbEncryption";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { groupExercises } from "#lib/exercise-library/groupExercises";
@@ -113,7 +114,7 @@
   export async function open() {
     if (!editingMcGroupId) resetMcDraft(null);
     try {
-      const remoteExs = (await api.get("/exercises")) as any[];
+      const remoteExs = await api.get<ExerciseApi[]>("/exercises");
       libraryExercises = remoteExs.map(mapApiToExerciseRecord);
       // The library selection holds standalone exercises only; group members are managed through their group (MC tab), never ticked as standalone too.
       const groupedIds = new Set(mcGroups.flatMap((g) => g.memberIds));

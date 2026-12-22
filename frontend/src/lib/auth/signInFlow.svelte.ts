@@ -1,4 +1,5 @@
 import { goto } from "$app/navigation";
+import { errorMessage } from "#lib/utils/errorText";
 import { translate } from "#lib/i18n";
 import { isUnlocked, sessionStore } from "#lib/stores/session";
 import { ApiError, api, refreshSession } from "#lib/api/client";
@@ -374,7 +375,7 @@ export class SignInFlow {
       this.password = entered;
       this.#passwordVerified = true;
       await this.handleAuthStep(step);
-    } catch (err: any) {
+    } catch (err: unknown) {
       showInvalidCredentialsPopup(err);
       this.factorErrorMsg = vaultFailureMessage(err) ?? passwordFactorFailureText(err instanceof ApiError ? err.code : "");
     }
@@ -422,7 +423,7 @@ export class SignInFlow {
     this.factorErrorMsg = "";
     try {
       await this.handleAuthStep(useBackupCode ? await submitBackupCode(code) : await submitTotp(code));
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.factorErrorMsg = vaultFailureMessage(err) ?? codeFactorError(err);
     }
   };
@@ -446,10 +447,10 @@ export class SignInFlow {
         );
       }
       await this.handleAuthStep(step);
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.isFinishing = false;
       showInvalidCredentialsPopup(err);
-      this.errorMsg = err?.message || translate("auth.unlock.errors.unlockFailed");
+      this.errorMsg = errorMessage(err) || translate("auth.unlock.errors.unlockFailed");
     } finally {
       this.isLoading = false;
     }

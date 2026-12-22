@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { errorMessage } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
   import { askConfirm } from "#lib/stores/appDialogs";
@@ -52,8 +53,8 @@
     try {
       resources = await exerciseResourceRepository.listLocal(exerciseId);
       await buildThumbnails();
-    } catch (err: any) {
-      errorMsg = err?.message || translate("editor.resources.loadFailed");
+    } catch (err: unknown) {
+      errorMsg = errorMessage(err) || translate("editor.resources.loadFailed");
     }
   }
 
@@ -116,9 +117,9 @@
             key
           );
           pending += file.size;
-        } catch (err: any) {
+        } catch (err: unknown) {
           // Report the first rejection and keep the rest of the batch going.
-          errorMsg = err instanceof ResourceError ? err.message : err?.message || translate("editor.resources.uploadFailed");
+          errorMsg = err instanceof ResourceError ? err.message : errorMessage(err) || translate("editor.resources.uploadFailed");
         }
       }
       revokeThumbnails();
@@ -168,8 +169,8 @@
         onChange();
       }
       renamingId = null;
-    } catch (err: any) {
-      errorMsg = err?.message || translate("editor.resources.renameFailed");
+    } catch (err: unknown) {
+      errorMsg = errorMessage(err) || translate("editor.resources.renameFailed");
     }
   }
 

@@ -51,7 +51,7 @@ export async function decrypt(
   const params = gcmParams(toArrayBuffer(iv), additionalData);
   const ciphertextBuffer = toArrayBuffer(ciphertext);
 
-  let primaryErr: any = null;
+  let primaryErr: unknown = null;
   if (key) {
     try {
       const plaintextBuffer = await crypto.subtle.decrypt(

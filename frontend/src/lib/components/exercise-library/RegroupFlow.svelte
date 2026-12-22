@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ExerciseRecord } from "#lib/db/schema";
+  import { errorMessage } from "#lib/utils/errorText";
   import { freeVariantKey, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { translate } from "#lib/i18n";
@@ -59,8 +60,8 @@
       isOpen = false;
       regroupingExercise = null;
       await onSaved();
-    } catch (err: any) {
-      error = translate("exercises.page.regroupFailed", { message: err.message });
+    } catch (err: unknown) {
+      error = translate("exercises.page.regroupFailed", { message: errorMessage(err) });
     } finally {
       saving = false;
     }
