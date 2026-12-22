@@ -58,7 +58,7 @@
     try {
       const outcome = await form.run((progress) => shareSheets(source(), form.options(allowDowngrade), progress));
       await reload();
-      if (outcome.channel === "email") form.selectStopped();
+      if (outcome.channel === "email") form.keepUnsent();
       if (outcome.channel === "email" && listing) void form.waitForBounces(listing.deliveries, (deliveries) => listing && (listing = withDeliveries(listing, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);

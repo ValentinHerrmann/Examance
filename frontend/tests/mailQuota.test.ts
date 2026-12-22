@@ -3,13 +3,13 @@ import { ApiError } from '#lib/api/client';
 import type { ResultDeliveryInfo } from '#lib/api/resultShares';
 import type { ShareListing } from '#lib/sharing/sendRun';
 
-const sendResultMails = vi.hoisted(() => vi.fn());
-vi.mock('#lib/api/integrations', () => ({ artemisErrorText: String, sendArtemisMessage: vi.fn(), sendArtemisFile: vi.fn(), sendResultMails }));
+const { sendResultMails, announceResultMails } = vi.hoisted(() => ({ sendResultMails: vi.fn(), announceResultMails: vi.fn() }));
+vi.mock('#lib/api/integrations', () => ({ artemisErrorText: String, sendArtemisMessage: vi.fn(), sendArtemisFile: vi.fn(), sendResultMails, announceResultMails }));
 
-const { createDelivery } = await import('#lib/sharing/delivery');
+const { createDelivery, mailFailureOf } = await import('#lib/sharing/delivery');
 const { SendForm } = await import('#lib/sharing/sendForm.svelte');
 
-const keys = (batch: { studentKey: string }[]) => batch.map((r) => r.studentKey);
+const allSent = { failed: [], unlinked: [], unclear: [] };
 
 async function queued(count: number) {
   const delivery = createDelivery('email', { owner: { kind: 'exam', examId: 'exam-1' }, title: 'Exam', files: {} as never, language: 'en' });
@@ -17,64 +17,86 @@ async function queued(count: number) {
   return delivery;
 }
 
-describe('an e-mail run and the daily quota', () => {
-  beforeEach(() => sendResultMails.mockReset().mockResolvedValue({ failed: [], unlinked: [] }));
+describe('an e-mail run', () => {
+  beforeEach(() => {
+    sendResultMails.mockReset().mockResolvedValue(allSent);
+    announceResultMails.mockReset().mockResolvedValue(undefined);
+  });
 
-  it('stops at the first refused group and reports everyone from there on', async () => {
-    sendResultMails.mockResolvedValueOnce({ failed: [], unlinked: [] }).mockRejectedValueOnce(new ApiError(429, 'ERR_MAIL_QUOTA', 'Quota used up.'));
+  it('announces every student before the first mail', async () => {
+    announceResultMails.mockImplementation(async () => expect(sendResultMails).not.toHaveBeenCalled());
+    expect(await (await queued(45)).finish()).toEqual([]);
+    expect(announceResultMails).toHaveBeenCalledOnce();
+    expect(announceResultMails.mock.calls[0][1]).toHaveLength(45);
+    expect(sendResultMails).toHaveBeenCalledTimes(3);
+  });
+
+  it('mails nobody when the announcement fails', async () => {
+    announceResultMails.mockRejectedValue(new ApiError(0, 'ERR_NETWORK', 'offline'));
+    await expect((await queued(3)).finish()).rejects.toThrow('offline');
+    expect(sendResultMails).not.toHaveBeenCalled();
+  });
+
+  it.each(['ERR_MAIL_QUOTA', undefined])('stops at a limit (%s) and reports everyone from there on', async (code) => {
+    sendResultMails.mockResolvedValueOnce(allSent).mockRejectedValueOnce(new ApiError(429, code as string, 'Limit reached.'));
     const warnings = await (await queued(48)).finish();
     expect(sendResultMails).toHaveBeenCalledTimes(2);
     expect(warnings).toHaveLength(28);
     expect(warnings[0]).toContain('Name 20');
-    expect(warnings.every((w) => w.endsWith('Quota used up.'))).toBe(true);
+    expect(warnings.every((w) => w.endsWith('Limit reached.'))).toBe(true);
   });
 
-  it('names the students still waiting with each group', async () => {
-    await (await queued(45)).finish();
-    const waiting = sendResultMails.mock.calls.map((call) => call[4].waiting);
-    expect(waiting.map((w) => w.length)).toEqual([25, 5, 0]);
-    expect(waiting[1]).toEqual(keys(sendResultMails.mock.calls[2][3]));
-  });
-
-  it('goes on after any other refusal', async () => {
-    sendResultMails.mockRejectedValueOnce(new ApiError(503, 'ERR_MAIL_UNAVAILABLE', 'Down.'));
-    expect(await (await queued(21)).finish()).toHaveLength(20);
+  it('goes on after a group without an answer and reports it as unclear', async () => {
+    sendResultMails.mockRejectedValueOnce(new ApiError(500, 'ERR_INTERNAL', 'Down.'));
+    const warnings = await (await queued(21)).finish();
+    expect(warnings).toHaveLength(20);
+    expect(warnings.some((w) => w.includes('Down.'))).toBe(false);
     expect(sendResultMails).toHaveBeenCalledTimes(2);
   });
 
-  it('names the reason of a student without a live link', async () => {
-    sendResultMails.mockResolvedValueOnce({ failed: [0, 1], unlinked: [1] });
-    const [refused, unlinked] = await (await queued(2)).finish();
-    expect(unlinked.replace('Name 1', '').length).toBeGreaterThan(refused.replace('Name 0', '').length);
+  it('names each outcome that is not "sent"', async () => {
+    sendResultMails.mockResolvedValueOnce({ failed: [0, 1], unlinked: [1], unclear: [2] });
+    const warnings = await (await queued(3)).finish();
+    expect(new Set(warnings.map((w) => w.replace(/Name \d/, ''))).size).toBe(3);
+  });
+
+  it.each([
+    [new ApiError(429, 'ERR_MAIL_QUOTA', ''), 'quota'],
+    [new ApiError(0, 'ERR_NETWORK', ''), 'unclear'],
+    [new ApiError(500, 'ERR_INTERNAL', ''), 'unclear'],
+    [new ApiError(503, 'ERR_MAIL_UNAVAILABLE', ''), 'error'],
+    [new ApiError(404, 'ERR_SHARE_NOT_FOUND', ''), 'error'],
+  ] as const)('classifies a reply mail that failed: %s', (err, kind) => {
+    expect(mailFailureOf(err)).toBe(kind);
   });
 });
 
 describe('the selection of a send page', () => {
-  const row = (key: string, delivery?: Partial<ResultDeliveryInfo>) => ({ key, hasSubmission: true, delivery: delivery && { channel: 'email', detail: null, ...delivery } });
+  const row = (key: string, status?: ResultDeliveryInfo['status'], detail: string | null = null) => ({ key, hasSubmission: true, delivery: status && { channel: 'email', status, detail } });
   const form = (students: unknown[]) => new SendForm(() => ({}), () => ({ students, orphans: [], deliveries: [] }) as unknown as ShareListing, () => ({ kind: 'exam', examId: 'exam-1' }));
-  const stopped = { status: 'failed', detail: 'QUOTA' } as const;
+  const mixed = () => form([row('sent', 'sent'), row('waiting', 'waiting', 'QUOTA'), row('failed', 'failed', 'SMTP'), row('unclear', 'unclear'), row('new'), row('ungraded'), row('meant', 'waiting')]);
+  const graded = new Set(['sent', 'waiting', 'failed', 'unclear', 'new']);
 
-  it('starts with exactly the students the quota stopped, else with the graded ones', () => {
-    const graded = new Set(['a', 'b', 'c']);
-    const resumed = form([row('a', { status: 'sent' }), row('b', stopped), row('c', stopped)]);
-    resumed.preselect(graded);
-    expect([...resumed.selected]).toEqual(['b', 'c']);
-    const fresh = form([row('a'), row('b', { status: 'sent' })]);
-    fresh.preselect(graded);
-    expect(fresh.selected).toBe(graded);
+  it('starts with exactly the students without a confirmed message; unclear ones are left to the teacher', () => {
+    const f = mixed();
+    f.preselect(graded);
+    expect([...f.selected]).toEqual(['waiting', 'failed', 'new', 'meant']);
+    expect(f.unclearCount).toBe(1);
+    f.selectUnclear();
+    expect([...f.selected]).toEqual(['unclear']);
   });
 
-  it('keeps a selection already made on a reload, and moves on to the stopped students after a run', () => {
-    const f = form([row('a', { status: 'sent' }), row('b', stopped)]);
-    f.selected = new Set(['a', 'b']);
-    f.preselect(new Set(['a', 'b']));
-    expect([...f.selected]).toEqual(['a', 'b']);
-    expect(f.selectStopped()).toBe(true);
-    expect([...f.selected]).toEqual(['b']);
+  it('keeps a selection already made, and after a run only its unsent students', () => {
+    const f = mixed();
+    f.selected = new Set(['sent', 'waiting', 'unclear']);
+    f.preselect(graded);
+    expect([...f.selected]).toEqual(['sent', 'waiting', 'unclear']);
+    f.keepUnsent();
+    expect([...f.selected]).toEqual(['waiting']);
   });
 
   it('gives one hint per reason', () => {
-    expect(form([row('a', stopped)]).undeliveredHints).toEqual({ quota: true, link: false, address: false });
-    expect(form([row('a', { status: 'bounced', detail: '5.1.1' }), row('b', { status: 'failed', detail: 'LINK' })]).undeliveredHints).toEqual({ quota: false, link: true, address: true });
+    expect(form([row('a', 'waiting', 'QUOTA'), row('b')]).undeliveredHints).toEqual({ waiting: true, link: false, address: false });
+    expect(form([row('a', 'bounced', '5.1.1'), row('b', 'failed', 'LINK')]).undeliveredHints).toEqual({ waiting: false, link: true, address: true });
   });
 });

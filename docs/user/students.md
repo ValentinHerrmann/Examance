@@ -79,7 +79,7 @@ A personal key is only needed if you later protect result links with it, see [Li
 
 After grading, **Review → Send to students** gives each student their graded PDF, with your annotations and score, and their name printed in red at the top of every page. It is a page with four numbered steps and a send button that stays visible at the bottom:
 
-1. **Choose students.** Students with a grading are preselected.
+1. **Choose students.** Students with a grading who have not been sent a message yet, or whom it did not reach, are preselected. **All graded** picks everyone, for example to share a new version.
 2. **Choose the way**:
    - **Slips to hand out**: a PDF with one slip per student, showing a QR code and the link.
    - **By e-mail**, see [Send by e-mail](#email).
@@ -126,7 +126,7 @@ Each student gets an e-mail with their link. For that, the students of the exam 
 
 Because the mail goes through the Examance server, a link sent by e-mail must never open the exam on its own: only **key from the QR sticker** and **code on a separate slip** are offered (unless you put the key into the message yourself, see [Link protection](#link-protection)). With codes, the code slips are downloaded at the end; hand them out in class.
 
-You can send **250 result e-mails per day** (your installation may set another limit); answers to objections and [criterion sheets](./criterion-sheets) count too. Examance sends e-mails in groups of up to 20; when a group no longer fits into the day's limit, sending stops there. The students from that group on show **Failed** under **Delivery**; their links stay valid. The page then selects exactly these students, also when you open it again the next day: send again, and nobody gets the e-mail twice. E-mails the mail server did not accept do not count.
+You can send **250 result e-mails per day** (your installation may set another limit); answers to objections and [criterion sheets](./criterion-sheets) count too. Examance sends e-mails in groups of up to 20; when a group no longer fits into the day's limit, sending stops there. The students from that group on show **Not sent yet** under **Delivery**; their links stay valid. The page then selects exactly these students, also when you open it again the next day: send again, and nobody gets the e-mail twice. The same applies when sending stops for another reason, for example a lost connection. E-mails the mail server did not accept do not count.
 
 If you use **code on a separate slip**, give these students the slips of the second send: it downloads new slips, and a student without a QR sticker gets a new code with it, which replaces the earlier one.
 
@@ -167,7 +167,9 @@ After sending by e-mail or Artemis, the share page shows a **Delivery** column p
 | **Sent** | The mail server or Artemis accepted the message. Nothing came back, which is no proof that the student read it. |
 | **Delayed** | The receiving mail server is still trying. |
 | **Not delivered** | The e-mail came back, for example because the address does not exist or the mailbox is full. Hover the badge for the mail server's code. |
-| **Failed** | The message was not sent. Hover the badge for the reason, for example the daily limit for e-mails or an expired link. |
+| **Not sent yet** | The e-mail belongs to a send that stopped before it, for example at the daily limit. Send again to continue. |
+| **Unclear** | There was no clear answer when the e-mail was handed over; it may have arrived. The page never selects these students by itself: ask them, or choose **Select unclear** and send again. |
+| **Failed** | The message was not sent. Hover the badge for the reason, for example an expired link. |
 | **Link revoked** | The message was sent, but the link in it no longer works: you revoked it or it has expired. Send again to give the student a new link. |
 
 If your installation has its own mailbox for result mails, they are sent from it, and they ask students not to reply but to contact you another way: replies do not reach you.

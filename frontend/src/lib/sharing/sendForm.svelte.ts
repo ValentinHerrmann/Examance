@@ -8,7 +8,7 @@ import type { FeatureName } from '#lib/stores/capabilities';
 import { downloadBlob } from '#lib/utils/download';
 import { channelUnavailable, incompatibleStudents, sendsMessage as channelSendsMessage, sendsPdf as channelSendsPdf, SHARE_CHANNELS, type ArtemisMode, type ShareChannelId } from './channels';
 import { watchBounces } from './delivery';
-import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, undelivered, unsentReason, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
+import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, mailNeed, undelivered, unsentReason, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
 import type { ShareFactor } from './shareCrypto';
 
 export type RunProgress = { phase: SharePhase; done: number; total: number };
@@ -64,10 +64,15 @@ export class SendForm {
   /** Chosen students whose kept link has a key or code that a send with protection `none` would drop. */
   downgradeNames = $derived(this.sendsPdf ? [] : this.chosen.filter((s) => s.hasSubmission && downgrades(s.share, this.factor)).map((s) => s.name));
   undeliveredCount = $derived.by(() => this.#listing()?.students.filter((s) => undelivered(s.delivery)).length ?? 0);
+  unclearCount = $derived.by(() => this.#listing()?.students.filter((s) => mailNeed(s.delivery) === 'unclear').length ?? 0);
   /** What to do about the students not reached: one hint per reason among them. */
   undeliveredHints = $derived.by(() => {
-    const reasons = (this.#listing()?.students ?? []).filter((s) => undelivered(s.delivery)).map((s) => unsentReason(s.delivery));
-    return { quota: reasons.includes('QUOTA'), link: reasons.includes('LINK'), address: reasons.some((r) => r !== 'QUOTA' && r !== 'LINK') };
+    const missed = (this.#listing()?.students ?? []).flatMap((s) => (s.delivery && undelivered(s.delivery) ? [s.delivery] : []));
+    return {
+      waiting: missed.some((d) => d.status === 'waiting'),
+      link: missed.some((d) => unsentReason(d) === 'LINK'),
+      address: missed.some((d) => d.status !== 'waiting' && unsentReason(d) !== 'LINK'),
+    };
   });
   activeShares = $derived.by(() => (this.#listing()?.students.filter((s) => s.share).length ?? 0) + (this.#listing()?.orphans.length ?? 0));
   /** The send button's label key. */
@@ -101,16 +106,25 @@ export class SendForm {
     };
   }
 
-  /** Ticks exactly the students whose e-mail the daily quota stopped, so the next send continues with them; false when there are none. */
-  selectStopped(): boolean {
-    const stopped = this.#listing()?.students.filter((s) => s.hasSubmission && unsentReason(s.delivery) === 'QUOTA') ?? [];
-    if (stopped.length) this.selected = new Set(stopped.map((s) => s.key));
-    return stopped.length > 0;
+  /** The keys of *students* by whether they still need a message (`mailNeed`). */
+  #keysOf(need: ReturnType<typeof mailNeed>, students = this.#listing()?.students ?? []): string[] {
+    return students.filter((s) => s.hasSubmission && mailNeed(s.delivery) === need).map((s) => s.key);
   }
 
-  /** The first selection of a page: the students the quota stopped, else the *graded* ones; a selection already made stays. */
-  preselect(graded: Set<string>): void {
-    if (!this.selected.size && !this.selectStopped()) this.selected = graded;
+  /** The first selection of a page: who still needs a message among the *graded* students and those one was meant for already; a selection already made stays. */
+  preselect(graded: ReadonlySet<string>): void {
+    if (this.selected.size) return;
+    const candidates = this.#listing()?.students.filter((s) => graded.has(s.key) || s.delivery);
+    this.selected = new Set(this.#keysOf('needed', candidates));
+  }
+
+  /** After an e-mail run only those of the chosen students stay ticked whose mail did not go out, so the next send continues with them. */
+  keepUnsent(): void {
+    this.selected = new Set(this.#keysOf('needed', this.chosen));
+  }
+
+  selectUnclear(): void {
+    this.selected = new Set(this.#keysOf('unclear'));
   }
 
   selectUndelivered(): void {

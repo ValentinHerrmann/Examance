@@ -185,7 +185,9 @@ export async function showReview(examId: string, sub: SubmissionRecord): Promise
   }
   const lockFailed = Boolean(error) && !thread.openedAt;
   const mail = replyMailState(exam, thread);
-  reviewStore.set({ submissionId: sub.id, thread, ...mail, drafts: { ...thread.replies, ...record?.drafts }, notify: true, sending: sendingFor.has(sub.id), error, sentAt: null, mailFailed: (mail.canMail && record?.mailFailed) || null, lockFailed, dialog: null });
+  // An unsent mail belongs to an answer: a newer, unanswered objection offers none.
+  const mailFailed = (mail.canMail && thread.repliedAt && record?.mailFailed) || null;
+  reviewStore.set({ submissionId: sub.id, thread, ...mail, drafts: { ...thread.replies, ...record?.drafts }, notify: true, sending: sendingFor.has(sub.id), error, sentAt: null, mailFailed, lockFailed, dialog: null });
 }
 
 /** Reply texts per item key, trimmed. */
@@ -274,7 +276,7 @@ function replyMailState(exam: ExamReviews, thread: ReviewThread): { canMail: boo
 /** Sends the reply mail; null once the mail server took it. */
 async function mailReply(mail: ReplyMail): Promise<ReplyMailFailure | null> {
   try {
-    return (await mailReviewReply(mail.context, mail.student, mail.studentKey, mail.url)) ? null : 'error';
+    return await mailReviewReply(mail.context, mail.student, mail.studentKey, mail.url);
   } catch (err) {
     console.warn('The reply mail could not be sent:', err);
     return mailFailureOf(err);

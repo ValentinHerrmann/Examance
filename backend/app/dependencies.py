@@ -142,7 +142,9 @@ async def get_current_teacher(
 
     raw_agent = bearer_agent_token(authorization)
     if raw_agent is not None:
-        return await _agent_teacher(request, db, raw_agent, access_token)
+        agent_teacher = await _agent_teacher(request, db, raw_agent, access_token)
+        request.state.account_id = agent_teacher.id
+        return agent_teacher
     teacher, payload = await _decode_session(access_token, x_expected_account, db)
     # Everything outside the login and enrollment endpoints needs a session that two distinct factors earned. A token minted halfway through a sign-in, or for an account that has not finished enrolling, reaches nothing else.
     scope = payload.get("scope", "full")
@@ -154,6 +156,8 @@ async def get_current_teacher(
                 else "Another sign-in factor is required.",
             "ERR_MFA_ENROLLMENT_REQUIRED" if scope == "enroll" else "ERR_MFA_REQUIRED",
         )
+    # Read by the per-account rate limits (`account_key`).
+    request.state.account_id = teacher.id
     return teacher
 
 

@@ -74,7 +74,7 @@ interface ReviewItem { key: string; label: string; max: number; points: number |
 The thread is personal exam data and must outlive the link, so "Send reply" also saves a `GradingReviewRecord` that follows the storage mode like scores do (`repositories/reviewRepository.ts`; server table `grading_reviews`, gated by `server_results`):
 
 - plain: `id`, `submissionId`;
-- sealed: `items: [{key, label, objection, reply, pointsBefore, pointsAfter}]`, `submittedAt`, `repliedAt`, `drafts` (held reply texts), `mailFailed` (the last reply's mail is unsent: `quota` or `error`).
+- sealed: `items: [{key, label, objection, reply, pointsBefore, pointsAfter}]`, `submittedAt`, `repliedAt`, `drafts` (held reply texts), `mailFailed` (the last reply's mail counts as unsent: `quota`, `unclear` or `error`).
 
 One record per submission, sealed as one payload like a score (`payload_ciphertext_b64`, `payload_iv_b64`, AAD bound to the submission id). Endpoints:
 - `GET /exams/{exam_id}/grading-reviews`

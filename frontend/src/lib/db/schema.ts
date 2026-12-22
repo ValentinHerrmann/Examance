@@ -337,8 +337,8 @@ export interface GradingReviewItem {
   pointsAfter: number | null;
 }
 
-/** Why a reply's mail is still unsent: the daily quota, or any other reason. */
-export type ReplyMailFailure = 'quota' | 'error';
+/** Why a reply's mail counts as unsent: the daily quota, no answer from the server (it may have gone out), or any other reason. */
+export type ReplyMailFailure = 'quota' | 'unclear' | 'error';
 
 /** The objection thread of one submission, kept after the result link is gone; one per submission, sealed as one payload. */
 export interface GradingReviewRecord extends MaybeUndecryptable {

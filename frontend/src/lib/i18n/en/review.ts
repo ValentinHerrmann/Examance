@@ -93,6 +93,7 @@ export const review: Translations['review'] = {
         sent: 'Reply sent.',
         mailFailed: 'The reply was saved, but the e-mail could not be sent.',
         mailQuota: 'The reply was saved, but the e-mail has not been sent yet: your daily quota for e-mails to students was used up. Send the e-mail again the next day.',
+        mailUnclear: 'The reply was saved. It is unclear whether the e-mail was sent; if you send it again, it may arrive twice.',
         retry: 'Try again',
         resendMail: 'Send e-mail again',
         saveFailed: 'The points could not be saved. Please try again.',

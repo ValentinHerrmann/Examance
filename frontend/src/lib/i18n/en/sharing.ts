@@ -123,6 +123,8 @@ export const sharing: Translations['sharing'] = {
     delivery: {
         col: 'Delivery',
         status: {
+            waiting: 'Not sent yet',
+            unclear: 'Unclear',
             sent: 'Sent',
             delayed: 'Delayed',
             bounced: 'Not delivered',
@@ -138,13 +140,16 @@ export const sharing: Translations['sharing'] = {
         undelivered: '{count} students not reached',
         undeliveredHint: 'The message did not reach them. Correct the address or Artemis id on the Students page and send to them again.',
         undeliveredHintSheet: 'The message did not reach them. Correct the address or Artemis id in the course\'s student list and send to them again.',
-        quotaHint: 'Your daily quota was not enough for some of the e-mails. The links stay valid: send to these students again the next day. With codes on a separate slip, hand out the slips of the new send.',
+        waitingHint: 'Some of the e-mails have not been sent yet. The links stay valid: send to these students again, or the next day if the daily quota is used up. With codes on a separate slip, hand out the slips of the new send.',
         linkHint: 'Some links had already expired or been revoked when the e-mails went out. Sending again gives these students a valid link.',
         reason: {
             SMTP: 'The mail server did not accept the e-mail.',
             QUOTA: 'The daily quota for e-mails was used up.',
             LINK: 'The link had expired or been revoked.',
         },
+        unclear: 'Unclear whether sent: {count}',
+        unclearHint: 'There was no clear answer for these e-mails; they may have arrived. Ask the students or send again. If you send again, a student may get the e-mail twice.',
+        selectUnclear: 'Select unclear',
         selectUndelivered: 'Select students not reached',
         notMonitored: 'This server does not watch for returned e-mails. "Sent" only means the mail server accepted the message.',
         badge: '{count} not reached',
@@ -159,6 +164,7 @@ export const sharing: Translations['sharing'] = {
             description: 'Each student gets their link by e-mail. To open it they also need the key from their QR sticker or a code you hand out separately.',
             missing: 'no e-mail address on file',
             failed: '{name}: the e-mail could not be delivered.',
+            unclear: '{name}: it is unclear whether the e-mail was sent. The "Delivery" column shows the current status.',
             done: '{count} link(s) sent by e-mail.',
         },
         artemis: {

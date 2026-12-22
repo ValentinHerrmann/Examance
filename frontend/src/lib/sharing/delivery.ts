@@ -1,6 +1,6 @@
 /** The delivery step of each share channel (issue #209): what happens with a student's link, or with the PDF itself (Artemis PDF mode, Mebis), once it is ready. Slips need nothing here; e-mail collects the links and sends them in batches at the end; Mebis collects the PDFs into a ZIP to download. */
 
-import { artemisErrorText, sendArtemisFile, sendArtemisMessage, sendResultMails, type ArtemisCourse, type ResultMail } from '#lib/api/integrations';
+import { announceResultMails, artemisErrorText, sendArtemisFile, sendArtemisMessage, sendResultMails, type ArtemisCourse, type ResultMail } from '#lib/api/integrations';
 import { ApiError } from '#lib/api/client';
 import { checkResultDeliveries, examOwner, type ResultDeliveryInfo, type ShareOwner } from '#lib/api/resultShares';
 import type { ReplyMailFailure } from '#lib/db/schema';
@@ -48,11 +48,17 @@ const artemisUser = (student: Recipient): number => {
 /** A token Artemis rejects fails every student alike, so the run stops at the first one instead of sealing and sending the rest. */
 export const stopsRun = (err: unknown): boolean => err instanceof ApiError && err.code === 'ERR_ARTEMIS_AUTH';
 
-/** The daily mail quota refuses every later group too, so the run stops at the first refusal and the next send continues there. */
-const quotaReached = (err: unknown): boolean => err instanceof ApiError && err.code === 'ERR_MAIL_QUOTA';
+/** A limit (per day or per hour) refuses every later group too, so the run stops at the first refusal and the next send continues there. */
+const limitReached = (err: unknown): boolean => err instanceof ApiError && err.status === 429;
 
-/** Why a reply mail did not go out; `quota` can be sent the next day. */
-export const mailFailureOf = (err: unknown): ReplyMailFailure => (quotaReached(err) ? 'quota' : 'error');
+/** No usable answer (a timeout, a lost connection, a server error): the mail may have gone out all the same. */
+const noAnswer = (err: unknown): boolean => err instanceof ApiError && err.code !== 'ERR_MAIL_UNAVAILABLE' && (err.status === 0 || err.status >= 500);
+
+/** Why a reply mail counts as unsent; `quota` can be sent the next day, `unclear` may have arrived. */
+export function mailFailureOf(err: unknown): ReplyMailFailure {
+  if (noAnswer(err)) return 'unclear';
+  return err instanceof ApiError && err.code === 'ERR_MAIL_QUOTA' ? 'quota' : 'error';
+}
 
 /** Per-student warnings carry Artemis's status and step, not only the generic message; a run-stopping error passes through unchanged. */
 const withArtemisDetail = (sending: Promise<void>): Promise<void> =>
@@ -85,18 +91,22 @@ export function createDelivery(channel: ShareChannelId, context: DeliveryContext
       },
       deliverPdf: none,
       async finish(progress) {
+        if (queued.length === 0) return [];
+        // Fails before any mail goes out: the run ends here with nobody mailed.
+        await announceResultMails(context.owner, queued.map((q) => q.mail.studentKey));
         const warnings: string[] = [];
         progress?.(0, queued.length);
         for (let i = 0; i < queued.length; i += MAIL_BATCH) {
           const batch = queued.slice(i, i + MAIL_BATCH);
           try {
-            const waiting = queued.slice(i + MAIL_BATCH).map((q) => q.mail.studentKey);
-            const { failed, unlinked } = await sendResultMails(context.owner, context.title, context.language, batch.map((q) => q.mail), { waiting }); // NOSONAR: batches go one after another, so the mail server and the rate limit see a steady flow
+            const { failed, unlinked, unclear } = await sendResultMails(context.owner, context.title, context.language, batch.map((q) => q.mail)); // NOSONAR: batches go one after another, so the mail server and the rate limit see a steady flow
             for (const index of failed) warnings.push(notSent(batch[index]?.name ?? '?', unlinked.includes(index) ? translate('sharing.delivery.reason.LINK') : ''));
+            for (const index of unclear) warnings.push(translate('sharing.channels.email.unclear', { name: batch[index]?.name ?? '?' }));
           } catch (err) {
             const reason = err instanceof Error ? err.message : '';
-            const stopped = quotaReached(err);
-            warnings.push(...(stopped ? queued.slice(i) : batch).map((q) => notSent(q.name, reason)));
+            const stopped = limitReached(err);
+            const warn = (name: string) => (noAnswer(err) ? translate('sharing.channels.email.unclear', { name }) : notSent(name, reason));
+            warnings.push(...(stopped ? queued.slice(i) : batch).map((q) => warn(q.name)));
             if (stopped) break;
           }
           progress?.(Math.min(i + MAIL_BATCH, queued.length), queued.length);
@@ -152,11 +162,12 @@ export function createDelivery(channel: ShareChannelId, context: DeliveryContext
   return { sendsPdf: false, deliverLink: none, deliverPdf: none, finish: () => Promise.resolve([]) };
 }
 
-/** Tells one student their objection was answered, with the result link, through the same mail path as the results (issue #226); false when the mail server refused it. */
-export async function mailReviewReply(context: { examId: string; examTitle: string; expiresAt: Date; language: Locale }, student: Recipient, key: string, url: string): Promise<boolean> {
-  if (!student.email) return false;
-  const { failed } = await sendResultMails(examOwner(context.examId), context.examTitle, context.language, [{ email: student.email, studentKey: key, url, expiresAt: context.expiresAt }], { kind: 'review_reply' });
-  return failed.length === 0;
+/** Tells one student their objection was answered, with the result link, through the same mail path as the results (issue #226); null once the mail server took it. */
+export async function mailReviewReply(context: { examId: string; examTitle: string; expiresAt: Date; language: Locale }, student: Recipient, key: string, url: string): Promise<ReplyMailFailure | null> {
+  if (!student.email) return 'error';
+  const { failed, unclear } = await sendResultMails(examOwner(context.examId), context.examTitle, context.language, [{ email: student.email, studentKey: key, url, expiresAt: context.expiresAt }], 'review_reply');
+  if (unclear.length) return 'unclear';
+  return failed.length ? 'error' : null;
 }
 
 /** How often the dialog has the server read the bounce mailbox while it waits after an e-mail run (issue #221). */
@@ -164,7 +175,7 @@ export const BOUNCE_POLL_MS = 5000;
 
 /** The bounce window ends at the latest `watchUntil` the server set (30 s after sending); a mail that never went out opens none. Null when nothing is watched. */
 export function bounceWindowEnd(deliveries: readonly ResultDeliveryInfo[]): number | null {
-  const ends = deliveries.filter((d) => d.channel === 'email' && d.status !== 'failed').map((d) => Date.parse(d.watchUntil));
+  const ends = deliveries.filter((d) => d.channel === 'email' && d.status !== 'failed' && d.status !== 'waiting').map((d) => Date.parse(d.watchUntil));
   const end = Math.max(...ends);
   return ends.length && end > Date.now() ? end : null;
 }

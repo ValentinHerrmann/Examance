@@ -114,14 +114,18 @@ export interface ResultMail {
 export interface UnsentMails {
   failed: number[];
   unlinked: number[];
+  /** Handed over without an answer: these mails may have been delivered. */
+  unclear: number[];
 }
 
-/** The most student keys one request may name as still waiting. */
-const MAX_WAITING = 1000;
+/** Lists the students of a run as waiting before its first mail goes out, so a run that stops anywhere leaves who is still missing. */
+export async function announceResultMails(owner: ShareOwner, studentKeys: readonly string[]): Promise<void> {
+  await api.post('/integrations/mail/runs', { ...ownerFields(owner), student_keys: studentKeys }, quiet).finally(() => ownerChanged(owner));
+}
 
-/** Sends each student their result link; returns who was not mailed. *waiting* are the students the same run mails later: when the daily quota refuses this request, the server records them as not reached too. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
-export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], options: { kind?: 'result' | 'review_reply'; waiting?: readonly string[] } = {}): Promise<UnsentMails> {
-  const mailKind = owner.kind === 'sheet' ? 'sheet' : (options.kind ?? 'result');
+/** Sends each student their result link; returns who was not mailed. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
+export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<UnsentMails> {
+  const mailKind = owner.kind === 'sheet' ? 'sheet' : kind;
   const res = await api.post<ApiSchemas['ResultMailsSent']>(
     '/integrations/mail/results',
     {
@@ -129,10 +133,10 @@ export async function sendResultMails(owner: ShareOwner, examTitle: string, loca
       exam_title: examTitle,
       locale: locale === 'en' ? 'en' : 'de',
       ...(mailKind === 'result' ? {} : { kind: mailKind }),
-      ...(options.waiting?.length ? { waiting: options.waiting.slice(0, MAX_WAITING) } : {}),
       recipients: recipients.map((r) => ({ email: r.email, student_key: r.studentKey, url: r.url, expires_at: r.expiresAt.toISOString(), ...(r.code ? { code: r.code } : {}) })),
     },
-    quiet
+    // The server hands out the mails before it answers.
+    { ...quiet, longTimeout: true }
   ).finally(() => ownerChanged(owner));
-  return { failed: res.failed, unlinked: res.unlinked };
+  return { failed: res.failed, unlinked: res.unlinked, unclear: res.unclear };
 }

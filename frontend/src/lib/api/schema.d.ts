@@ -4126,6 +4126,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/mail/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Announce Result Mails
+         * @description Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed without a live link.
+         */
+        post: operations["announce_result_mails_api_v1_integrations_mail_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/mail/results": {
         parameters: {
             query?: never;
@@ -8611,7 +8631,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "sent" | "failed" | "bounced" | "delayed";
+            status: "waiting" | "unclear" | "sent" | "failed" | "bounced" | "delayed";
             /** Detail */
             detail: string | null;
             /**
@@ -8624,6 +8644,17 @@ export interface components {
              * Format: date-time
              */
             watch_until: string;
+        };
+        /** ResultMailRun */
+        ResultMailRun: {
+            /** Exam Id */
+            exam_id?: string | null;
+            /** Sheet Course Id */
+            sheet_course_id?: string | null;
+            /** Sheet Scope Key */
+            sheet_scope_key?: string | null;
+            /** Student Keys */
+            student_keys: string[];
         };
         /** ResultMails */
         ResultMails: {
@@ -8648,8 +8679,6 @@ export interface components {
             kind: "result" | "review_reply" | "sheet";
             /** Recipients */
             recipients: components["schemas"]["ResultRecipient"][];
-            /** Waiting */
-            waiting?: string[];
         };
         /** ResultMailsSent */
         ResultMailsSent: {
@@ -8659,6 +8688,8 @@ export interface components {
             failed: number[];
             /** Unlinked */
             unlinked: number[];
+            /** Unclear */
+            unclear: number[];
         };
         /** ResultRecipient */
         ResultRecipient: {
@@ -18370,6 +18401,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Ok"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    announce_result_mails_api_v1_integrations_mail_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultMailRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

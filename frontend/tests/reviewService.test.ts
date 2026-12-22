@@ -127,7 +127,7 @@ describe('sendReviewReply (issue #291)', () => {
     mocks.language = stored;
     mocks.openShareReview.mockResolvedValue(undefined);
     vi.mocked(republishShare).mockResolvedValue(published);
-    vi.mocked(mailReviewReply).mockResolvedValue(true);
+    vi.mocked(mailReviewReply).mockResolvedValue(null);
     await initReviews('exam');
     await showReview('exam', sub);
     await sendReviewReply('exam', sub, async () => undefined);
@@ -143,7 +143,7 @@ describe('sendReviewReply (issue #291)', () => {
       await options?.beforeRender?.({ before: [], after: [] });
       return drawn;
     });
-    vi.mocked(mailReviewReply).mockResolvedValue(false);
+    vi.mocked(mailReviewReply).mockResolvedValue('error');
     await initReviews('exam');
     await showReview('exam', sub);
     expect(get(reviewStore).canMail).toBe(true);
@@ -163,7 +163,7 @@ describe('sendReviewReply (issue #291)', () => {
   it('resends only the shown student\'s failed mail', async () => {
     mocks.openShareReview.mockResolvedValue(undefined);
     publishes();
-    vi.mocked(mailReviewReply).mockResolvedValue(false);
+    vi.mocked(mailReviewReply).mockResolvedValue('error');
     await initReviews('exam');
     await showReview('exam', sub);
     await sendReviewReply('exam', sub, async () => undefined);
@@ -179,13 +179,14 @@ describe('sendReviewReply (issue #291)', () => {
   it('names the daily quota and mails the reply after a reload', async () => {
     mocks.openShareReview.mockResolvedValue(undefined);
     publishes();
-    vi.mocked(mailReviewReply).mockRejectedValueOnce(new ApiError(429, 'ERR_MAIL_QUOTA', 'quota')).mockResolvedValue(true);
+    vi.mocked(mailReviewReply).mockRejectedValueOnce(new ApiError(429, 'ERR_MAIL_QUOTA', 'quota')).mockResolvedValue(null);
     await initReviews('exam');
     await showReview('exam', sub);
     await sendReviewReply('exam', sub, async () => undefined);
     expect(get(reviewStore)).toMatchObject({ mailFailed: 'quota', error: '' });
 
     resetReviews();
+    mocks.rows = unopened().map((review) => ({ ...review, openedAt: 't1', repliedAt: 't2' }));
     await initReviews('exam');
     await showReview('exam', sub);
     expect(get(reviewStore).mailFailed).toBe('quota');
@@ -195,6 +196,15 @@ describe('sendReviewReply (issue #291)', () => {
     expect(get(reviewStore)).toMatchObject({ mailFailed: null, sending: false });
 
     await showReview('exam', sub);
+    expect(get(reviewStore).mailFailed).toBeNull();
+  });
+
+  it('offers no mail again while a newer objection is unanswered', async () => {
+    mocks.openShareReview.mockResolvedValue(undefined);
+    mocks.record = { id: 'r', submissionId: 'sub-1', items: [], submittedAt: 't0', repliedAt: 't1', mailFailed: 'quota' };
+    await initReviews('exam');
+    await showReview('exam', sub);
+    expect(get(reviewStore).thread?.repliedAt).toBeNull();
     expect(get(reviewStore).mailFailed).toBeNull();
   });
 
@@ -214,7 +224,7 @@ describe('sendReviewReply (issue #291)', () => {
   it('a newer reply without mail replaces an older failed mail', async () => {
     mocks.openShareReview.mockResolvedValue(undefined);
     publishes();
-    vi.mocked(mailReviewReply).mockResolvedValue(false);
+    vi.mocked(mailReviewReply).mockResolvedValue('error');
     await initReviews('exam');
     await showReview('exam', sub);
     await sendReviewReply('exam', sub, async () => undefined);

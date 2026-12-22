@@ -87,7 +87,7 @@
         )
       );
       await reload();
-      if (outcome.channel === "email") form.selectStopped();
+      if (outcome.channel === "email") form.keepUnsent();
       if (outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);

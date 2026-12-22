@@ -32,7 +32,7 @@
   let { examId, overview, selected, running, onSelect, onSelectGraded, onRevoke, onUpdate, partialHint, updatingId = null, fill = false }: Props = $props();
 
   const STATE_BADGE = { complete: "success", partial: "warning", ungraded: "secondary" } as const;
-  const DELIVERY_BADGE = { sent: "secondary", delayed: "warning", bounced: "danger", failed: "danger", revoked: "secondary" } as const;
+  const DELIVERY_BADGE = { waiting: "warning", unclear: "warning", sent: "secondary", delayed: "warning", bounced: "danger", failed: "danger", revoked: "secondary" } as const;
 
   function toggle(student: ShareStudent, on: boolean) {
     const next = new Set(selected);

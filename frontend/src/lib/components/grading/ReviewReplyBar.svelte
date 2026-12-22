@@ -9,7 +9,7 @@
   import { formatDate } from "#lib/utils/format";
   import ReviewDialog from "./ReviewDialog.svelte";
 
-  const MAIL_FAILED = { quota: "review.bar.mailQuota", error: "review.bar.mailFailed" } as const;
+  const MAIL_FAILED = { quota: "review.bar.mailQuota", unclear: "review.bar.mailUnclear", error: "review.bar.mailFailed" } as const;
 
   interface Props {
     examId: string;

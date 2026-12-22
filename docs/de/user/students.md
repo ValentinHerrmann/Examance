@@ -79,7 +79,7 @@ Ein persönlicher Schlüssel wird nur gebraucht, wenn Sie Ergebnis-Links später
 
 Nach der Korrektur gibt **Einsicht → An Schüler:innen senden** jedem:jeder Schüler:in das korrigierte PDF, mit Ihren Anmerkungen, der Punktzahl und dem Namen in Rot oben auf jeder Seite. Es ist eine Seite mit vier nummerierten Schritten und einer Schaltfläche zum Senden, die unten sichtbar bleibt:
 
-1. **Schüler:innen auswählen.** Schüler:innen mit einer Korrektur sind vorausgewählt.
+1. **Schüler:innen auswählen.** Vorausgewählt sind Schüler:innen mit einer Korrektur, denen noch keine Nachricht geschickt wurde oder die sie nicht erreicht hat. **Alle korrigierten** wählt alle aus, etwa um eine neue Fassung zu teilen.
 2. **Weg wählen** (**Weg zu den Schüler:innen**):
    - **Zettel zum Austeilen**: ein PDF mit einem Zettel pro Person, auf dem ein QR-Code und der Link stehen.
    - **Per E-Mail**, siehe [Per E-Mail verschicken](#email).
@@ -126,7 +126,7 @@ Jede:r Schüler:in bekommt eine E-Mail mit dem Link. Dafür brauchen die Schüle
 
 Weil die E-Mail über den Examance-Server geht, darf ein per E-Mail verschickter Link die Arbeit nie allein öffnen: Es gibt nur **Schlüssel vom QR-Aufkleber** und **Code auf eigenem Zettel** (außer Sie schreiben den Schlüssel selbst in die Nachricht, siehe [Linkschutz](#link-protection)). Mit Codes werden am Ende die Code-Zettel heruntergeladen; teilen Sie sie im Unterricht aus.
 
-Pro Tag können Sie **250 Ergebnis-E-Mails** verschicken (Ihre Installation kann eine andere Grenze festlegen); Antworten auf Einwände und [Bewertungsraster](./criterion-sheets) zählen mit. Examance verschickt E-Mails in Gruppen von bis zu 20; passt eine Gruppe nicht mehr in die Tagesgrenze, endet der Versand dort. Die Schüler:innen ab dieser Gruppe stehen unter **Zustellung** als **Fehlgeschlagen**; ihre Links bleiben gültig. Die Seite wählt dann genau diese Schüler:innen aus, auch wenn Sie sie am nächsten Tag wieder öffnen: Senden Sie erneut, und niemand bekommt die E-Mail doppelt. E-Mails, die der Mailserver nicht angenommen hat, zählen nicht.
+Pro Tag können Sie **250 Ergebnis-E-Mails** verschicken (Ihre Installation kann eine andere Grenze festlegen); Antworten auf Einwände und [Bewertungsraster](./criterion-sheets) zählen mit. Examance verschickt E-Mails in Gruppen von bis zu 20; passt eine Gruppe nicht mehr in die Tagesgrenze, endet der Versand dort. Die Schüler:innen ab dieser Gruppe stehen unter **Zustellung** als **Noch nicht gesendet**; ihre Links bleiben gültig. Die Seite wählt dann genau diese Schüler:innen aus, auch wenn Sie sie am nächsten Tag wieder öffnen: Senden Sie erneut, und niemand bekommt die E-Mail doppelt. Das gilt auch, wenn der Versand aus einem anderen Grund endet, etwa weil die Verbindung abbricht. E-Mails, die der Mailserver nicht angenommen hat, zählen nicht.
 
 Verwenden Sie **Code auf eigenem Zettel**, geben Sie diesen Schüler:innen die Zettel des zweiten Versands: Dabei werden neue Zettel heruntergeladen, und wer keinen QR-Aufkleber hat, bekommt einen neuen Code, der den früheren ersetzt.
 
@@ -166,8 +166,10 @@ Nach dem Versand per E-Mail oder Artemis zeigt die Seite **An Schüler:innen sen
 |---|---|
 | **Gesendet** | Der Mailserver oder Artemis hat die Nachricht angenommen. Es kam nichts zurück; dass die Person sie gelesen hat, ist damit nicht gesagt. |
 | **Verzögert** | Der empfangende Mailserver versucht es noch. |
-| **Nicht zugestellt** | Die E-Mail kam zurück, etwa weil die Adresse nicht existiert oder das Postfach voll ist. Fahre über das Abzeichen, um den Code des Mailservers zu sehen. |
-| **Fehlgeschlagen** | Die Nachricht wurde nicht verschickt. Fahren Sie über das Abzeichen, um den Grund zu sehen, etwa die Tagesgrenze für E-Mails oder einen abgelaufenen Link. |
+| **Nicht zugestellt** | Die E-Mail kam zurück, etwa weil die Adresse nicht existiert oder das Postfach voll ist. Fahren Sie über das Abzeichen, um den Code des Mailservers zu sehen. |
+| **Noch nicht gesendet** | Der Versand endete vor dieser E-Mail, etwa an der Tagesgrenze. Senden Sie erneut, um fortzufahren. |
+| **Unklar** | Bei der Übergabe der E-Mail kam keine eindeutige Antwort; sie kann angekommen sein. Die Seite wählt diese Schüler:innen nie von selbst aus: Fragen Sie nach, oder wählen Sie **Unklare auswählen** und senden Sie erneut. |
+| **Fehlgeschlagen** | Die Nachricht wurde nicht verschickt. Fahren Sie über das Abzeichen, um den Grund zu sehen, etwa einen abgelaufenen Link. |
 | **Link widerrufen** | Die Nachricht wurde verschickt, aber der Link darin funktioniert nicht mehr: Sie haben ihn widerrufen oder er ist abgelaufen. Senden Sie erneut, um einen neuen Link zu verschicken. |
 
 Hat Ihre Installation ein eigenes Postfach für Ergebnis-Mails, werden sie von dort verschickt und bitten die Schüler:innen, nicht zu antworten, sondern sich auf anderem Weg an Sie zu wenden: Antworten erreichen Sie nicht.

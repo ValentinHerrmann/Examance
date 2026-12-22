@@ -269,7 +269,7 @@ export async function withdrawShareReview(shareId: string, lookup: Uint8Array): 
 }
 
 /** One student's delivery status for result mails and Artemis messages (issue #221). "sent" only means no bounce came back. */
-export type DeliveryStatus = 'sent' | 'failed' | 'bounced' | 'delayed';
+export type DeliveryStatus = 'waiting' | 'unclear' | 'sent' | 'failed' | 'bounced' | 'delayed';
 
 export interface ResultDeliveryInfo {
   studentKey: string;
