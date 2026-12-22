@@ -64,7 +64,7 @@
       if (!signup) return;
       // Teams that came in meanwhile join the plan; students taken out of groups are free on the link again.
       const synced = await syncSignup(signupUse(saved));
-      if (synced?.added) {
+      if (synced?.added.length) {
         // Edits made while saving stay; only the new groups join them.
         plan = carryNewGroups(plan, base, { teams: synced.items[0]?.teams ?? [], schedule: synced.items[0]?.schedule ?? [] }, ids());
         onSaved(synced.items);

@@ -1,14 +1,12 @@
 <script lang="ts">
-  import { errorText, failureText } from "#lib/utils/errorText";
+  import { errorText } from "#lib/utils/errorText";
   /** The gradebook settings of an item with its own page: each column of a presentation or project (issue #387) or a collected grade (issue #443) through the one item form (`GradeItemDialog inline`), the page's own settings in `children`, and deleting the whole thing. */
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Select, actionIcons } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
-  import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
-  import { revokeSheetUse } from "#lib/sharing/sheetShare";
-  import { newTrashGroup } from "#lib/trash/group";
+  import { deleteItemPage } from "#lib/gradebook/deleteGradeItems";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import GradeItemDialog from "./GradeItemDialog.svelte";
 
@@ -43,16 +41,7 @@
     busy = true;
     error = "";
     try {
-      // Only a sheet use has shared result links to revoke.
-      if (items[0]?.rubric) {
-        try {
-          await revokeSheetUse(items[0]);
-        } catch (err) {
-          throw new Error(failureText($t("sharing.errors.revoke"), err), { cause: err });
-        }
-      }
-      const group = newTrashGroup();
-      for (const i of items) await gradeItemRepository.delete(i.id, { group }, courseTitle); // NOSONAR: one column at a time, one trash group
+      await deleteItemPage(items, courseTitle);
       confirm = false;
       onDeleted();
     } catch (err) {
@@ -93,6 +82,7 @@
   cancelText={$t("common.cancel")}
   severity="danger"
   {busy}
+  {error}
   onConfirm={remove}
   onCancel={() => (confirm = false)}
 />

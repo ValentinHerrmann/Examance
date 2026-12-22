@@ -8,9 +8,8 @@
   import type { GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeItemType, GradeTeam, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
   import { ITEM_TYPES, defaultCategory, itemCategory, itemTerm, termOf, termRange } from "#lib/gradebook/schemes";
-  import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
+  import { deleteGradeColumn } from "#lib/gradebook/deleteGradeItems";
   import { saveGradeItem, scaleChangeAllowed } from "#lib/gradebook/gradebookData";
-  import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { today } from "#lib/courses/courseRoster";
@@ -171,8 +170,9 @@
   async function remove() {
     if (!item) return;
     busy = true;
+    error = "";
     try {
-      await gradeItemRepository.delete(item.id, { group: newTrashGroup() }, courseTitle);
+      await deleteGradeColumn(item, key, courseTitle);
       confirmDelete = false;
       onDeleted?.(item.id);
     } catch (err) {
@@ -304,6 +304,7 @@
   cancelText={$t("common.cancel")}
   severity="danger"
   {busy}
+  {error}
   onConfirm={remove}
   onCancel={() => (confirmDelete = false)}
 />

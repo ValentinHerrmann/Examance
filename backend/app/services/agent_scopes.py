@@ -165,6 +165,8 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/gradebook/entries"): frozenset({GRADEBOOK_READ}),
     ("PUT", f"{_V1}/gradebook/items/{{item_id}}"): frozenset({GRADEBOOK_WRITE}),
     ("DELETE", f"{_V1}/gradebook/items/{{item_id}}"): frozenset({GRADEBOOK_WRITE}),
+    # Closing a use's team sign-up link before the use goes to the trash; opening one stays the teacher's.
+    ("DELETE", f"{_V1}/courses/{{course_id}}/sheet-shares/{{scope_key}}/signup"): frozenset({GRADEBOOK_WRITE}),
     ("PUT", f"{_V1}/gradebook/entries/{{entry_id}}"): frozenset({GRADES_SUGGEST}),
     # Seating plans (issue #389): sealed in the course record, resealed only with expected_updated_at; rooms are plaintext geometry.
     ("PATCH", f"{_V1}/courses/{{course_id}}"): frozenset({SEATING_WRITE}),

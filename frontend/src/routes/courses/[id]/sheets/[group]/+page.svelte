@@ -168,7 +168,7 @@
       const synced = await syncSignup({ courseId, courseTitle: course?.title ?? "", group, title, items, members, gradedIds: gradedStudents(items, writer.entries), key: key() });
       if (signupFor !== at) return;
       signup = synced?.state ?? null;
-      if (synced?.added) {
+      if (synced?.added.length) {
         itemsSaved(synced.items);
         planVersion++;
       }

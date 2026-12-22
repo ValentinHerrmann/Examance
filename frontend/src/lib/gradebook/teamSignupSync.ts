@@ -114,7 +114,8 @@ async function publish(use: SignupUse, o: Opened, settings: SignupSettings): Pro
 export interface SignupSync {
   /** The items as stored now; changed only when teams were added. */
   items: GradeItemRecord[];
-  added: number;
+  /** The new groups for the notice: "Group 3 (Ada Lovelace, Alan Turing)"; no approval, so the teacher is told who came in. */
+  added: string[];
   skipped: number;
   /** Members left out because they got a grade meanwhile. */
   graded: number;
@@ -126,7 +127,7 @@ export interface SignupSync {
 export function syncNotice(s: SignupSync | null): string {
   if (!s) return '';
   const parts = [
-    s.added ? translate('gradebook.signup.added', { count: s.added }) : '',
+    s.added.length ? translate('gradebook.signup.added', { count: s.added.length, teams: s.added.join('; ') }) : '',
     s.skipped ? translate('gradebook.signup.skipped', { count: s.skipped }) : '',
     s.graded ? translate('gradebook.signup.leftGraded', { count: s.graded }) : '',
   ];
@@ -159,7 +160,7 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
     }
     let items = [...use.items];
     const applied = applyTeams(planOf(items), idsOf(use), teams, studentOf, (n) => translate('gradebook.teams.name', { n }), use.gradedIds);
-    if (applied.added) {
+    if (applied.added.length) {
       const normal = { teams: applied.plan.teams, schedule: planRows(applied.plan, idsOf(use)).map((r) => r.slot) };
       items = await saveSheetPlan(items, normal, use.key);
     }
@@ -170,7 +171,9 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
       if (!(err instanceof ApiError) || err.code !== 'ERR_FEATURE_NOT_ALLOWED') throw err;
       return null;
     });
-    return { items, added: applied.added, skipped: applied.skipped, graded: applied.graded, state };
+    const nameById = new Map(use.members.map((m) => [m.student.id, formatStudentName(m.student.studentName) || '?']));
+    const added = applied.added.map((team) => `${team.name} (${team.memberIds.map((id) => nameById.get(id) ?? '?').join(', ')})`);
+    return { items, added, skipped: applied.skipped, graded: applied.graded, state };
   });
 }
 
@@ -208,6 +211,7 @@ export function newSignupCodes(use: SignupUse, count: number): Promise<{ codes: 
   });
 }
 
-export function closeSignup(use: SignupUse): Promise<void> {
+/** Closes the use's link; one that is not there counts as closed. */
+export function closeSignup(use: Pick<SignupUse, 'courseId' | 'group'>): Promise<void> {
   return serial(async () => closeSignupLink(use.courseId, await sheetScopeKey(use.group)));
 }

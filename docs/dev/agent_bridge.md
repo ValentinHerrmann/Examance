@@ -73,7 +73,7 @@ Security, privacy and authentication come first. Every feature is off until it i
 | `scores:write` | same + legal warning | write score **suggestions** |
 | `annotations:write` | same (needs `scans:read`, `scores:write`) | mark scans: the annotation layer by compare-and-set (`PUT …/submissions/{id}/annotations`) |
 | `gradebook:read` | same | courses, roster names, criterion sheet uses with plan and grades (issue #387, `criterion_sheets.md`) |
-| `gradebook:write` | same (needs `gradebook:read`, `rubrics:read`) | create sheet uses, edit their plan and column settings; while ungraded take library changes, set weights, delete to the trash (issue #440) |
+| `gradebook:write` | same (needs `gradebook:read`, `rubrics:read`) | create sheet uses, edit their plan and column settings; while ungraded take library changes, set weights, delete to the trash, which closes the use's team sign-up link (issue #440) |
 | `grades:suggest` | same (needs `gradebook:read`) + legal warning | criterion **suggestions** on grade entries, confirmed per student |
 | `seating:read` | same | courses, roster names, seating plans and the room library (`GET /rooms`; issue #389, `participation.md` "Agent tools") |
 | `seating:write` | same (needs `seating:read`) | reseal a course's details (`PATCH /courses/{id}`, only `details` and always with `expected_updated_at`), `PUT`/`DELETE /rooms/{id}` |
