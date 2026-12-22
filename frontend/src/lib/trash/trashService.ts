@@ -58,7 +58,7 @@ const shortPseudonym = (hmac: unknown) => (typeof hmac === 'string' && hmac ? `#
 
 async function serverItem(entry: ServerTrashEntry, key: CryptoKey | null): Promise<TrashItemView> {
   const label = entry.label ?? {};
-  const identity = label.pii_ciphertext_b64 ? mapApiToStudentRecord(label as StudentWire, label.exam_id) : undefined;
+  const identity = label.pii_ciphertext_b64 ? mapApiToStudentRecord(label as StudentWire, label.exam_id as string) : undefined;
   return {
     id: entry.id,
     kind: entry.kind,
@@ -69,7 +69,7 @@ async function serverItem(entry: ServerTrashEntry, key: CryptoKey | null): Promi
     filename: label.filename ?? undefined,
     student:
       (await studentName(identity, key)) ??
-      (label.student_id ? await rosterName(mapApiToRosterStudent({ id: label.student_id, payload_ciphertext_b64: label.payload_ciphertext_b64, payload_iv_b64: label.payload_iv_b64, key_id_b64: '' }), key) : undefined) ??
+      (label.student_id ? await rosterName(mapApiToRosterStudent({ id: label.student_id, payload_ciphertext_b64: label.payload_ciphertext_b64 as string, payload_iv_b64: label.payload_iv_b64 as string, key_id_b64: '' }), key) : undefined) ??
       shortPseudonym(label.pseudonym_hmac),
     counts: label.counts ?? {},
   };
@@ -105,7 +105,7 @@ async function examTitles(server: ServerTrashList, key: CryptoKey | null): Promi
   const titles = new Map<string, string>();
   for (const exam of await examRepository.getAll(key)) if (exam.id) titles.set(exam.id, exam.title ?? '');
   for (const entry of server.groups.flatMap((group) => group.entries)) {
-    if (entry.kind === 'exam' && entry.label?.exam_id) titles.set(entry.label.exam_id, entry.label.exam_title);
+    if (entry.kind === 'exam' && entry.label?.exam_id) titles.set(entry.label.exam_id, entry.label.exam_title as string);
   }
   return titles;
 }

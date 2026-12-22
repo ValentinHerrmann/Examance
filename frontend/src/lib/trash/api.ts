@@ -1,10 +1,25 @@
 /** Server trash (`/trash`, issue #125). */
 import { api } from '#lib/api/client';
+import type { StudentWire } from '#lib/repositories/resultMapping';
+
+/** The label fields the Trash page reads (free JSON in the API); which ones are set depends on the entry's kind (`trash_scope.capture` calls in the backend). */
+export interface ServerTrashLabel extends Partial<StudentWire> {
+  exam_title?: string | null;
+  course_title?: string;
+  exercise_name?: string | null;
+  sheet_name?: string;
+  filename?: string;
+  /** The sealed roster student (`student_label`): the three come together. */
+  student_id?: string;
+  payload_ciphertext_b64?: string;
+  payload_iv_b64?: string;
+  counts?: Record<string, number>;
+}
 
 export interface ServerTrashEntry {
   id: string;
   kind: string;
-  label: Record<string, any>;
+  label: ServerTrashLabel;
   deleted_at: string;
   purge_after: string;
 }

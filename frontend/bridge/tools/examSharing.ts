@@ -1,27 +1,29 @@
 /** Shared-exam tools (`library:shared`, issue #251): browse and read exams other teachers shared, copy one as an own fork, update an own fork from its original, and list and read exam proposals. Sharing, unsharing, proposing and deciding stay the teacher's consent, so there is no tool for them. */
 import { z } from 'zod';
+import type { ApiSchemas, ExamApi } from '#lib/api/schemas';
 import { NEW_EXAM } from '#lib/exam/examMapping';
 import { defaultRetentionUntil } from '#lib/exam/retention';
 import { answer, has, idPart, READ_TOOL, type ToolContext } from './common';
 
 const CONTENT_FIELDS = ['title', 'testart', 'fach', 'grade', 'klasse', 'course', 'datum', 'duration_minutes', 'topic', 'nr', 'lehrernachname'] as const;
-const header = (e: any) => Object.fromEntries(CONTENT_FIELDS.map((f) => [f, e[f]]));
+type SharedExam = ApiSchemas['SharedExamDetail'];
+const header = (e: Pick<SharedExam, (typeof CONTENT_FIELDS)[number]>) => Object.fromEntries(CONTENT_FIELDS.map((f) => [f, e[f]]));
 
 /** A shared exam's items per version in print order, with each exercise's code. */
-function sharedView(e: any) {
-  const groups = new Map<string, any>((e.mc_groups ?? []).map((g: any) => [g.id, g]));
+function sharedView(e: SharedExam) {
+  const groups = new Map((e.mc_groups ?? []).map((g) => [g.id, g]));
   return {
     id: e.id,
     ...header(e),
     shared_by_email: e.shared_by_email,
-    versions: (e.versions ?? []).map((v: any) => ({
+    versions: (e.versions ?? []).map((v) => ({
       id: v.id,
       label: v.label,
       kind: v.kind,
       exercises: (e.exercises ?? [])
-        .filter((x: any) => x.version_id === v.id)
-        .sort((a: any, b: any) => a.order_index - b.order_index || (a.sub_index ?? 0) - (b.sub_index ?? 0))
-        .map((x: any) => ({ id: x.id, name: x.name, max_points: x.max_points, question_type: x.question_type, mc_group: x.mc_group_id ? groups.get(x.mc_group_id)?.title : undefined, latex_body: x.latex_body })),
+        .filter((x) => x.version_id === v.id)
+        .sort((a, b) => a.order_index - b.order_index || (a.sub_index ?? 0) - (b.sub_index ?? 0))
+        .map((x) => ({ id: x.id, name: x.name, max_points: x.max_points, question_type: x.question_type, mc_group: x.mc_group_id ? groups.get(x.mc_group_id)?.title : undefined, latex_body: x.latex_body })),
     })),
   };
 }
@@ -39,7 +41,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     },
     (args) =>
       answer(ctx, 'shared_exams_search', async () =>
-        (await api.get<any[]>('/exams/shared', args)).map((e) => ({ id: e.id, ...header(e), exercise_count: e.exercise_count, total_points: e.total_points, versions: e.version_labels, shared_by_email: e.shared_by_email, network: e.network ?? null })),
+        (await api.get<ApiSchemas['SharedExamSummary'][]>('/exams/shared', args)).map((e) => ({ id: e.id, ...header(e), exercise_count: e.exercise_count, total_points: e.total_points, versions: e.version_labels, shared_by_email: e.shared_by_email, network: e.network ?? null })),
       ),
   );
   server.registerTool(
@@ -52,7 +54,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     { title: 'Copy a shared exam', description: 'Copies a shared exam into the own exams as a fork (all versions, MC blocks, order, layout and logo; its exercises become own copies in the library). Results are never copied.', inputSchema: { exam_id: z.string() } },
     ({ exam_id }) =>
       answer(ctx, 'shared_exam_copy', async () => {
-        const e = await api.post<any>(`/exams/shared/${idPart(exam_id)}/copy`, { retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow), ...NEW_EXAM });
+        const e = await api.post<ExamApi>(`/exams/shared/${idPart(exam_id)}/copy`, { retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow), ...NEW_EXAM });
         return { id: e.id, title: e.title, copied_from_exam_id: e.copied_from_exam_id };
       }),
   );
@@ -66,7 +68,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     { title: 'Preview an exam update', description: "How an own copied exam differs from its original: changed_fields (header and layout fields, logo), structure_changed (order, versions, MC blocks, page breaks) and per exercise new, changed, unchanged or removed (graded ones are kept; droppable: the original removed it). Pass the returned source fingerprint to exam_resync.", inputSchema: { exam_id: z.string() }, ...READ_TOOL },
     ({ exam_id }) =>
       answer(ctx, 'exam_resync_preview', async () => {
-        const p = await api.get<any>(`/exams/${idPart(exam_id)}/resync-preview`);
+        const p = await api.get<ApiSchemas['ExamResyncPreview']>(`/exams/${idPart(exam_id)}/resync-preview`);
         return { state: p.state, locally_modified: p.locally_modified, changed_fields: p.changed_fields, structure_changed: p.structure_changed, source_fingerprint: p.source?.fingerprint, exercises: p.exercises };
       }),
   );
@@ -91,8 +93,8 @@ export function registerExamSharingTools(ctx: ToolContext): void {
         if (ctx.storageMode === 'hybrid') throw new Error('Results are stored only in your browser (hybrid mode), so this connector cannot tell which exercises are graded. Run "Update…" on the exam in the app instead.');
         const header = args.header ?? true;
         // The fields to take are those the original changed; the preview names them.
-        const fields = header ? ((await api.get<any>(`/exams/${idPart(args.exam_id)}/resync-preview`)).changed_fields ?? []) : [];
-        const e = await api.post<any>(`/exams/${idPart(args.exam_id)}/resync`, {
+        const fields = header ? ((await api.get<ApiSchemas['ExamResyncPreview']>(`/exams/${idPart(args.exam_id)}/resync-preview`)).changed_fields ?? []) : [];
+        const e = await api.post<ExamApi>(`/exams/${idPart(args.exam_id)}/resync`, {
           source_fingerprint: args.source_fingerprint,
           take_exercise_ids: args.take_exercise_ids ?? [],
           keep_exercise_ids: args.keep_exercise_ids ?? [],
@@ -124,12 +126,12 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     },
     ({ proposal_id }) =>
       answer(ctx, 'read_exam_proposal', async () => {
-        const raw = await api.get<any>(`/exam-contributions/${idPart(proposal_id)}`);
+        const raw = await api.get<ApiSchemas['ExamContributionDetail']>(`/exam-contributions/${idPart(proposal_id)}`);
         // The structure is opaque (keyed by internal ids); undefined drops it from the answer.
         return {
           ...raw,
           structure: undefined,
-          parts: (raw.parts ?? []).map((p: any) => ({ id: p.id, kind: p.kind, exercise_name: p.exercise_name, latex_body: p.latex_body, current_latex: p.base?.latex_body ?? null, stale: p.stale, target_gone: p.target_gone, files: p.files })),
+          parts: (raw.parts ?? []).map((p) => ({ id: p.id, kind: p.kind, exercise_name: p.exercise_name, latex_body: p.latex_body, current_latex: p.base?.latex_body ?? null, stale: p.stale, target_gone: p.target_gone, files: p.files })),
         };
       }),
   );

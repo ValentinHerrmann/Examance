@@ -5,6 +5,7 @@ import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi } from '#
 import { openRecord, SCORE_CODEC, STUDENT_CODEC } from '#lib/crypto/recordCodec';
 import { buildSubmissionMapWith } from '#lib/utils/submissionJoin';
 import { formatStudentName } from '#lib/utils/studentQr';
+import type { ApiSchemas, ExamApi } from '#lib/api/schemas';
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { ApiError } from './api';
 import type { KeyRing } from './keys';
@@ -17,12 +18,12 @@ export interface ExamData {
 }
 
 export async function loadExam(ctx: ToolContext, examId: string): Promise<ExamData> {
-  const remote = await ctx.api.get<any>(`/exams/${idPart(examId)}`);
+  const remote = await ctx.api.get<ExamApi>(`/exams/${idPart(examId)}`);
   return { exam: mapApiToExamRecord(remote), exercises: (remote.exercises ?? []).map(mapApiToExerciseRecord) };
 }
 
 export async function loadSubmissions(ctx: ToolContext, examId: string): Promise<SubmissionRecord[]> {
-  const rows = await ctx.api.get<any[]>(`/exams/${idPart(examId)}/submissions`);
+  const rows = await ctx.api.get<ApiSchemas['SubmissionResponse'][]>(`/exams/${idPart(examId)}/submissions`);
   return rows.map((row) => mapApiToSubmissionRecord(row, examId));
 }
 
@@ -47,14 +48,14 @@ export async function loadSubmission(ctx: ToolContext, examId: string, subId: st
 /** Every score row of the exam, opened; a row that does not open keeps `decryptFailed` and is never written back. */
 export async function loadScores(ctx: ToolContext, keys: KeyRing, examId: string, submissionId?: string): Promise<ExerciseScoreRecord[]> {
   const path = submissionId ? `/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores` : `/exams/${idPart(examId)}/scores`;
-  const [rows, k] = await Promise.all([ctx.api.get<any[]>(path), keys.get()]);
+  const [rows, k] = await Promise.all([ctx.api.get<ApiSchemas['ExerciseScoreResponse'][]>(path), keys.get()]);
   return Promise.all(rows.map((row) => openRecord({ ...scoreFromApi(row), ...(row.submission_id ? {} : { submissionId }) }, k.key, SCORE_CODEC, { fallbackKeys: k.fallbackKeys })));
 }
 
 /** Opened identities, or null without `students:read`. */
 export async function loadStudents(ctx: ToolContext, keys: KeyRing, examId: string): Promise<StudentRecord[] | null> {
   if (!ctx.scopes.has('students:read')) return null;
-  const [rows, k] = await Promise.all([ctx.api.get<any[]>(`/exams/${idPart(examId)}/students`), keys.get()]);
+  const [rows, k] = await Promise.all([ctx.api.get<ApiSchemas['StudentIdentityResponse'][]>(`/exams/${idPart(examId)}/students`), keys.get()]);
   return Promise.all(rows.map((row) => openRecord(mapApiToStudentRecord(row, examId), k.key, STUDENT_CODEC, { fallbackKeys: k.fallbackKeys })));
 }
 

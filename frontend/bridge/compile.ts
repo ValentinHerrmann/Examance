@@ -6,6 +6,7 @@ import { buildExamItems, examContextFromApi } from '#lib/exam/examContext';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { findVersion } from '#lib/exam/versions';
 import type { LatexPackageEntry } from '#lib/latex/packages';
+import type { ExamApi } from '#lib/api/schemas';
 import type { ExerciseRecord } from '#lib/db/schema';
 import type { Api } from './api';
 import type { BridgeConfig } from './config';
@@ -121,7 +122,7 @@ export async function compileExercise(deps: CompileDeps, input: { exerciseId?: s
 }
 
 export async function compileExam(deps: CompileDeps, input: { examId: string; version?: string; solution?: boolean; savePdf?: boolean; pdfPath?: string }): Promise<CompileOutcome> {
-  const remote = await deps.api.get<any>(`/exams/${encodeURIComponent(input.examId)}`);
+  const remote = await deps.api.get<ExamApi>(`/exams/${encodeURIComponent(input.examId)}`);
   const plain = examContextFromApi(remote, []);
   const versionId = input.version ? findVersion(plain.exam, input.version).id : null;
   const ctx = examContextFromApi(remote, [], versionId);

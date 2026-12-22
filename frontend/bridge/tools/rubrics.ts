@@ -1,5 +1,6 @@
 /** Criterion-sheet tools (`rubrics:read`, `rubrics:write`; shared ones with `library:shared`, issues #387, #440): the account's library of sheets for presentations and projects. Sheets hold no student data. */
 import { z } from 'zod';
+import type { ApiSchemas } from '#lib/api/schemas';
 import type { RubricContent } from '#lib/db/schema';
 import { applyRubricOps, type RubricOp } from '#lib/gradebook/rubricEdit';
 import { validateRubric } from '#lib/gradebook/rubrics';
@@ -72,13 +73,13 @@ function checked(content: unknown): RubricContent {
   return sheet;
 }
 
-const brief = (s: any) => ({ id: s.id, name: s.name, mode: s.content?.mode, is_public: s.is_public, copied_from_id: s.copied_from_id, update_available: s.update_available, updated_at: s.updated_at });
+const brief = (s: ApiSchemas['CriterionSheetResponse']) => ({ id: s.id, name: s.name, mode: s.content?.mode, is_public: s.is_public, copied_from_id: s.copied_from_id, update_available: s.update_available, updated_at: s.updated_at });
 
 export function registerRubricTools(ctx: ToolContext): void {
   const { server, api } = ctx;
   if (has(ctx, 'rubrics:read')) {
     server.registerTool('rubrics_list', { title: 'List criterion sheets', description: "The teacher's criterion sheets (Bewertungsbögen) for presentations and projects.", inputSchema: {}, ...READ_TOOL }, () =>
-      answer(ctx, 'rubrics_list', async () => (await api.get<any[]>('/criterion-sheets')).map(brief)),
+      answer(ctx, 'rubrics_list', async () => (await api.get<ApiSchemas['CriterionSheetResponse'][]>('/criterion-sheets')).map(brief)),
     );
     server.registerTool('rubric_get', { title: 'Get a criterion sheet', description: 'One criterion sheet with its whole content.', inputSchema: { sheet_id: z.string() }, ...READ_TOOL }, ({ sheet_id }) =>
       answer(ctx, 'rubric_get', () => api.get(`/criterion-sheets/${idPart(sheet_id)}`)),
@@ -114,7 +115,7 @@ export function registerRubricTools(ctx: ToolContext): void {
           const sheet = await api.get<{ content: RubricContent; updated_at: string }>(`/criterion-sheets/${idPart(sheet_id)}`);
           const content = ops.length ? checked(applyRubricOps(sheet.content, ops as RubricOp[])) : undefined;
           if (!content && !name) throw new Error('nothing to change');
-          const saved = await api.patch<any>(`/criterion-sheets/${idPart(sheet_id)}`, { ...(name ? { name } : {}), ...(content ? { content } : {}), expected_updated_at: sheet.updated_at });
+          const saved = await api.patch<ApiSchemas['CriterionSheetResponse']>(`/criterion-sheets/${idPart(sheet_id)}`, { ...(name ? { name } : {}), ...(content ? { content } : {}), expected_updated_at: sheet.updated_at });
           return { ...brief(saved), content: saved.content };
         }),
     );
@@ -133,7 +134,7 @@ export function registerRubricTools(ctx: ToolContext): void {
   }
   if (has(ctx, 'library:shared')) {
     server.registerTool('rubrics_shared_search', { title: 'Shared criterion sheets', description: 'Criterion sheets other teachers of this installation shared. Read-only: copy one with rubric_copy.', inputSchema: {}, ...READ_TOOL }, () =>
-      answer(ctx, 'rubrics_shared_search', async () => (await api.get<any[]>('/criterion-sheets/shared')).map((s) => ({ id: s.id, name: s.name, content: s.content, network: s.network ?? null }))),
+      answer(ctx, 'rubrics_shared_search', async () => (await api.get<ApiSchemas['SharedCriterionSheet'][]>('/criterion-sheets/shared')).map((s) => ({ id: s.id, name: s.name, content: s.content, network: s.network ?? null }))),
     );
     server.registerTool('rubric_copy', { title: 'Copy a shared criterion sheet', description: 'Copies a shared sheet into the own library.', inputSchema: { sheet_id: z.string() } }, ({ sheet_id }) =>
       answer(ctx, 'rubric_copy', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/copy`))),

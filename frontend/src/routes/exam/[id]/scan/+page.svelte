@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
+  import { errorMessage, errorText } from "#lib/utils/errorText";
   import { moduleEnabled } from "#lib/modules/modules";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { newTrashGroup } from "#lib/trash/group";
@@ -296,8 +296,8 @@
       await deleteScans(examId, [item], { group: newTrashGroup(), key: get(sessionStore).sessionKey });
       await refreshUnmatched();
       await loadScannedSubmissions();
-    } catch (err: any) {
-      void tellUser(translate("scanning.errorDeleteScan", { message: err?.message || err }), { severity: "error" });
+    } catch (err: unknown) {
+      void tellUser(translate("scanning.errorDeleteScan", { message: errorMessage(err) || String(err ?? "") }), { severity: "error" });
     }
   }
 
@@ -311,8 +311,8 @@
       const key = get(sessionStore).sessionKey;
       await submissionRepository.clearGrading(examId, item.id, key);
       await loadScannedSubmissions();
-    } catch (err: any) {
-      void tellUser(translate("scanning.errorDeleteGrading", { message: err?.message || err }), { severity: "error" });
+    } catch (err: unknown) {
+      void tellUser(translate("scanning.errorDeleteGrading", { message: errorMessage(err) || String(err ?? "") }), { severity: "error" });
     }
   }
 
@@ -349,8 +349,8 @@
 
       const bytes = await renderGradedPdf(sub, scores, key, { fallbackKey: fallbackSessionKey, studentName: item.studentName, review });
       downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), examFileName(fileExam, [item.fallbackCode || item.id, FILE_KIND.graded], "pdf"));
-    } catch (err: any) {
-      void tellUser(translate("scanning.errorExportPdf", { message: err?.message || err }), { severity: "error" });
+    } catch (err: unknown) {
+      void tellUser(translate("scanning.errorExportPdf", { message: errorMessage(err) || String(err ?? "") }), { severity: "error" });
     } finally {
       exportingId = null;
     }
@@ -368,8 +368,8 @@
       await deleteScans(examId, scannedSubmissions, { group: newTrashGroup(), key: get(sessionStore).sessionKey });
       await refreshUnmatched();
       await loadScannedSubmissions();
-    } catch (err: any) {
-      void tellUser(translate("scanning.errorDeleteAllScans", { message: err?.message || err }), { severity: "error" });
+    } catch (err: unknown) {
+      void tellUser(translate("scanning.errorDeleteAllScans", { message: errorMessage(err) || String(err ?? "") }), { severity: "error" });
     }
   }
 
@@ -493,13 +493,13 @@
       await refreshUnmatched();
       await loadScannedSubmissions();
       void tellUser(translate("scanning.splitSuccess", result));
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof SplitRefused) {
         void tellUser(translate(err.key, err.params), { severity: "error" });
         return;
       }
       console.error("Split submission failed:", err);
-      void tellUser(translate("scanning.splitError", { message: err?.message || err }), { severity: "error" });
+      void tellUser(translate("scanning.splitError", { message: errorMessage(err) || String(err ?? "") }), { severity: "error" });
     }
   }
 </script>
