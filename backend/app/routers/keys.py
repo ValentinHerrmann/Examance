@@ -20,12 +20,14 @@ from app.schemas.key_envelope import (
     EnvelopeKind,
     KeyEnvelopeListOut,
     KeyEnvelopeOut,
-    KeyEnvelopeSetIn,
+    KeyEnvelopeReplaceIn,
 )
 from app.services import audit as audit_svc
 from app.services import auth_policy
+from app.services.account_lock import lock_current
 from app.services.auth_session import restart_as_only_session
 from app.services.key_envelope import AGENT_KIND, is_fresh_account, replace_envelope_set
+from app.services.step_up import confirm_second_factor
 
 router = APIRouter(prefix="/keys", tags=["keys"])
 
@@ -94,16 +96,23 @@ async def list_envelopes(
     dependencies=[Depends(require_not_frozen)],
 )
 async def replace_envelopes(
-    body: KeyEnvelopeSetIn,
+    body: KeyEnvelopeReplaceIn,
     request: Request,
     response: Response,
     db: DB,
     session: PendingTeacher,
 ) -> KeyEnvelopeListOut:
-    """Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one."""
+    """Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one. Another data key or recovery copy needs the second factor again (`confirmation`)."""
     teacher = _require_envelope_scope(session, write=True)
     enrolling = session.scope == "enroll"
-    rows = await replace_envelope_set(db, teacher, body, keep_secret_wraps=enrolling)
+    await lock_current(db, teacher)
+
+    async def confirm() -> None:
+        await confirm_second_factor(db, request, teacher, body.confirmation)
+
+    rows = await replace_envelope_set(
+        db, teacher, body, keep_secret_wraps=enrolling, before_key_change=confirm
+    )
 
     if body.replaces_key_id_b64 not in (None, body.key_id_b64) and not enrolling:
         await restart_as_only_session(db, request, response, session)

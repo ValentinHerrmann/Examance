@@ -50,8 +50,8 @@ def _compose(
     return Mail(to=to, subject=subject, text="\n\n".join(text_parts), html="".join(html_parts))
 
 
-def set_password_mail(email: str, link: str, kind: Literal["reset", "invite"]) -> Mail:
-    """The mailed `/reset-password` link: a reset, or the invitation of a new account."""
+def set_password_mail(email: str, link: str, kind: Literal["reset", "invite", "blocked"]) -> Mail:
+    """The mailed `/reset-password` link: a reset, the invitation of a new account, or the way back after an admin blocked the password."""
     expiry = f"This link expires in {settings.PASSWORD_RESET_TOKEN_TTL_HOURS} hours."
     if kind == "invite":
         return _compose(
@@ -64,6 +64,25 @@ def set_password_mail(email: str, link: str, kind: Literal["reset", "invite"]) -
             ],
             link=("Set your password", link),
             footer=[expiry, "If you did not expect this invitation, you can ignore this email."],
+        )
+    if kind == "blocked":
+        return _compose(
+            email,
+            "Choose a new Examance password",
+            [
+                f"An administrator has blocked the password of your account ({email}) and "
+                "removed its other sign-in factors as a precaution. Your exams and results are "
+                "still there.",
+                "Choose a new password to sign in again, and do not reuse the old one. Have your "
+                "recovery code ready: it opens your encrypted data under the new password. "
+                "Afterwards you set up a second sign-in factor.",
+            ],
+            link=("Set your new password", link),
+            footer=[
+                expiry,
+                "If the link has expired, request a new one with \"Forgot password\" on the "
+                "sign-in page.",
+            ],
         )
     return _compose(
         email,

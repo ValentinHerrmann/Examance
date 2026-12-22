@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from fastapi import status
@@ -62,8 +63,6 @@ async def _assert_same_data_key(
     db: AsyncSession, teacher: Teacher, key_id: bytes, replaces_key_id_b64: str | None
 ) -> None:
     """A set for another data key is refused unless it names the one it replaces: two devices setting up at once must end with one key."""
-    # Serialises the writers: both would otherwise see no set and store one each.
-    await lock_account(db, teacher.id)
     current = await current_key_id(db, teacher.id)
     if current is None or current == key_id:
         return
@@ -78,31 +77,44 @@ async def _assert_same_data_key(
     )
 
 
-async def _assert_secret_wraps_kept(
-    db: AsyncSession, teacher: Teacher, key_id: bytes, rows: list[KeyEnvelope]
-) -> None:
-    """One proven factor (an enrolling account) may add or renew passkey wraps, but never swap the data key or touch the password and recovery wraps of an existing set (S8)."""
-    existing = (
-        await db.execute(
-            select(KeyEnvelope).where(
-                KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind != AGENT_KIND
-            )
-        )
-    ).scalars().all()
-    new = {(r.kind, r.wrapped_bundle, r.wrap_iv) for r in rows}
-    if existing and (
-        existing[0].key_id != key_id
-        or any(
-            (old.kind, old.wrapped_bundle, old.wrap_iv) not in new
-            for old in existing
-            if old.kind in ("password", "recovery") and old.invalidated_at is None
-        )
-    ):
+# Every column a browser writes: only a copy equal in all of them is the stored one.
+_COPY_COLUMNS = (
+    "kind",
+    "credential_id",
+    "kdf",
+    "kdf_salt",
+    "kdf_params",
+    "wrapped_bundle",
+    "wrap_iv",
+    "key_id",
+    "envelope_version",
+)
+_SECRET_KINDS = ("password", "recovery")
+
+
+def _same_copy(one: KeyEnvelope, other: KeyEnvelope) -> bool:
+    return all(getattr(one, column) == getattr(other, column) for column in _COPY_COLUMNS)
+
+
+def _keep_stored(stored: list[KeyEnvelope], rows: list[KeyEnvelope]) -> list[KeyEnvelope]:
+    """*rows* with every unchanged copy replaced by its stored row, which keeps its date and stays invalidated if it was."""
+    return [next((old for old in stored if _same_copy(old, row)), row) for row in rows]
+
+
+def _keep_secret_wraps(stored: list[KeyEnvelope], rows: list[KeyEnvelope]) -> list[KeyEnvelope]:
+    """One proven factor (an enrolling account) may add or renew passkey wraps; the password and recovery wraps of an existing set, and with them the data key, stay as they are (S8)."""
+    if not stored:
+        return rows
+    secret = [old for old in stored if old.kind in _SECRET_KINDS]
+    changed = any(row.kind in _SECRET_KINDS and row not in secret for row in rows)
+    dropped = [old for old in secret if old not in rows]
+    if changed or any(old.invalidated_at is None for old in dropped):
         raise api_error(
             status.HTTP_403_FORBIDDEN,
             "A full session is required to replace these key copies.",
             "ERR_MFA_REQUIRED",
         )
+    return [*rows, *dropped]
 
 
 # Agent wraps (issue #361) belong to agent tokens, not to the browser's set: a set replacement keeps them unless the data key changed.
@@ -169,9 +181,14 @@ def _decode_credential(credential_id_b64: str | None) -> bytes | None:
 
 
 async def replace_envelope_set(
-    db: AsyncSession, teacher: Teacher, body: KeyEnvelopeSetIn, *, keep_secret_wraps: bool = False
+    db: AsyncSession,
+    teacher: Teacher,
+    body: KeyEnvelopeSetIn,
+    *,
+    keep_secret_wraps: bool = False,
+    before_key_change: Callable[[], Awaitable[None]] | None = None,
 ) -> list[KeyEnvelope]:
-    """Replace a teacher's whole envelope set, validating it first. Wholesale by design: merging could pair a new data key in the password wrap with the old one in the recovery wrap. Shared with password reset, which writes the new wrap in the same transaction as the new password."""
+    """Replace a teacher's whole envelope set, validating it first. Wholesale by design: merging could pair a new data key in the password wrap with the old one in the recovery wrap. Shared with password reset, which writes the new wrap in the same transaction as the new password. *before_key_change* runs, and may refuse, before the data key or the recovery copy of an existing set is replaced."""
     key_id = decode_b64(body.key_id_b64, "key_id_b64", expected_len=KEY_ID_BYTES)
 
     seen: set[tuple[str, bytes | None]] = set()
@@ -229,12 +246,29 @@ async def replace_envelope_set(
             "ERR_BAD_REQUEST",
         )
 
+    # Serialises the writers: both would otherwise see no set and store one each.
+    await lock_account(db, teacher.id)
+    stored = list(
+        await db.scalars(
+            select(KeyEnvelope)
+            .where(KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind != AGENT_KIND)
+            .execution_options(populate_existing=True)
+        )
+    )
+    rows = _keep_stored(stored, rows)
     if keep_secret_wraps:
-        await _assert_secret_wraps_kept(db, teacher, key_id, rows)
+        rows = _keep_secret_wraps(stored, rows)
     await _assert_same_data_key(db, teacher, key_id, body.replaces_key_id_b64)
+    if stored and before_key_change and any(r.kind == "recovery" and r not in stored for r in rows):
+        # A copy carries its data key's id, so another key always changes the recovery copy too.
+        await before_key_change()
+
+    kept = [row.id for row in rows if row in stored]
     await db.execute(
         delete(KeyEnvelope).where(
-            KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind != AGENT_KIND
+            KeyEnvelope.teacher_id == teacher.id,
+            KeyEnvelope.kind != AGENT_KIND,
+            KeyEnvelope.id.not_in(kept),
         )
     )
     await _drop_stale_agent_wraps(db, teacher.id, key_id)

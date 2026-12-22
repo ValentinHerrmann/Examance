@@ -37,7 +37,7 @@ from app.schemas.auth import (
 from app.services import audit as audit_svc
 from app.services import auth_policy, login_throttle
 from app.services import mfa as mfa_svc
-from app.services.account_lock import lock_account
+from app.services.account_lock import lock_account, lock_current
 from app.services.auth_session import (
     advance_sign_in,
     auth_response,
@@ -54,9 +54,10 @@ from app.services.auth_session import (
     session_expired,
 )
 from app.services.crypto import hash_password_async, needs_rehash, verify_password_async
-from app.services.jwt import predates_password_change
+from app.services.jwt import session_ended
 from app.services.key_envelope import invalidate_password_wrap, replace_envelope_set
 from app.services.password_reset import drop_unused_reset_links
+from app.services.step_up import confirmation_required
 from app.services.tokens import rowcount
 
 router = APIRouter()
@@ -99,12 +100,15 @@ async def change_password(
     await login_throttle.register_success(db, normalized_email, teacher)
 
     password_hash = await hash_password_async(body.new_password)
-    await lock_account(db, teacher.id)
+    await lock_current(db, teacher)
     teacher.password_hash = password_hash
     teacher.password_changed_at = datetime.now(tz=UTC)
 
     if body.envelope is not None:
-        await replace_envelope_set(db, teacher, body.envelope)
+        # The current password alone replaces only its own copy: the data key and the recovery code need `PUT /keys/envelopes`.
+        await replace_envelope_set(
+            db, teacher, body.envelope, before_key_change=_refuse_key_change
+        )
     else:
         # No re-wrap arrived, so the stored wrap no longer opens under this password and the server has never seen the key. Marking it stale sends the teacher to the recovery code instead of a vault that silently reads as empty.
         await invalidate_password_wrap(db, teacher.id)
@@ -115,6 +119,11 @@ async def change_password(
     await audit_svc.log(db, request, teacher, "PASSWORD_CHANGED")
 
     return {"message": "Password changed.", "access_expires_at": access_expires_at.isoformat()}
+
+
+# Async without await on purpose: `replace_envelope_set` awaits its callback.
+async def _refuse_key_change() -> NoReturn:  # NOSONAR(S7503)
+    raise confirmation_required()
 
 
 def _factor_already_presented() -> HTTPException:
@@ -150,6 +159,15 @@ async def _reject_factor(
     raise api_error(status.HTTP_401_UNAUTHORIZED, detail, code, retry_headers)
 
 
+async def _upgrade_hash(db: DB, teacher: Teacher, stored_hash: str, password: str) -> None:
+    """Store an accepted password under the current hash settings, unless it was changed or blocked meanwhile."""
+    if not needs_rehash(stored_hash):
+        return
+    password_hash = await hash_password_async(password)
+    await lock_current(db, teacher)
+    teacher.password_hash = password_hash
+
+
 @router.post("/factor/password")
 @limiter.limit("10/minute;50/hour")
 async def factor_password(
@@ -182,8 +200,7 @@ async def factor_password(
         )
 
     await login_throttle.register_success(db, teacher.email, teacher)
-    if needs_rehash(stored_hash):
-        teacher.password_hash = await hash_password_async(body.password)
+    await _upgrade_hash(db, teacher, stored_hash, body.password)
 
     return await advance_sign_in(
         db, request, response, teacher, "password", session.amr, flow=session.scope
@@ -307,8 +324,7 @@ async def login(
 
     await login_throttle.register_success(db, normalized_email, teacher)
 
-    if needs_rehash(stored_hash):
-        teacher.password_hash = await hash_password_async(body.password)
+    await _upgrade_hash(db, teacher, stored_hash, body.password)
 
     return await advance_sign_in(db, request, response, teacher, "password", [])
 
@@ -346,7 +362,7 @@ async def refresh(
     if (
         teacher is None
         or teacher.approved_at is None
-        or predates_password_change(payload, teacher.password_changed_at)
+        or session_ended(payload, teacher.sessions_valid_from)
     ):
         raise credentials_exc
     # Claim it in one conditional UPDATE, so of two concurrent uses only one rotates. A token that was already rotated is presented again: possible theft, so all access ends.

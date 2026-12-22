@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
+from typing import Any
 from unittest.mock import AsyncMock
 
 import jwt
 import pytest
 from click.testing import CliRunner
-from fastapi import Response
 from httpx import AsyncClient
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -21,9 +20,11 @@ from app.models.audit_log import AuditLog
 from app.models.key_envelope import KeyEnvelope
 from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
-from app.services import auth_session, mfa, password_reset
+from app.models.webauthn_credential import WebAuthnCredential
+from app.routers.auth import session as session_router
+from app.services import mfa, password_reset
 from app.services.auth_session import end_all_access
-from app.services.jwt import create_access_token, decode_token, predates_password_change
+from app.services.jwt import create_access_token, decode_token
 from app.services.password_reset import complete_password_reset, create_reset_token
 from app.services.tokens import sha256_hex
 
@@ -169,7 +170,7 @@ async def test_an_admin_factor_reset_ends_agent_tokens_and_keeps_the_reset_link(
     await create_reset_token(db, teacher)
     await db.commit()
 
-    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors")
+    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors", json={"reason": "device_lost"})
     assert resp.status_code == 200, resp.text
 
     assert await _agent_access(db, teacher) == (0, 0)
@@ -245,25 +246,120 @@ async def test_one_reset_link_sets_one_password(
     assert teacher.password_hash == first_hash
 
 
-async def test_an_access_token_from_before_the_password_change_is_refused(
+async def _set_role(_here: AsyncClient, db: AsyncSession, teacher: Teacher) -> None:
+    await end_all_access(db, teacher)
+    await db.commit()
+
+
+async def _remove_totp(here: AsyncClient, _db: AsyncSession, _teacher: Teacher) -> None:
+    assert (await here.delete("/api/v1/mfa/totp")).status_code == 204
+
+
+async def _remove_passkey(here: AsyncClient, db: AsyncSession, teacher: Teacher) -> None:
+    ids = select(WebAuthnCredential.credential_id).where(WebAuthnCredential.teacher_id == teacher.id)
+    cid = base64.urlsafe_b64encode((await db.scalars(ids)).all()[0]).decode().rstrip("=")
+    assert (await here.delete(f"/api/v1/webauthn/credentials/{cid}")).status_code == 204
+
+
+async def _new_password(here: AsyncClient, _db: AsyncSession, _teacher: Teacher) -> None:
+    await _change_password(here)
+
+
+async def _reuse_refresh_token(here: AsyncClient, _db: AsyncSession, _teacher: Teacher) -> None:
+    rotated = here.cookies["refresh_token"]
+    assert (await here.post("/api/v1/auth/refresh")).status_code == 200
+    here.cookies.clear()
+    again = await here.post("/api/v1/auth/refresh", headers={"Cookie": f"refresh_token={rotated}"})
+    assert again.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("change", "caller_stays"),
+    [(_new_password, True), (_remove_totp, True), (_remove_passkey, True), (_set_role, False), (_reuse_refresh_token, False)],
+)
+async def test_ended_access_counts_at_once_on_every_other_device(
+    client_factory: ClientFactory,
+    db: AsyncSession,
+    change: Callable[[AsyncClient, AsyncSession, Teacher], Awaitable[None]],
+    caller_stays: bool,
+) -> None:
+    """Within the same second, with the access cookie the other device already holds."""
+    here, there = await client_factory(2)
+    email = unique_email("end-now")
+    teacher = await create_teacher(db, email)
+    secret = await enrol_totp(db, teacher)
+    await _add_passkeys(db, teacher, 2)
+    await complete_login(here, email, secret)
+    await _sign_in_second(there, email, secret)
+    assert (await there.get("/api/v1/exams")).status_code == 200
+
+    await change(here, db, teacher)
+
+    assert (await there.get("/api/v1/exams")).status_code == 401
+    assert (await there.post("/api/v1/auth/refresh")).status_code == 401
+    assert (await here.get("/api/v1/exams")).status_code == (200 if caller_stays else 401)
+
+
+@pytest.mark.parametrize("factor", ["password", "totp"])
+async def test_a_sign_in_that_overlaps_an_access_end_starts_again(
+    client_factory: ClientFactory, db: AsyncSession, monkeypatch: pytest.MonkeyPatch, factor: str
+) -> None:
+    """The factor was accepted before access ended, the session would start after it."""
+    here, admin = await client_factory(2)
+    email = unique_email("end-overlap")
+    teacher = await create_teacher(db, email)
+    secret = await enrol_totp(db, teacher)
+    if factor == "totp":
+        login = await here.post("/api/v1/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+        assert login.json()["status"] == "factor_required"
+    original = session_router.advance_sign_in
+
+    async def overlapped(*args: Any, **kwargs: Any) -> Any:
+        await end_all_access(db, teacher)
+        await db.commit()
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(session_router, "advance_sign_in", overlapped)
+    if factor == "password":
+        resp = await here.post("/api/v1/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+    else:
+        resp = await here.post("/api/v1/auth/factor/totp", json={"code": current_code(secret)})
+    assert resp.status_code == 401
+    assert resp.headers["code"] == "ERR_STEP_EXPIRED"
+
+    monkeypatch.undo()
+    await _sign_in_second(admin, email, secret)
+    assert (await admin.get("/api/v1/exams")).status_code == 200
+
+
+async def test_an_unfinished_sign_in_does_not_outlive_an_access_end(
     client: AsyncClient, db: AsyncSession
 ) -> None:
+    email = unique_email("end-pending")
+    teacher = await create_teacher(db, email)
+    secret = await enrol_totp(db, teacher)
+    await client.post("/api/v1/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+    await end_all_access(db, teacher)
+    await db.commit()
+    resp = await client.post("/api/v1/auth/factor/totp", json={"code": current_code(secret)})
+    assert resp.status_code == 401
+
+
+async def test_a_token_from_before_the_mark_ends_with_the_next_access_end(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """The update itself signs nobody out."""
     teacher = await create_teacher(db, unique_email("end-iat"))
     await enrol_totp(db, teacher)
     token = create_access_token(teacher.id, teacher.email, teacher.role, amr=["password", "totp"])
-    headers = {"Cookie": f"access_token={token}"}
+    claims = {k: v for k, v in decode_token(token).items() if k != "mark"}
+    claims["iat"] -= 5
+    old = jwt.encode(claims, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    headers = {"Cookie": f"access_token={old}"}
     assert (await client.get("/api/v1/exams", headers=headers)).status_code == 200
-
-    # Same second: the session re-issued by the change itself.
-    issued = datetime.fromtimestamp(decode_token(token)["iat"], tz=UTC)
-    teacher.password_changed_at = issued + timedelta(microseconds=900_000)
+    await end_all_access(db, teacher)
     await db.commit()
-    assert (await client.get("/api/v1/exams", headers=headers)).status_code == 200
-
-    backdated = {**decode_token(token), "iat": int(issued.timestamp()) - 1}
-    old = jwt.encode(backdated, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-    refused = await client.get("/api/v1/exams", headers={"Cookie": f"access_token={old}"})
-    assert refused.status_code == 401
+    assert (await client.get("/api/v1/exams", headers=headers)).status_code == 401
 
 
 async def test_every_path_takes_the_account_before_its_other_rows(
@@ -302,29 +398,3 @@ async def test_every_path_takes_the_account_before_its_other_rows(
         assert "row" in order
     finally:
         event.remove(engine.sync_engine, "before_cursor_execute", record)
-
-
-async def test_the_new_session_survives_a_clock_step_back_and_the_other_device_does_not(
-    client: AsyncClient,
-    db: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    teacher = await sign_in(client, db, unique_email("end-clock"))
-    signed_in = int(datetime.now(tz=UTC).timestamp())
-    claims = decode_token(
-        create_access_token(teacher.id, teacher.email, teacher.role, amr=["password", "totp"])
-    )
-    other = jwt.encode(
-        {**claims, "iat": signed_in - 3}, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
-    )
-
-    # The session is issued a second before the change it belongs to.
-    monkeypatch.setattr(auth_session, "now_seconds", lambda: signed_in - 1)
-    teacher.password_changed_at = datetime.fromtimestamp(signed_in, tz=UTC)
-    auth_session.issue_session(db, Response(), teacher, ["password", "totp"])
-    await db.commit()
-
-    own = {**claims, "iat": signed_in - 1}
-    assert not predates_password_change(own, teacher.password_changed_at)
-    refused = await client.get("/api/v1/exams", headers={"Cookie": f"access_token={other}"})
-    assert refused.status_code == 401
