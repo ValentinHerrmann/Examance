@@ -83,7 +83,7 @@ Nach mehreren falschen Passwörtern wird das Konto kurzzeitig gesperrt. Die Wart
 ## Wie Ihre Daten verschlüsselt werden {#encryption}
 
 - Ihr Datenschlüssel wird **im Browser** mit Ihrem Passwort, Passkey oder Wiederherstellungscode entsperrt (Argon2id, HKDF-SHA-256) und nie übertragen.
-- Ihr Passwort wird über eine verschlüsselte Verbindung (TLS) an den Server gesendet, wenn Sie sich damit anmelden, es ändern oder zurücksetzen. Der Server prüft es, behält nur einen Argon2id-Hash und speichert oder protokolliert das Passwort selbst nie. Eine Anmeldung mit Passkey sendet kein Passwort.
+- Ihr Passwort wird über eine verschlüsselte Verbindung (TLS) an den Server gesendet, wenn Sie sich damit anmelden, etwas damit bestätigen oder ein neues festlegen. Der Server prüft es, behält nur einen Argon2id-Hash und speichert oder protokolliert das Passwort selbst nie. Eine Anmeldung mit Passkey sendet kein Passwort.
 - Alles Sensible wird mit AES-256-GCM verschlüsselt, **bevor** es gespeichert oder gesendet wird: Schülerdaten und Namen, Scans, Anmerkungen und Punkte je Aufgabe. Der Server speichert nur Chiffrat, das auch bei einem Einbruch in die Serverdatenbank unlesbar bleibt.
 - Pseudonyme werden nur als Kennung gespeichert, die **je Prüfung** mit Ihrem Datenschlüssel gebildet wird: Der Server kann keine Namen durchprobieren und niemanden über Prüfungen hinweg verknüpfen.
 - Jeder verschlüsselte Datensatz ist an seinen eigenen Platz gebunden; Chiffrat lässt sich nicht unbemerkt zwischen Datensätzen vertauschen.

@@ -164,16 +164,21 @@ def issue_session(
 
 
 async def end_all_access(
-    db: AsyncSession, teacher: Teacher, request: Request | None = None
+    db: AsyncSession,
+    teacher: Teacher,
+    request: Request | None = None,
+    *,
+    actor: Teacher | None = None,
 ) -> None:
-    """End every session and AI-agent token of an account. The refresh rows are deleted, not marked revoked: a marked one counts as reuse when its device refreshes later, which would end the sessions started since."""
+    """End every session and AI-agent token of an account. The refresh rows are deleted, not marked revoked: a marked one counts as reuse when its device refreshes later, which would end the sessions started since. *actor* is the admin who did it for the account."""
     await db.execute(delete(RefreshToken).where(RefreshToken.teacher_id == teacher.id))
     if await agent_tokens.revoke(db, teacher.id):
         await audit_svc.write(
             db,
-            teacher_id=teacher.id,
-            teacher_email=teacher.email,
+            teacher_id=(actor or teacher).id,
+            teacher_email=(actor or teacher).email,
             action="AGENT_TOKEN_REVOKED",
+            target_id=str(teacher.id) if actor else None,
             request_ip=audit_svc.client_ip(request) if request else None,
         )
 

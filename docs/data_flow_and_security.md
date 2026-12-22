@@ -54,7 +54,7 @@ Each factor that may recover the data key derives a **key-encryption key** in th
 browser and wraps its own copy. The server stores only ciphertext, a public
 per-factor salt and public KDF parameters (`key_envelopes`,
 `backend/app/routers/keys.py`), never a recovery code or the data key. The
-password does reach the server: a password sign-in, a password change and a reset
+password does reach the server: signing in or confirming with it and setting a new one
 send it over TLS, the server checks or hashes it (Argon2id) and never stores or
 logs it. During a password reset the copies are handed out only after the second
 factor (or to an account that never finished enrolling one).

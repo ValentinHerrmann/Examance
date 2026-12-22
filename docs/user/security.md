@@ -83,7 +83,7 @@ After several wrong passwords the account is locked briefly. The wait grows with
 ## How your data is encrypted {#encryption}
 
 - Your data key is unlocked **in the browser** with your password, passkey or recovery code (Argon2id, HKDF-SHA-256) and is never transmitted.
-- Your password is sent to the server over an encrypted connection (TLS) when you sign in with it, change it or reset it. The server checks it, keeps only an Argon2id hash and never stores or logs the password itself. A passkey sign-in sends no password.
+- Your password is sent to the server over an encrypted connection (TLS) when you sign in or confirm with it, or set a new one. The server checks it, keeps only an Argon2id hash and never stores or logs the password itself. A passkey sign-in sends no password.
 - Everything sensitive is encrypted with AES-256-GCM **before** it is stored or sent: student data and names, scans, annotations and per-exercise scores. The server stores only ciphertext, which stays unreadable even if the server database were breached.
 - Pseudonyms are stored only as a code keyed **per exam** with your data key: the server cannot try out names or link a student across exams.
 - Every encrypted record is bound to its own place, so ciphertext cannot be swapped between records unnoticed.

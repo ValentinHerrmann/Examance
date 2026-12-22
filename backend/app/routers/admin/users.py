@@ -335,7 +335,7 @@ async def reset_user_factors(
     )
 
     # Every live session and agent token was earned by a factor that no longer exists.
-    await end_all_access(db, user, request)
+    await end_all_access(db, user, request, actor=admin)
 
     await audit_svc.log(db, request, admin, "MFA_DISABLED", user.id)
 

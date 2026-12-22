@@ -24,6 +24,7 @@ from app.services import password_reset
 from app.services.auth_session import end_all_access
 from app.services.jwt import create_access_token, decode_token
 from app.services.password_reset import complete_password_reset, create_reset_token
+from app.services.tokens import sha256_hex
 
 from .conftest import ClientFactory
 from .factors import (
@@ -156,7 +157,7 @@ async def test_removing_a_factor_ends_agent_tokens(
 async def test_an_admin_factor_reset_ends_agent_tokens_and_keeps_the_reset_link(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    await sign_in(client, db, unique_email("end-admin"), role="admin")
+    admin = await sign_in(client, db, unique_email("end-admin"), role="admin")
     teacher = await create_teacher(db, unique_email("end-by-admin"))
     await _give_agent(db, teacher)
     await create_reset_token(db, teacher)
@@ -168,6 +169,13 @@ async def test_an_admin_factor_reset_ends_agent_tokens_and_keeps_the_reset_link(
     assert await _agent_access(db, teacher) == (0, 0)
     links = select(PasswordResetToken.id).where(PasswordResetToken.teacher_id == teacher.id)
     assert await db.scalar(links) is not None
+    actor = await db.scalar(
+        select(AuditLog.teacher_id).where(
+            AuditLog.action == "AGENT_TOKEN_REVOKED",
+            AuditLog.target_hash == sha256_hex(str(teacher.id)),
+        )
+    )
+    assert actor == admin.id
 
 
 async def test_a_role_change_on_the_server_ends_agent_tokens(
