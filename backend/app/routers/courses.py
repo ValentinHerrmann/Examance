@@ -97,6 +97,9 @@ async def create_course(body: CourseCreate, db: DB, teacher: TeachingTeacher) ->
     """Create-only: a known id answers 409 (the client then uses PATCH)."""
     if body.details is not None:
         await require_server_results_writable(teacher)
+    taken = ("A course with this id already exists.", "ERR_COURSE_EXISTS")
+    if await trash.id_reserved(db, teacher, "course", body.id):
+        raise sealed_rows.conflict(*taken)
     course = Course(
         id=body.id,
         teacher_id=teacher.id,
@@ -106,9 +109,7 @@ async def create_course(body: CourseCreate, db: DB, teacher: TeachingTeacher) ->
     if body.details is not None:
         _set_details(course, body.details)
     db.add(course)
-    await sealed_rows.flush_or_conflict(
-        db, "A course with this id already exists.", "ERR_COURSE_EXISTS"
-    )
+    await sealed_rows.flush_or_conflict(db, *taken)
     await db.refresh(course)
     return _course_out(course)
 

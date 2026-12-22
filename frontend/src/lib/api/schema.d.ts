@@ -10026,7 +10026,7 @@ export interface components {
         };
         /**
          * TrashSkippedOut
-         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
+         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
          */
         TrashSkippedOut: {
             /** Table */

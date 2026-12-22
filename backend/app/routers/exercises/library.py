@@ -193,7 +193,12 @@ async def create_exercise(
         "penalty": body.penalty,
         "latex_title": body.latex_title,
     }
+    exists = api_error(
+        status.HTTP_409_CONFLICT, "An exercise with this id already exists.", "ERR_EXERCISE_EXISTS"
+    )
     if body.id:
+        if await trash.id_reserved(db, teacher, "exercise", body.id):
+            raise exists
         kwargs["id"] = body.id
     ex = Exercise(**kwargs)
     db.add(ex)
@@ -202,11 +207,7 @@ async def create_exercise(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise api_error(
-            status.HTTP_409_CONFLICT,
-            "An exercise with this id already exists.",
-            "ERR_EXERCISE_EXISTS",
-        ) from None
+        raise exists from None
 
     return ExerciseResponse.from_exercise(ex)
 
