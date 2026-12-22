@@ -12,6 +12,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import (
+    ColumnElement,
     Table,
     UniqueConstraint,
     and_,
@@ -64,6 +65,9 @@ RESULT_TABLES = frozenset(
     }
 )
 
+# Rows that tie an exercise to an exam.
+_LINK_TABLES = ("exam_exercises", "exercise_scores")
+
 logger = logging.getLogger(__name__)
 
 
@@ -90,6 +94,8 @@ class TrashScope:
         """Store *snap* in the trash, in the caller's transaction. Nothing is stored for an empty snapshot."""
         if snap.empty:
             return None
+        # Always written, also empty: only an older entry lacks it.
+        snap.meta["shared_exercises"] = await _shared_exercises(db, self.teacher, snap)
         now = datetime.now(UTC)
         item = TrashItem(
             id=uuid.uuid4(),
@@ -106,6 +112,15 @@ class TrashScope:
         db.add(item)
         await audit_svc.log(db, self.request, self.teacher, "TRASH_CAPTURED", item.id)
         return item
+
+
+async def _shared_exercises(db: AsyncSession, teacher: Teacher, snap: Snapshot) -> list[str]:
+    """Exercises the copied links and scores name that are not the teacher's own (linked before issue #65): a restore may link exactly these again."""
+    used = {r["exercise_id"] for name in _LINK_TABLES for r in snap.rows.get(name, [])}
+    if not used:
+        return []
+    own = set(await db.scalars(select(Exercise.id).where(Exercise.id.in_(used), Exercise.teacher_id == teacher.id)))
+    return sorted(str(exercise_id) for exercise_id in used - own)
 
 
 def _parse_group(raw: str | None) -> uuid.UUID:
@@ -144,6 +159,28 @@ async def list_items(db: AsyncSession, teacher: Teacher) -> list[TrashItem]:
     return list(rows)
 
 
+# Where an entry of a kind names the row it holds, for kinds whose ids the client may choose.
+_ENTRY_ID: dict[str, ColumnElement[Any]] = {
+    "exam": TrashItem.exam_id.expression,
+    "exercise": TrashItem.label["exercise_id"].as_string(),
+    "course": TrashItem.label["course_id"].as_string(),
+    "criterion_sheet": TrashItem.label["sheet_id"].as_string(),
+}
+
+
+async def id_reserved(db: AsyncSession, teacher: Teacher, kind: str, row_id: uuid.UUID) -> bool:
+    """Whether a trash entry outside *teacher*'s own keeps this id for its restore; a create then answers its usual 409."""
+    value = row_id if kind == "exam" else str(row_id)
+    return (
+        await db.scalar(
+            select(TrashItem.id)
+            .where(TrashItem.kind == kind, TrashItem.teacher_id != teacher.id, _ENTRY_ID[kind] == value)
+            .limit(1)
+        )
+        is not None
+    )
+
+
 async def group_items(db: AsyncSession, teacher: Teacher, group_id: uuid.UUID) -> list[TrashItem]:
     """The teacher's entries of one group; a foreign or missing group is the same 404."""
     rows = list(
@@ -170,31 +207,161 @@ class RestoreReport:
         self.skipped.append({"table": table, "id": ref, "reason": reason})
 
 
+def _by_pk(table: Table, row: dict[str, Any]) -> ColumnElement[bool]:
+    return and_(*(table.c[name] == value for name, value in pk_of(table, row).items()))
+
+
 async def _exists(db: AsyncSession, table: Table, values: dict[str, Any]) -> bool:
     where = [table.c[name] == value for name, value in values.items()]
     return await db.scalar(select(literal(1)).select_from(table).where(*where).limit(1)) is not None
 
 
-async def _attach_parents(
-    db: AsyncSession, table: Table, row: dict[str, Any], report: RestoreReport
-) -> bool:
-    """False when a required parent is gone; a nullable link to a gone parent is cleared and reported."""
+# Whose a live row is: the columns naming its account, or the parent it belongs to. Every table a restore writes to or links to is listed.
+_OWNED_BY: dict[str, tuple[str, ...]] = {
+    **dict.fromkeys(
+        (
+            "courses",
+            "exams",
+            "exercises",
+            "exercise_groups",
+            "teacher_logos",
+            "roster_students",
+            "course_enrolments",
+            "grade_items",
+            "grade_entries",
+            "participation_notes",
+            "criterion_sheets",
+        ),
+        ("teacher_id",),
+    ),
+    # Both sides of a proposal may restore it.
+    "exam_contributions": ("owner_id", "contributor_id"),
+    "exercise_contributions": ("owner_id", "contributor_id"),
+}
+_OWNED_THROUGH: dict[str, tuple[str, str]] = {
+    **dict.fromkeys(
+        (
+            "exercises",
+            "exam_versions",
+            "exam_mc_groups",
+            "exam_exercises",
+            "exam_logos",
+            "omr_template_pins",
+            "student_identities",
+            "scan_submissions",
+            "grading_reviews",
+        ),
+        ("exam_id", "exams"),
+    ),
+    "exercise_scores": ("submission_id", "scan_submissions"),
+    "exercise_resources": ("exercise_id", "exercises"),
+    "exercise_contribution_resources": ("contribution_id", "exercise_contributions"),
+}
+# Nullable links a row never comes back without while their target still waits in the trash.
+_KEPT_LINKS = frozenset(
+    {("exam_contributions", "source_exam_id"), ("exercise_contributions", "exam_contribution_id")}
+)
+
+
+def _linked_exams(table: Table, meta: dict[str, Any]) -> dict[str, str]:
+    """For an exam link or score: the exams (id to owner) the capture noted as using the deleted exercise (`snapshot_exercise`)."""
+    return meta.get("linked_exams", {}) if table.name in _LINK_TABLES else {}
+
+
+async def _is_own(
+    db: AsyncSession,
+    teacher: Teacher,
+    table: Table,
+    where: ColumnElement[bool],
+    linked: dict[str, str] | None = None,
+) -> bool | None:
+    """Whether the live row *where* names belongs to *teacher*, or to an exam in *linked* that still has the noted owner; None when there is no such row."""
+    if table.name == "teachers":
+        found = await db.scalar(select(literal(1)).select_from(table).where(where).limit(1))
+        return None if found is None else True
+    direct = _OWNED_BY.get(table.name, ())
+    through = _OWNED_THROUGH.get(table.name)
+    names = [*direct, *(through[:1] if through else ())]
+    row = (await db.execute(select(*(table.c[n] for n in names)).where(where).limit(1))).first()
+    if row is None:
+        return None
+    owners = {value for value in row[: len(direct)] if value is not None}
+    if owners:
+        if teacher.id in owners or not linked or table.name != "exams":
+            return teacher.id in owners
+        found = (await db.execute(select(table.c.id).where(where))).scalar_one()
+        return linked.get(str(found)) in {str(owner) for owner in owners}
+    if through is None or row[-1] is None:
+        return False
+    parent = table_of(through[1])
+    return bool(await _is_own(db, teacher, parent, parent.c.id == row[-1], linked))
+
+
+@dataclass
+class _RestoreRun:
+    """One restore: whom for, what it reports, and the rows that stay in the trash."""
+
+    db: AsyncSession
+    teacher: Teacher
+    report: RestoreReport = field(default_factory=RestoreReport)
+    versions: dict[uuid.UUID, int | None] = field(default_factory=dict)
+    waiting: set[tuple[str, str]] = field(default_factory=set)
+
+
+@dataclass
+class _Parent:
+    """One link of a row to restore; *own* is None when its target is gone, *held* when the target itself stays in the trash."""
+
+    columns: list[str]
+    required: bool
+    own: bool | None
+    held: bool
+
+    @property
+    def missing(self) -> bool:
+        return self.required and not self.own
+
+
+def _links_again(meta: dict[str, Any], exercise_id: Any) -> bool:
+    """Whether an exam link or score may name this exercise although it is not the teacher's own; an entry from before the note existed accepts it, its exam is checked like every parent."""
+    shared = meta.get("shared_exercises")
+    return shared is None or str(exercise_id) in shared
+
+
+async def _parents_of(
+    run: _RestoreRun, table: Table, row: dict[str, Any], meta: dict[str, Any]
+) -> list[_Parent]:
+    parents: list[_Parent] = []
     for fk in table.foreign_key_constraints:
-        values = {el.parent.name: row.get(el.parent.name) for el in fk.elements}
-        if any(v is None for v in values.values()):
+        names = [el.parent.name for el in fk.elements]
+        if any(row.get(name) is None for name in names):
             continue
         target = fk.referred_table
-        where = and_(*(el.column == row[el.parent.name] for el in fk.elements))
-        if await db.scalar(select(literal(1)).select_from(target).where(where).limit(1)) is not None:
-            continue
-        if all(table.c[name].nullable for name in values):
-            for name in values:
-                row[name] = None
-            report.skip(table.name, row_ref(table, row), "detached")
-            continue
-        report.skip(table.name, row_ref(table, row), "parent_missing")
-        return False
+        values = {el.column.name: row[el.parent.name] for el in fk.elements}
+        own = await _is_own(run.db, run.teacher, target, _by_pk(target, values), _linked_exams(table, meta))
+        held = not own and (target.name, row_ref(target, values)) in run.waiting
+        if own is False and not held and target.name == "exercises" and table.name in _LINK_TABLES:
+            own = _links_again(meta, row[names[0]])
+        kept = held and (table.name, names[0]) in _KEPT_LINKS
+        parents.append(_Parent(names, kept or not all(table.c[n].nullable for n in names), own, held))
+    return parents
+
+
+def _wait(run: _RestoreRun, table: Table, row: dict[str, Any], reason: str, parents: Sequence[_Parent] = ()) -> bool:
+    """The row stays in the trash; one whose parent stays there too is covered by the parent's line in the report."""
+    if not any(p.missing and p.held for p in parents):
+        run.report.skip(table.name, row_ref(table, row), reason)
     return True
+
+
+def _detach(run: _RestoreRun, table: Table, row: dict[str, Any], parents: list[_Parent]) -> None:
+    """Clear and report the nullable links whose target is gone or not the teacher's own."""
+    for parent in parents:
+        if parent.own:
+            continue
+        for name in parent.columns:
+            row[name] = None
+        run.report.skip(table.name, row_ref(table, row), "detached")
 
 
 async def _taken(db: AsyncSession, table: Table, row: dict[str, Any]) -> bool:
@@ -228,77 +395,92 @@ async def _current_rival(db: AsyncSession, row: dict[str, Any]) -> Exercise | No
     )
 
 
-async def _restore_row(
-    db: AsyncSession,
-    table: Table,
-    row: dict[str, Any],
-    meta: dict[str, Any],
-    report: RestoreReport,
-    versions: dict[uuid.UUID, int | None],
-) -> None:
-    ref = row_ref(table, row)
-    if table.name in ("student_identities", "scan_submissions"):
-        captured = meta.get("pseudonym_versions", {}).get(str(row["exam_id"]))
-        if row["exam_id"] not in versions:
-            versions[row["exam_id"]] = await db.scalar(
-                select(Exam.pseudonym_version).where(Exam.id == row["exam_id"])
-            )
-        live = versions[row["exam_id"]]
-        if captured is not None and live is not None and live != captured:
-            report.skip(table.name, ref, "pseudonym_changed")
-            return
-    if await _taken(db, table, row):
-        report.skip(table.name, ref, "already_exists")
+async def _pseudonym_changed(run: _RestoreRun, table: Table, row: dict[str, Any], meta: dict[str, Any]) -> bool:
+    """The exam's pseudonyms were renamed since the capture, so this row would match nobody."""
+    if table.name not in ("student_identities", "scan_submissions"):
+        return False
+    exam_id = row["exam_id"]
+    captured = meta.get("pseudonym_versions", {}).get(str(exam_id))
+    if exam_id not in run.versions:
+        run.versions[exam_id] = await run.db.scalar(select(Exam.pseudonym_version).where(Exam.id == exam_id))
+    live = run.versions[exam_id]
+    return captured is not None and live is not None and live != captured
+
+
+async def _settle_current(run: _RestoreRun, table: Table, row: dict[str, Any], meta: dict[str, Any]) -> None:
+    """Undo exactly the promotion this delete made; behind any other current version the row comes back as an older one."""
+    rival = await _current_rival(run.db, row)
+    if rival is None:
         return
-    if not await _attach_parents(db, table, row, report):
+    if meta.get("promoted") == str(rival.id):
+        rival.is_current = False
+        await run.db.flush()
         return
+    row["is_current"] = False
+    run.report.skip(table.name, row_ref(table, row), "older_version")
+
+
+async def _restore_row(run: _RestoreRun, table: Table, row: dict[str, Any], meta: dict[str, Any]) -> bool:
+    """Insert the row unless something stands in the way; True when it stays in the trash."""
+    # Whose the parents and the id are comes first: a row that has to wait must not be skipped for good below.
+    parents = await _parents_of(run, table, row, meta)
+    if any(p.missing and (p.held or p.own is False) for p in parents):
+        return _wait(run, table, row, "parent_missing", parents)
+    if await _is_own(run.db, run.teacher, table, _by_pk(table, row), _linked_exams(table, meta)) is False:
+        return _wait(run, table, row, "waiting")
+    if await _pseudonym_changed(run, table, row, meta):
+        run.report.skip(table.name, row_ref(table, row), "pseudonym_changed")
+        return False
+    if await _taken(run.db, table, row):
+        run.report.skip(table.name, row_ref(table, row), "already_exists")
+        return False
+    if any(p.missing for p in parents):
+        return _wait(run, table, row, "parent_missing")
+    _detach(run, table, row, parents)
     if table.name == "exercises":
-        rival = await _current_rival(db, row)
-        if rival is not None:
-            if meta.get("promoted") == str(rival.id):
-                # Undo exactly the promotion this delete made.
-                rival.is_current = False
-                await db.flush()
-            else:
-                row["is_current"] = False
-                report.skip(table.name, ref, "older_version")
-    await db.execute(insert(table).values(**row))
-    report.ok(table.name)
+        await _settle_current(run, table, row, meta)
+    await run.db.execute(insert(table).values(**row))
+    run.report.ok(table.name)
+    return False
 
 
-async def _apply_fill(db: AsyncSession, fill: dict[str, Any], report: RestoreReport) -> None:
+async def _insert_fill(run: _RestoreRun, table: Table, row: dict[str, Any]) -> bool:
+    """A cleared row that is gone meanwhile comes back whole; True when it stays in the trash."""
+    parents = await _parents_of(run, table, row, {})
+    if any(p.missing for p in parents):
+        return _wait(run, table, row, "parent_missing", parents)
+    _detach(run, table, row, parents)
+    await run.db.execute(insert(table).values(**row))
+    run.report.ok(table.name)
+    return False
+
+
+async def _apply_fill(run: _RestoreRun, fill: dict[str, Any]) -> bool:
+    """Refill what the delete cleared in place while it is still empty; True when it stays in the trash."""
     table = table_of(fill["table"])
     row = decode_row(table, fill["row"])
-    ref = row_ref(table, row)
-    pk = pk_of(table, row)
-    if not await _exists(db, table, pk):
-        if not fill.get("insert"):
-            report.skip(table.name, ref, "gone")
-            return
-        if not await _attach_parents(db, table, row, report):
-            return
-        await db.execute(insert(table).values(**row))
-        report.ok(table.name)
-        return
+    own = await _is_own(run.db, run.teacher, table, _by_pk(table, row))
+    if own is None:
+        return await _insert_fill(run, table, row) if fill.get("insert") else _wait(run, table, row, "gone")
+    if own is False:
+        return _wait(run, table, row, "waiting")
+    links = await _parents_of(run, table, {c: row[c] for c in fill["cols"]}, {})
+    if any(link.held for link in links):
+        return True
+    if not all(link.own for link in links):
+        return _wait(run, table, row, "parent_missing")
     equal = decode_row(table, fill.get("equal") or {})
-    where = [table.c[k] == v for k, v in pk.items()]
+    where = [_by_pk(table, row)]
     where += [table.c[c].is_(None) for c in fill["null"]]
     where += [table.c[k] == v for k, v in equal.items()]
-    result = await db.execute(
+    result = await run.db.execute(
         update(table).where(*where).values(**{c: row[c] for c in fill["cols"]})
     )
     if rowcount(result):
-        report.ok(table.name)
+        run.report.ok(table.name)
     else:
-        report.skip(table.name, ref, "changed_since")
-
-
-# Skips a later restore of another group can still resolve.
-_WAITS_FOR_PARENT = frozenset({"parent_missing", "gone"})
-
-
-def _waits_for_parent(report: RestoreReport, seen: int) -> bool:
-    return any(s["reason"] in _WAITS_FOR_PARENT for s in report.skipped[seen:])
+        run.report.skip(table.name, row_ref(table, row), "changed_since")
+    return False
 
 
 def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> set[str]:
@@ -329,7 +511,7 @@ def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
 async def restore(
     db: AsyncSession, request: Request, teacher: Teacher, group_id: uuid.UUID
 ) -> RestoreReport:
-    """Put back the group's rows that are missing, parents first; never update a live row except to undo the delete's own in-place clear or version promotion."""
+    """Put back the group's rows that are missing, parents first and only among the teacher's own rows; never update a live row except to undo the delete's own in-place clear or version promotion."""
     items = await group_items(db, teacher, group_id)
     docs = [(decode_doc(item.payload)) for item in items]
     # Only tables that bring rows back: a stripped course keeps empty pupil lists and must stay restorable.
@@ -337,27 +519,23 @@ async def restore(
     tables |= {f["table"] for doc in docs for f in doc.get("fills", [])}
     if tables & RESULT_TABLES or _restores_course_details(docs):
         await require_server_results_writable(teacher)
-    report = RestoreReport()
-    versions: dict[uuid.UUID, int | None] = {}
-    # Per entry, only what still waits for a parent: the rest is back or never can be.
+    run = _RestoreRun(db, teacher)
+    # Per entry, only what still waits: the rest is back or never can be.
     waiting: dict[int, dict[str, Any]] = {}
     for name in TABLE_ORDER:
         table = table_of(name)
         for index, doc in enumerate(docs):
-            meta = doc.get("meta", {})
             for raw in doc.get("rows", {}).get(name, []):
-                seen = len(report.skipped)
                 row = decode_row(table, raw)
-                await _restore_row(db, table, row, meta, report, versions)
+                waits = await _restore_row(run, table, row, doc.get("meta", {}))
                 _warn_missing_scan(name, row)
-                if _waits_for_parent(report, seen):
+                if waits:
+                    run.waiting.add((name, row_ref(table, row)))
                     left = waiting.setdefault(index, {"rows": {}, "fills": []})
                     left["rows"].setdefault(name, []).append(raw)
     for index, doc in enumerate(docs):
         for fill in doc.get("fills", []):
-            seen = len(report.skipped)
-            await _apply_fill(db, fill, report)
-            if _waits_for_parent(report, seen):
+            if await _apply_fill(run, fill):
                 waiting.setdefault(index, {"rows": {}, "fills": []})["fills"].append(fill)
     await db.flush()
     # An entry with rows still waiting for their parent stays until purge_after, holding only those rows (issue #475).
@@ -370,7 +548,7 @@ async def restore(
     await _release_blobs(db, released, {item.id for item in erased})
     await purge(db, erased, restored=True)
     await audit_svc.log(db, request, teacher, "TRASH_RESTORED", group_id)
-    return report
+    return run.report
 
 
 def _warn_missing_scan(table: str, row: dict[str, Any]) -> None:
@@ -453,13 +631,16 @@ async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool 
     ids = {item.id for item in items}
     await _release_blobs(db, {ref for item in items for ref in (item.blob_refs or [])}, ids)
     if not restored:
-        gone = {i.exam_id for i in items if i.kind == "exam" and i.exam_id is not None}
-        # An exam that is live again (a kept entry after a partial restore) keeps its statistics.
-        if gone:
-            gone -= set(await db.scalars(select(Exam.id).where(Exam.id.in_(gone))))
-        await exam_statistics.forget_exams(db, gone)
+        exams = [i for i in items if i.kind == "exam" and i.exam_id is not None]
+        # A teacher's exam that is live again (a kept entry after a partial restore) keeps its statistics.
+        found = await db.execute(select(Exam.id, Exam.teacher_id).where(Exam.id.in_({i.exam_id for i in exams})))
+        live = {(exam_id, owner) for exam_id, owner in found}
+        exams = [i for i in exams if (i.exam_id, i.teacher_id) not in live]
+        for owner in {i.teacher_id for i in exams}:
+            gone = {i.exam_id for i in exams if i.teacher_id == owner and i.exam_id is not None}
+            await exam_statistics.forget_exams(db, gone, owner)
         if keep_proposals:
-            await _keep_proposal_records(db, [i for i in items if i.kind == "exam" and i.exam_id in gone])
+            await _keep_proposal_records(db, exams)
     id_list = list(ids)
     for start in range(0, len(id_list), CHUNK):
         await db.execute(delete(TrashItem).where(TrashItem.id.in_(id_list[start : start + CHUNK])))

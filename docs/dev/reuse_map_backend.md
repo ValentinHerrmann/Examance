@@ -35,7 +35,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 ## Storage, trash, statistics
 
 - Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`); raw bytes to the client through `GET .../submissions/{sub_id}/scan` (`SEALED_MEDIA_TYPE`, which GZip skips, IV in `SCAN_IV_HEADER`).
-- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
+- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`, `id_reserved` for creates with a client-chosen id) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
 - Exam statistics (issue #238) → erased only through `services/exam_statistics.forget_exams` when an exam goes for good; never on a results purge or a trash restore.
 
 ## Courses, gradebook, criterion sheets, participation

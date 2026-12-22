@@ -33,7 +33,7 @@ class TrashListOut(BaseModel):
 
 
 class TrashSkippedOut(BaseModel):
-    """A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `pseudonym_changed`) or came back changed (`detached`, `older_version`)."""
+    """A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `pseudonym_changed`) or came back changed (`detached`, `older_version`)."""
 
     table: str
     id: str | None

@@ -33,6 +33,7 @@ Für jeden Eintrag können Sie:
 ## Was nicht immer zurückkommt {#limits}
 
 - **Teile, deren Prüfung fehlt.** Ein gescannter Bogen kann nicht in eine Prüfung zurück, die es nicht mehr gibt. Liegt die Prüfung noch im Papierkorb, stellen Sie zuerst sie wieder her: Sie bringt ihre Bögen mit.
+- **Teile, die gerade keinen Platz in Ihrem Konto finden.** Wiederhergestellt wird nur in Ihre eigenen Prüfungen, Aufgaben und Kurse. Was dort derzeit nicht hineinpasst, bleibt bis zum Ende der 7 Tage vollständig im Papierkorb, und Sie können es später erneut versuchen.
 - **Eine inzwischen geänderte Bewertung.** Haben Sie die Bewertung eines Bogens zurückgesetzt und ihn danach neu bewertet, überschreibt das Wiederherstellen die neue Bewertung nicht.
 - **Eine Aufgabenversion, die nicht mehr die neueste ist.** Ist inzwischen eine andere Version der Aufgabe aktuell, kommt die wiederhergestellte als ältere Version zurück.
 - **Ergebnisse aus der Zeit vor einer Umstellung der Pseudonyme.** Nachdem Examance die Pseudonyme einer Prüfung umgestellt hat, passen ältere Einträge ihrer Schüler:innen zu niemandem mehr und werden übersprungen.

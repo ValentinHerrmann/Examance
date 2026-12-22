@@ -7,6 +7,7 @@
   import ReviewPrintOptions from "#lib/components/export/ReviewPrintOptions.svelte";
   import { NO_REVIEW_PRINT, type ReviewPrintOptions as ReviewPrintChoice } from "#lib/export/reviewPrint";
   import { SHARE_FACTORS } from "#lib/sharing/channels";
+  import { FEW_STATS_PAPERS } from "#lib/sharing/classInfo";
   import type { ShareFactor } from "#lib/sharing/shareCrypto";
   import { dateInputValue, reviewDateValid } from "#lib/sharing/reviewItems";
   import { SHARE_EXPIRY_DAYS } from "#lib/sharing/sendRun";
@@ -18,8 +19,8 @@
     sendsPdf: boolean;
     sendsMessage: boolean;
     solutionAvailable?: boolean;
-    /** False while nothing is graded, so there are no class statistics yet. */
-    statsAvailable?: boolean;
+    /** Fully graded papers the class statistics cover; 0 greys the option out, few show a warning. */
+    statsCount?: number;
     /** How many chosen students a factor cannot serve, and whether it is muted altogether. */
     blockedCount: (f: ShareFactor) => number;
     factorMuted: (f: ShareFactor) => boolean;
@@ -52,7 +53,7 @@
     sendsPdf,
     sendsMessage,
     solutionAvailable = false,
-    statsAvailable = false,
+    statsCount = 0,
     blockedCount,
     factorMuted,
     chosenCount,
@@ -131,7 +132,12 @@
 
     <OptionTile type="checkbox" compact checked={includeSolution} disabled={running || !solutionAvailable} icon={faFileCircleCheck} title={$t("sharing.share.includeSolution")} text={solutionAvailable ? $t("sharing.share.includeSolutionHint") : $t("sharing.share.solutionWithheld")} onToggle={(on) => (includeSolution = on)} />
     <OptionTile type="checkbox" compact checked={includeGradingKey} disabled={running} icon={faTableList} title={$t("sharing.share.includeGradingKey")} text={$t("sharing.share.includeGradingKeyHint")} onToggle={(on) => (includeGradingKey = on)} />
-    <OptionTile type="checkbox" compact checked={includeStats} disabled={running || !statsAvailable} icon={faChartColumn} title={$t("sharing.share.includeStats")} text={statsAvailable ? $t("sharing.share.includeStatsHint") : $t("sharing.share.statsUnavailable")} onToggle={(on) => (includeStats = on)} />
+    <div class="flex flex-col gap-1">
+      <OptionTile type="checkbox" compact checked={includeStats} disabled={running || statsCount === 0} icon={faChartColumn} title={$t("sharing.share.includeStats")} text={statsCount > 0 ? $t("sharing.share.includeStatsHint") : $t("sharing.share.statsUnavailable")} onToggle={(on) => (includeStats = on)} />
+      {#if includeStats && statsCount > 0 && statsCount < FEW_STATS_PAPERS}
+        <p class="m-0 text-sm text-warning-fg">{$t("sharing.share.fewStatsWarning", { count: statsCount })}</p>
+      {/if}
+    </div>
     {/if}
   {/if}
 
