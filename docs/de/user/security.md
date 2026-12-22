@@ -63,7 +63,7 @@ Das Entfernen meldet Ihre anderen Geräte sofort ab und beendet alle [Agenten-Zu
 
 Ist Ihr Telefon oder Sicherheitsschlüssel weg, gehen Sie in dieser Reihenfolge vor:
 
-1. Verwenden Sie bei der Anmeldung statt der Authenticator-App einen **Backup-Code**.
+1. Verwenden Sie bei der Anmeldung statt der Authenticator-App einen **Backup-Code**. Fügen Sie danach unter **Anmeldung & Sicherheit** einen Passkey hinzu, das bestätigen Sie mit einem zweiten Backup-Code, und entfernen Sie die verlorene Authenticator-App. Haben Sie dafür keinen Code mehr, hilft Ihre Administration.
 2. Oder melden Sie sich mit einem **anderen Faktor** an, den Sie eingerichtet haben, zum Beispiel einem Passkey auf einem anderen Gerät. Entfernen Sie danach den verlorenen und richten Sie einen neuen ein.
 3. Haben Sie nichts davon, wenden Sie sich an Ihre **Administration**. Sie kann Ihre Anmeldefaktoren zurücksetzen. Ihr Passwort gilt dann weiter, und bei der nächsten Anmeldung richten Sie einen neuen zweiten Faktor ein.
 

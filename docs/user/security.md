@@ -63,7 +63,7 @@ Removing a factor signs out your other devices at once and ends all [AI agent to
 
 If your phone or security key is gone, go in this order:
 
-1. When signing in, use a **backup code** instead of the authenticator app.
+1. When signing in, use a **backup code** instead of the authenticator app. Then add a passkey under **Sign-in & security**, which takes a second backup code to confirm, and remove the lost authenticator app. If you have no code left for it, your administrator helps.
 2. Or sign in with **another factor** you set up, for example a passkey on another device. Then remove the lost one and set up a new one.
 3. If you have neither, contact your **administrator**, who can reset your sign-in factors. Your password stays valid, and at the next sign-in you set up a new second factor.
 

@@ -59,6 +59,7 @@
   title={$t("security.enroll.title")}
   closeOnBackdrop={false}
   closeOnEscape={false}
+  closing={isWorking}
   onClose={onCancel}
 >
   <form class="flex flex-col gap-4" onsubmit={(e) => { e.preventDefault(); confirm(); }}>
