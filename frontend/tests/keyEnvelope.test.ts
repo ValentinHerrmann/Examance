@@ -176,3 +176,7 @@ describe('key envelope', () => {
     expect(await envelopeFingerprint({ keyId, envelopes: [b, a] })).toBe(legacy);
   });
 });
+
+it('makes no key copy of an empty data key', () => {
+  expect(() => buildBundle(new Uint8Array(32), null, null)).toThrow('empty');
+});

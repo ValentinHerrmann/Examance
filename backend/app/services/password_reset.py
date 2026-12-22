@@ -6,18 +6,30 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
+from fastapi import Request
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.password_reset_token import PasswordResetToken
-from app.models.refresh_token import RefreshToken
 from app.models.teacher import Teacher
 from app.services import account_mail
+from app.services.account_lock import lock_account
 from app.services.account_mail import Mail
+from app.services.auth_session import end_all_access
 from app.services.crypto import hash_password_async
 from app.services.key_envelope import invalidate_password_wrap
-from app.services.tokens import aware, sha256_hex
+from app.services.tokens import aware, rowcount, sha256_hex
+
+
+async def drop_unused_reset_links(db: AsyncSession, teacher_id: uuid.UUID) -> None:
+    """Delete the account's open reset links: a newer link or a new password replaces them."""
+    await db.execute(
+        delete(PasswordResetToken).where(
+            PasswordResetToken.teacher_id == teacher_id,
+            PasswordResetToken.used_at.is_(None),
+        )
+    )
 
 
 async def create_reset_token(db: AsyncSession, teacher: Teacher) -> tuple[str, Mail]:
@@ -26,13 +38,7 @@ async def create_reset_token(db: AsyncSession, teacher: Teacher) -> tuple[str, M
     token_hash = sha256_hex(raw_token)
     expires_at = datetime.now(UTC) + timedelta(hours=settings.PASSWORD_RESET_TOKEN_TTL_HOURS)
 
-    # Invalidate prior unused reset tokens for this teacher
-    await db.execute(
-        delete(PasswordResetToken).where(
-            PasswordResetToken.teacher_id == teacher.id,
-            PasswordResetToken.used_at.is_(None),
-        )
-    )
+    await drop_unused_reset_links(db, teacher.id)
 
     reset_token_record = PasswordResetToken(
         teacher_id=teacher.id,
@@ -82,27 +88,42 @@ async def verify_reset_token(
     return token_record, teacher
 
 
-async def apply_new_password(db: AsyncSession, teacher: Teacher, new_password: str) -> None:
-    """Every server-side password write: new hash, stale password wrap, every session signed out."""
-    teacher.password_hash = await hash_password_async(new_password)
+async def apply_new_password(
+    db: AsyncSession, teacher: Teacher, new_password: str, request: Request | None = None
+) -> None:
+    """Every server-side password write: new hash, stale password wrap, open reset links dropped, every session and agent token ended."""
+    password_hash = await hash_password_async(new_password)
+    await lock_account(db, teacher.id)
+    teacher.password_hash = password_hash
     teacher.password_changed_at = datetime.now(UTC)
     # The server never sees the data key, so it cannot re-wrap it for the new password: a stale wrap makes the client offer the recovery code, not a vault of blank fields. The recovery and passkey wraps still hold the same key.
     await invalidate_password_wrap(db, teacher.id)
-    # A reset of a compromised account must also end the attacker's sessions.
-    await db.execute(
-        update(RefreshToken).where(RefreshToken.teacher_id == teacher.id).values(revoked=True)
-    )
+    await drop_unused_reset_links(db, teacher.id)
+    await end_all_access(db, teacher, request)
 
 
 async def complete_password_reset(
-    db: AsyncSession, raw_token: str, new_password: str, *, teacher_id: uuid.UUID
+    db: AsyncSession,
+    raw_token: str,
+    new_password: str,
+    *,
+    teacher_id: uuid.UUID,
+    request: Request | None = None,
 ) -> Teacher:
-    """Validate token, set new teacher password, mark token used, and revoke all active refresh tokens. The token must belong to `teacher_id`, the account whose factors the reset session proved."""
+    """Validate and spend the token, then `apply_new_password`. The token must belong to `teacher_id`, the account whose factors the reset session proved."""
     token_record, teacher = await verify_reset_token(db, raw_token)
     if not token_record or not teacher or teacher.id != teacher_id:
         raise ValueError("Invalid or expired password reset token.")
 
-    token_record.used_at = datetime.now(UTC)
-    await apply_new_password(db, teacher, new_password)
+    await lock_account(db, teacher.id)
+    # Spent in one conditional UPDATE, so a link sets exactly one password.
+    spent = await db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.id == token_record.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=datetime.now(UTC))
+    )
+    if rowcount(spent) != 1:
+        raise ValueError("Invalid or expired password reset token.")
+    await apply_new_password(db, teacher, new_password, request)
 
     return teacher

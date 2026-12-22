@@ -81,6 +81,7 @@ export const errors = {
         ERR_ACCOUNT_PENDING: 'Für diese Adresse wartet eine Registrierung auf Freigabe. Geben Sie sie frei oder lehnen Sie sie ab.',
         ERR_ACCOUNT_EXISTS: 'Ein Konto mit dieser E-Mail-Adresse existiert bereits.',
         ERR_ALREADY_APPROVED: 'Dieses Konto ist bereits freigegeben.',
+        ERR_KEY_ENVELOPE_EXISTS: 'Für dieses Konto ist bereits ein anderer Datenschlüssel gespeichert. Bitte melden Sie sich erneut an.',
         ERR_LAST_ADMIN: 'Das letzte Admin-Konto kann nicht gelöscht werden. Machen Sie zuerst ein anderes Konto zum Admin.',
         ERR_INVALID_DELETION_TOKEN: 'Dieser Löschlink ist ungültig oder abgelaufen. Fordern Sie in den Einstellungen einen neuen an.',
         ERR_ADMIN_FACTORS_PROTECTED: 'Die Anmeldefaktoren eines Admin-Kontos lassen sich nur auf dem Server zurücksetzen (cli.py).',

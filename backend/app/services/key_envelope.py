@@ -5,15 +5,17 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import status
-from sqlalchemy import delete, select, update
+from sqlalchemy import Table, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.database import Base
 from app.errors import api_error
 from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, decode_credential_id
 from app.schemas.key_envelope import KEY_ID_BYTES, KeyEnvelopeSetIn
+from app.services.account_lock import lock_account
 
 
 async def invalidate_password_wrap(db: AsyncSession, teacher_id: uuid.UUID) -> None:
@@ -26,6 +28,53 @@ async def invalidate_password_wrap(db: AsyncSession, teacher_id: uuid.UUID) -> N
             KeyEnvelope.invalidated_at.is_(None),
         )
         .values(invalidated_at=datetime.now(tz=UTC))
+    )
+
+
+# Rows a sign-in or the bookkeeping writes. Every other table naming a teacher counts as content, so a new one is covered without being listed.
+_NO_CONTENT_TABLES = {
+    "account_deletion_requests",
+    "audit_logs",
+    "maintenance_window",
+    "mfa_backup_codes",
+    "mfa_credentials",
+    "password_reset_tokens",
+    "refresh_tokens",
+    "webauthn_credentials",
+}
+
+
+async def is_fresh_account(db: AsyncSession, teacher: Teacher) -> bool:
+    """True when nothing can be sealed for this account yet: no key copy, no content row, and no storage mode chosen (results kept only in a browser need one)."""
+    if teacher.storage_mode is not None:
+        return False
+    owned = [
+        select(column).where(column == teacher.id).exists()
+        for table in Base.metadata.tables.values()
+        if isinstance(table, Table) and table.name not in _NO_CONTENT_TABLES
+        for column in table.columns
+        if any(key.column.table is Teacher.__table__ for key in column.foreign_keys)
+    ]
+    return not await db.scalar(select(or_(*owned)))
+
+
+async def _assert_same_data_key(
+    db: AsyncSession, teacher: Teacher, key_id: bytes, replaces_key_id_b64: str | None
+) -> None:
+    """A set for another data key is refused unless it names the one it replaces: two devices setting up at once must end with one key."""
+    # Serialises the writers: both would otherwise see no set and store one each.
+    await lock_account(db, teacher.id)
+    current = await current_key_id(db, teacher.id)
+    if current is None or current == key_id:
+        return
+    if replaces_key_id_b64 is not None and current == decode_b64(
+        replaces_key_id_b64, "replaces_key_id_b64", expected_len=KEY_ID_BYTES
+    ):
+        return
+    raise api_error(
+        status.HTTP_409_CONFLICT,
+        "This account already has another data key.",
+        "ERR_KEY_ENVELOPE_EXISTS",
     )
 
 
@@ -182,6 +231,7 @@ async def replace_envelope_set(
 
     if keep_secret_wraps:
         await _assert_secret_wraps_kept(db, teacher, key_id, rows)
+    await _assert_same_data_key(db, teacher, key_id, body.replaces_key_id_b64)
     await db.execute(
         delete(KeyEnvelope).where(
             KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind != AGENT_KIND

@@ -526,6 +526,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   const envelopeList = () => ({
     key_id_b64: state.envelopes.keyId,
     envelopes: state.envelopes.rows,
+    // Nothing here is lost: a first sign-in may always create the key, seeded exams or not.
+    fresh_account: state.envelopes.rows.length === 0,
   });
 
   function keys(method: string, parts: string[], body: any): Handled {

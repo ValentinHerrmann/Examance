@@ -22,6 +22,7 @@ from app.schemas.mfa import (
 from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services import mfa as mfa_svc
+from app.services.account_lock import lock_account
 from app.services.auth_session import restart_as_only_session
 
 router = APIRouter(prefix="/mfa", tags=["mfa"])
@@ -165,6 +166,7 @@ async def disable_totp(
         )
 
     teacher = session.teacher
+    await lock_account(db, teacher.id)
     allowed, reason = await auth_policy.may_remove_factor(db, teacher, "totp")
     if not allowed:
         raise api_error(
@@ -175,5 +177,5 @@ async def disable_totp(
 
     await mfa_svc.disable(db, teacher.id)
     # A session earned with the removed factor must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
-    await restart_as_only_session(db, response, session)
+    await restart_as_only_session(db, request, response, session)
     await audit_svc.log(db, request, teacher, "MFA_DISABLED")

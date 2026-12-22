@@ -36,7 +36,7 @@ Whether a passkey can also **open your encrypted data** depends on the device an
 
 ## Change your password {#change-password}
 
-You can change your password under **Settings → Sign-in & security** directly, without "forgot password". Your data key is re-wrapped in the browser and stored with the new password: nothing is re-encrypted, and you stay signed in. Other devices are signed out; your passkeys and your recovery code stay valid.
+You can change your password under **Settings → Sign-in & security** directly, without "forgot password". Your data key is re-wrapped in the browser and stored with the new password: nothing is re-encrypted, and you stay signed in. Other devices are signed out and all [AI agent tokens](./agents#revoke) end; your passkeys and your recovery code stay valid.
 
 ## Backup codes and the recovery code {#codes}
 
@@ -51,6 +51,8 @@ Keep both **outside the browser**: on paper, or in a password manager.
 
 A factor can only be removed while **two remain** afterwards and **at least one of them can open your data**. If a removal is refused, the message says which of the two rules it hit.
 
+Removing a factor signs out your other devices and ends all [AI agent tokens](./agents#revoke); create new ones for the agents you still use.
+
 ## Forgot your password {#reset-password}
 
 **Forgot password** on the sign-in page resets it:
@@ -59,7 +61,7 @@ A factor can only be removed while **two remain** afterwards and **at least one 
 2. choose a new password;
 3. enter your **recovery code** once, so your existing encrypted data becomes readable again.
 
-Nothing is re-encrypted.
+Nothing is re-encrypted. Every device is signed out, and connected [AI agents](./agents#revoke) need a new token.
 
 ### Key copy changed on another device {#key-copy}
 
@@ -81,6 +83,7 @@ After several wrong passwords the account is locked briefly. The wait grows with
 ## How your data is encrypted {#encryption}
 
 - Your data key is unlocked **in the browser** with your password, passkey or recovery code (Argon2id, HKDF-SHA-256) and is never transmitted.
+- Your password is sent to the server over an encrypted connection (TLS) when you sign in or confirm with it, or set a new one. The server checks it, keeps only an Argon2id hash and never stores or logs the password itself. A passkey sign-in sends no password.
 - Everything sensitive is encrypted with AES-256-GCM **before** it is stored or sent: student data and names, scans, annotations and per-exercise scores. The server stores only ciphertext, which stays unreadable even if the server database were breached.
 - Pseudonyms are stored only as a code keyed **per exam** with your data key: the server cannot try out names or link a student across exams.
 - Every encrypted record is bound to its own place, so ciphertext cannot be swapped between records unnoticed.

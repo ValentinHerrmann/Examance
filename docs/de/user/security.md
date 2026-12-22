@@ -36,7 +36,7 @@ Ob ein Passkey auch **Ihre verschlüsselten Daten öffnen** kann, hängt vom Ger
 
 ## Passwort ändern {#change-password}
 
-Unter **Einstellungen → Anmeldung & Sicherheit** können Sie Ihr Passwort direkt ändern, ohne den Weg über „Passwort vergessen“. Ihr Datenschlüssel wird dabei im Browser neu verpackt und mit dem neuen Passwort gespeichert: Es wird nichts neu verschlüsselt, und Sie bleiben angemeldet. Andere Geräte werden abgemeldet; Ihre Passkeys und Ihr Wiederherstellungscode bleiben gültig.
+Unter **Einstellungen → Anmeldung & Sicherheit** können Sie Ihr Passwort direkt ändern, ohne den Weg über „Passwort vergessen“. Ihr Datenschlüssel wird dabei im Browser neu verpackt und mit dem neuen Passwort gespeichert: Es wird nichts neu verschlüsselt, und Sie bleiben angemeldet. Andere Geräte werden abgemeldet, und alle [Agenten-Zugänge](./agents#revoke) enden; Ihre Passkeys und Ihr Wiederherstellungscode bleiben gültig.
 
 ## Backup-Codes und der Wiederherstellungscode {#codes}
 
@@ -51,6 +51,8 @@ Bewahren Sie beide **außerhalb des Browsers** auf: auf Papier oder in einem Pas
 
 Ein Faktor lässt sich nur entfernen, solange danach noch **zwei übrig bleiben** und **mindestens einer davon Ihre Daten öffnen kann**. Wird das Entfernen abgelehnt, steht in der Meldung, welche der beiden Regeln greift.
 
+Das Entfernen meldet Ihre anderen Geräte ab und beendet alle [Agenten-Zugänge](./agents#revoke); erstellen Sie neue für die Agenten, die Sie weiter nutzen.
+
 ## Passwort vergessen {#reset-password}
 
 **Passwort vergessen** auf der Anmeldeseite setzt es zurück:
@@ -59,7 +61,7 @@ Ein Faktor lässt sich nur entfernen, solange danach noch **zwei übrig bleiben*
 2. Wählen Sie ein neues Passwort.
 3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden.
 
-Es wird nichts neu verschlüsselt.
+Es wird nichts neu verschlüsselt. Alle Geräte werden abgemeldet, und verbundene [KI-Agenten](./agents#revoke) brauchen einen neuen Zugang.
 
 ### Schlüsselkopie auf einem anderen Gerät geändert {#key-copy}
 
@@ -81,6 +83,7 @@ Nach mehreren falschen Passwörtern wird das Konto kurzzeitig gesperrt. Die Wart
 ## Wie Ihre Daten verschlüsselt werden {#encryption}
 
 - Ihr Datenschlüssel wird **im Browser** mit Ihrem Passwort, Passkey oder Wiederherstellungscode entsperrt (Argon2id, HKDF-SHA-256) und nie übertragen.
+- Ihr Passwort wird über eine verschlüsselte Verbindung (TLS) an den Server gesendet, wenn Sie sich damit anmelden, etwas damit bestätigen oder ein neues festlegen. Der Server prüft es, behält nur einen Argon2id-Hash und speichert oder protokolliert das Passwort selbst nie. Eine Anmeldung mit Passkey sendet kein Passwort.
 - Alles Sensible wird mit AES-256-GCM verschlüsselt, **bevor** es gespeichert oder gesendet wird: Schülerdaten und Namen, Scans, Anmerkungen und Punkte je Aufgabe. Der Server speichert nur Chiffrat, das auch bei einem Einbruch in die Serverdatenbank unlesbar bleibt.
 - Pseudonyme werden nur als Kennung gespeichert, die **je Prüfung** mit Ihrem Datenschlüssel gebildet wird: Der Server kann keine Namen durchprobieren und niemanden über Prüfungen hinweg verknüpfen.
 - Jeder verschlüsselte Datensatz ist an seinen eigenen Platz gebunden; Chiffrat lässt sich nicht unbemerkt zwischen Datensätzen vertauschen.

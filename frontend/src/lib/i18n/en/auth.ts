@@ -13,6 +13,7 @@ export const auth: Translations['auth'] = {
         enrolledPasskeySignIn: 'Passkey saved. Sign in with it once now to finish signing in.',
         enrolledEnterNextCode: 'Authenticator set up. Enter the next code from the app to finish signing in.',
         approvalPending: 'Your account is waiting for an administrator to approve it. You will get an email as soon as it is approved.',
+        signOutFailed: 'Signing out did not reach the server, so you may still be signed in on this browser. Once you are online again, reload this page and choose “Not you? Sign in again”.',
         resume: {
             checking: 'Checking your session …',
             title: 'Welcome back',
@@ -63,6 +64,7 @@ export const auth: Translations['auth'] = {
         newPasswordPlaceholder: 'At least 12 characters',
         confirmPasswordLabel: 'Confirm New Password',
         confirmPasswordPlaceholder: 'Repeat new password',
+        endsAccess: 'The new password signs out every device. AI agents you connected need a new token afterwards.',
         setting: 'Setting Password...',
         setPassword: 'Set New Password',
         proceedToSignIn: 'Proceed to Sign In',

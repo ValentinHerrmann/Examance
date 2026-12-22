@@ -13,7 +13,7 @@ export const KEK_KDF_PARAMS = { t: 3, m: 65536, p: 4 } as const;
 /** `agent`: a copy for one agent token's bridge (issue #361); the server never lists it with the browser's set, so it is outside the pinned fingerprint. */
 export type EnvelopeKind = 'password' | 'recovery' | 'passkey' | 'agent';
 
-/** What a wrap protects: not just the DEK. `decrypt()` walks primary -> fallback -> legacy, so records may open only under superseded PBKDF2 keys. Migration is the only moment all three exist together, so all are captured; wrapping the DEK alone would strand those records at the first passwordless sign-in. */
+/** What a wrap protects: not just the DEK. `decrypt()` walks primary -> fallback -> legacy, so records may open only under superseded PBKDF2 keys. All are captured with the first envelope set; wrapping the DEK alone would strand those records at the first passwordless sign-in. */
 export interface KeyBundle {
   v: number;
   dek: string;
@@ -122,7 +122,7 @@ export async function deriveSecretKek(
   return hkdfKek(rawKey, salt, kind);
 }
 
-/** The same KEK derived with PBKDF2, only for *opening* wraps written while Argon2 was unavailable: `deriveKey` once substituted PBKDF2 on Argon2 failure without recording it, so a wrap can claim `argon2id` yet open only with this. Nothing writes such wraps now; this recovers existing accounts. */
+/** The same KEK derived with PBKDF2, only for *opening*: some stored wraps are labelled `argon2id` but open only with this key. Nothing is ever wrapped under it. */
 export async function deriveFallbackSecretKek(
   secret: string,
   salt: Uint8Array,
@@ -174,6 +174,8 @@ export function buildBundle(
   fallback: Uint8Array | null,
   legacy: Uint8Array | null,
 ): KeyBundle {
+  // A wiped array is not a key: every key copy is built here, so none is ever made of it.
+  if (dek.every((byte) => byte === 0)) throw new Error('The data key is empty.');
   return {
     v: ENVELOPE_VERSION,
     dek: toBase64url(dek),
@@ -254,7 +256,7 @@ export async function envelopeFingerprint(set: EnvelopeSet): Promise<string> {
   return toBase64url(new Uint8Array(digest));
 }
 
-/** Round-trip self-check used by the migration path before anything is persisted. */
+/** Round-trip self-check used before anything is persisted. */
 export async function verifyWrap(
   kek: CryptoKey,
   envelope: KeyEnvelope,

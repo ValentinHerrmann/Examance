@@ -94,6 +94,11 @@ def satisfies(amr: list[str]) -> bool:
     return len(presented) >= REQUIRED_FACTOR_COUNT
 
 
+async def may_finish_reset(db: AsyncSession, teacher: Teacher, amr: list[str]) -> bool:
+    """Whether a password reset has proven every factor the account can offer; the reset itself and its key copies share this rule."""
+    return satisfies(amr) or not await is_enrollment_complete(db, teacher)
+
+
 async def remaining_factors(
     db: AsyncSession, teacher: Teacher, amr: list[str]
 ) -> list[str]:

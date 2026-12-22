@@ -270,7 +270,7 @@ export const settings = {
     },
     hygiene: {
         heading: 'Sitzungsdaten bereinigen',
-        description: 'Alle in diesem Browser gespeicherten Prüfungs-, Schüler-, Scan- und Ergebnisdaten dauerhaft löschen. Im Hybrid-Modus liegt die einzige Kopie Ihrer Ergebnisse in diesem Browser: Sichern Sie sie vorher (.examance).',
+        description: 'Alle in diesem Browser gespeicherten Prüfungs-, Schüler-, Scan- und Ergebnisdaten dauerhaft löschen und abmelden. Im Hybrid-Modus liegt die einzige Kopie Ihrer Ergebnisse in diesem Browser: Sichern Sie sie vorher (.examance).',
         button: 'Alle Sitzungsdaten löschen',
         confirm: 'Alle lokalen Sitzungsdaten aus der IndexedDB löschen?',
     },

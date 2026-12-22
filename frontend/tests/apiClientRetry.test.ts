@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
 import { api, ApiError } from '../src/lib/api/client';
+import { httpErrorStore } from '../src/lib/stores/httpErrorStore';
+import { sessionStore } from '../src/lib/stores/session';
 
 describe('api client retry after a token refresh', () => {
   const originalFetch = globalThis.fetch;
@@ -24,6 +27,29 @@ describe('api client retry after a token refresh', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('ERR_NETWORK');
     expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [409, 'ERR_ACCOUNT_MISMATCH', 'reset'],
+    [403, 'ERR_MFA_ENROLLMENT_REQUIRED', 'lock'],
+  ] as const)('ends the tab session on a %i %s of the retry, like on the first attempt', async (status, code, action) => {
+    const ended = vi.spyOn(sessionStore, action).mockImplementation(() => {});
+    let requests = 0;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith('/auth/refresh')) return new Response(null, { status: 200 });
+      requests++;
+      // A fresh refresh is only a retry away, so the first answer is the 401.
+      return requests === 1
+        ? new Response(JSON.stringify({ detail: 'expired' }), { status: 401 })
+        : new Response(JSON.stringify({ detail: 'refused' }), { status, headers: { code } });
+    }) as typeof fetch;
+
+    const err = await api.get('/exams').catch((e: unknown) => e);
+    expect((err as ApiError).code).toBe(code);
+    expect(requests).toBe(2);
+    expect(ended).toHaveBeenCalledOnce();
+    expect(get(httpErrorStore).isOpen).toBe(false);
+    ended.mockRestore();
   });
 });
 

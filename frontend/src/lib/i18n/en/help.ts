@@ -48,7 +48,7 @@ export const help: Translations['help'] = {
             s1: {
                 h: 'What Examance does',
                 p1: 'Examance covers an exam end to end: collect exercises, typeset the exam, import the scanned sheets, grade them anonymously, and analyse the results.',
-                p2: 'All sensitive data is encrypted in the browser before it is stored. The key is derived from your password and never leaves the device.',
+                p2: 'All sensitive data is encrypted in the browser before it is stored. The key is unlocked in the browser and never leaves the device. The server receives your password when you sign in and stores only a hash of it.',
                 p3: 'To try things out, "Add example data" in the still empty exam overview creates example exercises, two example exams and graded sheets of invented students. For a quick overview, see the posters under "Posters: features & privacy" on the sign-in page.',
             },
             s2: {

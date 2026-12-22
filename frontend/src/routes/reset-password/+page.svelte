@@ -1,5 +1,6 @@
 <script lang="ts">
   // Password reset wizard. Needs a second factor (mailbox alone must not take over an account); the data key is unwrapped in the browser with the recovery code and re-wrapped under the new password, sent in one request.
+  import { keyCopyFailureText } from "#lib/auth/signInErrors";
   import { onMount } from "svelte";
   import { api, apiErrorMessage } from "#lib/api/client";
   import { takeUrlToken } from "#lib/utils/urlToken";
@@ -200,7 +201,7 @@
         recoveryErrorMsg =
           err instanceof EnvelopeChangedError
             ? translate("security.envelope.changedBody")
-            : apiErrorMessage(err, translate("auth.resetPassword.errors.failed"));
+            : keyCopyFailureText(err) ?? apiErrorMessage(err, translate("auth.resetPassword.errors.failed"));
     } finally {
       isSubmitting = false;
     }
@@ -305,6 +306,8 @@
           />
         {/snippet}
       </Field>
+
+      <p class="m-0 text-xs text-muted">{$t("auth.resetPassword.endsAccess")}</p>
 
       <Button type="submit" block disabled={isSubmitting || !token}>
         {isSubmitting ? $t("auth.resetPassword.setting") : $t("auth.resetPassword.setPassword")}

@@ -11,14 +11,16 @@ This Data Processing Agreement ("DPA") supplements the main terms of service bet
 1.3 **Nature & Purpose:**
 - Local zero-knowledge encryption of student personal data (PII).
 - Server-side storage of encrypted blobs (AES-256-GCM).
-- Group statistical analytics over per-submission scores, subject to a k ≥ 5 threshold.
+- Class statistics for the teacher and, if the teacher chooses, for students (aggregates, no minimum group size; a teacher who includes them is warned below 5 fully graded papers).
+- One statistics record per exam (points and chosen multiple-choice options per graded paper, without name or pseudonym), stored only as ciphertext, treated as confidential and kept when the retention job erases the results.
 
 1.4 **Note on "anonymous":** submissions are **pseudonymous**, not anonymous.
 Each is keyed by an HMAC of a student identifier, and the total score is stored
 server-side in plaintext against that pseudonym. Because the Controller holds
 the means to re-identify, this remains personal data under Art. 4(5) and
-Recital 26 GDPR, and the full obligations of the Regulation apply to it. Only
-the aggregated k ≥ 5 statistics are treated as anonymous.
+Recital 26 GDPR, and the full obligations of the Regulation apply to it.
+Aggregated class statistics have no minimum group size, so they are treated
+as personal data too, in particular for small groups.
 
 ---
 
@@ -30,7 +32,7 @@ Pursuant to GDPR Article 32, the Processor implements the following security gua
 2. **Deterministic Pseudonym Hashing:** Student submission records use HMAC-SHA-256 keyed with a client-derived exam secret (`pseudonym_hmac`).
 3. **Strict Authentication:** Authentication tokens are issued exclusively via `httpOnly`, `Secure`, `SameSite=Strict` cookies, never in a response body, and are not readable by JavaScript. The web interface and the API share one registrable domain (the API is served at `api.` plus the web interface's host or another address on the same domain), so the browser sends these cookies to no other site. Cross-origin access (CORS) is granted only to the installation's own web interface origins (no wildcard), every state-changing request must carry one of those origins, and refresh tokens are rotated with reuse detection.
 4. **LaTeX Subprocess Isolation:** LaTeX compilation (TeX Live XeLaTeX) runs in a separate container without secrets, database access or scan storage, on a network without internet access, with a read-only file system and no capabilities. Shell escape is disabled and file access is restricted to relative paths without parent directories or dotfiles. The compiler starts with a minimal environment that holds no secrets. Document sources are additionally screened for absolute and parent-directory file references, and compiler output is not returned verbatim to the client.
-5. **No Server-Side Statistics; Role Separation:** The server computes no aggregate score statistics; class statistics are computed in the teacher's browser from that teacher's own results. Administrator accounts manage users and the server only and cannot open exams, exercises or results.
+5. **Class Statistics in the Browser; Role Separation:** The server derives counts and the mean total score per exam and returns them only to the teacher who owns the exam; all other class statistics are computed in the teacher's browser from that teacher's own results. Administrator accounts manage users and the server only and cannot open exams, exercises or results.
 6. **Access Control:** Every object-level endpoint resolves records under an ownership predicate bound to the authenticated teacher; cross-tenant reads and writes return 404 without disclosing whether the record exists.
 7. **Rate Limiting:** Authentication endpoints are rate limited with a shared Redis-backed counter (account registration and its e-mail verification, login, password reset and token refresh), bounding credential-guessing and the CPU cost of Argon2id verification. The two registration endpoints are limited to 20 requests per hour per IP address, and a verification mail goes to the same address at most once per cooldown period (default 5 minutes).
 8. **Storage Limitation:** Expired exams cascade a deletion deadline onto their student identities and submissions, which are then irreversibly deleted; audit entries are deleted after a configured period. Registration requests that were never verified are deleted when their link expires, and registered accounts that nobody approved are erased after a configured period (default 90 days).
@@ -69,5 +71,5 @@ EU/EEA, this row does not apply and should be removed.
 4.4 **Scope of processor access.** The Processor cannot decrypt student
 identity data, submission scans, or grading annotations: those are encrypted in
 the data subject's browser with a data key held in the account's key envelope (unlocked by the
-teacher's password, passkey or recovery code), which is never transmitted. The Processor does have access to per-submission
+teacher's password, passkey or recovery code); the data key itself is never transmitted. The password is transmitted over TLS at sign-in and stored only as an Argon2id hash. The Processor does have access to per-submission
 scores in plaintext and to exam metadata (title, class, subject, date).

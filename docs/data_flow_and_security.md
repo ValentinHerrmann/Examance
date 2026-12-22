@@ -53,13 +53,16 @@ flowchart TD
 Each factor that may recover the data key derives a **key-encryption key** in the
 browser and wraps its own copy. The server stores only ciphertext, a public
 per-factor salt and public KDF parameters (`key_envelopes`,
-`backend/app/routers/keys.py`); it never sees a password, a recovery code, or the
-data key, so it cannot unwrap what it holds.
+`backend/app/routers/keys.py`), never a recovery code or the data key. The
+password does reach the server: signing in or confirming with it and setting a new one
+send it over TLS, the server checks or hashes it (Argon2id) and never stores or
+logs it. During a password reset the copies are handed out only after the second
+factor.
 
 * **Wrapped payload** is a *bundle*, not a single key: `{dek, fallback, legacy}`.
   `decrypt()` walks primary → PBKDF2-600k → PBKDF2-1k, so a real vault can hold
   records that only open under a superseded key. All three are captured at
-  migration, the one moment they exist together.
+  the account's first envelope set, the one moment they exist together.
 * **AAD** binds each wrap to `teacher_id | kind | key_id | envelope_version`, so a
   wrap cannot be replayed as a different factor or against a different key
   generation.
@@ -85,17 +88,23 @@ data key, so it cannot unwrap what it holds.
   whoever holds the full token can decrypt what its scopes reach, which the server
   enforces per route; revoking deletes the wrap at once, and a new data key drops all
   agent wraps.
-* **Migration adopts, it does not re-key.** On an account created before the
-  envelope, the first sign-in takes the key the old scheme derived and makes *that*
-  the data key. Every existing ciphertext stays valid, the resulting session key is
-  byte-identical to the previous one, and no re-encryption pass runs.
+* **The first password sign-in creates the data key** and its wraps, exactly once
+  (`openWithPassword`). Every ciphertext stays valid and nothing is re-encrypted.
+* **One data key per account.** `PUT /keys/envelopes` refuses a set for another data
+  key (`409 ERR_KEY_ENVELOPE_EXISTS`) unless it names the one it replaces, which
+  only "start fresh" does; that also ends the account's other sessions and agent
+  tokens. When two devices sign in for the first time at once, both open the stored
+  key. The browser writes a key copy only for the data key in use.
+* **Missing key copies.** If an account holds data but its key copies are missing on
+  the server, nothing is stored unless an existing record opens; the sign-in then
+  says to contact the administrator (`docs/backup_and_restore.md`).
 * **A server-side password write cannot re-wrap.** An admin reset or
   `cli.py set-password` marks the password wrap `invalidated_at`; the teacher then
   recovers with their recovery code on the next sign-in. An administrator cannot
   restore a teacher's data — by design.
 
 ### Cryptographic Algorithms
-* **Key-encryption keys**: Argon2id (`time=3, memory=64MB, parallelism=4, hashLen=32`) over a **random 16-byte per-factor salt**, then HKDF-SHA-256 with a per-factor `info` string. The hash runs in a throwaway module Web Worker (`workers/argon2Worker.ts`, terminated after each derivation, password bytes transferred and zeroed there), so the UI does not freeze; parameters and output are unchanged, and only a worker that cannot start or cannot load the Argon2 library falls back to the same hash on the main thread (#414). Where the Argon2 WASM module is unavailable, PBKDF2-HMAC-SHA-256 at 600,000 iterations is used instead (OWASP 2024 minimum). A decrypt-only path at the superseded 1,000-iteration parameter exists solely to open vaults written before that increase.
+* **Key-encryption keys**: Argon2id (`time=3, memory=64MB, parallelism=4, hashLen=32`) over a **random 16-byte per-factor salt**, then HKDF-SHA-256 with a per-factor `info` string. The hash runs in a throwaway module Web Worker (`workers/argon2Worker.ts`, terminated after each derivation, password bytes transferred and zeroed there), so the UI does not freeze; parameters and output are unchanged, and only a worker that cannot start or cannot load the Argon2 library falls back to the same hash on the main thread (#414). Where Argon2 is unavailable, nothing is encrypted or wrapped and the app says so. PBKDF2-HMAC-SHA-256 keys (600,000 and the superseded 1,000 iterations) exist only to decrypt.
 * **Session Key Derivation**: HKDF-SHA-256 combining the data key and `sessionNonce`. For an authenticated account the nonce is derived from the email address — it is HKDF salt rather than a secret, and every record ever written was sealed under it.
 * **Recovery code**: ~198 bits from `crypto.getRandomValues`, rendered in a Crockford-style base32 alphabet with `I`, `L`, `O` and `U` omitted because they are misread off paper. Shown exactly once.
 * **Symmetric Encryption**: AES-256-GCM with fresh 12-byte IV generated per operation via `crypto.getRandomValues`.
@@ -110,8 +119,8 @@ themselves. Signing in with only a passkey changes nothing about the keys: the
 PRF wrap yields the same data key, and the session key is derived exactly as
 after a password sign-in. A password the server has not just accepted (e.g. the
 vault prompt after a non-PRF passkey sign-in) may unwrap an existing envelope
-but never runs the one-time migration, which would otherwise seal a key derived
-from an unchecked password as the data key. A teacher who enrols all three survives losing any one of them, which is
+but never creates the first one, which would lock the data key under an
+unchecked password. A teacher who enrols all three survives losing any one of them, which is
 the point — a hard second factor with no way back is a support incident waiting
 to happen. `app/services/auth_policy.py` is the single place the rule lives.
 
@@ -462,7 +471,7 @@ and of `.bgproj` archives (see Archives).
 
 `omr_template_pins` holds the answer-sheet layout (bubble, fiducial and score-box rectangles) of a printed exam, sealed in the browser with AES-256-GCM under the data key, so already printed sheets can still be scanned after later layout changes: the server stores only the ciphertext, the IV and a layout hash, no personal data, and it is deleted with the exam (`ON DELETE CASCADE`; the trash keeps and restores it with the exam).
 
-`exam_statistics` (issue #238, `docs/dev/statistics_snapshots.md`) holds one record per exam: an anonymised score matrix (points per exercise and totals of each graded paper, shuffled, without pseudonym, submission id, timestamp, scan, annotation or OMR data) plus exam and exercise metadata, sealed in the browser with AES-256-GCM under the data key. The server stores only the ciphertext, `computed_at` and the teacher's `keep_after_exam_delete` choice, in every storage mode and regardless of `server_results`. Retention's results purge keeps it, so analytics survive the results. Deleting all of an exam's results deletes it. Erasing an exam for good deletes it unless the teacher chose to keep it, and the teacher can delete it at any time; account deletion removes it. Because a row of a very small class could still be recognisable to someone who knows the class, the record is treated as confidential and stays end-to-end encrypted.
+`exam_statistics` (issue #238, `docs/dev/statistics_snapshots.md`) holds one record per exam: an anonymised score matrix (points per exercise, chosen multiple-choice options and totals of each graded paper, shuffled, without pseudonym, submission id, timestamp, scan, annotation or OMR data) plus exam and exercise metadata, sealed in the browser with AES-256-GCM under the data key. The server stores only the ciphertext, `computed_at` and the teacher's `keep_after_exam_delete` choice, in every storage mode and regardless of `server_results`. Retention's results purge keeps it, so analytics survive the results. Deleting all of an exam's results deletes it. Erasing an exam for good deletes it unless the teacher chose to keep it, and the teacher can delete it at any time; account deletion removes it. Because a row of a very small class could still be recognisable to someone who knows the class, the record is treated as confidential and stays end-to-end encrypted.
 
 ### LaTeX packages on the server
 

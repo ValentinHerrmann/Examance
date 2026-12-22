@@ -6,6 +6,7 @@
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { ApiError } from "#lib/api/client";
+  import { keyCopyFailureText } from "#lib/auth/signInErrors";
   import { deletePasskey, type PasskeySummary } from "#lib/api/webauthn";
   import { isSupported } from "#lib/webauthn/client";
   import {
@@ -22,9 +23,11 @@
     /** Owned by the page (not fetched here) so its factor summary moves with add/remove. */
     passkeys: PasskeySummary[];
     onChanged: () => void;
+    /** Removing one also ended the other sessions and the agent tokens. */
+    onRemoved: () => void;
   }
 
-  let { teacherId, passkeys, onChanged }: Props = $props();
+  let { teacherId, passkeys, onChanged, onRemoved }: Props = $props();
 
   let nickname = $state("");
   /** Credential ids with a usable wrap; null until loaded. */
@@ -69,7 +72,7 @@
       if (err instanceof PrfUnavailableError) {
         unlockNotes = { ...unlockNotes, [credentialIdB64]: "noPrf" };
       } else {
-        errorMsg = $t("security.passkey.failed");
+        errorMsg = keyCopyFailureText(err) ?? $t("security.passkey.failed");
       }
     } finally {
       enabling = null;
@@ -93,7 +96,7 @@
       noticeMsg = "";
       if (wrap === "noPrf") {
         unlockNotes = { ...unlockNotes, [summary.credential_id_b64]: "noPrf" };
-      } else if (wrap === "pending") {
+      } else if (wrap === "pending" || wrap === "noVault") {
         // Registered all the same; only the wrap is outstanding.
         noticeMsg = $t("security.passkey.addedUnlockPending");
       }
@@ -103,7 +106,7 @@
       errorMsg =
         err instanceof ApiError && err.code === "ERR_PASSKEY_OLD_ADDRESS"
           ? err.message
-          : $t("security.passkey.failed");
+          : (keyCopyFailureText(err) ?? $t("security.passkey.failed"));
     } finally {
       isWorking = false;
     }
@@ -113,7 +116,7 @@
     errorMsg = "";
     try {
       await deletePasskey(credentialIdB64);
-      onChanged();
+      onRemoved();
     } catch (err: unknown) {
       // The server names the rule it hit (below two factors vs. last means of decrypting data); they need different fixes, so pass the reason through.
       errorMsg =
@@ -212,6 +215,7 @@
           </li>
         {/each}
       </ul>
+      <p class="m-0 text-xs text-muted">{$t("security.panel.removeEndsAccess")}</p>
     {/if}
 
     {#if oldAddress && domainMove}

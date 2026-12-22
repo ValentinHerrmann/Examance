@@ -100,7 +100,8 @@ If loading fails, the saved state is put back automatically.
 
 Afterwards:
 - Check the app, then run `./restore-backup.sh scans` to fill in any scan files the restored rows need.
-- **Delete `restore-safety/`** once you are sure. It holds an **unencrypted** copy of the database.
+- **Keep the newest `restore-safety/` file until teachers confirm that their data opens.** It holds the key copies (`key_envelopes`) of accounts that signed in for the first time since the snapshot, and key copies changed since then. A browser may still hold results that need them; if a sign-in says that key copies are missing, that account's rows in this file are the ones to bring back.
+- Then **delete `restore-safety/`**: it is an **unencrypted** copy of the database.
 
 ### D. Undo a database restore
 
@@ -152,4 +153,4 @@ $COMPOSE exec backup sh -c 'psql -d postgres -c "CREATE DATABASE restore_test" &
 - **The trash keeps deleted data for 7 days** (encrypted, like the live data). `trash restore` can bring an entry back from an old snapshot only for the teacher it belonged to, on the teacher's request. A GDPR erasure skips the trash.
 - **Restores bring erased data back.** Restoring a snapshot brings back data that was erased in the meantime, including data erased on request. After a database restore, re-run any erasure requests made after the snapshot time. The audit log records `DELETE` actions, but only with hashed ids.
 - **Maintenance backups** in `maintenance-backups/` are unencrypted dumps (mode 600, like `restore-safety/`); erased data survives in them, and in the `maintenance` snapshots, for at most `BACKUP_KEEP_MAINTENANCE_DAYS` (3) days.
-- `restore-safety/` files are unencrypted. Delete them after the restore.
+- `restore-safety/` files are unencrypted. Delete them once teachers confirmed after the restore that their data opens.

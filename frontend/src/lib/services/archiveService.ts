@@ -121,6 +121,13 @@ export async function clearWorkspace(): Promise<void> {
   projectStore.clear();
 }
 
+/** Clear this browser's workspace, then sign out on the server too, so `/unlock` has no session to resume. */
+export async function clearWorkspaceAndSignOut(): Promise<void> {
+  await clearWorkspace();
+  const { lockSession } = await import("#lib/db/hygiene");
+  await lockSession();
+}
+
 /** The one confirm before `clearWorkspace()`: names the rows that exist only in this browser, which the clear destroys for good (issue #450). @throws when IndexedDB cannot be counted. */
 export async function confirmWorkspaceClear(message = translate("workspace.archive.confirmClear")): Promise<boolean> {
   const count = await localOnlyCount();

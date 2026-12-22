@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const post = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('#lib/api/client', () => ({ api: { post } }));
 
+import { get } from 'svelte/store';
+import { signOutFailed } from '../src/lib/auth/signOut';
 import { lockSession, remainingUntilLock } from '../src/lib/db/hygiene';
 import { db, vaultTables } from '../src/lib/db/db';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
@@ -37,6 +39,14 @@ describe('lock vs sign-out', () => {
     await lockSession({ type: 'click' } as never);
     expect(post).toHaveBeenCalledTimes(2);
     expect(post).toHaveBeenCalledWith('/auth/logout', undefined, { silentError: true });
+  });
+
+  it('remembers a sign-out that did not reach the server until one does', async () => {
+    post.mockRejectedValueOnce(new Error('offline'));
+    await lockSession();
+    expect(get(signOutFailed)).toBe(true);
+    await lockSession();
+    expect(get(signOutFailed)).toBe(false);
   });
 });
 

@@ -3278,7 +3278,7 @@ export interface paths {
         get: operations["list_envelopes_api_v1_keys_envelopes_get"];
         /**
          * Replace Envelopes
-         * @description Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover.
+         * @description Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one.
          */
         put: operations["replace_envelopes_api_v1_keys_envelopes_put"];
         post?: never;
@@ -7793,6 +7793,11 @@ export interface components {
             key_id_b64: string | null;
             /** Envelopes */
             envelopes: components["schemas"]["KeyEnvelopeOut"][];
+            /**
+             * Fresh Account
+             * @default false
+             */
+            fresh_account: boolean;
         };
         /** KeyEnvelopeOut */
         KeyEnvelopeOut: {
@@ -7839,6 +7844,8 @@ export interface components {
         KeyEnvelopeSetIn: {
             /** Key Id B64 */
             key_id_b64: string;
+            /** Replaces Key Id B64 */
+            replaces_key_id_b64?: string | null;
             /**
              * Envelope Version
              * @default 1
