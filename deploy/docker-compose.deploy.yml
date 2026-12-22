@@ -125,6 +125,8 @@ services:
       - --proxy-headers
       - --forwarded-allow-ips
       - ${PROXY_ALLOWED_IPS:-127.0.0.1}
+      # Requests are not logged one by one (the privacy page says so); the error log stays.
+      - --no-access-log
     healthcheck:
       # Started with an empty environment: a LaTeX compile can read /proc of same-user processes.
       test: ["CMD", "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status == 200 else 1)"]

@@ -17445,28 +17445,6 @@
             "type": "string",
             "title": "Action"
           },
-          "target_hash": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Hash"
-          },
-          "ip_hash": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ip Hash"
-          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -17479,8 +17457,6 @@
           "teacher_id",
           "teacher_email",
           "action",
-          "target_hash",
-          "ip_hash",
           "created_at"
         ],
         "title": "AuditLogResponse"

@@ -22,7 +22,7 @@ async def write(  # NOSONAR(S7503)
     target_id: str | None = None,
     request_ip: str | None = None,
 ) -> AuditLog:
-    """Append an immutable audit entry. *target_id* is SHA-256 hashed before storage. *request_ip* is SHA-256 hashed before storage."""
+    """Append an immutable audit entry. *target_id* is stored as its SHA-256, *request_ip* only as a keyed hash (`hash_ip`)."""
     target_hash: str | None = None
     if target_id is not None:
         target_hash = sha256_hex(target_id)
