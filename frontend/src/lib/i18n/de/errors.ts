@@ -60,6 +60,7 @@ export const errors = {
         ERR_ARTEMIS_UPSTREAM: 'Artemis ist gerade nicht erreichbar oder hat einen Fehler gemeldet.',
         ERR_ARTEMIS_TIMEOUT: 'Artemis hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es erneut.',
         ERR_RESULT_LINK_INVALID: 'Der Link zur Arbeit ist ungültig.',
+        ERR_MAIL_QUOTA: 'Ihr Tageskontingent für E-Mails an Schüler:innen reicht dafür nicht mehr. Die Links bleiben gültig; senden Sie die übrigen E-Mails bitte morgen.',
         ERR_MAIL_UNAVAILABLE: 'Auf diesem Server ist kein E-Mail-Versand eingerichtet.',
         ERR_EXAM_NOT_FOUND: 'Diese Prüfung gibt es nicht (mehr), oder sie gehört zu einem anderen Konto.',
         ERR_OMR_PIN_TOO_LARGE: 'Das Antwortbogen-Layout ist zu groß zum Speichern.',

@@ -2,7 +2,7 @@
 
 import { get } from 'svelte/store';
 import type { GradingState } from '#lib/analytics/examResults';
-import { createResultShare, listResultShares, type ExamReviewInfo, type ResealedReview, type ResultDeliveryInfo, type ResultShareInfo, type ShareOwner } from '#lib/api/resultShares';
+import { createResultShare, listResultShares, type ExamReviewInfo, type ResealedReview, type DeliveryStatus, type ResultDeliveryInfo, type ResultShareInfo, type ShareOwner } from '#lib/api/resultShares';
 import { ApiError } from '#lib/api/client';
 import { personalKey } from '#lib/crypto/stickerKey';
 import { examFileName, FILE_KIND, type ExamFileFields } from '#lib/export/fileName';
@@ -121,8 +121,28 @@ export function latestDeliveries(deliveries: readonly ResultDeliveryInfo[]): Map
   return new Map(deliveries.map((d) => [d.studentKey, d]));
 }
 
-/** Statuses that need the teacher: the message did not reach the student. */
-export const undelivered = (d: ResultDeliveryInfo | undefined): boolean => d?.status === 'bounced' || d?.status === 'failed';
+/** Who still needs a message, by the newest status: the one rule behind the preselection, the "not reached" count and the badge. `unclear` may have arrived, so only the teacher picks it. */
+export function mailNeed(d: { status: DeliveryStatus } | undefined): 'needed' | 'unclear' | 'done' {
+  switch (d?.status) {
+    case 'sent':
+    case 'delayed':
+      return 'done';
+    case 'unclear':
+      return 'unclear';
+    default:
+      return 'needed';
+  }
+}
+
+/** A message was meant for the student but did not reach them. */
+export const undelivered = (d: ResultDeliveryInfo | undefined): boolean => d !== undefined && mailNeed(d) === 'needed';
+
+/** Why an e-mail did not go out, as the server stores it (`services/result_deliveries.py`); any other `detail` is shown as it is. */
+export const UNSENT_REASONS = ['SMTP', 'QUOTA', 'LINK'] as const;
+export type UnsentReason = (typeof UNSENT_REASONS)[number];
+
+export const unsentReason = (d: ResultDeliveryInfo | undefined): UnsentReason | null =>
+  (d?.channel === 'email' && mailNeed(d) === 'needed' && UNSENT_REASONS.find((reason) => reason === d.detail)) || null;
 
 /** Artemis sends inside the per-student loop, Mebis packs there; slips and e-mail prepare links (e-mail sends at the end). */
 function loopPhaseFor(channel: ShareChannelId): SharePhase {
@@ -279,6 +299,8 @@ export async function openRun(options: SendOptions, context: { owner: ShareOwner
     return reason ? [`${c.name}: ${translate(reason)}`] : [];
   });
   const current = delivery.sendsPdf ? new Map<string, ResultShareInfo>() : new Map((await listResultShares(context.owner)).map((share) => [share.studentKey, share]));
+  const linked = chosen.filter((c) => !blocked.has(c.student) && current.has(c.key)).map((c) => c.key);
+  if (linked.length) await delivery.prepare?.(linked);
   const entries: SlipEntry[] = [];
   let sentPdfs = 0;
 

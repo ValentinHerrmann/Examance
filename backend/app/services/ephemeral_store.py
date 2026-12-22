@@ -247,13 +247,13 @@ _DAY_SECONDS = 24 * 60 * 60
 
 @dataclass(frozen=True)
 class DailyReservation:
-    """Units reserved from an account's daily quota by `reserve_daily_quota`; `release` gives them back when a later check refuses the request."""
+    """Units reserved from an account's daily quota by `reserve_daily_quota`; `release` gives them back, all or *amount* of them, when they are not used."""
 
     key: str
     amount: int
 
-    async def release(self) -> None:
-        await incr(self.key, _DAY_SECONDS, -self.amount)
+    async def release(self, amount: int | None = None) -> None:
+        await incr(self.key, _DAY_SECONDS, -(self.amount if amount is None else amount))
 
 
 async def reserve_daily_quota(

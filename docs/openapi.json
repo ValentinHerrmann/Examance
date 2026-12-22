@@ -15291,13 +15291,66 @@
         }
       }
     },
+    "/api/v1/integrations/mail/runs": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Announce Result Mails",
+        "description": "Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored.",
+        "operationId": "announce_result_mails_api_v1_integrations_mail_runs_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultMailRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations/mail/results": {
       "post": {
         "tags": [
           "integrations"
         ],
         "summary": "Mail Results",
-        "description": "Mail each student the link to their sealed result. The key or code is never part of the mail.",
+        "description": "Mail each student the link to their sealed result; the key or code only when the teacher put it in. Only a student with a live link is mailed, and each mail handed out counts towards the account's daily quota.",
         "operationId": "mail_results_api_v1_integrations_mail_results_post",
         "parameters": [
           {
@@ -26574,6 +26627,8 @@
           "status": {
             "type": "string",
             "enum": [
+              "waiting",
+              "unclear",
               "sent",
               "failed",
               "bounced",
@@ -26614,6 +26669,61 @@
         ],
         "title": "ResultDeliveryOut",
         "description": "One student's delivery status (issue #221); no address, only the pseudonym."
+      },
+      "ResultMailRun": {
+        "properties": {
+          "exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Id"
+          },
+          "sheet_course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Course Id"
+          },
+          "sheet_scope_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Scope Key"
+          },
+          "student_keys": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Student Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "student_keys"
+        ],
+        "title": "ResultMailRun"
       },
       "ResultMails": {
         "properties": {
@@ -26707,12 +26817,28 @@
             },
             "type": "array",
             "title": "Failed"
+          },
+          "unlinked": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unlinked"
+          },
+          "unclear": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unclear"
           }
         },
         "type": "object",
         "required": [
           "sent",
-          "failed"
+          "failed",
+          "unlinked",
+          "unclear"
         ],
         "title": "ResultMailsSent"
       },
