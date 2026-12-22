@@ -186,7 +186,7 @@ If a PDF looks wrong or fails to compile although the code seems right, use **La
 
 1. Briefly describe what is wrong and what it should look like.
 2. With your consent, the LaTeX code, the PDFs and the files are sent **unencrypted** to the administrators of your installation.
-3. A separate, optional tick decides whether the report may be published **without your name** as a public GitHub issue.
+3. A separate, optional tick (off by default) allows publishing the description, the error message and the LaTeX code with the exercise texts as a public GitHub issue. Your surname, your e-mail address and the class, date and notes in the exam header are replaced by neutral text.
 
 Once the problem is resolved, you get an e-mail, possibly with a note.
 

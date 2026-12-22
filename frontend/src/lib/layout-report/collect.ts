@@ -1,4 +1,4 @@
-/** Builds the files of a layout report (issue #134) from the same sources the preview compiled. File names are generic on purpose: the exam/exercise title must not reach the GitHub text. */
+/** Builds the files of a layout report (issue #134) from the same sources the preview compiled. File names are generic on purpose: they appear in the GitHub text. The LaTeX stays complete for the admin; `publicText.ts` prepares what may be published. */
 
 import type { LayoutReportFileData } from "#lib/api/layoutReports";
 import { prepareExamSources, type ExamPreviewInput } from "#lib/exam/examPreview";

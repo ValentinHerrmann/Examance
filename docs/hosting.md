@@ -29,13 +29,13 @@ flowchart LR
 ```
 
 - **Frontend**: a static build (HTML, JavaScript, WebAssembly). Encryption, decryption, scan processing and the browser LaTeX engine run in the browser, so the frontend host never sees plaintext.
-- **One site**: the API is at `api.` plus the frontend's host unless the build sets `PUBLIC_API_URL` (section 5.1). Either way it shares the frontend's registrable domain, because the session cookies are `SameSite=Strict`. CORS admits only the frontend's origins (`FRONTEND_ORIGINS`).
+- **One site**: the API is at the address the frontend build gets in `PUBLIC_API_URL` (section 5.1). It shares the frontend's registrable domain, because the session cookies are `SameSite=Strict`. CORS admits only the frontend's origins (`FRONTEND_ORIGINS`).
 - **Backend stack** (`deploy/docker-compose.deploy.yml`): the API, a separate LaTeX worker (TeX Live, no secrets, no database access, no internet), Postgres, Redis, a daily retention job, and optionally encrypted backups. Postgres and Redis publish no ports; the API binds only to loopback, behind your reverse proxy.
 
 ## 2. Requirements
 
 - A Linux server with Docker and the Compose plugin, with a correct clock (NTP): sign-in codes from authenticator apps are time-based, so a drifting clock rejects correct codes.
-- Two host names with HTTPS on the same registrable domain: one for the frontend and one for the API, by default `api.` plus the frontend's host (for example `examance.example.org` and `api.examance.example.org`). To avoid a second subdomain level, any other API host on the same domain works with `PUBLIC_API_URL` (for example `examance-api.example.org`).
+- Two host names with HTTPS on the same registrable domain: one for the frontend and one for the API (for example `examance.example.org` and `api.examance.example.org`, or `examance-api.example.org` to avoid a second subdomain level).
 - A reverse proxy that terminates TLS on the server. [Caddy](https://caddyserver.com) gets and renews certificates by itself; the examples use it.
 - An SMTP account. Self-registration, invitations and password resets send links by e-mail.
 - Outbound internet access for image builds: `texlive.info` (the pinned TeX Live snapshot). Running containers need no internet for LaTeX.
@@ -202,6 +202,7 @@ Build from the same release tag as the backend, with the Node version in `fronte
 git clone --branch 1.4.0 --depth 1 https://github.com/ValentinHerrmann/Examance.git
 cd Examance/frontend
 npm ci
+PUBLIC_API_URL="https://api.examance.example.org" \
 VITE_LEGAL_NAME="…" VITE_LEGAL_STREET="…" VITE_LEGAL_POSTCODE_CITY="…" VITE_LEGAL_EMAIL="…" \
 npm run build
 ```
@@ -222,7 +223,7 @@ Set them in the build environment or in `frontend/.env` (template: `frontend/.en
 
 | Build variable | Purpose |
 |---|---|
-| `PUBLIC_API_URL` | Optional: the API's address. Empty means `https://api.` plus the frontend's host, worked out in the browser. Set it to avoid a second subdomain level (`preview.example.org` → `https://preview-api.example.org` instead of `api.preview.example.org`, which many wildcard certificates do not cover). It must share the frontend's registrable domain, or the `SameSite=Strict` session cookies are not sent. Setting it also puts the exact origin into the Content Security Policy's `connect-src` (otherwise it allows any `https:` address). |
+| `PUBLIC_API_URL` | **Required**: the API's address, for example `https://api.examance.example.org`; the build stops without it. It must share the frontend's registrable domain, or the `SameSite=Strict` session cookies are not sent. The build puts this exact origin into the Content Security Policy's `connect-src`. For a build you only try out on your own computer use `http://localhost:8000`; `npm run dev` does not need it. |
 | `VITE_LEGAL_NAME`, `VITE_LEGAL_STREET`, `VITE_LEGAL_POSTCODE_CITY`, `VITE_LEGAL_EMAIL`, optional `VITE_LEGAL_PHONE` | Operator details on the legal notice and privacy policy (`/legal/impressum`, `/legal/datenschutz`). They are built into the public pages, not stored in the repository. Without them both pages show marked placeholders and a "not configured" banner. Retention periods on the privacy page come from the backend at runtime. |
 | `BRIDGE_SIGNING_KEY` | **Required** unless `frontend/.bridge-signing-key` exists: the connector's Ed25519 signing key ([above](#connector-signing-key)). Optional `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS` lists old public keys during a key change. |
 | `PUBLIC_DOCS_URL` | Optional: base URL of this documentation site, for the footer's "Documentation" link and the in-app help's links to user-guide sections (default: `https://docs.examance.de/`). |

@@ -77,3 +77,14 @@ async def test_malformed_report_spends_no_quota(client, db: AsyncSession) -> Non
         assert (await client.post(REPORTS, json=report("not base64!"))).status_code == 400
         sent = await client.post(REPORTS, json=report(base64.b64encode(b"%PDF-1.4").decode()))
     assert sent.status_code == 204, sent.text
+
+
+async def test_report_files_take_only_the_types_the_app_sends(client, db: AsyncSession) -> None:
+    await sign_in(client, db, unique_email("reporter"))
+
+    def report(mime_type: str) -> dict[str, object]:
+        file = {"filename": "a.dat", "mime_type": mime_type, "content_b64": base64.b64encode(b"data").decode()}
+        return {"source_kind": "exam", "engine": "browser", "problem": "Broken", "expected": "Fine", "files": [file]}
+
+    assert (await client.post(REPORTS, json=report("text/html"))).status_code == 422
+    assert (await client.post(REPORTS, json=report("application/octet-stream"))).status_code == 204

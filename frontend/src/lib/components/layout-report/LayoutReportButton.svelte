@@ -29,7 +29,7 @@
   let problem = $state("");
   let expected = $state("");
   let consent = $state(false);
-  let allowPublication = $state(true);
+  let allowPublication = $state(false);
   let files: LayoutReportFileData[] = $state.raw([]);
   let collecting = $state(false);
   let collectError = $state("");
@@ -48,7 +48,7 @@
     sent = false;
     error = "";
     consent = false;
-    allowPublication = true;
+    allowPublication = false;
     engine = effectiveLatexCompilation() === "server" ? "server" : "browser";
     collecting = true;
     collectError = "";

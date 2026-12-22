@@ -232,7 +232,7 @@ The **idle lock** (60 minutes, `db/hygiene.ts`) drops the tab's keys but keeps t
 
 ### API on the frontend's site (issue #198)
 
-The browser reaches the API at `https://api.<frontend host>`, or at the build's `PUBLIC_API_URL` (`frontend/src/lib/api/origin.ts`); either must share the frontend's registrable domain. There is no user-configurable server address any more. Because the API is same-site, the session cookies are `SameSite=Strict`, so no other site can make the browser send them. CORS admits only `FRONTEND_ORIGINS` (default: the origin of `FRONTEND_URL`, no pattern), the origin guard refuses state-changing requests from any other `Origin`, and the page's CSP `connect-src` names the exact API origin when the build knows it (`PUBLIC_API_URL`), otherwise `https:`. The client address comes from the reverse proxy as before (`PROXY_ALLOWED_IPS`).
+The browser reaches the API at the build's `PUBLIC_API_URL` (`frontend/src/lib/api/origin.ts`), which every production build needs; it must share the frontend's registrable domain. There is no user-configurable server address any more. Because the API is same-site, the session cookies are `SameSite=Strict`, so no other site can make the browser send them. CORS admits only `FRONTEND_ORIGINS` (default: the origin of `FRONTEND_URL`, no pattern), the origin guard refuses state-changing requests from any other `Origin`, and the page's CSP `connect-src` names the exact API origin when the build knows it (`PUBLIC_API_URL`), otherwise `https:`. The client address comes from the reverse proxy as before (`PROXY_ALLOWED_IPS`).
 
 A domain move keeps passkeys of the old domain usable on the new one through WebAuthn related origins: the old domain serves `/.well-known/webauthn` listing the new origin, the backend accepts the old RP ID only for ceremonies that ask for it (`WEBAUTHN_LEGACY_RP_IDS`), and the client then insists on a new passkey. Procedure: [Move to another domain](domain_move.md).
 
@@ -653,8 +653,8 @@ Two more ways to hand a pupil their result, behind the per-account switch `resul
 ### Layout reports (issue #134)
 
 "Report layout problem" (exam preview, exercise editor) is a deliberate plaintext disclosure to the
-admins, with a mandatory consent tick per report (never remembered). Publication as an anonymized
-public GitHub issue is a separate, optional tick (pre-checked, stored as `allow_publication`); without
+admins, with a mandatory consent tick per report (never remembered). Publication as a
+public GitHub issue is a separate, optional tick (off by default, stored as `allow_publication`); without
 it the admin page shows a warning instead of the GitHub text. `POST /layout-reports` stores in
 `layout_reports` / `layout_report_files`: both LaTeX documents, the previewed PDFs, the resource and
 logo bytes, the compile error, the teacher's description, engine and app version, the exam/exercise
@@ -666,8 +666,10 @@ title (admin-only) and the reporter's account id. No student data is collected. 
 - Admin mail carries only a count and a link; the reporter's "resolved" mail carries only the date,
   the kind and the admin's optional note, never content or title.
 - The admin page builds a GitHub Markdown text (`lib/layout-report/markdown.ts`) that excludes the
-  reporter, the title and resource file names; the LaTeX itself is not scrubbed, so the publication
-  consent names it.
+  reporter, the title and resource file names. `publicText.ts` replaces the header fields name, class,
+  date, notes, number and group, and the surname and e-mail address everywhere; a LaTeX file whose
+  header cannot be read is left out. The exercise texts stay, so the publication consent names them.
+  The stored files are complete, and the page asks the admin not to attach the PDFs.
 - Files are served through `resource_response` (only PDF/PNG/JPEG inline, `nosniff`, sandbox CSP).
   Quota: `LAYOUT_REPORTS_PER_TEACHER_PER_DAY` via a hashed key in `ephemeral_store`, 429 without
   `Retry-After`; body limit `BODY_LIMIT_LAYOUT_REPORT` (30 MB).
