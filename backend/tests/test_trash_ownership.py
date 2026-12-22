@@ -1,14 +1,16 @@
 """Restoring from the trash writes only among the teacher's own rows; whatever cannot come back yet stays in the trash (docs/dev/trash.md)."""
 from __future__ import annotations
 
+import json
 import uuid
+import zlib
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -16,13 +18,16 @@ from app.models.course import Course
 from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
 from app.models.exam_contribution import ExamContribution
+from app.models.exam_exercise import ExamExercise
 from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution
 from app.models.exercise_resource import ExerciseResource
+from app.models.exercise_score import ExerciseScore
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
 from app.models.teacher import Teacher
+from app.models.trash_item import TrashItem
 from app.services import blob_store, trash, trash_snapshots
 
 from .factors import create_teacher, sign_in, unique_email
@@ -98,8 +103,8 @@ async def test_an_exam_waits_with_all_its_results_while_its_id_is_in_use(
     (group,) = await _groups(client)
     body = await _restore(client, group["group_id"])
     assert body["restored"] == {}
-    assert {"table": "exams", "id": exam_id, "reason": "waiting"} in body["skipped"]
-    assert {s["reason"] for s in body["skipped"]} == {"waiting", "parent_missing"}
+    # One line for the exam, none for each of its rows.
+    assert body["skipped"] == [{"table": "exams", "id": exam_id, "reason": "waiting"}]
     for model in (StudentIdentity, ScanSubmission):
         assert await db.scalar(select(model.exam_id).where(model.exam_id == uuid.UUID(exam_id))) is None
     assert await _counts(client) == before
@@ -133,7 +138,7 @@ async def test_a_submission_and_its_scores_wait_while_its_id_is_in_use(client: A
     (group,) = await _groups(client)
     body = await _restore(client, group["group_id"])
     assert body["restored"] == {}
-    assert [s["reason"] for s in body["skipped"]] == ["waiting", "parent_missing"]
+    assert [s["reason"] for s in body["skipped"]] == ["waiting"]
 
     await _drop(db, ScanSubmission, sub_id)
     body = await _restore(client, group["group_id"])
@@ -154,7 +159,7 @@ async def test_cleared_grading_refills_only_an_own_submission(client: AsyncClien
 
     (group,) = await _groups(client)
     body = await _restore(client, group["group_id"])
-    assert body == {"restored": {}, "skipped": [{"table": "scan_submissions", "id": sub_id, "reason": "gone"}]}
+    assert body == {"restored": {}, "skipped": [{"table": "scan_submissions", "id": sub_id, "reason": "waiting"}]}
     total = select(ScanSubmission.total_score).where(ScanSubmission.id == uuid.UUID(sub_id))
     assert await db.scalar(total) is None
 
@@ -206,7 +211,7 @@ async def test_an_exercise_file_returns_only_to_an_own_exercise(client: AsyncCli
     (group,) = await _groups(client)
     body = await _restore(client, group["group_id"])
     assert body["restored"] == {}
-    assert [s["reason"] for s in body["skipped"]] == ["waiting", "parent_missing"]
+    assert [s["reason"] for s in body["skipped"]] == ["waiting"]
     files = select(ExerciseResource.id).where(ExerciseResource.exercise_id == uuid.UUID(ex_id))
     assert await db.scalar(files) is None
 
@@ -214,7 +219,19 @@ async def test_an_exercise_file_returns_only_to_an_own_exercise(client: AsyncCli
     assert (await _restore(client, group["group_id"]))["restored"] == {"exercises": 1, "exercise_resources": 1}
 
 
-async def test_an_exam_keeps_its_link_to_an_exercise_shared_before_issue_65(client: AsyncClient, db: AsyncSession) -> None:
+async def _forget_note(db: AsyncSession, group_id: object, key: str) -> None:
+    """Turns the group's entry into one from before the capture wrote *key*."""
+    item = (await db.scalars(select(TrashItem).where(TrashItem.group_id == uuid.UUID(str(group_id))))).one()
+    doc = trash_snapshots.decode_doc(item.payload)
+    del doc["meta"][key]
+    item.payload = zlib.compress(json.dumps(doc).encode())
+    await db.commit()
+
+
+@pytest.mark.parametrize("old_entry", [False, True])
+async def test_an_exam_keeps_its_link_to_an_exercise_shared_before_issue_65(
+    client: AsyncClient, db: AsyncSession, old_entry: bool
+) -> None:
     exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-own-shared"))
     await _score(client, exam_id, sub_id, exercise_id)
     exercise = await db.scalar(select(Exercise).where(Exercise.id == uuid.UUID(exercise_id)))
@@ -224,10 +241,61 @@ async def test_an_exam_keeps_its_link_to_an_exercise_shared_before_issue_65(clie
     assert (await client.delete(f"/api/v1/exams/{exam_id}")).status_code == 204
 
     (group,) = await _groups(client)
+    if old_entry:
+        await _forget_note(db, group["group_id"], "shared_exercises")
     body = await _restore(client, group["group_id"])
     assert body["skipped"] == []
     assert body["restored"]["exam_exercises"] == 1
     assert body["restored"]["exercise_scores"] == 1
+
+
+async def _exercise_in_a_colleagues_exam(client: AsyncClient, db: AsyncSession) -> tuple[str, str, Exam]:
+    """An own exercise a colleague's exam links and has points for (from before issue #65), moved to the trash; returns (exercise id, trash group, exam)."""
+    exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-own-linked"))
+    await _score(client, exam_id, sub_id, exercise_id)
+    exam = await db.scalar(select(Exam).where(Exam.id == uuid.UUID(exam_id)))
+    assert exam is not None
+    exam.teacher_id = (await _colleague(db)).id
+    await db.commit()
+    assert (await client.delete(f"/api/v1/exercises/{exercise_id}")).status_code == 204
+    (group,) = await _groups(client)
+    return exercise_id, str(group["group_id"]), exam
+
+
+async def test_a_restored_exercise_returns_to_the_exams_that_linked_it(client: AsyncClient, db: AsyncSession) -> None:
+    _, group_id, _ = await _exercise_in_a_colleagues_exam(client, db)
+    body = await _restore(client, group_id)
+    assert body == {"restored": {"exercises": 1, "exam_exercises": 1, "exercise_scores": 1}, "skipped": []}
+    assert await _groups(client) == []
+
+
+@pytest.mark.parametrize("case", ["other owner", "not noted", "other exam"])
+async def test_only_the_noted_exams_of_the_same_owner_get_their_links_back(
+    client: AsyncClient, db: AsyncSession, case: str
+) -> None:
+    exercise_id, group_id, exam = await _exercise_in_a_colleagues_exam(client, db)
+    if case == "other owner":
+        exam.teacher_id = (await _colleague(db)).id
+    elif case == "not noted":
+        await _forget_note(db, group_id, "linked_exams")
+    else:
+        # The submission now belongs to another exam, which the capture did not note.
+        other = _exam(await _colleague(db), str(uuid.uuid4()))
+        db.add(other)
+        await db.flush()
+        await db.execute(update(StudentIdentity).where(StudentIdentity.exam_id == exam.id).values(exam_id=other.id))
+        await db.execute(update(ScanSubmission).where(ScanSubmission.exam_id == exam.id).values(exam_id=other.id))
+    await db.commit()
+
+    body = await _restore(client, group_id)
+    links = 1 if case == "other exam" else 0
+    assert body["restored"] == {"exercises": 1, **({"exam_exercises": 1} if links else {})}
+    assert {s["reason"] for s in body["skipped"]} == {"parent_missing"}
+    linked = select(ExamExercise.exam_id).where(ExamExercise.exercise_id == uuid.UUID(exercise_id))
+    assert len(list(await db.scalars(linked))) == links
+    scores = select(ExerciseScore.id).where(ExerciseScore.exercise_id == uuid.UUID(exercise_id))
+    assert await db.scalar(scores) is None
+    assert (await _counts(client))["exercise_scores"] == 1
 
 
 async def test_proposals_wait_with_their_exam(setup, db: AsyncSession) -> None:  # noqa: F811
@@ -256,7 +324,11 @@ async def test_withdrawn_proposal_parts_come_back_for_their_contributor(setup) -
     withdrawn = await b.post(f"{PROPOSALS}/{sent['id']}/withdraw")
     assert withdrawn.status_code == 204, withdrawn.text
     (group,) = await _groups(b)
-    assert (await _restore(b, group["group_id"]))["restored"]["exercise_contributions"] == 2
+    body = await _restore(b, group["group_id"])
+    assert body["restored"]["exercise_contributions"] == 2
+    assert not {s["reason"] for s in body["skipped"]} & {"waiting", "gone", "parent_missing"}
+    parts = (await a.get(f"{PROPOSALS}/{sent['id']}")).json()["parts"]
+    assert sorted(p["latex_body"] for p in parts) == ["\\BE Teil A besser", "\\BE Zusatz"]
 
 
 async def test_erasing_a_waiting_exam_forgets_its_statistics_and_closes_its_proposals(

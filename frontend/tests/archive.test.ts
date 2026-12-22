@@ -380,6 +380,19 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     expect(asList<ArchiveRow>(payload.exerciseScores).map((s) => s.submissionId)).toEqual(['sub-a']);
   });
 
+  it('packs the points of sheets whose exam the server no longer lists', async () => {
+    await saveExamEncrypted(exam('exam-a', 'A'), testKey);
+    for (const x of ['a', 'gone']) {
+      await saveSubmissionEncrypted({ id: `sub-${x}`, examId: `exam-${x}`, pseudonymHmac: `stu-${x}`, createdAt: '' }, testKey);
+      await scoreRepository.saveOne(`exam-${x}`, { id: `sc-${x}`, submissionId: `sub-${x}`, exerciseId: 'ex-a', score: 1 }, testKey);
+    }
+
+    const payload = await decryptArchive(new Uint8Array(await (await packBlob(testPassword)).arrayBuffer()), testPassword);
+    for (const [rows, field] of [[payload.submissions, 'id'], [payload.exerciseScores, 'submissionId']] as const) {
+      expect(asList<ArchiveRow>(rows).map((r) => String(r[field])).sort((a, b) => a.localeCompare(b))).toEqual(['sub-a', 'sub-gone']);
+    }
+  });
+
   it('keeps the chosen exam\'s export log entries, new and from before #473, in its archive', async () => {
     await saveExamEncrypted(exam('exam-a', 'A'), testKey);
     await saveExamEncrypted(exam('exam-b', 'B'), testKey);
