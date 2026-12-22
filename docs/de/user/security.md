@@ -69,7 +69,7 @@ Ist Ihr Telefon oder Sicherheitsschlüssel weg, gehen Sie in dieser Reihenfolge 
 
 1. Bestätigen Sie mit einem zweiten Faktor (Passkey oder Authenticator-App).
 2. Wählen Sie ein neues Passwort.
-3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden. Fragt Examance dabei noch einmal nach dem zweiten Faktor, bestätigen Sie ihn: Sie erhalten einen neuen Wiederherstellungscode.
+3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden. Sie erhalten dabei einen neuen Wiederherstellungscode. Überspringen Sie diesen Schritt, fragt Examance bei der nächsten Anmeldung nach dem Code und dazu noch einmal nach Ihrem zweiten Faktor.
 
 Es wird nichts neu verschlüsselt. Alle Geräte werden abgemeldet, und verbundene [KI-Agenten](./agents#revoke) brauchen einen neuen Zugang.
 

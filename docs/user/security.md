@@ -69,7 +69,7 @@ If your phone or security key is gone, go in this order:
 
 1. confirm with a second factor (passkey or authenticator app);
 2. choose a new password;
-3. enter your **recovery code** once, so your existing encrypted data becomes readable again. If Examance asks for the second factor once more, confirm it: you then get a new recovery code.
+3. enter your **recovery code** once, so your existing encrypted data becomes readable again. You get a new recovery code in return. If you skip this step, Examance asks for the code at the next sign-in, together with your second factor once more.
 
 Nothing is re-encrypted. Every device is signed out, and connected [AI agents](./agents#revoke) need a new token.
 
