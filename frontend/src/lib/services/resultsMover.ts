@@ -2,6 +2,7 @@
 
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from '#lib/api/client';
+import type { ApiSchemas } from '#lib/api/schemas';
 import type { Table } from 'dexie';
 import { courseResultTables, db, examResultTables } from '#lib/db/db';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
@@ -112,11 +113,11 @@ function key(): CryptoKey {
 async function readServer(examId: string): Promise<ExamResults> {
   const k = key();
   const [rawStudents, rawSubmissions, rawScores, rawReviews] = await Promise.all([
-    api.get<any[]>(`/exams/${examId}/students`, { silentError: true }),
+    api.get<ApiSchemas['StudentIdentityResponse'][]>(`/exams/${examId}/students`, { silentError: true }),
     // Scans and annotations are opt-in (issue #414): without them the move would drop every scan and marks layer.
     fetchServerSubmissions(examId, { includeScans: true, includeAnnotations: true }),
-    api.get<any[]>(`/exams/${examId}/scores`, { silentError: true }),
-    api.get<any[]>(`/exams/${examId}/grading-reviews`, { silentError: true }),
+    api.get<ApiSchemas['ExerciseScoreResponse'][]>(`/exams/${examId}/scores`, { silentError: true }),
+    api.get<ApiSchemas['GradingReviewResponse'][]>(`/exams/${examId}/grading-reviews`, { silentError: true }),
   ]);
   return {
     students: await Promise.all(rawStudents.map((s) => decryptStudent(mapApiToStudentRecord(s, examId), k))),

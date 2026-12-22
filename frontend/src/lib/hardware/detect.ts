@@ -86,7 +86,8 @@ export class PipelineMonitor {
   public checkMemoryHealth(): void {
     if (this.isDowngraded) return;
 
-    const perfMemory = (performance as any).memory;
+    // Chromium only, untyped in lib.dom.
+    const perfMemory = (performance as Performance & { memory?: { usedJSHeapSize?: number; jsHeapSizeLimit?: number } }).memory;
     if (perfMemory?.usedJSHeapSize && perfMemory.jsHeapSizeLimit) {
       const usageRatio = perfMemory.usedJSHeapSize / perfMemory.jsHeapSizeLimit;
       if (usageRatio > 0.7) {

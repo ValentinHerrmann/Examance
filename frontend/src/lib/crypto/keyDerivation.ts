@@ -1,6 +1,7 @@
 /** Key derivation: Argon2id master key from password + salt (hash-wasm, WASM inlined in our own hashed bundle, so it is as trusted as the app code) as a non-extractable HKDF CryptoKey. */
 
 import { toArrayBuffer } from './aesGcm';
+import { errorMessage } from '#lib/utils/errorText';
 
 import { Argon2UnavailableError, argon2idHash } from './argon2Core';
 import { spawnArgon2Worker } from '#lib/workers/spawn';
@@ -193,8 +194,8 @@ export async function deriveArgon2Key(
 export async function deriveKey(password: string, salt: Uint8Array): Promise<DerivedKeyResult> {
   try {
     return await deriveArgon2Key(password, salt);
-  } catch (err: any) {
-    console.warn('[Crypto Warning] Argon2 WASM unavailable, falling back to WebCrypto PBKDF2:', err?.message || err);
+  } catch (err: unknown) {
+    console.warn('[Crypto Warning] Argon2 WASM unavailable, falling back to WebCrypto PBKDF2:', errorMessage(err) || err);
     return derivePbkdf2Key(password, salt);
   }
 }

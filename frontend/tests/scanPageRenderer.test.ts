@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 const destroy = vi.fn(async () => {});
 const doc = {
@@ -29,7 +30,7 @@ describe('ScanPageRenderer.shown (#483)', () => {
     const renderer = new ScanPageRenderer({ canvas: () => canvas, pageEls: () => [undefined, undefined], viewport: () => undefined, onRendered });
     expect(renderer.shown(2)).toBe(true);
     const pdf = { getPage: vi.fn(async () => ({ getViewport: () => ({ width: 10, height: 10 }), view: [0, 0, 10, 10], render: () => ({ promise: Promise.resolve() }) })) };
-    renderer.setDocument(pdf);
+    renderer.setDocument(pdf as unknown as PDFDocumentProxy);
     expect(renderer.shown(1)).toBe(false);
     renderer.observe();
     await vi.waitFor(() => expect(onRendered).toHaveBeenCalledTimes(2));

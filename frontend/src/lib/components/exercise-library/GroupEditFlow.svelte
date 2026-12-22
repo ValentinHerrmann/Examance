@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { errorMessage } from "#lib/utils/errorText";
   import { saveGroupMetadata } from "#lib/exercise-library/saveGroupMetadata";
   import { translate } from "#lib/i18n";
   import GroupEditModal from "./GroupEditModal.svelte";
@@ -45,8 +46,8 @@
       isOpen = false;
       editingGroup = null;
       await onSaved();
-    } catch (err: any) {
-      error = translate("exercises.page.groupSaveFailed", { message: err.message });
+    } catch (err: unknown) {
+      error = translate("exercises.page.groupSaveFailed", { message: errorMessage(err) });
     } finally {
       isSaving = false;
     }

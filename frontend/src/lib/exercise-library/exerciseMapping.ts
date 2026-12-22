@@ -1,9 +1,17 @@
 /** The one API <-> ExerciseRecord mappers, pure so the agent bridge (issue #361) can use them. */
 import type { ExerciseRecord } from '#lib/db/schema';
 import { normalizeMcExercise, serializeMcAnswers } from '#lib/grading/mcExerciseHash';
+import type { ExerciseApi, NoNull } from '#lib/api/schemas';
+
+/** An exercise as `mapApiToExerciseRecord` reads it: the API's snake_case fields or a stored record's camelCase ones (all optional). */
+export type ExerciseWire = Pick<ExerciseApi, 'id'> &
+  Partial<Omit<ExerciseApi, 'correct_answers'>> &
+  Partial<Omit<ExerciseRecord, keyof ExerciseApi>> & { exam_id?: string; created_at?: string; updated_at?: string; correct_answers?: unknown };
 
 /** The one API -> ExerciseRecord mapper; use it for every exercise payload. Hand-rolled copies dropped variantKey/exerciseGroupId/isCurrent, making variants indistinguishable and overwriting the full IndexedDB record. */
-export function mapApiToExerciseRecord(raw: any): ExerciseRecord {
+export function mapApiToExerciseRecord(wire: ExerciseWire): ExerciseRecord {
+  // Nulls from the API reach the record as before; only their type is narrowed.
+  const raw = wire as NoNull<ExerciseWire>;
   const baseRecord: ExerciseRecord = {
     id: raw.id,
     teacherId: raw.teacher_id || raw.teacherId,
@@ -26,9 +34,9 @@ export function mapApiToExerciseRecord(raw: any): ExerciseRecord {
     isCurrent: raw.is_current ?? raw.isCurrent ?? true,
     createdAt: raw.created_at || raw.createdAt,
     updatedAt: raw.updated_at || raw.updatedAt,
-    questionType: raw.question_type || raw.questionType || 'free_text',
+    questionType: (raw.question_type || raw.questionType || 'free_text') as ExerciseRecord['questionType'],
     options: raw.options || [],
-    correctAnswers: raw.correct_answers || raw.correctAnswers || [],
+    correctAnswers: (raw.correct_answers || raw.correctAnswers || []) as ExerciseRecord['correctAnswers'],
     penalty: raw.penalty || 0,
     latexTitle: (raw.latex_title ?? raw.latexTitle) === true,
     isShared: raw.is_shared ?? raw.isShared ?? false,
@@ -41,7 +49,7 @@ export function mapApiToExerciseRecord(raw: any): ExerciseRecord {
   return normalizeMcExercise(baseRecord);
 }
 
-export function mapExerciseRecordToApi(ex: ExerciseRecord): any {
+export function mapExerciseRecordToApi(ex: ExerciseRecord) {
   return {
     id: ex.id,
     name: ex.title || ex.name || 'Exercise',

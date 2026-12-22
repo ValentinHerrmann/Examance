@@ -8,7 +8,8 @@ import { defaultRetentionUntil } from '#lib/exam/retention';
 import { retentionWindow } from '#lib/stores/capabilities';
 import { sessionStore } from '#lib/stores/session';
 import { collectHttpErrors, describeHttpErrors } from '#lib/stores/httpErrorStore';
-import { applyResolutions, type DecisionMap } from '#lib/archive/conflicts';
+import { applyResolutions, type DecisionMap, type ResolvedPayload } from '#lib/archive/conflicts';
+import { asList, type ArchivePayload } from '#lib/archive/format';
 import { applyArchive, type ImportResult } from '#lib/archive/unpacker';
 import { decodeBinary } from '#lib/archive/binary';
 import { newReport } from '#lib/archive/report';
@@ -33,21 +34,21 @@ const FRESH_ID_TABLES = ['courses', 'rosterStudents', 'courseEnrolments', 'grade
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function withFreshRosterIds(text: string): string {
-  const parsed = JSON.parse(text) as Record<string, any>;
+  const parsed = JSON.parse(text) as ArchivePayload;
   const ids = FRESH_ID_TABLES.flatMap((table) => (parsed[table] ?? []) as { id: string }[]).map((row) => row.id).filter((id) => UUID.test(id ?? ''));
   return ids.reduce((acc: string, id: string) => acc.replaceAll(id, crypto.randomUUID()), text);
 }
 
 /** Loads the bundled payload with its scans and gives every exam, exercise, MC group, course and course student a fresh id. */
-async function loadPayload(): Promise<Record<string, any>> {
+async function loadPayload(): Promise<ResolvedPayload> {
   // Many accounts on one server import the same courses, students and grades, whose ids are global keys there.
   const text = withFreshRosterIds(await (await fetchOk(`${BASE}/example.json`)).text());
-  const raw = decodeBinary(JSON.parse(text)) as Record<string, any>;
+  const raw = decodeBinary(JSON.parse(text)) as ArchivePayload;
   // Static reads of a few bundled scans, so they load in parallel.
   await Promise.all(
-    (raw.submissions ?? [])
-      .filter((sub: any) => sub.scanFile)
-      .map(async (sub: any) => {
+    asList<{ scanFile?: string; scanBytes?: Uint8Array }>(raw.submissions)
+      .filter((sub) => sub.scanFile)
+      .map(async (sub) => {
         sub.scanBytes = new Uint8Array(await (await fetchOk(`${BASE}/${sub.scanFile}`)).arrayBuffer());
         delete sub.scanFile;
       })
@@ -55,8 +56,8 @@ async function loadPayload(): Promise<Record<string, any>> {
 
   // Import-as-copy for everything: many accounts on one server get the same example data.
   const decisions: DecisionMap = new Map();
-  const copy = (kind: 'exam' | 'exercise' | 'mcGroup', rows: any[] | undefined) => {
-    for (const row of rows ?? []) decisions.set(row.id, { id: row.id, kind, choice: 'import-as-copy' });
+  const copy = (kind: 'exam' | 'exercise' | 'mcGroup', rows: unknown) => {
+    for (const row of asList<{ id: string }>(rows)) decisions.set(row.id, { id: row.id, kind, choice: 'import-as-copy' });
   };
   copy('exam', raw.exams);
   copy('exercise', raw.exercises);

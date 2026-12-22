@@ -1,4 +1,5 @@
 import { get } from "svelte/store";
+import { errorMessage } from "#lib/utils/errorText";
 import { clearAllTables } from "#lib/db/db";
 import { localOnlyCount } from "#lib/db/workspace";
 import { projectStore } from "#lib/stores/project";
@@ -20,7 +21,7 @@ import {
   type DecisionMap,
 } from "#lib/archive/conflicts";
 import { translate } from "#lib/i18n";
-import { EXAM_ARCHIVE_EXT, WORKSPACE_ARCHIVE_EXT } from "#lib/archive/format";
+import { EXAM_ARCHIVE_EXT, WORKSPACE_ARCHIVE_EXT, type ArchivePayload } from "#lib/archive/format";
 import { downloadBlob } from "#lib/utils/download";
 
 type ConflictResolver = (conflicts: ArchiveConflict[], identicalCount: number) => Promise<DecisionMap>;
@@ -52,7 +53,7 @@ export async function openZipExport(file: File, resolve: ConflictResolver = askA
   return importPayload(readZipExport(new Uint8Array(await file.arrayBuffer())), file.name, resolve);
 }
 
-async function importPayload(payload: Record<string, any>, filename: string, resolve: ConflictResolver): Promise<ImportResult> {
+async function importPayload(payload: ArchivePayload, filename: string, resolve: ConflictResolver): Promise<ImportResult> {
   const key = get(sessionStore).sessionKey;
   if (!key) throw new Error(translate("workspace.archive.lockedCannotImport"));
 
@@ -89,8 +90,8 @@ export async function importArchiveInteractively(file: File): Promise<boolean> {
       if (!password) return false;
       result = await openBgprojArchive(file, password);
     }
-  } catch (err: any) {
-    await tellUser(translate("workspace.archive.importFailed", { message: err.message }), { severity: "error" });
+  } catch (err: unknown) {
+    await tellUser(translate("workspace.archive.importFailed", { message: errorMessage(err) }), { severity: "error" });
     return false;
   }
   await showArchiveReport(result.report);

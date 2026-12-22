@@ -2,9 +2,10 @@
 import { get } from 'svelte/store';
 import { noteKnownExams } from '#lib/analytics/statisticsSync';
 import { api } from '#lib/api/client';
+import type { ExamApi } from '#lib/api/schemas';
 import { EXAM_CODEC, EXERCISE_CODEC, type RecordCodec } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
-import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord } from '#lib/db/schema';
+import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord, QueuedRequest } from '#lib/db/schema';
 import { decryptExam, decryptExercise, encryptExam, encryptExercise, trackExamMirrorRefresh } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord, type ExamSummary } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
@@ -17,12 +18,15 @@ import { isAuthenticated } from '#lib/stores/session';
 /** Another browser's edits reach the mirror at most this late; this tab's own writes mark it stale at once. */
 const MIRROR_MAX_AGE_MS = 10 * 60 * 1000;
 
+/** The id a queued create carries in its body. */
+const queuedId = (req: QueuedRequest) => (req.body as { id?: string } | null | undefined)?.id;
+
 /** Exam ids whose creation sits in the offline queue and has not reached the server yet. */
 function pendingExamIdsInQueue(): Set<string> {
   return new Set(
     get(offlineQueue)
-      .filter((req) => req.url === '/exams' && req.method === 'POST' && req.body?.id)
-      .map((req) => req.body.id)
+      .filter((req) => req.url === '/exams' && req.method === 'POST' && queuedId(req))
+      .map((req) => queuedId(req) as string)
   );
 }
 
@@ -80,12 +84,12 @@ async function changedRecords<T extends { id: string; decryptFailed?: unknown }>
 }
 
 /** Exercises, junction records and MC groups embedded in the server's exam list, as local rows. */
-function flattenRemoteStructure(remoteExamsRaw: any[]) {
+function flattenRemoteStructure(remoteExamsRaw: ExamApi[]) {
   const remoteExercises: ExerciseRecord[] = [];
   const junctionRecords: ExamExerciseRecord[] = [];
   const mcGroupRecords: ExamMcGroupRecord[] = [];
   for (const e of remoteExamsRaw) {
-    const exercises: any[] = Array.isArray(e.exercises) ? e.exercises : [];
+    const exercises: ExamApi['exercises'] = Array.isArray(e.exercises) ? e.exercises : [];
     remoteExercises.push(...exercises.map(mapApiToExerciseRecord));
     const { links, mcGroups } = mapExamStructure({ id: e.id, exercises, mc_groups: Array.isArray(e.mc_groups) ? e.mc_groups : [] });
     junctionRecords.push(...links);
@@ -109,7 +113,7 @@ async function pruneStaleStructure(syncedExamIds: string[], junctionRecords: Exa
 }
 
 /** Seals and writes the changed rows of these server exams (`GET /exams` or `GET /exams/{id}` items) and drops the links and MC groups they no longer have. */
-async function writeMirrorRows(remoteExamsRaw: any[], key: CryptoKey | null): Promise<void> {
+async function writeMirrorRows(remoteExamsRaw: ExamApi[], key: CryptoKey | null): Promise<void> {
   const remoteExams: ExamRecord[] = remoteExamsRaw.map(mapApiToExamRecord);
   // Pending local exams are already stored (and may not decrypt): only the server's rows are written.
   const changedExams = await changedRecords(remoteExams, await db.exams.bulkGet(remoteExams.map((e) => e.id)), EXAM_CODEC, (row) => decryptExam(row, key));
@@ -121,14 +125,14 @@ async function writeMirrorRows(remoteExamsRaw: any[], key: CryptoKey | null): Pr
   const exercises = [...new Map(remoteExercises.map((ex) => [ex.id, ex])).values()];
   const changedExercises = await changedRecords(exercises, await db.exercises.bulkGet(exercises.map((e) => e.id)), EXERCISE_CODEC, (row) => decryptExercise(row, key));
   if (changedExercises.length) await db.exercises.bulkPut(await Promise.all(changedExercises.map((ex) => encryptExercise(ex, key))));
-  await pruneStaleStructure(remoteExamsRaw.map((e: any) => e.id).filter(Boolean), junctionRecords, mcGroupRecords);
+  await pruneStaleStructure(remoteExamsRaw.map((e) => e.id).filter(Boolean), junctionRecords, mcGroupRecords);
   if (junctionRecords.length > 0) await db.examExercises.bulkPut(junctionRecords);
   if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
 }
 
 /** Mirrors the server's full exam list, exercises, links and MC groups into IndexedDB and purges what the server no longer knows (except exams in the offline queue). Only changed rows are sealed and written. The mirror serves offline and failed-read fallbacks, the analytics page's exercise links, archive conflict checks and MC groups for the MC check, the grading viewer and graded PDFs. */
 export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
-  const remoteExamsRaw = (await api.get('/exams', { silentError: true })) as any[];
+  const remoteExamsRaw = await api.get<ExamApi[]>('/exams', { silentError: true });
   const remoteIds = new Set(remoteExamsRaw.map((e) => e.id));
   const pendingExamIds = pendingExamIdsInQueue();
 
@@ -141,7 +145,7 @@ export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
 }
 
 /** Refreshes one exam's mirror rows from a `GET /exams/{id}` response the caller already holds (opening an exam), so its MC groups and links are never another device's stale copy; registered before the response arrives, so `loadLocalMcGroups` waits for it. */
-export function refreshExamMirror(examId: string, response: Promise<unknown>, key: CryptoKey | null): void {
+export function refreshExamMirror(examId: string, response: Promise<ExamApi | undefined>, key: CryptoKey | null): void {
   trackExamMirrorRefresh(
     examId,
     response.then((raw) => (raw ? writeMirrorRows([raw], key) : undefined)).catch((err) => console.warn('Exam mirror not refreshed:', err))

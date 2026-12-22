@@ -559,7 +559,7 @@ export interface QueuedRequest {
   url: string;
   /** PUT serves the per-exercise score endpoint, keyed by (submission, exercise): idempotent, hence safe to replay from the queue. */
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  body?: any;
+  body?: unknown;
   /** Extra request headers replayed with the write, e.g. the trash group (`X-Trash-Group`) of a delete. */
   headers?: Record<string, string>;
   /** Strictly increasing per tab: the replay order. */

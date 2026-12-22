@@ -34,7 +34,7 @@ export async function renderCodeSpot(page: PDFPageProxy, side: "left" | "right")
   canvas.height = h;
   try {
     const ctx = context2d(canvas);
-    await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
+    await page.render({ canvasContext: ctx, canvas, viewport }).promise;
     return ctx.getImageData(0, 0, w, h);
   } finally {
     releaseCanvas(canvas);

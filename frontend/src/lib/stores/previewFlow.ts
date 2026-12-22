@@ -1,4 +1,5 @@
 import { writable, type Readable } from "svelte/store";
+import { errorMessage } from "#lib/utils/errorText";
 import { hasCompiledSlot, type CompileKind } from "#lib/latex/compileCache";
 import type { CompileResult } from "#lib/latex/compiler";
 import { getCachedPreview, pdfBytesToUrl } from "#lib/latex/pdfPreview";
@@ -125,9 +126,9 @@ export function createPreviewFlow<T>(options: PreviewFlowOptions<T>): PreviewFlo
           ? translate("common.previewMissingGraphic", { name: res.missingGraphics[0] })
           : "",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (mine !== token) return;
-      set({ error: translate("common.previewFailed", { message: err?.message || "" }), errorLog: compileFailure(err) });
+      set({ error: translate("common.previewFailed", { message: errorMessage(err) || "" }), errorLog: compileFailure(err) });
     } finally {
       if (mine === token) set({ busy: false, loesungPending: false, notice: "" });
     }
