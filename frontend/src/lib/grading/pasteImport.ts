@@ -9,7 +9,7 @@ export function pastedCells(text: string): string[][] {
 }
 
 const ID_WORDS = new Set(['id', 'nr', 'no', 'nummer', 'number', 'matrikel', 'matrikelnummer', 'matrikelnr', 'matnr', 'kennung', 'identifier']);
-const NAME_WORDS = new Set(['name', 'nachname', 'surname', 'lastname', 'fullname', 'student', 'studentin', 'schüler', 'schülerin', 'schueler', 'schuelerin', 'teilnehmer', 'teilnehmerin']);
+const NAME_WORDS = new Set(['name', 'nachname', 'surname', 'lastname', 'fullname', 'student', 'studentin', 'schüler', 'schülerin', 'schülerinnen', 'schueler', 'schuelerin', 'schuelerinnen', 'teilnehmer', 'teilnehmerin']);
 const FIRST_NAME_WORDS = new Set(['vorname', 'first', 'firstname', 'given']);
 
 const words = (cell: string) => cell.toLocaleLowerCase('de').split(/[^\p{L}\p{N}]+/u).filter(Boolean);

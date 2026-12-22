@@ -17,7 +17,7 @@ Was Sie in Examance versehentlich löschen, lässt sich **7 Tage lang** zurückh
 - Vorschläge zu einer geteilten Aufgabe, die Sie ablehnen oder zurückziehen.
 - [Kurse](courses.md), Schüler:innen aus der Kursverwaltung und ihre Kurszuordnungen.
 
-Was Sie in einem Schritt löschen (zum Beispiel eine Schülerin samt ihren Scans oder mehrere in der Prüfungsliste ausgewählte Prüfungen), erscheint als ein Eintrag und wird gemeinsam wiederhergestellt oder entfernt.
+Was Sie in einem Schritt löschen (zum Beispiel eine:n Schüler:in samt Scans oder mehrere in der Prüfungsliste ausgewählte Prüfungen), erscheint als ein Eintrag und wird gemeinsam wiederhergestellt oder endgültig gelöscht.
 
 Einträge im Papierkorb sind so geschützt wie das Original: Namen, Scans und Korrekturen bleiben verschlüsselt, auch in der Kopie im Papierkorb.
 
@@ -26,7 +26,7 @@ Einträge im Papierkorb sind so geschützt wie das Original: Namen, Scans und Ko
 Für jeden Eintrag können Sie:
 
 - **Wiederherstellen**. Examance legt zurück, was fehlt. Es überschreibt nie etwas, das Sie jetzt haben: Haben Sie dasselbe inzwischen neu angelegt, bleibt die aktuelle Fassung. Kann ein Teil nicht zurückkommen, nennt die Seite was und warum.
-- **Endgültig löschen**, um den Eintrag sofort zu entfernen, einschließlich der gescannten Bögen. Ohne das verschwindet ein Eintrag nach 7 Tagen von selbst.
+- **Endgültig löschen**, um den Eintrag sofort zu löschen, einschließlich der gescannten Bögen. Ohne das verschwindet ein Eintrag nach 7 Tagen von selbst.
 
 ![Der Papierkorb mit einer gelöschten Prüfung](../../screenshots/pitch/27-trash.jpg)
 
@@ -45,7 +45,7 @@ Speichern Sie Ihre Ergebnisse im Browser („Hybrid“), liegt der Papierkorb f�
 
 ## Löschen auf Antrag {#gdpr}
 
-Das Löschen der Daten einer Schülerin oder eines Schülers in den **Einstellungen** (Recht auf Löschung nach DSGVO) wirkt sofort und läuft **nicht** über den Papierkorb. Es lässt sich nicht rückgängig machen. Wenn Sie Ihr Konto löschen, wird auch Ihr Papierkorb gelöscht.
+Das Löschen der Daten einer Person in den **Einstellungen** (Recht auf Löschung nach DSGVO) wirkt sofort und läuft **nicht** über den Papierkorb. Es lässt sich nicht rückgängig machen. Wenn Sie Ihr Konto löschen, wird auch Ihr Papierkorb gelöscht.
 
 ## Brauchen Sie etwas Älteres? {#older}
 

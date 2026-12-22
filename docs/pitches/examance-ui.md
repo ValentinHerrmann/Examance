@@ -247,12 +247,12 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ---
 
-## Bewertungsbogen für das Projekt: vom KI-Agenten entworfen
+## Bewertungsraster für das Projekt: vom KI-Agenten entworfen
 
 <figure class="pic h340"><img src="../screenshots/story/rubric-ai.jpg" style="height:340px;width:auto"></figure>
 
 <div class="chat across" style="margin-top:14px">
-<div class="msg me"><span class="who">Frau Berger</span>Die 10a baut in Zweiergruppen eine Website. Mach mir einen Bewertungsbogen: Umsetzung für die Gruppe, Vorstellung für jeden einzeln.</div>
+<div class="msg me"><span class="who">Frau Berger</span>Die 10a baut in Zweiergruppen eine Website. Mach mir ein Bewertungsraster: Umsetzung für die Gruppe, Vorstellung für jeden einzeln.</div>
 <div class="msg ai"><span class="who">KI-Agent</span>Angelegt: „Website-Projekt (Klasse 10)“ mit 4 Kriterien zur Umsetzung (HTML doppelt gewichtet) und 2 zur Vorstellung, Stufen 0–3.<span class="tool">rubric_create</span></div>
 </div>
 
@@ -271,7 +271,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 ## Mitarbeit im Unterricht, am Handy
 
 - Platz oder Namen antippen, Zeichen wählen: **sofort gespeichert**; ein Fehltipp ist mit „Rückgängig“ weg
-- **Lückenloses Protokoll:** der Zeitpunkt des Eintrags steht fest, Änderungen behalten die alte Fassung, spätere Löschungen bleiben durchgestrichen; als CSV je Schüler oder Kurs
+- **Lückenloses Protokoll:** der Zeitpunkt des Eintrags steht fest, Änderungen behalten die alte Fassung, spätere Löschungen bleiben durchgestrichen; als CSV je Schüler:in oder Kurs
 - **Ihr System:** Zeichen und ihren Wert legen Sie fest, gerechnet wird als Schnitt oder mit Punkten und eigenen Schwellen
 - Daraus je Zeitraum, etwa dem Halbjahr, ein Notenvorschlag; Sie übernehmen oder ändern ihn
 

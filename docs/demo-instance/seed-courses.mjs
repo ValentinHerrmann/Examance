@@ -33,7 +33,7 @@ async function createCourse({ name, year, grade }) {
 
 /** A Mebis participant export (as `contactsFromMebisCsv` reads it) for the class, or a pasted list (Q12, no Mebis course). */
 async function importList(key, rows) {
-  if (await page.getByText(`Schüler (${rows.length})`).count()) return;
+  if (await page.getByText(`Schüler:innen (${rows.length})`).count()) return;
   if (key === 'q12') {
     await page.getByText('Einfügen', { exact: true }).click();
     await page.locator('main textarea').fill(rows.map((s) => `${s.name}\t${s.email}`).join('\n'));
@@ -46,7 +46,7 @@ async function importList(key, rows) {
   }
   await page.getByText(/ neu, \d{1,4} aktualisiert/).waitFor();
   await page.getByRole('button', { name: /^Übernehmen$/ }).last().click();
-  await page.getByText(`Schüler (${rows.length})`).waitFor({ timeout: 30000 });
+  await page.getByText(`Schüler:innen (${rows.length})`).waitFor({ timeout: 30000 });
   await page.waitForTimeout(1500);
 }
 

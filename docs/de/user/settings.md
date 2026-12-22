@@ -14,19 +14,19 @@ Examance kann vieles, und nicht alle brauchen alles. Unter **Arbeitsbereich › 
 
 | Funktion | Wenn aus |
 |---|---|
-| **Kurse** | kein Menü Kurse und kein Kursbereich auf der Startseite; Prüfungen bekommen ihre Schüler nur aus eingegebenen oder importierten Listen |
+| **Kurse** | kein Menü Kurse und kein Kursbereich auf der Startseite; Prüfungen bekommen ihre Schüler:innen nur aus eingegebenen oder importierten Listen |
 | **Notenbuch** | kein Reiter Noten in Kursen |
 | **Mitarbeit** | kein Reiter Mitarbeit, und mündliche Noten sammeln keine Notizen |
 | **Sitzpläne** | kein Reiter Sitzplan und keine Räume |
-| **Bewertungsbögen** | keine Bibliothek der Bewertungsbögen und kein Reiter Bewertungsbögen in Kursen (die Bibliothek geht auch ohne Kurse) |
+| **Bewertungsraster** | keine Bibliothek der Bewertungsraster und kein Reiter Bewertungsraster in Kursen (die Bibliothek geht auch ohne Kurse) |
 | **Planung von Referaten und Projekten** | der Plan einer Präsentation enthält nur die Gruppen: keine Termine, Themen, Beamer-Ansicht oder Ablaufplan |
-| **Gruppenanmeldung durch Schüler** | kein Anmeldelink: Sie bilden die Gruppen selbst |
+| **Gruppenanmeldung durch Schüler:innen** | kein Anmeldelink: Sie bilden die Gruppen selbst |
 | **Korrektur** | Prüfungen enden mit Drucken und Export: keine Schritte für Korrektur, Ergebnisse und Versand |
 | **Auswertungen** | kein Menü Auswertungen (die Ergebnisse einer Prüfung bleiben) |
 | **Scans** | kein Hochladen von Scans; Sie tippen die Punkte von Papierkorrekturen ein, und neue Prüfungen sind für die Papierkorrektur eingerichtet |
 | **Automatische MC-Erkennung** | hochgeladene Scans werden nicht auf Kreuze geprüft, und es gibt keine MC-Kontrolle; MC-Punkte tippen Sie wie andere Aufgaben ein |
 | **Korrektur am Bildschirm** | Sie korrigieren mit Stift auf Papier, scannen bei Bedarf danach und tippen die Punkte ein |
-| **Ergebnisse an Schüler senden** | kein Versandschritt für Prüfungen und Bewertungsbögen (Prüfungsergebnisse zu senden braucht auch Scans) |
+| **Ergebnisse an Schüler:innen senden** | kein Versandschritt für Prüfungen und Bewertungsraster (Prüfungsergebnisse zu senden braucht auch Scans) |
 | **Einsprüche** | Ergebnisse gehen ohne Einspruchsmöglichkeit hinaus (braucht auch die Korrektur am Bildschirm, dort antworten Sie) |
 | **Examtimer** | keine Timer-Knöpfe |
 
@@ -123,7 +123,7 @@ Der Schalter **Alle Fachpakete immer laden** (wird sofort gespeichert) lässt je
 *Gespeichert mit Ihrem Konto; nur sichtbar, wenn Ihr Konto teilen darf.* Nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt Examance einmal, ob Sie sie teilen möchten (siehe [Aufgaben und Prüfungen teilen](./sharing#ask-after-save)). Hier wählen Sie:
 
 - **Jedes Mal fragen** (Standard): Die Frage erscheint einmal pro Aufgabe.
-- **Immer teilen**: Neue Aufgaben werden ohne Nachfrage geteilt. Dafür bestätigen Sie, dass Ihre Aufgaben keine personenbezogenen Daten von Schülerinnen und Schülern enthalten und Sie sie weitergeben dürfen.
+- **Immer teilen**: Neue Aufgaben werden ohne Nachfrage geteilt. Dafür bestätigen Sie, dass Ihre Aufgaben keine personenbezogenen Daten von Schüler:innen enthalten und Sie sie weitergeben dürfen.
 - **Nie teilen**: Es wird nicht gefragt; teilen können Sie weiterhin in der Bibliothek.
 
 Eigene Aufgaben, die Sie zu einer [geteilten Prüfung](./sharing#share-exam) hinzufügen, folgen derselben Wahl; bei **Jedes Mal fragen** wird bei jeder hinzugefügten Aufgabe gefragt.
@@ -158,14 +158,14 @@ Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind
 
 ## Daten löschen {#deletion}
 
-- **Einzelne Schülerinnen und Schüler**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung. Die Statistik der Prüfung bleibt erhalten.
+- **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung. Die Statistik der Prüfung bleibt erhalten.
 - **Sitzungsdaten bereinigen**: leert alles, was in diesem Browser zwischengespeichert ist.
 
 Diese Löschungen sind endgültig und laufen nicht über den [Papierkorb](./trash).
 
 ### Ihre Kontodaten {#account-data}
 
-**Meine Kontodaten herunterladen** speichert alles, was der Server über Ihr Konto speichert, als JSON-Datei: Ihre Kontoangaben, Ihre Prüfungen (ohne Schülerdaten) und das Protokoll Ihrer Aktionen. So sehen Sie, was gespeichert ist, oder nehmen Ihre Daten mit. Schülerdaten gehören nicht dazu: Nur Sie können sie nach dem Entsperren lesen, der Server nicht. Exportieren Sie sie pro Schülerin oder Schüler unter [Daten löschen](#deletion).
+**Meine Kontodaten herunterladen** speichert alles, was der Server über Ihr Konto speichert, als JSON-Datei: Ihre Kontoangaben, Ihre Prüfungen (ohne Schülerdaten) und das Protokoll Ihrer Aktionen. So sehen Sie, was gespeichert ist, oder nehmen Ihre Daten mit. Schülerdaten gehören nicht dazu: Nur Sie können sie nach dem Entsperren lesen, der Server nicht. Exportieren Sie sie pro Schüler:in unter [Daten löschen](#deletion).
 
 ### Konto löschen {#delete-account}
 

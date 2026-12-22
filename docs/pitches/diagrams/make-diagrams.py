@@ -190,7 +190,7 @@ def pseudonym():
         ("msg", 1, 0, "ein Scan-PDF für den ganzen Stapel, Aufkleber im Feld"),
         ("self", 0, "Aufkleber lesen → Pseudonym je Klausur (HMAC); Seiten zuordnen, Kreuze messen"),
         ("msg", 0, 2, "nur das Pseudonym; Name und Nummer verschlüsselt"),
-        ("self", 0, "korrigieren: „Anonymer Schüler #7 von 26“"),
+        ("self", 0, "korrigieren: „Anonyme:r Schüler:in #7 von 26“"),
         ("msg", 0, 2, "Scan, Anmerkungen, Einzelpunkte als Chiffrat; Gesamtpunktzahl"),
         ("self", 0, "danach: Namen im Browser entschlüsseln und zuordnen"),
         ("note", "Pseudonym ist nicht anonym: Wer den Schlüssel hat, kann zuordnen – die DSGVO gilt voll", "warn"),

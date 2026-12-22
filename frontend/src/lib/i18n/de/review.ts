@@ -1,11 +1,11 @@
 export const review = {
     errors: {
         notUpdatable: 'Dieser Link wurde vor der Einsicht erstellt und kann nicht aktualisiert werden. Teilen Sie das Ergebnis erneut.',
-        noSubmission: 'Für diese Schülerin oder diesen Schüler gibt es keine bewertete Arbeit mehr.',
+        noSubmission: 'Für diese Person gibt es keine bewertete Arbeit mehr.',
     },
     share: {
         title: 'Einsprüche zulassen',
-        text: 'Schüler können im Ergebnis-Link zu jeder (Teil-)Aufgabe einen Einspruch schreiben. Sie antworten bei der Bewertung, ohne Namen.',
+        text: 'Schüler:innen können im Ergebnis-Link zu jeder (Teil-)Aufgabe einen Einspruch schreiben. Sie antworten bei der Bewertung, ohne Namen.',
         until: 'Einsprüche bis',
         untilHint: 'Höchstens bis zum Ablauf des Links. Nach dem Öffnen durch Sie sind Einsprüche gesperrt.',
     },
@@ -28,7 +28,7 @@ export const review = {
     },
     overview: {
         title: 'Einsprüche',
-        intro: 'Alle Einsprüche Ihrer Schüler zu dieser Prüfung, offen und beantwortet, mit dem ganzen Gespräch. Die Liste zeigt Pseudonyme; Namen blenden Sie bei Bedarf ein.',
+        intro: 'Alle Einsprüche Ihrer Schüler:innen zu dieser Prüfung, offen und beantwortet, mit dem ganzen Gespräch. Die Liste zeigt Pseudonyme; Namen blenden Sie bei Bedarf ein.',
         all: 'Alle',
         open: 'Offen',
         answered: 'Beantwortet',
@@ -51,20 +51,20 @@ export const review = {
         maxPoints: 'max. {max} P.',
         loadFailed: 'Die Einsprüche konnten nicht geladen werden: {message}',
         emptyTitle: 'Noch keine Einsprüche',
-        emptyText: 'Schüler können Einsprüche schreiben, wenn Sie beim Senden der Ergebnisse „Einsprüche zulassen“ wählen.',
-        emptyAction: 'An Schüler senden',
+        emptyText: 'Schüler:innen können Einsprüche schreiben, wenn Sie beim Senden der Ergebnisse „Einsprüche zulassen“ wählen.',
+        emptyAction: 'An Schüler:innen senden',
         emptyOpen: 'Keine offenen Einsprüche.',
         emptyAnswered: 'Noch keine beantworteten Einsprüche.',
-        hint: 'Das Öffnen hier sperrt keinen Einspruch. Erst „Zur Bewertung“ öffnet ihn und sperrt ihn für die Schülerin oder den Schüler.',
+        hint: 'Das Öffnen hier sperrt keinen Einspruch. Erst „Zur Bewertung“ öffnet ihn und sperrt ihn für den:die Schüler:in.',
     },
     thread: {
         objection: 'Einspruch',
         reply: 'Ihre Antwort',
-        replyPlaceholder: 'Antwort an die Schülerin oder den Schüler (optional)',
+        replyPlaceholder: 'Antwort an den:die Schüler:in (optional)',
         counter: '{count} / {max}',
         unreadable: 'Der Einspruch konnte nicht entschlüsselt werden.',
         fromReplacedLink: 'von einem ersetzten Link',
-        notLocked: 'Noch nicht für die Schülerin oder den Schüler gesperrt. Bitte erneut versuchen, dann antworten.',
+        notLocked: 'Noch nicht für den:die Schüler:in gesperrt. Bitte erneut versuchen, dann antworten.',
     },
     replace: {
         title: 'Offene Einsprüche bleiben erhalten',
@@ -85,8 +85,8 @@ export const review = {
         resend: 'Antwort erneut senden',
         hint: 'Speichert die Punkte, aktualisiert das Ergebnis unter demselben Link und sendet Ihre Antworten.',
         unanswered: 'Zu {count} Aufgaben gibt es noch keine Antwort. Ändern Sie dort nicht die Punkte, bleibt der Einspruch offen.',
-        held: 'Ihre Antworten werden gespeichert. Die Antwort geht an den Schüler, sobald alle Einsprüche einen Antworttext haben; noch {count} offen (auch bei anderen Aufgaben). Sofort senden können Sie beim Durchsehen der ganzen Arbeit.',
-        notify: 'Schüler per E-Mail benachrichtigen',
+        held: 'Ihre Antworten werden gespeichert. Die Antwort geht an den:die Schüler:in, sobald alle Einsprüche einen Antworttext haben; noch {count} offen (auch bei anderen Aufgaben). Sofort senden können Sie beim Durchsehen der ganzen Arbeit.',
+        notify: 'Schüler:in per E-Mail benachrichtigen',
         notifyNoFactor: 'Dieser Link öffnet sich ohne Code, deshalb wird er nie per E-Mail verschickt.',
         sent: 'Antwort gesendet.',
         mailFailed: 'Die Antwort wurde gespeichert, die E-Mail konnte aber nicht gesendet werden.',
@@ -119,7 +119,7 @@ export const review = {
     settings: {
         heading: 'Einsprüche',
         mail: 'E-Mail bei neuen Einsprüchen',
-        mailHint: 'Sie erhalten eine E-Mail mit Prüfungstitel und Link, sobald eine Schülerin oder ein Schüler einen Einspruch sendet. Namen oder Texte stehen nie darin.',
+        mailHint: 'Sie erhalten eine E-Mail mit Prüfungstitel und Link, sobald ein:e Schüler:in einen Einspruch sendet. Namen oder Texte stehen nie darin.',
         failed: 'Die Einstellung konnte nicht gespeichert werden.',
     },
 } as const;

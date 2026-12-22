@@ -77,7 +77,7 @@ const brief = (s: any) => ({ id: s.id, name: s.name, mode: s.content?.mode, is_p
 export function registerRubricTools(ctx: ToolContext): void {
   const { server, api } = ctx;
   if (has(ctx, 'rubrics:read')) {
-    server.registerTool('rubrics_list', { title: 'List criterion sheets', description: "The teacher's criterion sheets (Bewertungsbögen) for presentations and projects.", inputSchema: {}, ...READ_TOOL }, () =>
+    server.registerTool('rubrics_list', { title: 'List criterion sheets', description: "The teacher's criterion sheets (Bewertungsraster) for presentations and projects.", inputSchema: {}, ...READ_TOOL }, () =>
       answer(ctx, 'rubrics_list', async () => (await api.get<any[]>('/criterion-sheets')).map(brief)),
     );
     server.registerTool('rubric_get', { title: 'Get a criterion sheet', description: 'One criterion sheet with its whole content.', inputSchema: { sheet_id: z.string() }, ...READ_TOOL }, ({ sheet_id }) =>

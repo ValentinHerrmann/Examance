@@ -3,7 +3,7 @@ export const nav = {
     dashboard: 'Prüfungen',
     exerciseLibrary: 'Aufgaben',
     courses: 'Kurse',
-    rubrics: 'Bewertungsbögen',
+    rubrics: 'Bewertungsraster',
     analytics: 'Auswertung',
     userManagement: 'Benutzerverwaltung',
     settings: 'Einstellungen',

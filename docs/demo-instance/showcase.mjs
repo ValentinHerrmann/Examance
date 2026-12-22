@@ -43,7 +43,7 @@ for (let i = 0; i < 30; i++) {
     console.log('showcase graded');
     break;
   }
-  await page.getByRole('button', { name: /Nächster/ }).click(); // NOSONAR: UI steps run in order in one browser
+  await page.getByRole('button', { name: /Nächste:r/ }).click(); // NOSONAR: UI steps run in order in one browser
   await page.waitForTimeout(2000); // NOSONAR: UI steps run in order in one browser
 }
 await ctx.close();

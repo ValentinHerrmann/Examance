@@ -4,19 +4,19 @@ editLink: false
 
 # Scannen und Zuordnen
 
-Nach der Prüfung wird der ganze Stapel beschriebener Bögen zu einem PDF. Examance trennt es anhand der QR-Codes in eine Abgabe pro Schülerin oder Schüler, verschlüsselt jede Seite in Ihrem Browser und erkennt die angekreuzten Kästchen der Multiple-Choice-Fragen.
+Nach der Prüfung wird der ganze Stapel beschriebener Bögen zu einem PDF. Examance trennt es anhand der QR-Codes in eine Abgabe pro Schüler:in, verschlüsselt jede Seite in Ihrem Browser und erkennt die angekreuzten Kästchen der Multiple-Choice-Fragen.
 
 ## Den Stapel scannen {#scan}
 
 - Scannen Sie den **ganzen Stapel am Schulkopierer in ein einziges PDF**. Mehrere PDFs funktionieren ebenfalls; Sie können sie zusammen oder nacheinander hochladen.
 - Scannen Sie **beidseitig**.
 - Mit [Seitencodes](./exams#multi-sheet) spielt die Reihenfolge keine Rolle: Examance sortiert die Seiten nach ihrem Seitencode, und die Codes sagen ihm, welche Seite zu wem gehört. Seitencodes sind ab 200 ppi zuverlässig lesbar; 300 ppi ist besser.
-- Ältere Prüfungen ohne Seitencodes tragen den Code nur auf dem Deckblatt. Dort müssen die Seiten jedes Schülers zusammenbleiben, in der richtigen Reihenfolge, das Deckblatt zuerst.
-- **Broschüren** lassen sich auf zwei Arten scannen: entlang der Falz aufschneiden (an beliebiger Stelle im grauen Band neben der Falz, siehe [Schnittzone bei Broschüren](./exams#multi-sheet-print)) und die A4-Blätter scannen, oder die aufgeklappten A3-Blätter scannen. Examance teilt jedes A3-Blatt in seine Seiten und hängt den originalen A3-Scan an den Scan des Schülers (er wandert mit den korrigierten PDFs mit).
-- Keine gescannte Seite geht verloren. Doppelt gescannte Seiten oder Seiten ohne lesbaren Seitencode kommen hinter die Prüfungsseiten. Mit Seitencodes kommen Seiten einer Schülerin oder eines Schülers mit vorhandenem Scan zu diesem Scan: Eine fehlende Seite ersetzt ihren Platzhalter und wird gelesen, eine Seite, die der Scan noch nicht hatte, wird angehängt und gelesen, und eine Seite, die er schon enthält, kommt ans Ende, ohne dass ihre Multiple-Choice-Antworten gelesen werden; Geprüftes bleibt also, wie es ist. Von Ihnen geprüfte oder von Hand gesetzte Antworten werden nie überschrieben. Ein Hinweis nennt doppelte Seiten: War der Aufkleber eines zweiten Schülers unlesbar, teilen Sie den Scan dort und führen Sie für den neuen Teil die MC-Erkennung erneut aus (ein schon von Hand bewerteter Scan lässt sich nicht teilen; scannen Sie dann die Arbeit dieses Schülers mit lesbarem Aufkleber erneut). Ohne Seitencodes beginnt ein neuer Scan eine neue Abgabe; Seiten einer anderen Prüfung oder mit einer ID, die kein Schüler hat, werden zu einer nicht zugeordneten Abgabe. Eine Seite, die sich gar nicht lesen lässt, wird ebenfalls eine eigene nicht zugeordnete Abgabe; ein roter Hinweis nach dem Upload nennt sie und jede Datei, die sich nicht öffnen ließ. Wird die Sitzung während eines Uploads gesperrt oder fällt der QR-Leser aus, bricht der Upload vor dem Speichern ab; laden Sie die Dateien dann erneut hoch.
+- Ältere Prüfungen ohne Seitencodes tragen den Code nur auf dem Deckblatt. Dort müssen die Seiten jeder Person zusammenbleiben, in der richtigen Reihenfolge, das Deckblatt zuerst.
+- **Broschüren** lassen sich auf zwei Arten scannen: entlang der Falz aufschneiden (an beliebiger Stelle im grauen Band neben der Falz, siehe [Schnittzone bei Broschüren](./exams#multi-sheet-print)) und die A4-Blätter scannen, oder die aufgeklappten A3-Blätter scannen. Examance teilt jedes A3-Blatt in seine Seiten und hängt den originalen A3-Scan an den Scan der Person (er wandert mit den korrigierten PDFs mit).
+- Keine gescannte Seite geht verloren. Doppelt gescannte Seiten oder Seiten ohne lesbaren Seitencode kommen hinter die Prüfungsseiten. Mit Seitencodes kommen Seiten einer Person mit vorhandenem Scan zu diesem Scan: Eine fehlende Seite ersetzt ihren Platzhalter und wird gelesen, eine Seite, die der Scan noch nicht hatte, wird angehängt und gelesen, und eine Seite, die er schon enthält, kommt ans Ende, ohne dass ihre Multiple-Choice-Antworten gelesen werden; Geprüftes bleibt also, wie es ist. Von Ihnen geprüfte oder von Hand gesetzte Antworten werden nie überschrieben. Ein Hinweis nennt doppelte Seiten: War der Aufkleber einer zweiten Person unlesbar, teilen Sie den Scan dort und führen Sie für den neuen Teil die MC-Erkennung erneut aus (ein schon von Hand bewerteter Scan lässt sich nicht teilen; scannen Sie dann die Arbeit dieser Person mit lesbarem Aufkleber erneut). Ohne Seitencodes beginnt ein neuer Scan eine neue Abgabe; Seiten einer anderen Prüfung oder mit einer ID, die keine Person hat, werden zu einer nicht zugeordneten Abgabe. Eine Seite, die sich gar nicht lesen lässt, wird ebenfalls eine eigene nicht zugeordnete Abgabe; ein roter Hinweis nach dem Upload nennt sie und jede Datei, die sich nicht öffnen ließ. Wird die Sitzung während eines Uploads gesperrt oder fällt der QR-Leser aus, bricht der Upload vor dem Speichern ab; laden Sie die Dateien dann erneut hoch.
 - Für eine fehlende Seite gibt es eine Platzhalterseite „Seite n fehlt / Page n missing“ und nach dem Hochladen eine Warnung. Wird die Seite später gescannt, ersetzt sie den Platzhalter automatisch.
 - **Schief gescannte Seiten** werden unverändert gespeichert. Examance liest die Schräglage an den vier Eckmarken ab (auch auf Zusatzblättern) und nennt nach dem Hochladen jeden Scan mit einer Seite, die 1° oder mehr schief liegt. **Prüfen und ausrichten** zeigt jede solche Seite wie gescannt neben einer gerade ausgerichteten Vorschau; gedreht werden nur die Seiten, die angehakt bleiben (der gescannte Inhalt selbst bleibt unverändert). Bietet der Kopierer „automatisch gerade ausrichten“ (Auto-Deskew), können Sie es ausschalten: Eine Seite mit etwas Aufgeklebtem kann es täuschen.
-- **Ein neu gedruckter, aufgeklebter Teil** (etwa wenn ein Schüler eine Aufgabe neu braucht): Schneiden Sie seine Eckmarken und QR-Codes nach Möglichkeit ab oder kleben Sie ihn auf ein [Zusatzblatt](./exams#extra-paper). Examance wählt die vier Marken, die die Seite bilden, sodass ein paar zusätzliche Marken es nicht mehr durcheinanderbringen; weniger ist aber sicherer.
+- **Ein neu gedruckter, aufgeklebter Teil** (etwa wenn ein:e Schüler:in eine Aufgabe neu braucht): Schneiden Sie seine Eckmarken und QR-Codes nach Möglichkeit ab oder kleben Sie ihn auf ein [Zusatzblatt](./exams#extra-paper). Examance wählt die vier Marken, die die Seite bilden, sodass ein paar zusätzliche Marken es nicht mehr durcheinanderbringen; weniger ist aber sicherer.
 
 ![Synthetisch gescannte Prüfungsseite](../../screenshots/pitch/17-scanned-sheet.jpg)
 
@@ -27,7 +27,7 @@ Nach der Prüfung wird der ganze Stapel beschriebener Bögen zu einem PDF. Exama
 Im Schritt **Scans** der Prüfung liest **Scan-Dateien auswählen (nur PDF)** in der Seitenkopfzeile die Dateien ein; Sie können PDFs auch an beliebiger Stelle der Seite ablegen. Examance
 
 1. liest den QR-Aufkleber auf dem Deckblatt und ordnet die Seiten dieser Person zu,
-2. fasst die Seiten je Schüler zu einer Abgabe („Bogen“) zusammen,
+2. fasst die Seiten je Schüler:in zu einer Abgabe („Bogen“) zusammen,
 3. **verschlüsselt jede Seite im Browser**, bevor sie gespeichert wird.
 
 Im Hybrid-Modus verlassen die Scans Ihr Gerät nie; im Modus „Alles auf dem Server“ erreichen sie den Server nur als Chiffrat. (Die einzige optionale Ausnahme sind anonymisierte Bildausschnitte einzelner Kästchen, wenn Sie [MC-Erkennung verbessern](./settings#donation) eingeschaltet haben.)
@@ -48,18 +48,18 @@ Der QR-Aufkleber verweist auf ein **Pseudonym**, nicht auf einen Namen. Die Verk
 
 ## Wenn die Zuordnung nicht klappt {#assignment}
 
-Die Seiten eines Schülers landen immer in einem Scan, egal in welcher Reihenfolge sie hochgeladen werden: Eine Seite, deren Code nur die Schüler-ID nennt, findet ihren Schüler über den Aufkleber auf einer anderen Seite desselben Uploads, auch wenn die Klassenliste leer ist (etwa nach einem ZIP-Import).
+Die Seiten einer Person landen immer in einem Scan, egal in welcher Reihenfolge sie hochgeladen werden: Eine Seite, deren Code nur die Schüler-ID nennt, findet ihre Person über den Aufkleber auf einer anderen Seite desselben Uploads, auch wenn die Klassenliste leer ist (etwa nach einem ZIP-Import).
 
-Seiten, die trotzdem keinem Schüler zugeordnet werden können, stehen über der Liste unter **Nicht zugeordnete Abgaben** (eine ID, die kein Schüler und kein Aufkleber trägt, erscheint als `ID-<Nummer>`). Der QR-Code klebt entweder als Aufkleber im Feld **QR Code** oder ist dort aufgedruckt, siehe [QR-Aufkleber](./students#qr-stickers) und [aufgedruckte Exemplare](./students#printed-copies). **Schüler zuordnen** öffnet **Zusammenführen / zuordnen**, das auch im Menü ⋯ jeder Zeile steht:
+Seiten, die trotzdem keiner Person zugeordnet werden können, stehen über der Liste unter **Nicht zugeordnete Abgaben** (eine ID, die keine Person und kein Aufkleber trägt, erscheint als `ID-<Nummer>`). Der QR-Code klebt entweder als Aufkleber im Feld **QR Code** oder ist dort aufgedruckt, siehe [QR-Aufkleber](./students#qr-stickers) und [aufgedruckte Exemplare](./students#printed-copies). **Schüler:in zuordnen** öffnet **Zusammenführen / zuordnen**, das auch im Menü ⋯ jeder Zeile steht:
 
 - Wählen Sie den Scan, zu dem diese Seiten gehören: Sie füllen dessen Platzhalter „Seite fehlt“, alle übrigen Seiten kommen hinter seine Seiten, und erkannte MC-Antworten wandern mit. Seiten und Bewertung des anderen Scans bleiben, wo sie sind. Ein schon von Hand korrigierter Scan lässt sich nicht in einen anderen verschieben; führen Sie dann den anderen Scan in ihn zusammen.
-- Oder wählen Sie einen Schüler ohne Scan: Die Abgabe wechselt einfach zu ihm.
+- Oder wählen Sie eine:n Schüler:in ohne Scan: Die Abgabe wechselt einfach zu dieser Person.
 
-Bei einem Scan `ID-<Nummer>` wird der Schüler mit dieser ID vorgeschlagen. Der eingefügte Scan kommt in den Papierkorb.
+Bei einem Scan `ID-<Nummer>` wird die Person mit dieser ID vorgeschlagen. Der eingefügte Scan kommt in den Papierkorb.
 
 Typische Ursachen sind ein vergessener Aufkleber, eine geknickte oder gefaltete Ecke, ein von Handschrift verdeckter Code oder eine skaliert gedruckte Seite.
 
-![Zusammenführen / zuordnen: eine Seite ohne Aufkleber kommt zum Scan des Schülers](../../screenshots/pitch/42-scan-merge.jpg)
+![Zusammenführen / zuordnen: eine Seite ohne Aufkleber kommt zum Scan der Person](../../screenshots/pitch/42-scan-merge.jpg)
 
 ## MC-Erkennungen prüfen {#mc-verification}
 

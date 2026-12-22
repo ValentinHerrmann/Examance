@@ -14,7 +14,7 @@ In den Einstellungen des Zeitraums legen Sie auch eine **Mindestzahl an Einträg
 
 ## Einträge festhalten {#notes}
 
-Tippen Sie eine Schülerin oder einen Schüler an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen: **Ein Tipp** auf ein Symbol speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
+Tippen Sie eine:n Schüler:in an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen: **Ein Tipp** auf ein Symbol speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
 
 - **Kommentar**: Schreiben Sie zuerst den Kommentar, wählen Sie dann ein Symbol oder eine Note (oder keins) und **Speichern** Sie.
 - **Liste oder Sitzplan**: Die Seite öffnet immer mit dem [Sitzplan](#seating); oben wechseln Sie zur Klassenliste. Der Sitzplan füllt den ganzen Bildschirm (am Handy auch ohne Browserleiste), darüber stehen dieselben Schaltflächen wie über der Liste (Zeitraum, Ansichtswechsel, Sitzpläne, Symbole) sowie Unterrichtsdatum, Planauswahl und Speicherstatus, und der Raum wird so groß dargestellt, dass jeder Platz hineinpasst. Die Listen-Schaltfläche, die Pfeile oben rechts, Escape oder die Zurück-Taste des Handys führen zurück zur Liste.
@@ -53,7 +53,7 @@ Im Sitzplan-Editor (Stuhl-Symbol neben dem Ansichtswechsel und oben im bildschir
 - **Nur für heute**: Mit „Nur für heute ändern“ tauschen Sie Plätze für diesen Tag. Am nächsten Tag gilt wieder der normale Plan.
 - **Namen am Platz**: Wo ein Platz genug Raum hat (breiter Bildschirm, Beamer, Export), steht der volle Name; am Handy der Vorname, bei gleichen Vornamen mit dem Anfangsbuchstaben des Nachnamens („Anna M.“). Mit dem Stift neben einer Person in der Liste legen Sie stattdessen einen **Namen am Platz** fest, etwa einen Spitznamen oder eine Unterscheidung für Zwillinge; er gilt in allen Plänen des Kurses und wird mit den Plänen gespeichert.
 
-Plätze speichern Sie mit **Sitzpläne speichern**, Räume mit **Raum speichern**. Sitzplan und Namen am Platz sind wie alle Schülerdaten verschlüsselt gespeichert, und beim [Löschen einer Schülerin oder eines Schülers](courses.md) verschwinden auch Platz und Name am Platz. Räume enthalten nur Tische und Namen; sie liegen unverschlüsselt in Ihrem Konto, damit jeder Kurs sie verwenden kann.
+Plätze speichern Sie mit **Sitzpläne speichern**, Räume mit **Raum speichern**. Sitzplan und Namen am Platz sind wie alle Schülerdaten verschlüsselt gespeichert, und beim [Löschen einer Person](courses.md) verschwinden auch Platz und Name am Platz. Räume enthalten nur Tische und Namen; sie liegen unverschlüsselt in Ihrem Konto, damit jeder Kurs sie verwenden kann.
 
 ![Sitzplan mit den Einträgen auf jedem Platz](../../screenshots/story/seating.jpg)
 

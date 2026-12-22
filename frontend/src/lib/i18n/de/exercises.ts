@@ -324,7 +324,7 @@ export const exercises = {
             variants: 'Geteilt werden alle aktuellen Varianten dieser Gruppe samt ihren Dateien; künftige Versionen und Varianten ebenfalls.',
             email: 'Ihre E-Mail-Adresse ({email}) wird bei der Aufgabe angezeigt.',
             copies: 'Wer die Aufgabe übernimmt, erhält eine eigene Kopie und kann Ihre späteren Änderungen übernehmen. Beenden Sie das Teilen, bleiben vorhandene Kopien bestehen.',
-            confirm: 'Die Aufgabe und ihre Dateien enthalten keine personenbezogenen Daten von Schülerinnen und Schülern, und ich darf sie weitergeben.',
+            confirm: 'Die Aufgabe und ihre Dateien enthalten keine personenbezogenen Daten von Schüler:innen, und ich darf sie weitergeben.',
             submit: 'Teilen',
             failed: 'Das Teilen ist fehlgeschlagen.',
             stopTitle: 'Nicht mehr teilen?',
