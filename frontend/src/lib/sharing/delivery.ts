@@ -78,46 +78,69 @@ export interface DeliveryContext {
   language: Locale;
 }
 
+const mailNotSent = (name: string, reason: string) => `${translate('sharing.channels.email.failed', { name })} ${reason}`.trim();
+const mailUnclear = (name: string) => translate('sharing.channels.email.unclear', { name });
+
+interface QueuedMail {
+  mail: ResultMail;
+  name: string;
+}
+
+/** Sends one group and returns its warnings; throws when the request fails as a whole. */
+async function sendMailBatch(context: DeliveryContext, batch: readonly QueuedMail[]): Promise<string[]> {
+  const { failed, unlinked, unclear } = await sendResultMails(context.owner, context.title, context.language, batch.map((q) => q.mail));
+  const nameAt = (index: number) => batch[index]?.name ?? '?';
+  return [
+    ...failed.map((index) => mailNotSent(nameAt(index), unlinked.includes(index) ? translate('sharing.delivery.reason.LINK') : '')),
+    ...unclear.map((index) => mailUnclear(nameAt(index))),
+  ];
+}
+
+/** The warning for each mail of a request that failed with *err*. */
+function failedRequestWarnings(err: unknown, mails: readonly QueuedMail[]): string[] {
+  const reason = err instanceof Error ? err.message : '';
+  return mails.map((q) => (noAnswer(err) ? mailUnclear(q.name) : mailNotSent(q.name, reason)));
+}
+
+function mailDelivery(context: DeliveryContext): Delivery {
+  const queued: QueuedMail[] = [];
+  return {
+    sendsPdf: false,
+    prepare: (keys) => announceResultMails(context.owner, keys),
+    deliverLink(student, key, name, url, code, expiresAt) {
+      if (!student.email) return Promise.reject(new Error(translate('sharing.channels.email.missing')));
+      queued.push({ mail: { email: student.email, studentKey: key, url, expiresAt, ...(code ? { code: formatCode(code) } : {}) }, name });
+      return Promise.resolve();
+    },
+    deliverPdf: () => Promise.resolve(),
+    async finish(progress) {
+      if (queued.length === 0) return [];
+      // Fails before any mail goes out: the run ends here with nobody mailed.
+      await announceResultMails(context.owner, queued.map((q) => q.mail.studentKey));
+      const warnings: string[] = [];
+      progress?.(0, queued.length);
+      for (let i = 0; i < queued.length; i += MAIL_BATCH) {
+        const batch = queued.slice(i, i + MAIL_BATCH);
+        try {
+          warnings.push(...(await sendMailBatch(context, batch))); // NOSONAR: batches go one after another, so the mail server and the rate limit see a steady flow
+        } catch (err) {
+          if (limitReached(err)) {
+            warnings.push(...failedRequestWarnings(err, queued.slice(i)));
+            break;
+          }
+          warnings.push(...failedRequestWarnings(err, batch));
+        }
+        progress?.(Math.min(i + MAIL_BATCH, queued.length), queued.length);
+      }
+      return warnings;
+    },
+  };
+}
+
 /** Builds student messages synchronously in `context.language`: the caller loads that catalog first (`loadLocale`). */
 export function createDelivery(channel: ShareChannelId, context: DeliveryContext): Delivery {
   const none = () => Promise.resolve();
-  if (channel === 'email') {
-    const notSent = (name: string, reason: string) => `${translate('sharing.channels.email.failed', { name })} ${reason}`.trim();
-    const queued: { mail: ResultMail; name: string }[] = [];
-    return {
-      sendsPdf: false,
-      prepare: (keys) => announceResultMails(context.owner, keys),
-      deliverLink(student, key, name, url, code, expiresAt) {
-        if (!student.email) return Promise.reject(new Error(translate('sharing.channels.email.missing')));
-        queued.push({ mail: { email: student.email, studentKey: key, url, expiresAt, ...(code ? { code: formatCode(code) } : {}) }, name });
-        return Promise.resolve();
-      },
-      deliverPdf: none,
-      async finish(progress) {
-        if (queued.length === 0) return [];
-        // Fails before any mail goes out: the run ends here with nobody mailed.
-        await announceResultMails(context.owner, queued.map((q) => q.mail.studentKey));
-        const warnings: string[] = [];
-        progress?.(0, queued.length);
-        for (let i = 0; i < queued.length; i += MAIL_BATCH) {
-          const batch = queued.slice(i, i + MAIL_BATCH);
-          try {
-            const { failed, unlinked, unclear } = await sendResultMails(context.owner, context.title, context.language, batch.map((q) => q.mail)); // NOSONAR: batches go one after another, so the mail server and the rate limit see a steady flow
-            for (const index of failed) warnings.push(notSent(batch[index]?.name ?? '?', unlinked.includes(index) ? translate('sharing.delivery.reason.LINK') : ''));
-            for (const index of unclear) warnings.push(translate('sharing.channels.email.unclear', { name: batch[index]?.name ?? '?' }));
-          } catch (err) {
-            const reason = err instanceof Error ? err.message : '';
-            const stopped = limitReached(err);
-            const warn = (name: string) => (noAnswer(err) ? translate('sharing.channels.email.unclear', { name }) : notSent(name, reason));
-            warnings.push(...(stopped ? queued.slice(i) : batch).map((q) => warn(q.name)));
-            if (stopped) break;
-          }
-          progress?.(Math.min(i + MAIL_BATCH, queued.length), queued.length);
-        }
-        return warnings;
-      },
-    };
-  }
+  if (channel === 'email') return mailDelivery(context);
   if (channel === 'mebis') {
     const zip = new ZipBuilder();
     let count = 0;
