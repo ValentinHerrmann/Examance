@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeExam, type ExamResult } from '#lib/analytics/stats';
 import type { ComputedResults } from '#lib/analytics/examResults';
-import { classStatsAvailable, shareClassInfo } from '#lib/sharing/classInfo';
+import { classStatsCount, shareClassInfo } from '#lib/sharing/classInfo';
 
 const result = (submissionId: string, percentage: number, points: number, isComplete = true): ExamResult => ({
   submissionId,
@@ -45,7 +45,8 @@ describe('class info on the student page (issue #413)', () => {
     expect(classStats?.count).toBe(1);
     expect(classStats?.meanPoints).toBe(36);
     const none: ComputedResults = { stats: summarizeExam([result('b', 10, 4, false)]), totalMaxPoints: 40 };
-    expect(classStatsAvailable(none)).toBe(false);
+    expect(classStatsCount(partial)).toBe(1);
+    expect(classStatsCount(none)).toBe(0);
     expect(shareClassInfo(undefined, none, null, { includeGradingKey: false, includeStats: true })).toEqual({});
   });
 

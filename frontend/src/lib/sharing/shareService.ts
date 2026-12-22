@@ -16,7 +16,7 @@ import { examHasWithheldCode } from '#lib/exam/examDocument';
 import { translate } from '#lib/i18n';
 import { formatStudentName } from '#lib/utils/studentQr';
 import { buildReviewItems } from './reviewItems';
-import { classStatsAvailable, shareClassInfo } from './classInfo';
+import { classStatsCount, shareClassInfo } from './classInfo';
 import { stopsRun } from './delivery';
 import { keepObjection } from './reviewRecord';
 import { openRun, latestDeliveries, sessionKeys, type SendOptions, type ShareListing, type ShareOutcome, type ShareProgress } from './sendRun';
@@ -28,7 +28,7 @@ export interface ShareOverview extends ShareListing {
   /** False when exercise texts are withheld: the solution cannot be built. */
   solutionAvailable: boolean;
   /** False while nothing is graded: class statistics would be empty (issue #413). */
-  statsAvailable: boolean;
+  statsCount: number;
   /** Agent point suggestions not confirmed yet (issue #361): sending is greyed out while any are open. */
   unconfirmedAgentScores: number;
 }
@@ -88,7 +88,7 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     orphans: shares.filter((s) => !known.has(s.studentKey)),
     deliveries,
     solutionAvailable: !examHasWithheldCode(ctx.allExercises ?? ctx.exercises),
-    statsAvailable: classStatsAvailable(results.computed),
+    statsCount: classStatsCount(results.computed),
     unconfirmedAgentScores: countUnconfirmedAgentScores(results.scoreRecords),
   };
 }

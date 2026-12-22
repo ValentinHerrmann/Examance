@@ -11,14 +11,15 @@ This Data Processing Agreement ("DPA") supplements the main terms of service bet
 1.3 **Nature & Purpose:**
 - Local zero-knowledge encryption of student personal data (PII).
 - Server-side storage of encrypted blobs (AES-256-GCM).
-- Group statistical analytics over per-submission scores, subject to a k ≥ 5 threshold.
+- Group statistical analytics over per-submission scores (aggregates only, no minimum group size; the teacher is warned below 5 fully graded papers).
 
 1.4 **Note on "anonymous":** submissions are **pseudonymous**, not anonymous.
 Each is keyed by an HMAC of a student identifier, and the total score is stored
 server-side in plaintext against that pseudonym. Because the Controller holds
 the means to re-identify, this remains personal data under Art. 4(5) and
-Recital 26 GDPR, and the full obligations of the Regulation apply to it. Only
-the aggregated k ≥ 5 statistics are treated as anonymous.
+Recital 26 GDPR, and the full obligations of the Regulation apply to it.
+Aggregated class statistics have no minimum group size, so for small groups they
+are treated as personal data too.
 
 ---
 

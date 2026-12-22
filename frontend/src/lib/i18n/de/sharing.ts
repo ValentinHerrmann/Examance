@@ -84,7 +84,8 @@ export const sharing = {
         includeGradingKey: 'Notenschlüssel zeigen',
         includeGradingKeyHint: 'Die Schüler:innen sehen unter ihrer Arbeit, ab wie vielen Punkten welche Note gilt.',
         includeStats: 'Klassenstatistik zeigen',
-        includeStatsHint: 'Über die fertig korrigierten Arbeiten: Anzahl, Durchschnitt in Punkten, Notendurchschnitt und Notenverteilung der Klasse. Keine Einzelergebnisse.',
+        includeStatsHint: 'Über die fertig korrigierten Arbeiten: Anzahl, Durchschnitt in Punkten, Notendurchschnitt und Notenverteilung der Klasse.',
+        fewStatsWarning: 'Bisher vollständig korrigierte Arbeiten: {count}. Bei so wenigen Arbeiten können Schüler:innen aus der Statistik auf die Ergebnisse anderer schließen.',
         statsUnavailable: 'Noch nicht verfügbar: Es ist noch keine Arbeit vollständig korrigiert.',
         progress: {
             solution: 'Musterlösung wird kompiliert …',
