@@ -9,7 +9,8 @@
   import { keyCopyFailureText } from "#lib/auth/signInErrors";
   import { deletePasskey, type PasskeySummary } from "#lib/api/webauthn";
   import { isSupported } from "#lib/webauthn/client";
-  import { ConfirmationCancelledError,
+  import {
+    ConfirmationCancelledError,
     enablePasskeyUnlock,
     passkeyWrapIds,
     PrfUnavailableError,
