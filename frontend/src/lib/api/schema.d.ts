@@ -4922,10 +4922,6 @@ export interface components {
             teacher_email: string;
             /** Action */
             action: string;
-            /** Target Hash */
-            target_hash: string | null;
-            /** Ip Hash */
-            ip_hash: string | null;
             /**
              * Created At
              * Format: date-time
