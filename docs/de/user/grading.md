@@ -8,7 +8,7 @@ Korrigiert wird auf dem Scan selbst: Sie sehen die Handschrift und die Antworten
 
 ## Anonym korrigieren {#blind}
 
-Während des Korrekturgangs sehen Sie **„Anonymer Schüler #3 von 26“**, nie einen Namen. Das ist der Kern des Verfahrens: Die Bewertung entsteht ohne Kenntnis der Person. Namen kehren nur dort zurück, wo Sie sie danach brauchen, für die Notenliste und den Export.
+Während des Korrekturgangs sehen Sie **„Anonyme:r Schüler:in #3 von 26“**, nie einen Namen. Das ist der Kern des Verfahrens: Die Bewertung entsteht ohne Kenntnis der Person. Namen kehren nur dort zurück, wo Sie sie danach brauchen, für die Notenliste und den Export.
 
 ![Anonyme Korrektur](../../screenshots/pitch/06-grading.jpg)
 
@@ -17,8 +17,8 @@ Während des Korrekturgangs sehen Sie **„Anonymer Schüler #3 von 26“**, nie
 Der Schritt **Digitale Korrektur** enthält alles, was die Scans braucht, als drei Reiter in der empfohlenen Reihenfolge:
 
 1. **MC prüfen**: die Multiple-Choice-Erkennungen bestätigen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Solange MC-Erkennungen offen sind, öffnet der Schritt hier.
-2. **Nach Aufgaben**: eine Aufgabe für alle Schüler, dann die nächste, siehe [Nach Aufgaben korrigieren](#by-exercise).
-3. **Ganze Arbeiten**: jede Arbeit noch einmal als Ganzes, Schüler für Schüler, mit allen Werkzeugen; korrigieren Sie, was die enge Ansicht übersehen hat. Der Reiter zeigt, wie viele Arbeiten vollständig korrigiert sind, und dieselben zwei Start-Schaltflächen wie **Nach Aufgaben**.
+2. **Nach Aufgaben**: eine Aufgabe für alle Schüler:innen, dann die nächste, siehe [Nach Aufgaben korrigieren](#by-exercise).
+3. **Ganze Arbeiten**: jede Arbeit noch einmal als Ganzes, Person für Person, mit allen Werkzeugen; korrigieren Sie, was die enge Ansicht übersehen hat. Der Reiter zeigt, wie viele Arbeiten vollständig korrigiert sind, und dieselben zwei Start-Schaltflächen wie **Nach Aufgaben**.
 
 Die Reiter **MC prüfen**, **Nach Aufgaben** und **Ganze Arbeiten** sind die Reihenfolge der Arbeit. Der Reiter **Nach Aufgaben** listet jede Aufgabe mit der Zahl der korrigierten Arbeiten und der offenen KI-Vorschläge und zwei Schaltflächen: **Mit nächster unkorrigierter Arbeit beginnen** (solange eine Arbeit diese Aufgabe noch braucht) und **Von Anfang an**. Veröffentlichen und Einsprüche folgen im Schritt **Einsicht**, genau wie bei einer auf Papier korrigierten Klasse.
 
@@ -28,7 +28,7 @@ Beide Schaltflächen öffnen einen Durchgang durch eine Aufgabe, der **alle** Ar
 
 - **Teilaufgaben einzeln** (voreingestellt): Bei einer Aufgabe mit Teilaufgaben erst eine Teilaufgabe für alle Arbeiten, dann die nächste. Ausgeschaltet korrigieren Sie die ganze Aufgabe je Arbeit; eine Teilaufgabe wählen Sie dann mit einem Klick auf ihre Zeile in der Punktekarte.
 - **Nur diese Aufgabe:** Der Scan zeigt den Ausschnitt der Aufgabe (mit etwas Rand). Schreibseiten und Zusatzblätter sind darunter in einer Leiste **Zusätzlicher Schreibplatz (n Seiten)** zusammengeklappt; **Zeigen** öffnet sie, bei der nächsten Arbeit sind sie wieder zu. Der Schalter **Fokus** in der Kopfzeile schaltet für diese Arbeit auf ganze Seiten. Ohne gedruckte Punktekästchen oder wenn dem Scan Seiten fehlen, erscheinen ganze Seiten, und ein Hinweis sagt das.
-- **Keine anderen Punkte:** Ab Tablet-Breite gibt es keine Punktekarte: Das Punktefeld der aktuellen Teilaufgabe steht in der Kopfzeile neben **Bestätigen & weiter** (seine Pfeile wechseln zwischen den Teilaufgaben), ein Einwand der Schülerin oder des Schülers erscheint in der Zeile darunter. Auf Smartphones zeigt die Punktekarte nur diese Aufgabe. In beiden Fällen sind Summe, Note, Schlussbemerkung, die anderen Punktekästchen und die Multiple-Choice-Markierungen auf dem Scan ausgeblendet, damit andere Aufgaben die Punkte nicht beeinflussen.
+- **Keine anderen Punkte:** Ab Tablet-Breite gibt es keine Punktekarte: Das Punktefeld der aktuellen Teilaufgabe steht in der Kopfzeile neben **Bestätigen & weiter** (seine Pfeile wechseln zwischen den Teilaufgaben), ein Einwand der Person erscheint in der Zeile darunter. Auf Smartphones zeigt die Punktekarte nur diese Aufgabe. In beiden Fällen sind Summe, Note, Schlussbemerkung, die anderen Punktekästchen und die Multiple-Choice-Markierungen auf dem Scan ausgeblendet, damit andere Aufgaben die Punkte nicht beeinflussen.
 - **KI-Vorschläge mit Teilaufgaben:** Jede Teilaufgabe wird einzeln bestätigt, mit dem Abzeichen **KI · Bestätigen** in ihrer Zeile (auch im Punktefeld der Kopfzeile), in jeder Ansicht; die Zeile der Aufgabe selbst hat keines. Die Aufgabe gilt als bestätigt, und Ergebnisse lassen sich erst freigeben, wenn alle ihre Teilaufgaben bestätigt sind. Andere Punkte einzutragen bestätigt keine Teilaufgabe.
 - **Weiter:** **←** und **→** (außerhalb eines Textfelds) gehen zur vorigen und nächsten Arbeit, korrigiert oder nicht; **Nächste unkorrigierte** in der Kopfzeile springt über korrigierte Arbeiten hinweg zur nächsten, die noch Punkte braucht (ausgegraut, wenn keine mehr folgt; sie beginnt nicht wieder von vorn), die **Eingabetaste** bestätigt einen offenen KI-Vorschlag und geht weiter, wie bei der MC-Prüfung (Teilaufgabe für Teilaufgabe nur die aktuelle, bei der ganzen Aufgabe alle ihre Teilaufgaben); auch die **Eingabetaste** in einem Punktefeld geht weiter. Nach der letzten Arbeit bietet Examance die nächste Aufgabe mit offenen Arbeiten, die bei dieser übersprungenen Arbeiten oder die Übersicht an.
 - Markierungen auf Schreibseiten zählen ohne Rückfrage für diese Aufgabe.
@@ -37,7 +37,7 @@ Beide Schaltflächen öffnen einen Durchgang durch eine Aufgabe, der **alle** Ar
 
 ## Einsprüche nach Aufgaben {#objections-by-exercise}
 
-Bei gescannten Prüfungen listet der Reiter **Einsprüche** im Schritt **Einsicht** jede Aufgabe mit unbeantworteten Einsprüchen; **n Einsprüche beantworten** öffnet die Arbeiten mit einem unbeantworteten Einspruch dazu, den ältesten zuerst, mit demselben Ausschnitt des Scans. Antworten Sie wie gewohnt im Einspruchsdialog. Ihre Antworttexte werden sofort gespeichert und aufbewahrt, bis jede beanstandete Aufgabe dieses Schülers einen Antworttext hat; erst dann können Sie **Antwort senden**, sodass jeder Schüler ein aktualisiertes Ergebnis und eine E-Mail bekommt. Eine Teilantwort senden Sie sofort über **Ganze Arbeiten**.
+Bei gescannten Prüfungen listet der Reiter **Einsprüche** im Schritt **Einsicht** jede Aufgabe mit unbeantworteten Einsprüchen; **n Einsprüche beantworten** öffnet die Arbeiten mit einem unbeantworteten Einspruch dazu, den ältesten zuerst, mit demselben Ausschnitt des Scans. Antworten Sie wie gewohnt im Einspruchsdialog. Ihre Antworttexte werden sofort gespeichert und aufbewahrt, bis jede beanstandete Aufgabe dieser Person einen Antworttext hat; erst dann können Sie **Antwort senden**, sodass jede:r Schüler:in ein aktualisiertes Ergebnis und eine E-Mail bekommt. Eine Teilantwort senden Sie sofort über **Ganze Arbeiten**.
 
 ![Einen Einspruch an der Arbeit beantworten](../../screenshots/pitch/08f-objection-reply.jpg)
 
@@ -48,7 +48,7 @@ Bei gescannten Prüfungen listet der Reiter **Einsprüche** im Schritt **Einsich
 - **Alle Seiten einer Abgabe stehen untereinander.** Blättern Sie mit dem Mausrad oder der Scrollleiste durch, auf Touchgeräten mit dem Finger.
 - **Stift oder Finger:** Ein Stift und die Maus zeichnen immer. Auf Geräten ohne Stift zeichnet ein Finger, zwei Finger blättern. Sobald Sie einmal einen Stift benutzen, merkt sich Examance das auf diesem Gerät: Danach blättern und zoomen Finger und eine aufgelegte Handfläche nur noch und zeichnen nie. Solange der Stift den Bildschirm berührt, und eine halbe Sekunde danach, markiert eine aufgelegte Handfläche auch keinen Text, drückt keine Schaltfläche und verschiebt den Scan nicht. Ein kurzer Hinweis meldet das, wenn der Stift zum ersten Mal erkannt wird; damit Finger wieder zeichnen, setzen Sie es unter [Einstellungen → Stifteingabe](settings.md#pen-input) zurück.
 - **Untere Leiste:** **Rückgängig** und **Wiederholen**, die angezeigte Seite (mehrseitige Scans; zum Blättern scrollen Sie), Verkleinern und Vergrößern sowie **Anpassen**, das die Seite an die Ansicht anpasst. **Strg + Mausrad** oder Zwei-Finger-Zoom vergrößert ebenfalls.
-- Die Pfeile **Vorheriger** und **Nächster Schüler** links und rechts neben dem anonymen Schüler in der Kopfzeile (auch **←** und **→** außerhalb eines Textfelds) wechseln zwischen den Abgaben, und **Nächste unkorrigierte** daneben springt zur nächsten Abgabe mit noch offener Aufgabe; daneben zeigt ein Symbol, ob gespeichert ist. Die Aufgabennummern im Feld **Bewertung** sind keine Links, ein Antippen öffnet also nicht versehentlich die Aufgabe.
+- Die Pfeile **Vorherige:r** und **Nächste:r Schüler:in** links und rechts neben der anonymen Person in der Kopfzeile (auch **←** und **→** außerhalb eines Textfelds) wechseln zwischen den Abgaben, und **Nächste unkorrigierte** daneben springt zur nächsten Abgabe mit noch offener Aufgabe; daneben zeigt ein Symbol, ob gespeichert ist. Die Aufgabennummern im Feld **Bewertung** sind keine Links, ein Antippen öffnet also nicht versehentlich die Aufgabe.
 
 Das Feld **Bewertung** listet die Aufgaben mit ihren Punkten auf. Klicken Sie auf eine Zeile, um sie zum **Stempelziel** zu machen: Stempel, die Sie danach setzen, zählen für diese Aufgabe. Das Stempelziel ist die hervorgehobene Zeile mit dem dicken Balken links.
 
@@ -79,7 +79,7 @@ Die Werkzeugleiste enthält nur Zeichenwerkzeuge und Stempel und scrollt nie: Is
 | **Falsch**, **Fehlt** | Markierungen ohne Punkte |
 | **WF**, **FF** | Wiederholungsfehler, Folgefehler |
 | **?** | Unklar oder fraglich; zählt keine Punkte |
-| **Rückgängig**, **Wiederholen** (untere Leiste) | Gehen Ihre Änderungen an den Anmerkungen schrittweise zurück und wieder vor (jeder Strich, Stempel, Radiervorgang, jedes Gekritzel und Löschen ist ein Schritt), auch mit Strg+Z und Strg+Umschalt+Z (am Mac Cmd); die berechneten Punkte folgen. Für jeden Schüler beginnt der Verlauf neu. |
+| **Rückgängig**, **Wiederholen** (untere Leiste) | Gehen Ihre Änderungen an den Anmerkungen schrittweise zurück und wieder vor (jeder Strich, Stempel, Radiervorgang, jedes Gekritzel und Löschen ist ein Schritt), auch mit Strg+Z und Strg+Umschalt+Z (am Mac Cmd); die berechneten Punkte folgen. Für jede:n Schüler:in beginnt der Verlauf neu. |
 | **Löschen** | Entfernt sofort jede Zeichnung und jeden Stempel der Abgabe und setzt die berechneten Punkte zurück; ein Hinweis bietet **Rückgängig** an |
 
 **Durch Kritzeln radieren:** Kritzeln Sie mit dem Werkzeug **Stift** (per Stift, Maus oder Finger) schnell hin und her über Striche, Linien oder Stempel (mindestens fünfmal), um sie ohne Wechsel zum **Radierer** zu löschen; Stempel nehmen ihre Punkte mit. Nur Markierungen entlang des Gekritzels verschwinden, ein langer Strich, den es nur kreuzt, bleibt, und das Gekritzel selbst bleibt nie stehen. Die Markierungen leuchten eine halbe Sekunde bernsteinfarben, bevor sie verschwinden, damit ein Versehen auffällt, und ein Hinweis nennt, wie viele verschwunden sind, und bietet **Rückgängig** an. Ausschalten lässt es sich unter [Einstellungen → Stifteingabe](settings.md#pen-input).
@@ -122,11 +122,11 @@ Unter den Aufgaben hat die Punkteliste ein Feld **Schlussbemerkung**, z. B. „S
 
 ## Multiple Choice beim Korrigieren {#multiple-choice}
 
-Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch übernommen, einschließlich des Punktabzugs der Aufgabe für falsche Kreuze. Die Punktekarte zeigt ihre Punkte schreibgeschützt mit einem Link **MC prüfen**: Geprüft und korrigiert werden die Kreuze nur unter **Automatik prüfen → MC-Erkennung**, das unsichere Erkennungen zuerst auflistet, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Die Aufgabennavigation überspringt Multiple-Choice-Fragen, und ein Schüler öffnet bei der ersten anderen Aufgabe. Hat der Scan keine verwertbare Lesung einer Frage (etwa weil ihre Optionen nach dem Druck geändert wurden), bleibt ihr Punktefeld hier bearbeitbar.
+Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch übernommen, einschließlich des Punktabzugs der Aufgabe für falsche Kreuze. Die Punktekarte zeigt ihre Punkte schreibgeschützt mit einem Link **MC prüfen**: Geprüft und korrigiert werden die Kreuze nur unter **Automatik prüfen → MC-Erkennung**, das unsichere Erkennungen zuerst auflistet, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Die Aufgabennavigation überspringt Multiple-Choice-Fragen, und eine Arbeit öffnet bei der ersten anderen Aufgabe. Hat der Scan keine verwertbare Lesung einer Frage (etwa weil ihre Optionen nach dem Druck geändert wurden), bleibt ihr Punktefeld hier bearbeitbar.
 
 ## Vorschläge und Markierungen eines KI-Agenten {#ai-suggestions}
 
-Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile der Aufgabe ein **KI**-Abzeichen mit seiner Begründung. Seine Markierungen auf dem Scan sind **orange** (Stift und Linie gestrichelt). Prüfen Sie Vorschlag und Markierungen am Blatt, ändern Sie, was nicht passt, und klicken Sie **Bestätigen**: Der Vorschlag zählt dann wie Ihre eigene Bewertung, und alle KI-Markierungen der Aufgabe werden rot. Bis dahin bleiben sie in keinem korrigierten PDF, und Ergebnisse lassen sich nicht teilen, verschicken oder exportieren. Eine Schlussbemerkung des Agenten ist ebenfalls orange, mit **KI · Bestätigen** über dem Feld: Bestätigen Sie sie oder ändern Sie ihren Text (dann gilt sie als Ihre). Bis dahin lässt sich kein korrigiertes PDF dieses Schülers erstellen. Markiert der Agent, während Sie dieselbe Abgabe korrigieren, führt Examance beides zusammen, siehe [KI-Markierungen auf dem Scan](./agents#marks).
+Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile der Aufgabe ein **KI**-Abzeichen mit seiner Begründung. Seine Markierungen auf dem Scan sind **orange** (Stift und Linie gestrichelt). Prüfen Sie Vorschlag und Markierungen am Blatt, ändern Sie, was nicht passt, und klicken Sie **Bestätigen**: Der Vorschlag zählt dann wie Ihre eigene Bewertung, und alle KI-Markierungen der Aufgabe werden rot. Bis dahin bleiben sie in keinem korrigierten PDF, und Ergebnisse lassen sich nicht teilen, verschicken oder exportieren. Eine Schlussbemerkung des Agenten ist ebenfalls orange, mit **KI · Bestätigen** über dem Feld: Bestätigen Sie sie oder ändern Sie ihren Text (dann gilt sie als Ihre). Bis dahin lässt sich kein korrigiertes PDF dieser Person erstellen. Markiert der Agent, während Sie dieselbe Abgabe korrigieren, führt Examance beides zusammen, siehe [KI-Markierungen auf dem Scan](./agents#marks).
 
 ![Markierungen und Punktvorschlag eines KI-Agenten, zur Bestätigung](../../screenshots/pitch/06d-ai-review.jpg)
 
@@ -134,12 +134,12 @@ Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile 
 
 Nicht jede Prüfung braucht Scans. Im Schritt **Papierkorrektur** tragen Sie Punkte direkt ein:
 
-- **Aufgabenweise Eingabe**: alle Schülerinnen und Schüler für eine Aufgabe, dann die nächste Aufgabe.
-- **Schülerweise Eingabe**: alle Aufgaben einer Schülerin oder eines Schülers, dann die nächste Person.
-- **Schüler**: Die Schüler der Prüfung stammen von der [Seite Schüler](./students#student-data); fehlende legen Sie dort an.
-- **Aus Excel importieren (Strg+V)**: Markieren Sie die Zellen in Excel oder Google Tabellen, kopieren Sie sie und fügen Sie sie hier ein. Examance zeigt eine Vorschau, in der Sie wählen können, welche Spalten Name und Schüler-ID enthalten, und füllt dann das Raster. Eingefügte Zeilen, die zu keinem Schüler auf der Seite Schüler passen, werden übersprungen, mit einem Hinweis; ebenso Namen, die mehrere Schüler tragen, sofern die Schüler-ID nicht entscheidet. Nennen zwei Zeilen dieselbe Schüler:in, wird nur die letzte importiert; die Vorschau markiert die früheren als ersetzt. MC-Punkte, die der MC-Check aus den Ankreuzungen setzt, werden nicht importiert: Die Vorschau streicht sie durch und weist darauf hin. Im Raster sind diese Punkte schreibgeschützt; Sie ändern sie im MC-Check.
+- **Aufgabenweise Eingabe**: alle Schüler:innen für eine Aufgabe, dann die nächste Aufgabe.
+- **Schülerweise Eingabe**: alle Aufgaben einer Person, dann die nächste Person.
+- **Schüler:innen**: Die Schüler:innen der Prüfung stammen von der [Seite Schüler:innen](./students#student-data); fehlende legen Sie dort an.
+- **Aus Excel importieren (Strg+V)**: Markieren Sie die Zellen in Excel oder Google Tabellen, kopieren Sie sie und fügen Sie sie hier ein. Examance zeigt eine Vorschau, in der Sie wählen können, welche Spalten Name und Schüler-ID enthalten, und füllt dann das Raster. Eingefügte Zeilen, die zu keiner Person auf der Seite Schüler:innen passen, werden übersprungen, mit einem Hinweis; ebenso Namen, die mehrere Schüler:innen tragen, sofern die Schüler-ID nicht entscheidet. Nennen zwei Zeilen dieselbe Person, wird nur die letzte importiert; die Vorschau markiert die früheren als ersetzt. MC-Punkte, die der MC-Check aus den Ankreuzungen setzt, werden nicht importiert: Die Vorschau streicht sie durch und weist darauf hin. Im Raster sind diese Punkte schreibgeschützt; Sie ändern sie im MC-Check.
 
-Jede Punktzahl speichert sich, sobald Sie das Feld verlassen oder Enter drücken; daneben zeigt ein Symbol den Stand (Kreisel: wird gespeichert, Häkchen: gespeichert, Warnzeichen: fehlgeschlagen; Antippen oder Zeigen nennt den Stand). **Vorheriger** und **Nächster Schüler** speichern vor dem Wechsel.
+Jede Punktzahl speichert sich, sobald Sie das Feld verlassen oder Enter drücken; daneben zeigt ein Symbol den Stand (Kreisel: wird gespeichert, Häkchen: gespeichert, Warnzeichen: fehlgeschlagen; Antippen oder Zeigen nennt den Stand). **Vorherige:r** und **Nächste:r Schüler:in** speichern vor dem Wechsel.
 
 Diese Ergebnisse fließen wie gescannte in Statistik, Auswertung und Export ein.
 
@@ -147,6 +147,6 @@ Diese Ergebnisse fließen wie gescannte in Statistik, Auswertung und Export ein.
 
 ## Speichern {#saving}
 
-Punkte und Markierungen speichern sich wenige Sekunden nach Ihrer letzten Änderung selbst, verschlüsselt. Das Symbol neben **Nächster Schüler** in der Kopfzeile zeigt, ob gespeichert wird oder ist; schlägt das Speichern fehl, steht dort der Grund. Beim Wechsel zu einer anderen Person oder beim Verlassen der Seite wird zuerst gespeichert. Nur wenn das fehlschlägt, fragt Examance, ob die Änderungen verworfen werden sollen.
+Punkte und Markierungen speichern sich wenige Sekunden nach Ihrer letzten Änderung selbst, verschlüsselt. Das Symbol neben **Nächste:r Schüler:in** in der Kopfzeile zeigt, ob gespeichert wird oder ist; schlägt das Speichern fehl, steht dort der Grund. Beim Wechsel zu einer anderen Person oder beim Verlassen der Seite wird zuerst gespeichert. Nur wenn das fehlschlägt, fragt Examance, ob die Änderungen verworfen werden sollen.
 
 Bricht die Verbindung ab, werden Änderungen, die nicht gesendet werden konnten, im Browser zwischengespeichert und später automatisch gesendet.

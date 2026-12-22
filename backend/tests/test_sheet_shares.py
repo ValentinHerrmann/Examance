@@ -138,7 +138,7 @@ async def test_sheet_mail_uses_sheet_wording_and_records_status(
     assert (await client.post("/api/v1/integrations/mail/results", json={**body, "kind": "result"})).status_code == 400
     resp = await client.post("/api/v1/integrations/mail/results", json=body)
     assert resp.status_code == 200, resp.text
-    assert sent[0].subject == "Dein Bewertungsbogen: Referat"
+    assert sent[0].subject == "Dein Bewertungsraster: Referat"
 
     statuses = (await client.get(_base(course_id) + "/deliveries")).json()
     assert [(s["student_key"], s["status"]) for s in statuses] == [(STUDENT, "sent")]

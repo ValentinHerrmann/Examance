@@ -30,7 +30,7 @@ export interface GradeTable {
 }
 
 const NUMBER_HEAD = /^(nr\.?|#|no\.?|number|nummer)$/i;
-const NAME_HEAD = /^(name|schüler(in)?|schüler\/in|student|vollständiger name|full name)$/i;
+const NAME_HEAD = /^(name|schüler([:/*]?in(nen)?)?|student|vollständiger name|full name)$/i;
 const LAST_HEAD = /^(nachname|last ?name|surname)$/i;
 const FIRST_HEAD = /^(vorname|first ?name)$/i;
 const NOTE_HEAD = /^(notiz|bemerkung|kommentar|note text|comment|feedback( als kommentar)?)$/i;

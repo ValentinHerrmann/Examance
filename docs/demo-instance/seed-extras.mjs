@@ -36,7 +36,7 @@ if (!done['old-9b']) {
   await page.getByRole('button', { name: /Verknüpfte Aufgaben übernehmen/ }).click();
   await page.waitForTimeout(3000);
   await page.goto(`${BASE}/exam/${ids['old-9b']}/students`);
-  const take = page.getByRole('dialog').filter({ hasText: /Schüler aus/ });
+  const take = page.getByRole('dialog').filter({ hasText: /Schüler:innen aus/ });
   await take.waitFor({ timeout: 30000 });
   await take.getByRole('button', { name: /^Übernehmen$/ }).click();
   await take.waitFor({ state: 'hidden', timeout: 30000 });

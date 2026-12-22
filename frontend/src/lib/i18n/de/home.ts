@@ -26,7 +26,7 @@ export const home = {
         today: 'Heute: {count} Vorträge',
         week: 'Diese Woche: {count} Vorträge',
         partlyGraded: '{count} noch nicht fertig bewertet',
-        former: '{count} ehemalige Schüler können gelöscht werden',
+        former: 'Ehemalige Schüler:innen zum Löschen: {count}',
     },
     loadingData: 'Daten werden geladen…',
     loadFailed: 'Ein Teil der Startseite konnte nicht geladen werden.',

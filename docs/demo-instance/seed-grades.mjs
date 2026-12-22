@@ -190,7 +190,7 @@ async function presentation() {
   if (!ids.q12) {
     await page.goto(`${BASE}/courses/${COURSES.q12}/grades`);
     await page.getByRole('button', { name: 'Neue Note' }).first().click();
-    // The second "Referat / Präsentation" is the one under "Mit Bewertungsbogen".
+    // The second "Referat / Präsentation" is the one under "Mit Bewertungsraster".
     await page.getByRole('dialog').last().getByRole('button', { name: 'Referat / Präsentation' }).nth(1).click();
     const d = page.getByRole('dialog').last();
     await d.getByText('Referat Informatik').click();
@@ -379,14 +379,14 @@ async function lateScans() {
   const rows = STUDENTS['10a'];
   await page.goto(`${BASE}/courses/${COURSES['10a']}`);
   await page.waitForTimeout(5000);
-  if (!(await page.getByText(`Schüler (${rows.length})`).count())) {
+  if (!(await page.getByText(`Schüler:innen (${rows.length})`).count())) {
     const csv = path.join(STATE, 'mebis-10a.csv');
     const lines = rows.map((s) => { const [last, first] = s.name.split(', '); return `${first};${last};Teilnehmer/in${s.id};${s.email}`; });
     fs.writeFileSync(csv, ['Vorname;Nachname;ID;E-Mail-Adresse', ...lines].join('\n'));
     await page.locator('main input[type=file]').first().setInputFiles(csv);
     await page.getByText(/ neu, \d{1,4} aktualisiert/).waitFor();
     await page.getByRole('button', { name: /^Übernehmen$/ }).last().click();
-    await page.getByText(`Schüler (${rows.length})`).waitFor({ timeout: 30000 });
+    await page.getByText(`Schüler:innen (${rows.length})`).waitFor({ timeout: 30000 });
   }
   done['linked-10a'] = false;
   await linkExam('10a');

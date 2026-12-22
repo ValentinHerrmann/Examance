@@ -26,6 +26,11 @@ describe("detectColumns (issue #483)", () => {
     expect(detectColumns(["Candidate", "Valid", "A1"])).toEqual({ name: 0, number: -1, header: false });
   });
 
+  it("recognises the gender colon and plural forms of the name header", () => {
+    expect(detectColumns(["Schüler-ID", "Schüler:in"])).toEqual({ name: 1, number: 0, header: true });
+    expect(detectColumns(["Schüler-ID", "Schülerinnen"])).toEqual({ name: 1, number: 0, header: true });
+  });
+
   it("never takes the ID column as the name", () => {
     expect(detectColumns(["Schüler-ID", "Schüler"])).toEqual({ name: 1, number: 0, header: true });
   });

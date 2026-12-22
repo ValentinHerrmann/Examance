@@ -6,7 +6,7 @@ editLink: false
 
 Kolleginnen und Kollegen auf derselben Examance-Installation können Aufgaben und ganze Prüfungen miteinander teilen, übernehmen und dem Original einer Aufgabe Verbesserungen vorschlagen. Ob Ihr Konto teilen darf, legt die Administration Ihrer Installation fest; falls nicht, werden die Schaltflächen zum Teilen nicht angezeigt.
 
-Geteilt werden **Aufgaben, Prüfungen und [Kriterienbögen](./criterion-sheets#sharing)**. Schülerdaten, Scans, Punkte und Ergebnisse werden nie geteilt.
+Geteilt werden **Aufgaben, Prüfungen und [Bewertungsraster](./criterion-sheets#sharing)**. Schülerdaten, Scans, Punkte und Ergebnisse werden nie geteilt.
 
 ## Eine Aufgabe teilen {#share}
 
@@ -21,14 +21,14 @@ Sie können auch teilen:
 
 Nach dem Speichern einer neuen Aufgabe oder einer eigenen Aufgabe, die noch nie geteilt und nie erfragt wurde, erscheint eine kurze Frage. Sie erklärt: Die Aufgabe wird für alle Konten sichtbar, andere können sie übernehmen und behalten ihre Kopien, und Ihre E-Mail-Adresse steht bei der Aufgabe.
 
-- **Ja, teilen** braucht dasselbe Häkchen wie der Teilen-Dialog (keine personenbezogenen Daten von Schülerinnen und Schülern, Sie dürfen sie weitergeben).
+- **Ja, teilen** braucht dasselbe Häkchen wie der Teilen-Dialog (keine personenbezogenen Daten von Schüler:innen, Sie dürfen sie weitergeben).
 - **Nein, nicht teilen** behält die Aufgabe für sich; zu dieser Aufgabe wird nicht mehr gefragt.
 - Schließen Sie die Frage ohne Antwort, wird beim nächsten Speichern erneut gefragt.
 - **Entscheidung merken** überspringt die Frage künftig. Die gemerkte Wahl ändern Sie in den [Einstellungen](./settings#share-default).
 
 **Teilen pausieren** blendet alles, was Sie teilen, vorübergehend aus, ohne Ihre Auswahl zu vergessen.
 
-Prüfen Sie vor dem Bestätigen zwei Dinge: Die Aufgabe enthält **keine personenbezogenen Daten von Schülerinnen und Schülern**, und Sie **dürfen sie weitergeben** (zum Beispiel kein urheberrechtlich geschütztes Schulbuchmaterial).
+Prüfen Sie vor dem Bestätigen zwei Dinge: Die Aufgabe enthält **keine personenbezogenen Daten von Schüler:innen**, und Sie **dürfen sie weitergeben** (zum Beispiel kein urheberrechtlich geschütztes Schulbuchmaterial).
 
 ![Teilen bestätigen](../../screenshots/pitch/20-share-confirm.jpg)
 
@@ -71,7 +71,7 @@ Wenn Sie eine neue Prüfung anlegen, fragt Examance einmal, ob Sie sie teilen m�
 Der Reiter **Von anderen geteilt** der Prüfungsliste zeigt die Prüfungen, die Kolleginnen und Kollegen teilen. **Vorschau** übersetzt die Prüfung, ohne etwas zu speichern. **In meine Prüfungen übernehmen** legt eine eigene Prüfung mit allem oben Genannten an:
 
 - ihre Aufgaben werden Ihre eigenen Kopien in Ihrer Bibliothek; Kopien, die Sie schon haben und nicht verändert haben, werden wiederverwendet;
-- Kurs, Schülerinnen und Schüler und Ergebnisse werden nicht übernommen; den Kurs wählen Sie danach;
+- Kurs, Schüler:innen und Ergebnisse werden nicht übernommen; den Kurs wählen Sie danach;
 - Änderungen der Person, die geteilt hat, ändern Ihre Prüfung nie.
 
 ## Aktualisierungen einer Prüfung übernehmen {#exam-updates}
@@ -94,7 +94,7 @@ Aktualisieren ist jederzeit möglich, auch nach dem Drucken. Haben Sie die Prüf
 
 ## Kopien und Abwandlungen {#forks}
 
-Jede Kopie einer geteilten Aufgabe, Prüfung oder eines Kriterienbogens ist eine **Abwandlung**: Ihr eigenes Element, das Sie ändern, verwenden und weiterteilen dürfen. Sie erhält Aktualisierungen von der Fassung, von der Sie sie übernommen haben, und nur, wenn Sie **Aktualisieren…** wählen; nichts, was Sie oder andere tun, ändert die Elemente anderer.
+Jede Kopie einer geteilten Aufgabe, Prüfung oder eines Bewertungsrasters ist eine **Abwandlung**: Ihr eigenes Element, das Sie ändern, verwenden und weiterteilen dürfen. Sie erhält Aktualisierungen von der Fassung, von der Sie sie übernommen haben, und nur, wenn Sie **Aktualisieren…** wählen; nichts, was Sie oder andere tun, ändert die Elemente anderer.
 
 Damit sich die Ansichten **Von anderen geteilt** nicht mit gleichen Kopien füllen, fassen sie jedes Original mit seinen Abwandlungen zusammen:
 

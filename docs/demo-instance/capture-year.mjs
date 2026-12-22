@@ -79,7 +79,7 @@ async function desktop() { // NOSONAR: a linear list of UI steps
   if (want('scan-merge')) {
     // Lea Hoffmann's second page came in a later upload without sticker; the dialog offers her scan, left unconfirmed.
     await go(page, `/exam/${ids['10a']}/scan`, 8000);
-    await page.getByRole('button', { name: 'Schüler zuordnen' }).first().click();
+    await page.getByRole('button', { name: 'Schüler:in zuordnen' }).first().click();
     await page.waitForTimeout(2500);
     const d = dialog(page);
     const target = d.locator('select').first();

@@ -52,7 +52,7 @@ export const exportNs = {
         'Die Ordner sty/ und img/ enthalten die mitgelieferten Pakete und Bilder; die .sty-Dateien liegen zusätzlich flach im Ordner, weil einige per Name geladen werden.\n',
     review: {
         title: 'Einsicht',
-        legend: 'Einsicht (Einwände der Schüler) in den korrigierten PDFs drucken',
+        legend: 'Einsicht (Einwände der Schüler:innen) in den korrigierten PDFs drucken',
         noReviews: 'In dieser Prüfung gibt es noch keine Einwände, daher wird keine Einsicht gedruckt.',
         noReviewsStudent: 'Diese Arbeit hat keinen Einwand, daher wird keine Einsicht gedruckt.',
         options: {
@@ -67,7 +67,7 @@ export const exportNs = {
             attach: 'Volltext als Anhang',
             attachHint: 'Alle Einwände und Antworten vollständig als Textdatei in der PDF; so geht auch ein gekürzter Text nicht verloren.',
             attachCombined: 'Nicht möglich: Anhänge gehen beim Zusammenführen in eine Datei verloren. Die ZIP-Datei enthält sie.',
-            attachShare: 'Nicht möglich: Schüler sehen die PDF nur zur Ansicht, ohne Anhänge.',
+            attachShare: 'Nicht möglich: Schüler:innen sehen die PDF nur zur Ansicht, ohne Anhänge.',
             attachNeedsSingle: 'Nicht möglich: Anhänge gehen beim Zusammenführen in eine Datei verloren. Wählen Sie die einzelnen korrigierten Scans.',
         },
         download: {
@@ -141,7 +141,7 @@ export const exportNs = {
             gradeLabel: 'Bezeichnung',
             minPercent: 'Ab Prozent',
             minPoints: 'Ab Punkten',
-            students: 'Schülerinnen und Schüler',
+            students: 'Schüler:innen',
             student: 'Name',
             points: 'Punkte',
             percent: 'Prozent',
