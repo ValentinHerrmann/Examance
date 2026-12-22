@@ -22,6 +22,7 @@
   import { maintenancePhase } from "#lib/stores/maintenanceStore";
   import { SignInFlow } from "#lib/auth/signInFlow.svelte";
   import { chooserFactors } from "#lib/auth/signInErrors";
+  import { signOutFailed } from "#lib/auth/signOut";
 
   let envelopeDialog: EnvelopeChangedDialog;
   // Lets each open path ask once whether a changed key copy is the teacher's own doing (issue #180).
@@ -57,6 +58,9 @@
 <PageShell width="medium" center flush class="gap-4 py-3">
   <!-- Above the step: the cooloff can be hit from the form, the second factor and the vault prompt alike. -->
   <LockoutNotice class="mx-auto" />
+  {#if $signOutFailed}
+    <Alert severity="warning" class="mx-auto w-full max-w-form">{$t("auth.unlock.signOutFailed")}</Alert>
+  {/if}
 
   {#if $workspaceStatusStore.state === "blocked"}
     <WorkspaceBlocked reason={$workspaceStatusStore.reason} />

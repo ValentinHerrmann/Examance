@@ -287,7 +287,7 @@ async function openSetWithPassword(teacherId: string, password: string, existing
   return vault;
 }
 
-/** Rewrite a wrap that opened only under the superseded KDF (an older version used PBKDF2 unrecorded when Argon2 WASM failed to load, so the wrap says `argon2id` but stops opening once WASM loads). Best effort on the sign-in that noticed: the teacher already has the right key, and a failed repair write must not take that away. */
+/** Rewrite a wrap that opened only under the superseded KDF (labelled `argon2id`, opens only with the PBKDF2 key). Best effort on the sign-in that noticed: the teacher already has the right key, and a failed repair write must not take that away. */
 async function healFallbackWrap(
   teacherId: string,
   vault: OpenedVault,

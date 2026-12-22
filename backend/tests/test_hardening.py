@@ -11,11 +11,13 @@ import jwt
 import pytest
 from httpx import AsyncClient
 from pydantic import ValidationError
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import cli_common
 from app.config import PLACEHOLDER_SECRET_KEYS, Settings, settings
 from app.models.teacher import Teacher
+from app.services.account_lock import account_lock
 from app.services.crypto import hash_password
 from app.services.jwt import decode_token, predates_password_change
 from app.services.password_reset import apply_new_password, create_and_send_reset_token
@@ -390,6 +392,11 @@ def test_rekey_has_its_own_body_limit() -> None:
     middleware = BodyLimitMiddleware(app=lambda *_: None)  # type: ignore[arg-type]  # never called
     path = "/api/v1/exams/7f1c2e4a-0000-4000-8000-000000000001/pseudonyms/rekey"
     assert middleware._get_limit(path, "POST") == settings.BODY_LIMIT_REKEY
+
+
+def test_the_account_lock_leaves_rows_that_reference_it_free() -> None:
+    sql = str(account_lock(uuid.uuid4()).compile(dialect=postgresql.dialect()))
+    assert sql.endswith("FOR NO KEY UPDATE")
 
 
 def test_a_password_date_in_the_future_locks_nobody_out() -> None:

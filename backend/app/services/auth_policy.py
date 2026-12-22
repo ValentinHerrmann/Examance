@@ -95,7 +95,7 @@ def satisfies(amr: list[str]) -> bool:
 
 
 async def may_finish_reset(db: AsyncSession, teacher: Teacher, amr: list[str]) -> bool:
-    """Whether a password reset proved enough: the full policy, or the mailed link alone for an account that never finished enrolling (it has no second factor to offer)."""
+    """Whether a password reset has proven every factor the account can offer; the reset itself and its key copies share this rule."""
     return satisfies(amr) or not await is_enrollment_complete(db, teacher)
 
 

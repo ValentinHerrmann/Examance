@@ -2,13 +2,14 @@ import { goto } from "$app/navigation";
 import { errorMessage } from "#lib/utils/errorText";
 import { translate } from "#lib/i18n";
 import { isUnlocked, sessionStore } from "#lib/stores/session";
-import { ApiError, api, refreshSession } from "#lib/api/client";
+import { ApiError, refreshSession } from "#lib/api/client";
 import { prewarmArgon2 } from "#lib/crypto/keyDerivation";
 import { get } from "svelte/store";
 import { submitBackupCode, submitPassword, submitPasswordFactor, submitTotp, type AuthStep } from "#lib/api/mfa";
 import { isCeremonyCancelled, isSupported as passkeysSupported } from "#lib/webauthn/client";
 import { loginOptions, type CeremonyOptions } from "#lib/api/webauthn";
 import { forgetPasskeyUnlock, noteOpenedBy, passkeyUnlocksHere, type OpenedBy } from "#lib/auth/passkeyDevice";
+import { endServerSession, noteSignOut } from "#lib/auth/signOut";
 import { startPasskeyAutofill, stopPasskeyAutofill } from "#lib/auth/passkeyAutofill";
 import { timed } from "#lib/auth/unlockTrace";
 import { withinTime } from "#lib/utils/withinTime";
@@ -124,7 +125,7 @@ export class SignInFlow {
 
   // "Not you?": the session ends on the server too, so the full sign-in starts clean.
   endResume = async () => {
-    await api.post("/auth/logout", undefined, { silentError: true }).catch(() => {});
+    await endServerSession();
     this.resumeAccount = null;
     this.offerPasskeyAutofill();
   };
@@ -480,6 +481,8 @@ export class SignInFlow {
     void this.checkSession();
     return () => {
       this.#left = true;
+      // Leaving after a sign-in: the notice about the earlier sign-out is over.
+      noteSignOut(true);
       stopPasskeyAutofill();
       releaseArgon2();
     };

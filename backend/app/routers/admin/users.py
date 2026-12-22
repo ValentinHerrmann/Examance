@@ -44,6 +44,7 @@ from app.services.account_features import (
     patch_features,
     withdraw_agent_rights,
 )
+from app.services.account_lock import lock_account
 from app.services.app_modules import clean_blocked
 from app.services.auth_session import end_all_access
 from app.services.password_reset import create_and_send_reset_token
@@ -323,6 +324,7 @@ async def reset_user_factors(
             "ERR_ADMIN_FACTORS_PROTECTED",
         )
 
+    await lock_account(db, user.id)
     await mfa_svc.disable(db, user.id)
     for credential in await webauthn_svc.list_credentials(db, user.id):
         await db.delete(credential)
@@ -365,8 +367,6 @@ async def list_audit_logs(
             teacher_id=log.teacher_id,
             teacher_email=log.teacher_email,
             action=log.action,
-            target_hash=log.target_hash,
-            ip_hash=log.ip_hash,
             created_at=log.created_at,
         )
         for log in logs

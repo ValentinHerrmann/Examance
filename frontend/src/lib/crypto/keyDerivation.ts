@@ -199,7 +199,7 @@ export interface DerivedKeyWithFallbackResult {
   rawLegacyMasterKey: Uint8Array | null;
 }
 
-/** The keys an account from before the key envelope sealed its records with: the Argon2id key becomes the data key (an unavailable Argon2 throws `Argon2UnavailableError`, so nothing is stored), the two PBKDF2 keys only decrypt. */
+/** The Argon2id key plus two PBKDF2 keys that only decrypt; an unavailable Argon2 throws `Argon2UnavailableError`, so the caller stores nothing. */
 export async function deriveKeyWithFallback(
   password: string,
   salt: Uint8Array
