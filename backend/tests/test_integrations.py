@@ -9,6 +9,7 @@ import ssl
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -436,10 +437,6 @@ async def _true() -> bool:
     return True
 
 
-async def _false() -> bool:
-    return False
-
-
 @pytest.mark.asyncio
 async def test_mail_unavailable_in_production_without_smtp(
     client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
@@ -652,9 +649,8 @@ async def test_a_mail_the_server_refuses_gives_its_quota_back(
     client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 2)
-    answers = iter([False, False, True, False, True])
 
-    monkeypatch.setattr(account_mail, "send", lambda _mail: _true() if next(answers) else _false())
+    monkeypatch.setattr(account_mail, "send", AsyncMock(side_effect=[False, False, True, False, True]))
     await _teacher(client, db, "quota-d@example.com")
     body = _mail_body(exam_id=await _exam(client))
     recipient = body["recipients"][0]  # type: ignore[index]
