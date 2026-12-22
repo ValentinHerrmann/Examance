@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-from app.services.tokens import sha256_hex
+from app.services.mfa_secret import derive_key
+
+_AUDIT_IP_INFO = b"examance-audit-ip-v1"
 
 # Argon2id parameters — OWASP recommended minimums for 2024
 _ph = PasswordHasher(
@@ -54,7 +58,7 @@ def needs_rehash(hashed: str) -> bool:
 
 
 def hash_ip(ip: str) -> str | None:
-    """Return hex-encoded SHA-256 of *ip* for privacy-safe audit logging."""
+    """Keyed digest (HMAC-SHA-256, key derived from SECRET_KEY) of *ip* for the audit log."""
     if not ip:
         return None
-    return sha256_hex(ip)
+    return hmac.new(derive_key(_AUDIT_IP_INFO), ip.encode("utf-8"), hashlib.sha256).hexdigest()

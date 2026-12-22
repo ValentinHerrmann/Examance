@@ -367,8 +367,6 @@ async def list_audit_logs(
             teacher_id=log.teacher_id,
             teacher_email=log.teacher_email,
             action=log.action,
-            target_hash=log.target_hash,
-            ip_hash=log.ip_hash,
             created_at=log.created_at,
         )
         for log in logs

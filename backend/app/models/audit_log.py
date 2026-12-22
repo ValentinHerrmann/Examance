@@ -118,7 +118,7 @@ class AuditLog(Base):
         String(64), nullable=True  # SHA-256 of affected exam_id or pseudonym_hmac
     )
     ip_hash: Mapped[str | None] = mapped_column(
-        String(64), nullable=True  # SHA-256 of request IP
+        String(64), nullable=True  # hash of the request IP, written by services/crypto.hash_ip
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True

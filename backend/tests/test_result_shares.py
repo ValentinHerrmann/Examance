@@ -12,6 +12,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.audit_log import AuditLog
 from app.models.result_share import ResultShare
 from app.services import result_shares
 
@@ -148,6 +149,9 @@ async def test_objection_lifecycle_and_lock_after_open(client: AsyncClient, db: 
     client.cookies.clear()
     assert (await _open(client, body["id"], lookup))["review"] is None
     assert (await client.post(f"/api/v1/shares/{body['id']}/review", json=_objection(lookup))).status_code == 204
+    entry = await db.scalar(select(AuditLog).where(AuditLog.action == "REVIEW_SUBMITTED"))
+    assert entry is not None
+    assert entry.ip_hash is None, "the student's address is not kept"
     # Posting again replaces it.
     assert (await client.post(f"/api/v1/shares/{body['id']}/review", json=_objection(lookup, b"second"))).status_code == 204
     review = (await _open(client, body["id"], lookup))["review"]

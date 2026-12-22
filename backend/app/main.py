@@ -67,6 +67,8 @@ logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
     format="%(levelname)s:\t%(name)s - %(message)s",
 )
+# Outgoing calls are not logged one by one, like incoming requests; httpx would do so at INFO.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -230,7 +232,7 @@ def create_app() -> FastAPI:
         "- **Session Hygiene**: State stored in HttpOnly cookies (`access_token` 15 min, "
         "`refresh_token` 7 days with rotation & reuse detection).\n"
         "- **Privacy Safeguards**: LaTeX requests redacted in logs (`LaTeXRequest`), "
-        "IP addresses stored as SHA-256 hashes.\n"
+        "the audit log writes IP addresses as keyed hashes.\n"
         "- **LaTeX Engine**: Compilation rendered using sandboxed TeX Live XeLaTeX "
         "(no shell escape, reads and writes only in the working directory)."
     )
