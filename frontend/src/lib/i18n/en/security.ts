@@ -15,7 +15,7 @@ export const security: Translations['security'] = {
         opensDataNot: 'Does not open your encrypted data — your password, a passkey and the recovery code do that.',
         atMinimumWarning: 'You have exactly the required number of factors. Lose one and only an administrator can restore the account — the account, not the data. Add a third factor if you can.',
         oneKeyCapableWarning: 'Only one of your factors can open your encrypted data. Keep your recovery code somewhere safe.',
-        backupCodesLow: 'Generate new backup codes while you are still signed in.',
+        backupCodesLow: 'Generate new backup codes before the last one is used.',
         totpMissing: 'An authenticator app produces a six-digit code every 30 seconds. It counts as one of the required factors.',
         recoveryMissing: 'This account has no recovery code on file. Without one, your data is lost if you forget your password and no passkey can open it.',
     },
@@ -90,7 +90,9 @@ export const security: Translations['security'] = {
     },
     confirm: {
         title: 'Confirm with your second factor',
-        why: 'So that nobody at an open device replaces your data key or recovery code, confirm the change once more. Without your phone at hand, a backup code works too.',
+        why: 'So that nobody at an open device changes your sign-in factors, data key or recovery code, confirm the change once more.',
+        lostTotp: 'Authenticator app not at hand? A backup code works too. If you have no backup code left either, contact your administrator, who can reset your sign-in factors.',
+        lostPasskey: 'Lost access to your passkey? Contact your administrator, who can reset your sign-in factors.',
         choose: 'Choose how you want to confirm.',
     },
     lockout: {

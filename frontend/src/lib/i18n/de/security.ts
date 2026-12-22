@@ -13,7 +13,7 @@ export const security = {
         opensDataNot: 'Öffnet Ihre verschlüsselten Daten nicht — dafür sind Passwort, Passkey und Wiederherstellungscode zuständig.',
         atMinimumWarning: 'Sie haben genau die erforderliche Zahl an Faktoren. Geht einer verloren, kann nur die Administration das Konto wieder freigeben — und zwar nur das Konto, nicht die Daten. Richten Sie nach Möglichkeit einen dritten Faktor ein.',
         oneKeyCapableWarning: 'Nur ein eingerichteter Faktor kann Ihre verschlüsselten Daten öffnen. Bewahren Sie Ihren Wiederherstellungscode sorgfältig auf.',
-        backupCodesLow: 'Erzeugen Sie neue Backup-Codes, solange Sie noch angemeldet sind.',
+        backupCodesLow: 'Erzeugen Sie neue Backup-Codes, bevor der letzte verbraucht ist.',
         totpMissing: 'Eine Authenticator-App erzeugt alle 30 Sekunden einen sechsstelligen Code. Sie zählt als einer der erforderlichen Faktoren.',
         recoveryMissing: 'Für dieses Konto ist kein Wiederherstellungscode hinterlegt. Ohne ihn sind Ihre Daten verloren, wenn Sie Ihr Passwort vergessen und kein Passkey sie öffnen kann.',
     },
@@ -88,7 +88,9 @@ export const security = {
     },
     confirm: {
         title: 'Mit dem zweiten Faktor bestätigen',
-        why: 'Damit niemand an einem offenen Gerät Ihren Datenschlüssel oder Wiederherstellungscode ersetzt, bestätigen Sie die Änderung noch einmal. Ist Ihr Telefon nicht zur Hand, genügt ein Backup-Code.',
+        why: 'Damit niemand an einem offenen Gerät Ihre Anmeldefaktoren, Ihren Datenschlüssel oder Ihren Wiederherstellungscode ändert, bestätigen Sie die Änderung noch einmal.',
+        lostTotp: 'Authenticator-App nicht zur Hand? Ein Backup-Code genügt. Haben Sie auch keinen Backup-Code mehr, wenden Sie sich an Ihre Administration: Sie kann Ihre Anmeldefaktoren zurücksetzen.',
+        lostPasskey: 'Kein Zugriff mehr auf Ihren Passkey? Wenden Sie sich an Ihre Administration: Sie kann Ihre Anmeldefaktoren zurücksetzen.',
         choose: 'Wählen Sie, womit Sie bestätigen möchten.',
     },
     lockout: {

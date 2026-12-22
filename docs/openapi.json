@@ -12598,7 +12598,7 @@
           "mfa"
         ],
         "summary": "Confirm Totp",
-        "description": "Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third.",
+        "description": "Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third. An account that already has its factors confirms with one of them.",
         "operationId": "confirm_totp_api_v1_mfa_totp_confirm_post",
         "parameters": [
           {
@@ -12658,7 +12658,7 @@
           "mfa"
         ],
         "summary": "Regenerate Backup Codes",
-        "description": "Replace the backup codes. The previous set stops working immediately.",
+        "description": "Replace the backup codes, confirmed with a second factor. The previous set stops working immediately.",
         "operationId": "regenerate_backup_codes_api_v1_mfa_backup_codes_regenerate_post",
         "parameters": [
           {
@@ -12678,6 +12678,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FactorChangeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12751,7 +12768,7 @@
           "webauthn"
         ],
         "summary": "Register Options",
-        "description": "Options for adding a passkey. Reachable from enrollment as well as a session.",
+        "description": "Options for adding a passkey. Reachable from enrollment as well as a session. An account that already has its factors confirms with one of them here, before the browser creates anything; the handle remembers it for `register_verify`.",
         "operationId": "register_options_api_v1_webauthn_register_options_post",
         "parameters": [
           {
@@ -12771,6 +12788,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FactorChangeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -23983,6 +24017,23 @@
         "title": "ExtraNotes",
         "description": "The writing space's heading and note and the rest-of-page area (issues #156, #228); heights in cm, the layout fills the page within them."
       },
+      "FactorChangeRequest": {
+        "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactorConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "FactorChangeRequest",
+        "description": "A request that adds a sign-in factor or replaces the backup codes; the first set-up of an account needs no `confirmation`."
+      },
       "FactorConfirmation": {
         "properties": {
           "factor": {
@@ -30250,6 +30301,16 @@
       },
       "TotpConfirmRequest": {
         "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactorConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "type": "string",
             "maxLength": 10,

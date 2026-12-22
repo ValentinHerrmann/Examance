@@ -1,7 +1,7 @@
 /** Passkey endpoints. A passkey is one of three sign-in factors, never a shortcut past two-of-three: `/webauthn/login/verify` returns the same auth step shape as any other factor. */
 
 import { api } from './client';
-import type { AuthStep } from './mfa';
+import type { AuthStep, FactorConfirmation } from './mfa';
 
 export interface CeremonyOptions {
   handle: string;
@@ -22,8 +22,8 @@ export interface PasskeySummary {
   legacy: boolean;
 }
 
-export async function registrationOptions(): Promise<CeremonyOptions> {
-  return api.post<CeremonyOptions>('/webauthn/register/options', undefined, {
+export async function registrationOptions(confirmation?: FactorConfirmation): Promise<CeremonyOptions> {
+  return api.post<CeremonyOptions>('/webauthn/register/options', { confirmation }, {
     silentError: true,
   });
 }

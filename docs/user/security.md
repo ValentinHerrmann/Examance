@@ -28,6 +28,12 @@ The **Sign-in & security** section of the settings shows for every factor whethe
 
 ![Sign-in factors](../screenshots/guide/settings-security.jpg)
 
+### Confirm changes {#confirm}
+
+Before you add a passkey or an authenticator app in the settings, or create new backup codes or a new recovery code, you confirm it once more with a factor you already have: passkey, authenticator app or backup code. The password is not enough for this. The first set-up needs no confirmation.
+
+If you are signed in but have lost your only second factor, confirm with a **backup code**. If you have none left, contact your administrator, see [Lost your second factor](#lost-factor).
+
 ## Passkeys {#passkeys}
 
 A passkey signs you in with a fingerprint, your face or a device PIN, without a password. Because the device itself checks you, it is enough on its own. After a password sign-in, the passkey prompt opens automatically as the second factor; cancel it to use the authenticator app instead.
@@ -42,7 +48,7 @@ You can change your password under **Settings → Sign-in & security** directly,
 
 Two different kinds of codes:
 
-- **Backup codes** stand in for the **authenticator app** when your phone is not at hand. Each works exactly once. Generate new ones while you are still signed in.
+- **Backup codes** stand in for the **authenticator app** when your phone is not at hand. Each works exactly once. Generate new ones in good time, before the last one is used: you confirm that with a second factor too.
 - The **recovery code** opens your **encrypted data** if you forget your password. It is shown exactly once: when your key is first stored, and again after every reset. You can replace it under **Sign-in & security**; the previous one stops working. You confirm this once more with your second factor (passkey, authenticator app or backup code).
 
 Keep both **outside the browser**: on paper, or in a password manager.

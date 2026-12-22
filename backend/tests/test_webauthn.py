@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services import webauthn as webauthn_svc
 
-from .factors import DEFAULT_PASSWORD, create_teacher, sign_in
+from .factors import DEFAULT_PASSWORD, backup_confirmation, create_teacher, sign_in
 
 
 @pytest.mark.asyncio
@@ -106,8 +106,9 @@ async def test_registration_requires_user_verification_and_hides_internal_errors
         raise RuntimeError("database at db:5432 said no")
 
     monkeypatch.setattr(webauthn_svc, "verify_registration_response", fake_verify)
-    await sign_in(client, db, "passkey-uv@example.com")
-    options = (await client.post("/api/v1/webauthn/register/options")).json()
+    teacher = await sign_in(client, db, "passkey-uv@example.com")
+    body = {"confirmation": await backup_confirmation(db, teacher)}
+    options = (await client.post("/api/v1/webauthn/register/options", json=body)).json()
     resp = await client.post(
         "/api/v1/webauthn/register/verify",
         json={
@@ -148,9 +149,10 @@ async def test_the_challenge_it_issued_is_the_challenge_it_accepts(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     """Round-trip the challenge as the client echoes it. Negative tests cannot see that the key was once stored padded while the options JSON is unpadded, so every challenge looked unissued. This sends the browser's exact string."""
-    await sign_in(client, db, "passkey-roundtrip@example.com")
+    teacher = await sign_in(client, db, "passkey-roundtrip@example.com")
 
-    options = await client.post("/api/v1/webauthn/register/options")
+    confirmation = await backup_confirmation(db, teacher)
+    options = await client.post("/api/v1/webauthn/register/options", json={"confirmation": confirmation})
     assert options.status_code == 200
     challenge = options.json()["challenge_b64"]
     handle = options.json()["handle"]
@@ -398,8 +400,8 @@ async def test_no_new_passkeys_for_the_old_address(db: AsyncSession, moved_domai
 
     teacher = await create_teacher(db, "passkey-old-address@example.com")
     with pytest.raises(svc.LegacyAddressError):
-        await svc.registration_options(db, teacher, "https://examance.valentin-herrmann.com")
-    handle, _ = await svc.registration_options(db, teacher, "https://examance.de")
+        await svc.registration_options(db, teacher, "https://examance.valentin-herrmann.com", confirmed=True)
+    handle, _ = await svc.registration_options(db, teacher, "https://examance.de", confirmed=True)
     assert handle.endswith("~" + NEW_RP)
 
 

@@ -5,14 +5,18 @@
   import { Button, Field, Modal, TextInput } from "#lib/components/ui";
   import { t } from "#lib/i18n";
   import { confirmTotpEnrollment, startTotpEnrollment } from "#lib/api/mfa";
+  import { ConfirmationCancelledError, type ConfirmFactor } from "#lib/services/keyEnvelopeService";
 
   interface Props {
     onEnrolled: (backupCodes: string[]) => void;
     /** Offered when this browser can create a passkey instead (issue #72). */
     onUsePasskey?: () => void;
+    /** In an open session another factor is confirmed first; the first set-up has none. */
+    confirmFactor?: ConfirmFactor;
+    onCancel?: () => void;
   }
 
-  let { onEnrolled, onUsePasskey }: Props = $props();
+  let { onEnrolled, onUsePasskey, confirmFactor = (send) => send(), onCancel }: Props = $props();
 
   let otpauthUri = "";
   let qrDataUrl = $state("");
@@ -38,8 +42,10 @@
     isWorking = true;
     errorMsg = "";
     try {
-      onEnrolled(await confirmTotpEnrollment(code.trim()));
-    } catch {
+      const entered = code.trim();
+      onEnrolled(await confirmFactor((confirmation) => confirmTotpEnrollment(entered, confirmation)));
+    } catch (err) {
+      if (err instanceof ConfirmationCancelledError) return;
       errorMsg = $t("security.enroll.invalid");
     } finally {
       isWorking = false;
@@ -53,6 +59,7 @@
   title={$t("security.enroll.title")}
   closeOnBackdrop={false}
   closeOnEscape={false}
+  onClose={onCancel}
 >
   <form class="flex flex-col gap-4" onsubmit={(e) => { e.preventDefault(); confirm(); }}>
     <p class="text-sm text-muted">{$t("security.enroll.intro")}</p>

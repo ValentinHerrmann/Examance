@@ -504,6 +504,10 @@ export const help = {
                 h: 'Faktor entfernen',
                 p1: 'Ein Faktor lässt sich nur entfernen, wenn danach noch zwei bleiben und mindestens einer davon Ihre Daten öffnen kann.',
             },
+            s6: {
+                h: 'Änderungen bestätigen',
+                p1: 'Neue Faktoren, Backup-Codes und einen neuen Wiederherstellungscode bestätigen Sie mit Passkey, Authenticator-App oder Backup-Code. Haben Sie Ihren einzigen zweiten Faktor verloren und keinen Backup-Code mehr, wenden Sie sich an Ihre Administration.',
+            },
             s5: {
                 h: 'Zweiten Faktor verloren',
                 p1: 'Melden Sie sich mit einem Backup-Code oder einem anderen eingerichteten Faktor an. Haben Sie beides nicht, setzt die Administration Ihre Anmeldefaktoren zurück. Vermuten Sie, dass jemand anderes Ihr Konto nutzt, sagen Sie das dazu: Dann wird auch Ihr bisheriges Passwort gesperrt.',

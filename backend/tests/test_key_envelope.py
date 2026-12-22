@@ -29,10 +29,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import Base
 from app.models.refresh_token import RefreshToken
 from app.models.teacher import Teacher
-from app.services import mfa
 from app.services.key_envelope import _NO_CONTENT_TABLES, invalidate_password_wrap
 
-from .factors import DEFAULT_PASSWORD, create_teacher, sign_in, unique_email
+from .factors import DEFAULT_PASSWORD, backup_confirmation, create_teacher, sign_in, unique_email
 
 _PASSWORD = "s3cr3t!!-min12"  # noqa: S105 - test fixture credential
 
@@ -43,11 +42,7 @@ async def _login(client: AsyncClient, db: AsyncSession, email: str) -> None:
 
 
 async def _backup_confirmation(db: AsyncSession, email: str) -> dict[str, str]:
-    """The second factor proven again; a backup code, because the authenticator's current code went into the sign-in."""
-    teacher = (await db.execute(select(Teacher).where(Teacher.email == email))).scalar_one()
-    [code, *_] = await mfa.issue_backup_codes(db, teacher)
-    await db.commit()
-    return {"factor": "backup_code", "code": code}
+    return await backup_confirmation(db, (await db.scalars(select(Teacher).where(Teacher.email == email))).one())
 
 
 def _b64(value: bytes) -> str:

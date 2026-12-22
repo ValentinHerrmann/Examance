@@ -21,7 +21,7 @@ Any change here touches auth/crypto: read `docs/data_flow_and_security.md` and `
 
 - **Sign-in is a passkey alone or two-of-three factors** (password, passkey, TOTP); the rule lives only in `app/services/auth_policy.py`. Never loosen the passkey's user verification, never let password/TOTP stand alone.
 - `POST /auth/login` returns no session (`{status, satisfied, available}` + single-use `auth_pending` cookie). `available` only after a factor is proven; never add an endpoint answering "which factors does this email have" (account-existence oracle).
-- One proven factor must never enrol another or rewrite key wraps (enrollment/envelope writes take only `full` and `enroll` scopes).
+- One proven factor must never enrol another or rewrite key wraps (enrollment/envelope writes take only `full` and `enroll` scopes), and an account with its factors confirms one before it gets another or new backup codes (`step_up.confirm_factor_change`).
 - An unapproved account (`approved_at` NULL) holds no token of any kind; `approved_at` has no default, every new `Teacher(...)` write path must set it.
 - Admins hold no teaching data (issue #58): teaching endpoints depend on `get_teaching_teacher`, never bare `get_current_teacher`; no `/admin/*` endpoint returns another account's teaching data (exception: layout reports).
 - Per-account features are decided only in `app/services/capabilities.py`; the Artemis relay answers upstream 401/403 as 400 `ERR_ARTEMIS_AUTH` (never 401) and other failures as 424 (never 502/504), and never logs or stores token, files or addresses (`docs/dev/result_sharing.md`).

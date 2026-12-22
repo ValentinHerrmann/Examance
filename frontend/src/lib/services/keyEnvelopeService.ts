@@ -115,7 +115,7 @@ export class ConfirmationCancelledError extends Error {
 }
 
 /** Runs `send`; when the server wants the second factor, asks for it and passes it along, again after a refused one; rejects with `ConfirmationCancelledError` when the teacher gives up (`security/FactorConfirmDialog`). */
-export type ConfirmKeyChange = (send: (confirmation?: FactorConfirmation) => Promise<void>) => Promise<void>;
+export type ConfirmFactor = <T>(send: (confirmation?: FactorConfirmation) => Promise<T>) => Promise<T>;
 
 /** The answer to a save got lost and the server cannot be asked: the new key copies may be stored or not. */
 export class SaveUnclearError extends Error {
@@ -421,7 +421,7 @@ export async function rewrapForNewPassword(
   teacherId: string,
   vault: OpenedVault,
   newPassword: string,
-  confirm: ConfirmKeyChange,
+  confirm: ConfirmFactor,
 ): Promise<string> {
   const recoveryCode = generateRecoveryCode();
   const existing = await fetchSetOf(vault);
@@ -442,7 +442,7 @@ export async function rewrapForNewPassword(
 export async function startFreshVault(
   teacherId: string,
   password: string,
-  confirm: ConfirmKeyChange,
+  confirm: ConfirmFactor,
 ): Promise<OpenedVault> {
   const keyId = generateKeyId();
   const dek = generateDek();
@@ -494,7 +494,7 @@ async function setWithReplacedWrap(
 export async function regenerateRecoveryCode(
   teacherId: string,
   vault: OpenedVault,
-  confirm: ConfirmKeyChange,
+  confirm: ConfirmFactor,
 ): Promise<string> {
   const recoveryCode = generateRecoveryCode();
   const set = await setWithReplacedWrap(

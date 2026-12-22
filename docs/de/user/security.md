@@ -28,6 +28,12 @@ Der Abschnitt **Anmeldung & Sicherheit** der Einstellungen zeigt für jeden Fakt
 
 ![Anmeldefaktoren](../../screenshots/guide/settings-security.jpg)
 
+### Änderungen bestätigen {#confirm}
+
+Bevor Sie in den Einstellungen einen Passkey oder eine Authenticator-App hinzufügen, neue Backup-Codes oder einen neuen Wiederherstellungscode erzeugen, bestätigen Sie das noch einmal mit einem Faktor, den Sie schon haben: Passkey, Authenticator-App oder Backup-Code. Das Passwort genügt dafür nicht. Bei der ersten Einrichtung entfällt das.
+
+Sind Sie angemeldet, haben aber Ihren einzigen zweiten Faktor verloren, bestätigen Sie mit einem **Backup-Code**. Haben Sie keinen mehr, wenden Sie sich an Ihre Administration, siehe [Zweiten Faktor verloren](#lost-factor).
+
 ## Passkeys {#passkeys}
 
 Ein Passkey meldet Sie mit Fingerabdruck, Gesicht oder Geräte-PIN an, ohne Passwort. Weil das Gerät selbst Sie prüft, genügt er allein. Nach einer Anmeldung mit Passwort öffnet sich die Passkey-Abfrage automatisch als zweiter Faktor; brechen Sie sie ab, um stattdessen die Authenticator-App zu verwenden.
@@ -42,7 +48,7 @@ Unter **Einstellungen → Anmeldung & Sicherheit** können Sie Ihr Passwort dire
 
 Zwei verschiedene Arten von Codes:
 
-- **Backup-Codes** ersetzen die **Authenticator-App**, wenn Sie Ihr Telefon nicht zur Hand haben. Jeder funktioniert genau einmal. Erzeugen Sie neue, solange Sie noch angemeldet sind.
+- **Backup-Codes** ersetzen die **Authenticator-App**, wenn Sie Ihr Telefon nicht zur Hand haben. Jeder funktioniert genau einmal. Erzeugen Sie rechtzeitig neue, bevor der letzte verbraucht ist: Auch das bestätigen Sie mit einem zweiten Faktor.
 - Der **Wiederherstellungscode** öffnet Ihre **verschlüsselten Daten**, wenn Sie Ihr Passwort vergessen. Er wird genau einmal angezeigt: wenn Ihr Schlüssel erstmals hinterlegt wird, und erneut nach jedem Zurücksetzen. Unter **Anmeldung & Sicherheit** können Sie ihn ersetzen; der bisherige wird dann ungültig. Sie bestätigen das noch einmal mit Ihrem zweiten Faktor (Passkey, Authenticator-App oder Backup-Code).
 
 Bewahren Sie beide **außerhalb des Browsers** auf: auf Papier oder in einem Passwortmanager.

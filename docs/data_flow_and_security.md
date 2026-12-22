@@ -95,7 +95,8 @@ factor.
   only "start fresh" does; that also ends the account's other sessions and agent
   tokens. When two devices sign in for the first time at once, both open the stored
   key. The browser writes a key copy only for the data key in use. Replacing the data
-  key or the recovery copy needs the second factor again (`403 ERR_CONFIRMATION_REQUIRED`).
+  key or the recovery copy needs the second factor again (`403 ERR_CONFIRMATION_REQUIRED`), and so does
+  adding a sign-in factor or replacing the backup codes.
 * **Missing key copies.** If an account holds data but its key copies are missing on
   the server, nothing is stored unless an existing record opens; the sign-in then
   says to contact the administrator (`docs/backup_and_restore.md`).

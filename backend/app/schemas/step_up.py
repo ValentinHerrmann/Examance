@@ -17,3 +17,9 @@ class FactorConfirmation(BaseModel):
     handle: str | None = Field(default=None, max_length=512)
     challenge_b64: str | None = Field(default=None, max_length=512)
     credential_json: str | None = Field(default=None, max_length=16384)
+
+
+class FactorChangeRequest(BaseModel):
+    """A request that adds a sign-in factor or replaces the backup codes; the first set-up of an account needs no `confirmation`."""
+
+    confirmation: FactorConfirmation | None = None

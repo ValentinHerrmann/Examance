@@ -21,6 +21,7 @@ from app.middleware.rate_limit import limiter
 from app.models.webauthn_credential import WebAuthnCredential
 from app.schemas.auth import AuthResponse
 from app.schemas.binary import decode_credential_id
+from app.schemas.step_up import FactorChangeRequest
 from app.schemas.webauthn import (
     AuthenticationOptionsRequest,
     AuthenticationVerifyRequest,
@@ -39,6 +40,7 @@ from app.services.auth_session import (
     restart_as_only_session,
 )
 from app.services.jwt import decode_token, session_ended
+from app.services.step_up import confirm_factor_change, must_confirm
 
 _NOT_AUTHENTICATED = "Not authenticated."
 
@@ -74,18 +76,21 @@ def _summary(credential: WebAuthnCredential) -> CredentialSummary:
     "/register/options",
     dependencies=[Depends(require_not_frozen)],
 )
-@limiter.limit("20/hour")
+@limiter.limit("40/hour")
 async def register_options(
     request: Request,
     db: DB,
     session: PendingTeacher,
+    body: FactorChangeRequest | None = None,
 ) -> CeremonyOptionsResponse:
-    """Options for adding a passkey. Reachable from enrollment as well as a session."""
+    """Options for adding a passkey. Reachable from enrollment as well as a session. An account that already has its factors confirms with one of them here, before the browser creates anything; the handle remembers it for `register_verify`."""
     if session.scope not in _REGISTER_SCOPES:
         raise api_error(status.HTTP_403_FORBIDDEN, _NOT_AUTHENTICATED, "ERR_STEP_NOT_ALLOWED")
+    await lock_current(db, session.teacher)
+    confirmed = await confirm_factor_change(db, request, session, body.confirmation if body else None)
     try:
         handle, options_json = await webauthn_svc.registration_options(
-            db, session.teacher, request.headers.get("origin")
+            db, session.teacher, request.headers.get("origin"), confirmed=confirmed
         )
     except webauthn_svc.LegacyAddressError as exc:
         raise api_error(status.HTTP_409_CONFLICT, str(exc), "ERR_PASSKEY_OLD_ADDRESS") from None
@@ -115,6 +120,7 @@ async def register_verify(
             body.credential_json,
             supports_prf=body.supports_prf,
             nickname=body.nickname,
+            confirmed=await must_confirm(db, session),
         )
     except Exception as exc:  # noqa: BLE001 - every ceremony failure reads alike
         raise api_error(
