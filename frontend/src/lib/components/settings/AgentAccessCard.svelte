@@ -26,6 +26,9 @@
   let enabled = $derived($featuresStore.agent_access === true);
   let reasonOf = $derived(new Map((list?.scopes ?? []).map((s) => [s.scope, s.unavailable_reason])));
 
+  /** Re-read the list after something else on the page ended the tokens (password change, factor removal). */
+  export const reload = () => load();
+
   async function load() {
     loadError = "";
     try {

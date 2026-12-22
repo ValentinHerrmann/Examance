@@ -20,7 +20,7 @@ from app.models.teacher import Teacher
 from app.services import maintenance
 from app.services.exam_queries import find_own_exam, find_own_exercise
 from app.services.exercise_sharing import readable_clause
-from app.services.jwt import decode_token
+from app.services.jwt import decode_token, predates_password_change
 
 # One request session; see DbDep for why the scope is fixed.
 DB = Annotated[AsyncSession, DbDep]
@@ -60,6 +60,9 @@ async def _decode_session(
     teacher = result.scalar_one_or_none()
     # A pending account never receives a token (auth.advance_sign_in); refusing one here too keeps a token minted by any other path from reaching anything.
     if teacher is None or teacher.approved_at is None:
+        raise credentials_exc
+    # A password change ends every session from before it at once; the session that made the change is re-issued.
+    if predates_password_change(payload, teacher.password_changed_at):
         raise credentials_exc
     if expected_account and expected_account != str(teacher.id):
         raise api_error(
@@ -142,7 +145,9 @@ async def get_current_teacher(
 
     raw_agent = bearer_agent_token(authorization)
     if raw_agent is not None:
-        return await _agent_teacher(request, db, raw_agent, access_token)
+        agent_teacher = await _agent_teacher(request, db, raw_agent, access_token)
+        request.state.account_id = agent_teacher.id
+        return agent_teacher
     teacher, payload = await _decode_session(access_token, x_expected_account, db)
     # Everything outside the login and enrollment endpoints needs a session that two distinct factors earned. A token minted halfway through a sign-in, or for an account that has not finished enrolling, reaches nothing else.
     scope = payload.get("scope", "full")
@@ -154,6 +159,8 @@ async def get_current_teacher(
                 else "Another sign-in factor is required.",
             "ERR_MFA_ENROLLMENT_REQUIRED" if scope == "enroll" else "ERR_MFA_REQUIRED",
         )
+    # Read by the per-account rate limits (`account_key`).
+    request.state.account_id = teacher.id
     return teacher
 
 

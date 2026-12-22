@@ -23,7 +23,11 @@ interface KeyEnvelopeDto {
 interface KeyEnvelopeListDto {
   key_id_b64: string | null;
   envelopes: KeyEnvelopeDto[];
+  fresh_account?: boolean;
 }
+
+/** `PUT /keys/envelopes` for another data key than the stored one (409). */
+export const ENVELOPE_EXISTS_CODE = 'ERR_KEY_ENVELOPE_EXISTS';
 
 function fromDto(dto: KeyEnvelopeDto): KeyEnvelope {
   return {
@@ -51,22 +55,29 @@ function toDto(envelope: KeyEnvelope): Record<string, unknown> {
   };
 }
 
-/** Fetch the envelope set; null means none exists yet (trigger the one-time migration, not an error). */
-export async function fetchEnvelopes(): Promise<EnvelopeSet | null> {
+/** Fetch the envelope set; null means none exists yet, not an error. `freshAccount` is the server's word that the account holds nothing yet; null when the server does not say. */
+export async function fetchKeyState(): Promise<{ set: EnvelopeSet | null; freshAccount: boolean | null }> {
   const dto = await timed('envelopes', () => api.get<KeyEnvelopeListDto>('/keys/envelopes', { silentError: true }));
   if (!dto.key_id_b64 || dto.envelopes.length === 0) {
-    return null;
+    return { set: null, freshAccount: dto.fresh_account ?? null };
   }
   return {
-    keyId: base64ToUint8Array(dto.key_id_b64),
-    envelopes: dto.envelopes.map(fromDto),
+    set: { keyId: base64ToUint8Array(dto.key_id_b64), envelopes: dto.envelopes.map(fromDto) },
+    freshAccount: false,
   };
 }
 
-/** Replace the whole envelope set. Wholesale on purpose: a merge could leave the password wrap on a new DEK and the recovery wrap on the old one, unnoticed until recovery is needed. */
-export async function saveEnvelopes(set: EnvelopeSet): Promise<void> {
+/** The envelope set alone; null means none exists yet. */
+export async function fetchEnvelopes(): Promise<EnvelopeSet | null> {
+  return (await fetchKeyState()).set;
+}
+
+/** Replace the whole envelope set. Wholesale on purpose: a merge could leave the password wrap on a new DEK and the recovery wrap on the old one, unnoticed until recovery is needed. A set for another data key answers 409 (`ENVELOPE_EXISTS_CODE`) unless `replacesKeyId` names the stored one. */
+export async function saveEnvelopes(set: EnvelopeSet, replacesKeyId: Uint8Array | null = null): Promise<void> {
   // Silent, like the fetch: callers report an envelope write failure in the dialog the teacher is looking at. The global HTTP modal on top of that is one error reported twice.
-  await api.put('/keys/envelopes', envelopeSetToDto(set), { silentError: true });
+  const body = envelopeSetToDto(set);
+  if (replacesKeyId) body.replaces_key_id_b64 = uint8ArrayToBase64(replacesKeyId);
+  await api.put('/keys/envelopes', body, { silentError: true });
 }
 
 /** Wire shape of a whole envelope set. Exported because a password reset sends it inside the reset request: new password and matching key copy are written in one transaction. */

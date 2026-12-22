@@ -45,7 +45,7 @@ After an update that brings these switches, and whenever a later update adds a f
 
 You choose on your first sign-in; there is no default. Which modes your account may use is decided by your administrator ("not enabled" marks a mode you may not use).
 
-In both modes the server cannot read your results: they are encrypted with a key derived from your password. See [Encryption](./security#encryption).
+In both modes the server cannot read your results: they are encrypted with a data key that is unlocked only in your browser. See [Encryption](./security#encryption).
 
 ### Switching modes {#switching}
 
@@ -159,7 +159,7 @@ The session **locks itself** after a period of inactivity; afterwards the conten
 ## Deleting data {#deletion}
 
 - **Single students**: erase a student record, for example for a GDPR access or erasure request. A subject access export is available before you erase. The exam's statistics stay intact.
-- **Session data hygiene**: clears everything cached in this browser.
+- **Session data hygiene**: clears everything cached in this browser and signs you out.
 
 These deletions are final and do not go through the [Trash](./trash).
 

@@ -2,13 +2,14 @@ import { goto } from "$app/navigation";
 import { errorMessage } from "#lib/utils/errorText";
 import { translate } from "#lib/i18n";
 import { isUnlocked, sessionStore } from "#lib/stores/session";
-import { ApiError, api, refreshSession } from "#lib/api/client";
+import { ApiError, refreshSession } from "#lib/api/client";
 import { prewarmArgon2 } from "#lib/crypto/keyDerivation";
 import { get } from "svelte/store";
 import { submitBackupCode, submitPassword, submitPasswordFactor, submitTotp, type AuthStep } from "#lib/api/mfa";
 import { isCeremonyCancelled, isSupported as passkeysSupported } from "#lib/webauthn/client";
 import { loginOptions, type CeremonyOptions } from "#lib/api/webauthn";
 import { forgetPasskeyUnlock, noteOpenedBy, passkeyUnlocksHere, type OpenedBy } from "#lib/auth/passkeyDevice";
+import { endServerSession, noteSignOut } from "#lib/auth/signOut";
 import { startPasskeyAutofill, stopPasskeyAutofill } from "#lib/auth/passkeyAutofill";
 import { timed } from "#lib/auth/unlockTrace";
 import { withinTime } from "#lib/utils/withinTime";
@@ -124,7 +125,7 @@ export class SignInFlow {
 
   // "Not you?": the session ends on the server too, so the full sign-in starts clean.
   endResume = async () => {
-    await api.post("/auth/logout", undefined, { silentError: true }).catch(() => {});
+    await endServerSession();
     this.resumeAccount = null;
     this.offerPasskeyAutofill();
   };
@@ -200,7 +201,7 @@ export class SignInFlow {
     }
   };
 
-  // Recover the data key and start the session. On a pre-envelope account this runs the one-time migration, adopting the old derived key as the data key so nothing is re-encrypted.
+  // Recover the data key and start the session. The account's first password sign-in creates that key and its wraps.
   openVault = async (step: AuthStep) => {
     const normalizedEmail = step.email.trim().toLowerCase();
     let vault;
@@ -239,9 +240,9 @@ export class SignInFlow {
     }
 
     try {
-      // Server-verified, so the one-time migration may run on it.
+      // Server-verified, so it may create the first key copies.
       vault = await openAcceptingChange(
-        () => openWithPassword(step.id, normalizedEmail, this.password, { allowMigration: true }),
+        () => openWithPassword(step.id, normalizedEmail, this.password, { allowCreate: true }),
         this.opts.confirmEnvelopeChange,
       );
     } catch (envelopeErr) {
@@ -332,7 +333,7 @@ export class SignInFlow {
     this.passkeyPending = inProgress;
     try {
       if (!inProgress) {
-        // A passkey-first sign-in never submitted the password field, so its contents are unverified and must not open (or migrate) the vault.
+        // A passkey-first sign-in never submitted the password field, so its contents are unverified and must not open (or create) the vault.
         this.#passwordVerified = false;
         this.#passkeyUnwrap = null;
         this.passkeyToHeal = null;
@@ -388,9 +389,9 @@ export class SignInFlow {
     }
     const step = this.vaultLocked;
     const normalizedEmail = step.email.trim().toLowerCase();
-    // Not checked by the server, so never allowed to run the migration: an account without an envelope must sign in with its password once first.
+    // Not checked by the server, so never allowed to create key copies: an account without an envelope must sign in with its password once first.
     const vault = await openAcceptingChange(
-      () => openWithPassword(step.id, normalizedEmail, entered, { allowMigration: false }),
+      () => openWithPassword(step.id, normalizedEmail, entered, { allowCreate: false }),
       this.opts.confirmEnvelopeChange,
     );
     this.password = entered;
@@ -450,7 +451,7 @@ export class SignInFlow {
     } catch (err: unknown) {
       this.isFinishing = false;
       showInvalidCredentialsPopup(err);
-      this.errorMsg = errorMessage(err) || translate("auth.unlock.errors.unlockFailed");
+      this.errorMsg = vaultFailureMessage(err) ?? (errorMessage(err) || translate("auth.unlock.errors.unlockFailed"));
     } finally {
       this.isLoading = false;
     }
@@ -480,6 +481,8 @@ export class SignInFlow {
     void this.checkSession();
     return () => {
       this.#left = true;
+      // Leaving after a sign-in: the notice about the earlier sign-out is over.
+      noteSignOut(true);
       stopPasskeyAutofill();
       releaseArgon2();
     };

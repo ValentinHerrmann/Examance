@@ -47,7 +47,8 @@ class Settings(BaseSettings):
 
     # JWT / Auth Development-only default. `validate_secret_key` below rejects it whenever ENVIRONMENT != "development", so it can never reach a real deployment.
     SECRET_KEY: str = "dev-secret-key-change-me-in-production-32-chars-long!"  # noqa: S105
-    JWT_ALGORITHM: str = "HS256"
+    # Only the symmetric family works with a shared SECRET_KEY; anything else stops the start.
+    JWT_ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     ACCESS_TOKEN_TTL_MINUTES: int = 15
     REFRESH_TOKEN_TTL_DAYS: int = 7
     # Absolute cap from the last full sign-in (the refresh window slides, this does not): resuming a session with one factor ends here (docs/dev/session_key_wrap.md "Fast reopen").
@@ -167,6 +168,8 @@ class Settings(BaseSettings):
     # Result sharing (issue #207): lifetimes a teacher may pick for a student's link; the ciphertext is deleted when it expires.
     RESULT_SHARE_EXPIRY_DAYS: list[int] = [7, 14, 30, 90]
     RESULT_SHARE_MAX_BYTES: int = 25 * 1024 * 1024
+    # Result, reply and criterion-sheet mails one account may send to students per UTC day (429 above).
+    RESULT_MAILS_PER_TEACHER_PER_DAY: int = 250
     # Artemis servers teachers may relay results to (issue #209); the server only ever talks to these hosts, so it cannot be turned into a request proxy.
     ARTEMIS_ALLOWED_HOSTS: list[str] = ["artemis.tum.de"]
 

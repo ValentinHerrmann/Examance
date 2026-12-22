@@ -1,7 +1,6 @@
 /** Key derivation: Argon2id master key from password + salt (hash-wasm, WASM inlined in our own hashed bundle, so it is as trusted as the app code) as a non-extractable HKDF CryptoKey. */
 
 import { toArrayBuffer } from './aesGcm';
-import { errorMessage } from '#lib/utils/errorText';
 
 import { Argon2UnavailableError, argon2idHash } from './argon2Core';
 import { spawnArgon2Worker } from '#lib/workers/spawn';
@@ -41,7 +40,7 @@ export async function getUserSessionNonce(email: string): Promise<Uint8Array> {
   return new Uint8Array(digest).slice(0, 12);
 }
 
-/** OWASP 2024 minimum for PBKDF2-HMAC-SHA-256. Not just a fallback: `deriveKeyWithFallback` derives it on every unlock and `decrypt()` transparently retries with it, so its cost is the scheme's effective strength. */
+/** OWASP 2024 minimum for PBKDF2-HMAC-SHA-256. Only `decrypt()` retries with this key; it never encrypts. */
 export const PBKDF2_ITERATIONS = 600_000;
 
 /** Superseded; kept only to decrypt vaults written before the increase. Never use it to derive a key that encrypts. */
@@ -173,7 +172,7 @@ function hashInWorker(password: string, salt: Uint8Array): Promise<Uint8Array> {
   });
 }
 
-/** Argon2id, or an error; never a different KDF. Key *wrapping* must use this, not `deriveKey`: a wrap records its KDF, and a silent substitution writes an envelope only the other KDF can open, unrecoverable once the transient condition passes. */
+/** Argon2id, or an error; never a different KDF. Everything that encrypts or wraps uses this: a silent substitution would write what only the other KDF can open. */
 export async function deriveArgon2Key(
   password: string,
   salt: Uint8Array
@@ -190,16 +189,6 @@ export async function deriveArgon2Key(
   return { masterKey, rawKey };
 }
 
-/** Argon2id where possible, PBKDF2 where not. The fallback is safe only here: the legacy path (`deriveKeyWithFallback`) captures the PBKDF2 key alongside the Argon2 one so either seal stays readable. Key wraps have no second copy and use `deriveArgon2Key`. */
-export async function deriveKey(password: string, salt: Uint8Array): Promise<DerivedKeyResult> {
-  try {
-    return await deriveArgon2Key(password, salt);
-  } catch (err: unknown) {
-    console.warn('[Crypto Warning] Argon2 WASM unavailable, falling back to WebCrypto PBKDF2:', errorMessage(err) || err);
-    return derivePbkdf2Key(password, salt);
-  }
-}
-
 export interface DerivedKeyWithFallbackResult {
   masterKey: CryptoKey;
   rawMasterKey: Uint8Array;
@@ -210,12 +199,12 @@ export interface DerivedKeyWithFallbackResult {
   rawLegacyMasterKey: Uint8Array | null;
 }
 
-/** Derives primary (Argon2id or PBKDF2) and fallback master keys so a vault stays readable if Argon2 WASM availability changes between sessions. A third key at PBKDF2_ITERATIONS_LEGACY only opens and re-encrypts pre-increase vaults; it must never encrypt. */
+/** The Argon2id key plus two PBKDF2 keys that only decrypt; an unavailable Argon2 throws `Argon2UnavailableError`, so the caller stores nothing. */
 export async function deriveKeyWithFallback(
   password: string,
   salt: Uint8Array
 ): Promise<DerivedKeyWithFallbackResult> {
-  const { masterKey, rawKey: rawMasterKey } = await deriveKey(password, salt);
+  const { masterKey, rawKey: rawMasterKey } = await deriveArgon2Key(password, salt);
 
   let fallbackMasterKey: CryptoKey | null = null;
   let rawFallbackMasterKey: Uint8Array | null = null;

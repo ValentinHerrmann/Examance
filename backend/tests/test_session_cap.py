@@ -77,6 +77,12 @@ async def _session_token(db: AsyncSession, teacher: Teacher, *, auth_time: int) 
     return token
 
 
+async def _ended(db: AsyncSession, token: str) -> bool:
+    """The refresh row is gone, so a later use is no reuse (`end_all_access`)."""
+    jti = decode_token(token)["jti"]
+    return await db.scalar(select(RefreshToken.jti).where(RefreshToken.jti == jti)) is None
+
+
 async def _revoked(db: AsyncSession, jti: str) -> bool:
     row = (
         await db.execute(
@@ -193,7 +199,7 @@ async def test_removing_a_passkey_signs_out_other_devices(client: AsyncClient, d
     cid = base64.urlsafe_b64encode(ids[0]).decode().rstrip("=")
     resp = await client.delete(f"/api/v1/webauthn/credentials/{cid}")
     assert resp.status_code == 204, resp.text
-    assert await _revoked(db, decode_token(other)["jti"])
+    assert await _ended(db, other)
     # The caller keeps a session.
     assert len(_issued_refresh(resp)) == 1
 
@@ -205,5 +211,5 @@ async def test_removing_the_authenticator_signs_out_other_devices(client: AsyncC
 
     resp = await client.delete("/api/v1/mfa/totp")
     assert resp.status_code == 204, resp.text
-    assert await _revoked(db, decode_token(other)["jti"])
+    assert await _ended(db, other)
     assert len(_issued_refresh(resp)) == 1

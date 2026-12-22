@@ -200,6 +200,25 @@ function sameAccount(a: WorkspaceOwner | null, b: WorkspaceOwner): boolean {
   return a.accountId === b.accountId || (!!a.accountEmail && a.accountEmail === b.accountEmail);
 }
 
+/** The workspace claimed by exactly this account; by id, since an address can be registered again (a claim without an id holds the address). */
+async function manifestOf(accountId: string, accountEmail: string): Promise<WorkspaceManifestRecord | null> {
+  const manifest = await currentManifest();
+  const owner = manifest?.owner?.accountId;
+  return manifest && (owner === accountId || owner === accountEmail) ? manifest : null;
+}
+
+/** Whether this browser holds data of the account; asked before its keys are open. */
+export async function holdsDataOf(accountId: string, accountEmail: string): Promise<boolean> {
+  const manifest = await manifestOf(accountId, accountEmail);
+  return manifest !== null && (hasQueuedWrites(manifest.workspaceId) || !(await workspaceIsEmpty()));
+}
+
+/** The canary the account's last session left in this browser; null without one. */
+export async function canaryOf(accountId: string, accountEmail: string): Promise<{ ct: Uint8Array; iv: Uint8Array } | null> {
+  const manifest = await manifestOf(accountId, accountEmail);
+  return manifest?.canaryCt && manifest.canaryIv ? { ct: manifest.canaryCt, iv: manifest.canaryIv } : null;
+}
+
 function isLegacyLocal(manifest: WorkspaceManifestRecord): boolean {
   return manifest.mode === 'all-local' || manifest.owner?.kind === 'local-vault';
 }

@@ -35,7 +35,7 @@ export const security: Translations['security'] = {
         needsUnlock: 'Your session is locked. Sign in again — without an open data key, changing the password would cost you access to your data.',
         notSet: 'This account has no password set.',
         wrapStale: 'Your password does not currently open your encrypted data. That happens after a server-side reset; your recovery code restores access.',
-        otherSessions: 'Other devices are signed out. This one stays signed in, and nothing is re-encrypted.',
+        otherSessions: 'Other devices are signed out and all AI agent tokens end. This device stays signed in, and nothing is re-encrypted.',
     },
     recovery: {
         title: 'Recovery code',
@@ -175,6 +175,7 @@ export const security: Translations['security'] = {
         policyIncomplete: 'This account needs at least {count} sign-in factors.',
         addTotp: 'Set up an authenticator app',
         removeTotp: 'Remove the authenticator app',
+        removeEndsAccess: 'Removing it signs out your other devices and ends all AI agent tokens.',
         loadFailed: 'The security status could not be loaded.',
     },
     reset: {
@@ -216,6 +217,10 @@ export const security: Translations['security'] = {
         changedBody: 'The key copy held on the server differs from the one this browser knows. That normally happens after a password reset on another device. If you did not do this, do not sign in and contact your administrator.',
         changedAccept: 'I changed this myself — accept the new key',
         changedAcceptHint: 'Only confirm if you yourself changed or reset your password, created a new recovery code, or added or removed a passkey on another device. This browser then remembers the new key copy.',
+        copiesMissing: 'This account holds data, but its key copies are missing on the server. Nothing was changed. Please contact your administrator.',
+        otherDataKey: 'This tab does not use your account’s current data key. Nothing was changed. Please sign out, sign in again and then retry.',
+        lockedMeanwhile: 'Your session was locked in the meantime. Nothing was saved. Please sign in again and then retry.',
+        tryLater: 'Signing in is not possible right now, the server is probably being updated. Nothing was changed. Please try again in a few minutes.',
         missingPassword: 'No usable password copy of the key is stored for this account. Please restore access with your recovery code.',
     },
 };

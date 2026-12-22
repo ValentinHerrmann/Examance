@@ -1,6 +1,7 @@
 /** Artemis through the server's allow-listed relay and result links by e-mail: reading (class lists, quiz scores, issue #443) for every teacher, sending (issue #209) behind the `result_delivery` switch. Online-only and `silentError`: the dialogs report per student. The Artemis token passes through and is never stored, here or on the server. */
 
 import { api, ApiError } from './client';
+import type { ApiSchemas } from './schemas';
 import { ownerChanged, type ShareOwner } from './resultShares';
 
 const quiet = { silentError: true } as const;
@@ -109,10 +110,23 @@ export interface ResultMail {
   code?: string;
 }
 
-/** Sends each student their result link; returns the indexes of *recipients* the mail server refused. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
-export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<number[]> {
+/** The indexes of the recipients not mailed; `unlinked` are those of them whose link has expired or was revoked. */
+export interface UnsentMails {
+  failed: number[];
+  unlinked: number[];
+  /** Handed over without an answer: these mails may have been delivered. */
+  unclear: number[];
+}
+
+/** Lists the students of a run as waiting before its first mail goes out, so a run that stops anywhere leaves who is still missing. */
+export async function announceResultMails(owner: ShareOwner, studentKeys: readonly string[]): Promise<void> {
+  await api.post('/integrations/mail/runs', { ...ownerFields(owner), student_keys: studentKeys }, quiet).finally(() => ownerChanged(owner));
+}
+
+/** Sends each student their result link; returns who was not mailed. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
+export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<UnsentMails> {
   const mailKind = owner.kind === 'sheet' ? 'sheet' : kind;
-  const res = await api.post<{ sent: number; failed: number[] }>(
+  const res = await api.post<ApiSchemas['ResultMailsSent']>(
     '/integrations/mail/results',
     {
       ...ownerFields(owner),
@@ -121,7 +135,8 @@ export async function sendResultMails(owner: ShareOwner, examTitle: string, loca
       ...(mailKind === 'result' ? {} : { kind: mailKind }),
       recipients: recipients.map((r) => ({ email: r.email, student_key: r.studentKey, url: r.url, expires_at: r.expiresAt.toISOString(), ...(r.code ? { code: r.code } : {}) })),
     },
-    quiet
+    // The server hands out the mails before it answers.
+    { ...quiet, longTimeout: true }
   ).finally(() => ownerChanged(owner));
-  return res.failed;
+  return { failed: res.failed, unlinked: res.unlinked, unclear: res.unclear };
 }

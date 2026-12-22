@@ -52,15 +52,18 @@
 
   const gradedKeys = (o: ShareOverview) => new Set(o.students.filter((s) => s.hasSubmission && s.state !== "ungraded").map((s) => s.key));
 
-  async function reload() {
+  /** Loads the students again; false when that failed and the old list stays. */
+  async function reload(): Promise<boolean> {
     loading = true;
     try {
       await awaitSessionReady();
       overview = await loadShareOverview(examId);
       hasReviews = await examHasReviews(examId);
-      if (!form.selected.size) form.selected = gradedKeys(overview);
+      form.preselect(gradedKeys(overview));
+      return true;
     } catch (err) {
       error = failureText($t("sharing.errors.load"), err);
+      return false;
     } finally {
       loading = false;
     }
@@ -79,15 +82,15 @@
             examId,
             includeSolution: includeSolution && !sendsPdf && !!overview?.solutionAvailable,
             includeGradingKey: includeGradingKey && !sendsPdf,
-            includeStats: includeStats && !sendsPdf && !!overview?.statsAvailable,
+            includeStats: includeStats && !sendsPdf && !!overview?.statsCount,
             reviewUntil: reviewOn && !sendsPdf && moduleEnabled("objections") ? reviewDeadline(reviewDate, limitDays) : null,
             reviewPrint,
           },
           progress
         )
       );
-      await reload();
-      if (outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
+      const current = await form.settle(outcome, reload);
+      if (current && outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);
     }
@@ -167,6 +170,7 @@
         {keptNames}
         revokeNote={revokeKeptNames.length ? $t("review.replace.revokeNote", { names: revokeKeptNames.join(", ") }) : ""}
         {updatingId}
+        onReload={reload}
         onSelectGraded={() => overview && (form.selected = gradedKeys(overview))}
         onSend={send}
         onRevoke={revoke}
@@ -179,7 +183,7 @@
             sendsPdf={form.sendsPdf}
             sendsMessage={form.sendsMessage}
             solutionAvailable={overview?.solutionAvailable ?? false}
-            statsAvailable={overview?.statsAvailable ?? false}
+            statsCount={overview?.statsCount ?? 0}
             blockedCount={form.blockedCount}
             factorMuted={form.factorMuted}
             chosenCount={form.chosen.length}

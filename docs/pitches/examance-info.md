@@ -330,7 +330,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <div class="card"><h3>Kein stiller Austausch</h3><p>Jede Verpackung ist an Konto, Faktor und Schlüsselgeneration gebunden; der Browser merkt sich einen Fingerabdruck des Satzes und lehnt einen fremden ab.</p></div>
 <div class="card"><h3>Admin ist keine Hintertür</h3><p>Ein Admin kann einen Reset-Link schicken und Faktoren zurücksetzen, aber keinen Schlüssel neu verpacken; ohne Faktor der Lehrkraft bleiben die Daten verschlossen.</p></div>
 <div class="card"><h3>Gesperrter Tab ist leer</h3><p>Bei Sperre oder 60 Minuten Inaktivität werden Schlüssel gelöscht; im Server-Modus auch der lokale Zwischenspeicher.</p></div>
-<div class="card"><h3>Ein Ausweichverfahren</h3><p>Fehlt Argon2 als WebAssembly, greift PBKDF2-HMAC-SHA-256 mit 600 000 Iterationen (OWASP 2024).</p></div>
+<div class="card"><h3>Kein Ausweichverfahren</h3><p>Fehlt Argon2 als WebAssembly, wird kein Schlüssel gespeichert. PBKDF2-HMAC-SHA-256 öffnet nur noch ältere Daten.</p></div>
 <div class="card"><h3>Standardbausteine</h3><p>Web Crypto API für AES-GCM und HKDF, Zufall aus <code>crypto.getRandomValues</code>, <code>py_webauthn</code> für Passkeys.</p></div>
 </div>
 

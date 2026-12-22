@@ -19,6 +19,8 @@ from app.models.teacher import Teacher
 from app.services import ephemeral_store, login_throttle
 from app.services.crypto import hash_password
 
+from .factors import sign_in
+
 _PASSWORD = "s3cr3t!!-min12"  # noqa: S105 - test fixture credential
 
 
@@ -137,6 +139,19 @@ async def test_an_unreachable_redis_does_not_stall_the_login(
         assert resp.status_code == 200
         # Comfortably inside the frontend's 25s abort, and nowhere near the ~130s an unbounded connect would take.
         assert elapsed < 10, f"login took {elapsed:.1f}s with Redis unreachable"
+    finally:
+        ephemeral_store.reset()
+
+
+@pytest.mark.asyncio
+async def test_a_two_factor_sign_in_completes_without_redis(
+    client: AsyncClient, db: AsyncSession, throttling: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "RATE_LIMIT_STORAGE_URI", "redis://192.0.2.1:6379/0")
+    ephemeral_store.reset()
+    try:
+        await sign_in(client, db, "redis-down-totp@example.com")
+        assert (await client.get("/api/v1/exams")).status_code == 200
     finally:
         ephemeral_store.reset()
 

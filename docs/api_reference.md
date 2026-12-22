@@ -91,7 +91,7 @@ Cookies are issued automatically upon successful login (`POST /api/v1/auth/login
   ```
 
 ### Aggregate Statistics
-- The server computes no aggregate score statistics. Class statistics are computed in the teacher's browser from their own results. The former `GET /api/v1/admin/stats/{exam_id}` was removed (issue #58): it gave every admin the score statistics of any teacher's exam.
+- The server derives counts and the mean total score per exam (`GET /api/v1/exams/summaries`, the teacher's own exams only). All other class statistics are computed in the teacher's browser from their own results. The former `GET /api/v1/admin/stats/{exam_id}` was removed (issue #58): it gave every admin the score statistics of any teacher's exam.
 
 ---
 
@@ -319,16 +319,16 @@ for a self-registered account no admin has approved yet (no cookie is set), or
 | `POST` | `/auth/factor/backup-code` | Spends a backup code in place of the authenticator. |
 | `POST` | `/auth/reset/start` | Opens a password reset with the emailed token. The response also carries `needs_key_recovery`: `false` for a fresh account (no key envelope, no exam, no exercise), whose reset page then skips the recovery-code step. |
 | `POST` | `/auth/reset-password` | Sets the new password and, in the same transaction, the re-wrapped key. |
-| `POST` | `/auth/change-password` | In-session password change. Full scope only, verifies the current password through the login throttle, and writes the re-wrapped key in the same transaction. Revokes every refresh token and re-issues this session's. |
+| `POST` | `/auth/change-password` | In-session password change. Full scope only, verifies the current password through the login throttle, and writes the re-wrapped key in the same transaction. Ends every session and agent token, drops open reset links and re-issues this session. |
 | `GET` | `/mfa/status` | Enrolled factors, which of them are key-capable, backup codes left, whether a recovery code is on file, and when each factor was added and last used. |
 | `POST` | `/mfa/totp/enroll` | Returns the `otpauth://` URI. The secret is shown once and never retrievable. |
 | `POST` | `/mfa/totp/confirm` | First correct code confirms the factor; returns the backup codes once. |
 | `POST` | `/mfa/backup-codes/regenerate` | Replaces the set; the previous codes stop working. |
-| `DELETE` | `/mfa/totp` | Refused when it would drop the account below two factors, or below its last key-capable one. |
+| `DELETE` | `/mfa/totp` | Refused when it would drop the account below two factors, or below its last key-capable one. Ends every other session and all agent tokens. |
 | `POST` | `/webauthn/register/options` · `/register/verify` | Add a passkey. Reachable from enrollment as well as a session. |
 | `POST` | `/webauthn/login/options` · `/login/verify` | Passkey sign-in, in either position. Unauthenticated; takes no account identifier. When a sign-in is already part-way through, the passkey must belong to the account that token names. |
 | `GET` | `/webauthn/credentials` | Registered passkeys, including whether each can open the encrypted data. |
-| `DELETE` | `/webauthn/credentials/{id}` | Same last-factor guard as `DELETE /mfa/totp`. |
+| `DELETE` | `/webauthn/credentials/{id}` | Same last-factor guard and sign-out as `DELETE /mfa/totp`. |
 
 `available` is only ever populated after a factor has been proven — answering it
 earlier would tell an unauthenticated caller which addresses have accounts here,
@@ -338,8 +338,8 @@ and which factors they use.
 
 | Method | Endpoint | Summary |
 |---|---|---|
-| `GET` | `/keys/envelopes` | The calling teacher's wrapped data-key copies. |
-| `PUT` | `/keys/envelopes` | Replace the whole set atomically. |
+| `GET` | `/keys/envelopes` | The calling teacher's wrapped data-key copies; `fresh_account` is true while the account has none and holds nothing yet. |
+| `PUT` | `/keys/envelopes` | Replace the whole set atomically. A set for another data key needs `replaces_key_id_b64`, else `409 ERR_KEY_ENVELOPE_EXISTS`, and ends the account's other sessions. |
 
 Everything crossing this boundary is opaque to the server: ciphertext, a public
 per-factor salt and public KDF parameters. Wrapping and unwrapping happen in the

@@ -4,7 +4,7 @@
   import { faCircleHalfStroke, faRotate } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Checkbox, TableScroller, actionIcons } from "#lib/components/ui";
   import type { ResultDeliveryInfo, ResultShareInfo } from "#lib/api/resultShares";
-  import type { ShareListing, ShareStudent } from "#lib/sharing/sendRun";
+  import { unsentReason, type ShareListing, type ShareStudent } from "#lib/sharing/sendRun";
   import { formatDate } from "#lib/utils/format";
   import { artemisIdOf, mebisIdOf } from "#lib/utils/studentQr";
   import { deliveryBadge } from "#lib/sharing/deliveryBadge";
@@ -32,7 +32,7 @@
   let { examId, overview, selected, running, onSelect, onSelectGraded, onRevoke, onUpdate, partialHint, updatingId = null, fill = false }: Props = $props();
 
   const STATE_BADGE = { complete: "success", partial: "warning", ungraded: "secondary" } as const;
-  const DELIVERY_BADGE = { sent: "secondary", delayed: "warning", bounced: "danger", failed: "danger", revoked: "secondary" } as const;
+  const DELIVERY_BADGE = { waiting: "warning", unclear: "warning", sent: "secondary", delayed: "warning", bounced: "danger", failed: "danger", revoked: "secondary" } as const;
 
   function toggle(student: ShareStudent, on: boolean) {
     const next = new Set(selected);
@@ -43,7 +43,9 @@
 
   function deliveryTitle(d: ResultDeliveryInfo): string {
     const channelLabel = $t(d.channel === "email" ? "sharing.delivery.viaEmail" : "sharing.delivery.viaArtemis");
-    return d.detail ? `${channelLabel}: ${d.detail}` : channelLabel;
+    const reason = unsentReason(d);
+    const detail = reason ? $t(`sharing.delivery.reason.${reason}`) : d.detail;
+    return detail ? `${channelLabel}: ${detail}` : channelLabel;
   }
 
   function stateLabel(s: ShareStudent): string {

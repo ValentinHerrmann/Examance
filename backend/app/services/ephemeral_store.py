@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 # Fallback store: key -> (value, expiry as monotonic seconds).
 _memory: dict[str, tuple[int, float]] = {}
+# Keys spent by `take` -> expiry as monotonic seconds, so a marker stays spent when Redis returns still holding it.
+_spent: dict[str, float] = {}
 # Fallback for timestamped sets: key -> member -> last seen (wall-clock seconds). Presence fallback: key -> (members with last-seen time, key expiry as time.time()).
 _members: dict[str, tuple[dict[str, float], float]] = {}
 
@@ -118,6 +120,8 @@ def _sweep_memory() -> None:
     _next_sweep = now + _SWEEP_INTERVAL_SECONDS
     for key in [k for k, (_, expires_at) in _memory.items() if expires_at <= now]:
         _memory.pop(key, None)
+    for key in [k for k, expires_at in _spent.items() if expires_at <= now]:
+        _spent.pop(key, None)
 
 
 def _prune_members(now: float) -> None:
@@ -149,6 +153,7 @@ async def set(key: str, value: int, ttl_seconds: int) -> None:  # noqa: A001 - m
     ttl = max(ttl_seconds, 1)
     await _call("set", key, value, ttl)
     _sweep_memory()
+    _spent.pop(key, None)
     _memory[key] = (value, time.monotonic() + ttl)
 
 
@@ -175,12 +180,17 @@ async def delete(*keys: str) -> None:
 
 
 async def take(key: str) -> bool:
-    """Delete *key* and report whether it was present, in one step, so a marker is spent once. When Redis answers it alone decides (shared across workers); the local copy only stands in while Redis is unreachable."""
+    """Delete *key* and report whether it was present, in one step, so a marker is spent once. Redis decides when it answers, the local copy while it is unreachable; a marker this process already spent stays spent either way."""
     deleted = await _call("delete", key)
+    # No await below: two concurrent calls must not both pass.
+    now = time.monotonic()
     entry = _memory.pop(key, None)
-    if deleted is not None:
-        return int(deleted) > 0
-    return entry is not None and entry[1] > time.monotonic()
+    if _spent.get(key, 0.0) > now:
+        return False
+    live = entry is not None and entry[1] > now
+    if entry is not None and live:
+        _spent[key] = entry[1]
+    return int(deleted) > 0 if deleted is not None else live
 
 
 async def mark_member(key: str, member: str, ttl_seconds: int) -> None:
@@ -218,6 +228,7 @@ def reset() -> None:
     """Drop the in-process fallback store and the circuit state. Test helper."""
     global _circuit_open_until, _next_sweep
     _memory.clear()
+    _spent.clear()
     _members.clear()
     _circuit_open_until = 0.0
     _next_sweep = 0.0
@@ -236,13 +247,13 @@ _DAY_SECONDS = 24 * 60 * 60
 
 @dataclass(frozen=True)
 class DailyReservation:
-    """Units reserved from an account's daily quota by `reserve_daily_quota`; `release` gives them back when a later check refuses the request."""
+    """Units reserved from an account's daily quota by `reserve_daily_quota`; `release` gives them back, all or *amount* of them, when they are not used."""
 
     key: str
     amount: int
 
-    async def release(self) -> None:
-        await incr(self.key, _DAY_SECONDS, -self.amount)
+    async def release(self, amount: int | None = None) -> None:
+        await incr(self.key, _DAY_SECONDS, -(self.amount if amount is None else amount))
 
 
 async def reserve_daily_quota(

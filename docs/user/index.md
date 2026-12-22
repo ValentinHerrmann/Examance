@@ -4,7 +4,7 @@ editLink: false
 
 # Getting started
 
-Examance covers an exam end to end: collect exercises, typeset the exam, import the scanned sheets, grade them anonymously and analyse the results. Everything sensitive (student names, scans, annotations, scores) is encrypted in your browser before it is stored. The key is derived from your password and never leaves your device, so not even whoever runs the server can read it.
+Examance covers an exam end to end: collect exercises, typeset the exam, import the scanned sheets, grade them anonymously and analyse the results. Everything sensitive (student names, scans, annotations, scores) is encrypted in your browser before it is stored. The key is unlocked in your browser and is never sent to the server, which stores this data only as ciphertext. How your password is handled: [Encryption](./security#encryption).
 
 This user guide explains every screen in detail. Inside the app, the **?** buttons (or **F1**) open a short help for the current page, with links to the matching section here.
 

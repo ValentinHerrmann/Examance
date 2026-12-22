@@ -26,14 +26,14 @@ authority. Do this first, before Phase 2 below.
 
 - [ ] **1. Revoke Refresh Tokens & Sessions:** Execute database command to invalidate active sessions for compromised accounts:
   ```sql
-  UPDATE refresh_tokens SET revoked = true WHERE teacher_id = '<COMPROMISED_TEACHER_ID>';
+  DELETE FROM refresh_tokens WHERE teacher_id = '<COMPROMISED_TEACHER_ID>';
   ```
 - [ ] **1b. Close registration if it is involved:** revoking sessions does **not** invalidate registration links, because a registration holds no session. If self-registration is being abused, or the mail provider's account or mail logs may have been exposed (verification mails carry the links), block `/api/v1/auth/register*` at the reverse proxy (Caddy) for as long as needed (registration has no switch of its own), and delete the outstanding links, which is what invalidates them (registrants simply register again):
   ```sql
   DELETE FROM registration_requests;
   ```
   Accounts that already verified their address and wait for approval hold no token; reject them in the Admin UI if they are suspect.
-- [ ] **1c. Revoke agent tokens (issue #361):** a leaked AI-agent token works until it expires, and one with a student-data permission carries a key that decrypts what its scopes reach. The teacher revokes it in Settings → AI agents (MCP); an admin revokes all of an account's tokens by switching off its AI-agent feature, or every token at once:
+- [ ] **1c. Revoke agent tokens (issue #361):** a leaked AI-agent token works until it expires, and one with a student-data permission carries a key that decrypts what its scopes reach. A password change or reset, a factor removal and an admin's factor reset end all of the account's sessions and agent tokens. To end only the tokens, the teacher revokes them in Settings → AI agents (MCP); an admin revokes all of an account's tokens by switching off its AI-agent feature, or every token at once:
   ```sql
   DELETE FROM key_envelopes WHERE kind = 'agent';
   DELETE FROM agent_tokens;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The server session is still alive (idle lock, app killed on a phone): open the data with one factor instead of a full sign-in (docs/dev/fast_reopen.md). Never runs the migration; an account without key envelopes goes back to the full sign-in. */
+  /** The server session is still alive (idle lock, app killed on a phone): open the data with one factor instead of a full sign-in (docs/dev/fast_reopen.md). Never creates key copies; an account without key envelopes goes back to the full sign-in. */
   import { onMount } from "svelte";
   import { Button, Card, Spinner } from "#lib/components/ui";
   import { VaultUnlockStep } from "#lib/components/security";
@@ -93,7 +93,7 @@
       onPasskey={passkeyIds.length > 0 ? usePasskey : undefined}
       autoPasskey={passkeyIds.length > 0 && passkeyUnlocksHere()}
       onPassword={(pw) =>
-        open(() => openWithPassword(account.id, account.email.trim().toLowerCase(), pw, { allowMigration: false }), "password")}
+        open(() => openWithPassword(account.id, account.email.trim().toLowerCase(), pw, { allowCreate: false }), "password")}
       onRecoveryCode={(code) => open(() => openWithRecoveryCode(account.id, code), "recovery")}
     />
     <div class="mt-3 border-t border-line pt-3 text-center">

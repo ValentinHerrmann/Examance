@@ -262,6 +262,14 @@ async function handleAccountMismatch(resp: Response): Promise<never> {
   return handleNonOkResponse(resp, true);
 }
 
+/** Answers that end this tab's session instead of only failing the request; checked on the first answer and on the retry after a refresh alike. */
+async function handleErrorResponse(resp: Response, silentError?: boolean): Promise<never> {
+  const code = resp.headers.get('code');
+  if (resp.status === 403 && code === 'ERR_MFA_ENROLLMENT_REQUIRED') return handleMfaEnrollmentRequired(resp);
+  if (resp.status === 409 && code === 'ERR_ACCOUNT_MISMATCH') return handleAccountMismatch(resp);
+  return handleNonOkResponse(resp, silentError);
+}
+
 /** Waits for the (deduplicated) session refresh after a 401; a failed refresh surfaces as the request's error. */
 async function awaitSessionRefresh(silentError: boolean | undefined): Promise<void> {
   // Deduplicate concurrent refreshes. A request that 401'd by racing a just-finished refresh retries directly; a second rotation would trip token-theft detection and revoke every session.
@@ -338,7 +346,7 @@ async function send<T>(
   const finish = async (sent: SentRequest): Promise<T> => {
     try {
       if (!sent.response.ok) {
-        await handleNonOkResponse(sent.response, options.silentError);
+        await handleErrorResponse(sent.response, options.silentError);
       }
       noteAuthSuccess(path);
       return await parseBody(sent.response);
@@ -351,18 +359,7 @@ async function send<T>(
   };
 
   const first = await attempt();
-  const resp = first.response;
-
-  // Must come before the 401 branch (a refresh would rotate a valid token for nothing).
-  if (resp.status === 403 && resp.headers.get('code') === 'ERR_MFA_ENROLLMENT_REQUIRED') {
-    await handleMfaEnrollmentRequired(resp).finally(first.cancel);
-  }
-
-  if (resp.status === 409 && resp.headers.get('code') === 'ERR_ACCOUNT_MISMATCH') {
-    await handleAccountMismatch(resp).finally(first.cancel);
-  }
-
-  if (resp.status === 401 && !path.startsWith('/auth/')) {
+  if (first.response.status === 401 && !path.startsWith('/auth/')) {
     first.cancel();
     await awaitSessionRefresh(options.silentError);
     // Retry original request after refresh

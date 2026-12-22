@@ -45,7 +45,7 @@ Nach dem Update, das diese Schalter bringt, und immer wenn ein späteres Update 
 
 Sie wählen bei der ersten Anmeldung; es gibt keine Voreinstellung. Welche Modi Ihr Konto nutzen darf, legt Ihre Administration fest („nicht freigeschaltet“ kennzeichnet einen Modus, den Sie nicht nutzen dürfen).
 
-In beiden Modi kann der Server Ihre Ergebnisse nicht lesen: Sie sind mit einem aus Ihrem Passwort abgeleiteten Schlüssel verschlüsselt. Siehe [Verschlüsselung](./security#encryption).
+In beiden Modi kann der Server Ihre Ergebnisse nicht lesen: Sie sind mit einem Datenschlüssel verschlüsselt, der nur in Ihrem Browser entsperrt wird. Siehe [Verschlüsselung](./security#encryption).
 
 ### Den Modus wechseln {#switching}
 
@@ -159,7 +159,7 @@ Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind
 ## Daten löschen {#deletion}
 
 - **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung. Die Statistik der Prüfung bleibt erhalten.
-- **Sitzungsdaten bereinigen**: leert alles, was in diesem Browser zwischengespeichert ist.
+- **Sitzungsdaten bereinigen**: leert alles, was in diesem Browser zwischengespeichert ist, und meldet Sie ab.
 
 Diese Löschungen sind endgültig und laufen nicht über den [Papierkorb](./trash).
 

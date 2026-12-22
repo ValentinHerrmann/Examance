@@ -3278,7 +3278,7 @@ export interface paths {
         get: operations["list_envelopes_api_v1_keys_envelopes_get"];
         /**
          * Replace Envelopes
-         * @description Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover.
+         * @description Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one.
          */
         put: operations["replace_envelopes_api_v1_keys_envelopes_put"];
         post?: never;
@@ -4126,6 +4126,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/mail/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Announce Result Mails
+         * @description Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored.
+         */
+        post: operations["announce_result_mails_api_v1_integrations_mail_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/mail/results": {
         parameters: {
             query?: never;
@@ -4137,7 +4157,7 @@ export interface paths {
         put?: never;
         /**
          * Mail Results
-         * @description Mail each student the link to their sealed result. The key or code is never part of the mail.
+         * @description Mail each student the link to their sealed result; the key or code only when the teacher put it in. Only a student with a live link is mailed, and each mail handed out counts towards the account's daily quota.
          */
         post: operations["mail_results_api_v1_integrations_mail_results_post"];
         delete?: never;
@@ -7773,6 +7793,11 @@ export interface components {
             key_id_b64: string | null;
             /** Envelopes */
             envelopes: components["schemas"]["KeyEnvelopeOut"][];
+            /**
+             * Fresh Account
+             * @default false
+             */
+            fresh_account: boolean;
         };
         /** KeyEnvelopeOut */
         KeyEnvelopeOut: {
@@ -7819,6 +7844,8 @@ export interface components {
         KeyEnvelopeSetIn: {
             /** Key Id B64 */
             key_id_b64: string;
+            /** Replaces Key Id B64 */
+            replaces_key_id_b64?: string | null;
             /**
              * Envelope Version
              * @default 1
@@ -8614,7 +8641,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "sent" | "failed" | "bounced" | "delayed";
+            status: "waiting" | "unclear" | "sent" | "failed" | "bounced" | "delayed";
             /** Detail */
             detail: string | null;
             /**
@@ -8627,6 +8654,17 @@ export interface components {
              * Format: date-time
              */
             watch_until: string;
+        };
+        /** ResultMailRun */
+        ResultMailRun: {
+            /** Exam Id */
+            exam_id?: string | null;
+            /** Sheet Course Id */
+            sheet_course_id?: string | null;
+            /** Sheet Scope Key */
+            sheet_scope_key?: string | null;
+            /** Student Keys */
+            student_keys: string[];
         };
         /** ResultMails */
         ResultMails: {
@@ -8658,6 +8696,10 @@ export interface components {
             sent: number;
             /** Failed */
             failed: number[];
+            /** Unlinked */
+            unlinked: number[];
+            /** Unclear */
+            unclear: number[];
         };
         /** ResultRecipient */
         ResultRecipient: {
@@ -18369,6 +18411,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Ok"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    announce_result_mails_api_v1_integrations_mail_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultMailRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

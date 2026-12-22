@@ -33,6 +33,7 @@ from app.schemas.webauthn import (
 from app.services import audit as audit_svc
 from app.services import auth_policy, maintenance, pending_token
 from app.services import webauthn as webauthn_svc
+from app.services.account_lock import lock_account
 from app.services.auth_session import (
     advance_sign_in,
     reissue_pending_headers,
@@ -285,6 +286,7 @@ async def delete_credential(
         )
 
     teacher = session.teacher
+    await lock_account(db, teacher.id)
     remaining = await webauthn_svc.list_credentials(db, teacher.id)
     reason: str | None = None
     if len(remaining) <= 1:
@@ -301,5 +303,5 @@ async def delete_credential(
         raise api_error(status.HTTP_409_CONFLICT, reason, "ERR_LAST_FACTOR_PROTECTED")
 
     # A session earned with the removed passkey must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
-    await restart_as_only_session(db, response, session)
+    await restart_as_only_session(db, request, response, session)
     await audit_svc.log(db, request, teacher, "PASSKEY_REMOVED")

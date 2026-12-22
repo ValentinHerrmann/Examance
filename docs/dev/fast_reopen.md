@@ -46,10 +46,10 @@ Goal: open with one biometric tap, or with only the password while a session is 
    - On 401, show the normal form.
    - Reuse, don't copy:
      - `VaultUnlockStep` for the password and recovery fields: extend it with an optional passkey slot or prop instead of duplicating it.
-     - `openWithPassword(id, email, pw, { allowMigration: false })`, `openWithRecoveryCode`, `openWithPasskey`.
+     - `openWithPassword(id, email, pw, { allowCreate: false })`, `openWithRecoveryCode`, `openWithPasskey`.
      - Then the existing `finishUnlock`/`enterApp`, using a synthetic `AuthStep { id, email, role, status: 'ok' }` from the refresh answer.
    - The resume passkey is pinned to the account's wraps (`passkeyWrapIds()`). It calls `authenticate` without `login/verify`, like `enablePasskeyUnlock`; the cookie is already full scope. Extend `webauthn/client.ts` `authenticate` to accept a list of credential IDs (today it takes one).
-   - The resume step never runs the migration. With no envelopes it falls back to the full sign-in.
+   - The resume step never creates key copies. With no envelopes it falls back to the full sign-in.
 4. Docs: `docs/dev/session_key_wrap.md` gets a "Fast reopen" section covering resume, the cap, lock vs sign-out, the device flag, autofill, and why resume adds no exposure. Also touch `docs/data_flow_and_security.md` on session lifetime, and the help text (`i18n/*/help.ts` "locks itself after inactivity").
 
 ## Part C: one-tap passkey on cold start, and the nudge
