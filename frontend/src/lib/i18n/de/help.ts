@@ -47,7 +47,7 @@ export const help = {
             s1: {
                 h: 'Was Examance macht',
                 p1: 'Examance begleitet eine Prüfung über den gesamten Ablauf: Aufgaben sammeln, Prüfung setzen, gescannte Bögen einlesen, anonym korrigieren und auswerten.',
-                p2: 'Alle sensiblen Daten werden im Browser verschlüsselt, bevor sie gespeichert werden. Der Schlüssel wird aus dem Passwort abgeleitet und verlässt das Gerät nicht.',
+                p2: 'Alle sensiblen Daten werden im Browser verschlüsselt, bevor sie gespeichert werden. Der Schlüssel wird im Browser entsperrt und verlässt das Gerät nicht. Das Passwort erhält der Server bei der Anmeldung und speichert davon nur einen Hash.',
                 p3: 'Zum Ausprobieren legt „Beispieldaten hinzufügen“ in der noch leeren Prüfungsübersicht Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schüler:innen an. Einen schnellen Überblick geben die Poster unter „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.',
             },
             s2: {

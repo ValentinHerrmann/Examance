@@ -63,6 +63,7 @@ export const auth: Translations['auth'] = {
         newPasswordPlaceholder: 'At least 12 characters',
         confirmPasswordLabel: 'Confirm New Password',
         confirmPasswordPlaceholder: 'Repeat new password',
+        endsAccess: 'The new password signs out every device. AI agents you connected need a new token afterwards.',
         setting: 'Setting Password...',
         setPassword: 'Set New Password',
         proceedToSignIn: 'Proceed to Sign In',

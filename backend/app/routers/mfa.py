@@ -175,5 +175,5 @@ async def disable_totp(
 
     await mfa_svc.disable(db, teacher.id)
     # A session earned with the removed factor must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
-    await restart_as_only_session(db, response, session)
+    await restart_as_only_session(db, request, response, session)
     await audit_svc.log(db, request, teacher, "MFA_DISABLED")

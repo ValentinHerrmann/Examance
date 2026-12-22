@@ -139,9 +139,7 @@ async def reset_password(
         )
 
     teacher = session.teacher
-    if not auth_policy.satisfies(session.amr) and await auth_policy.is_enrollment_complete(
-        db, teacher
-    ):
+    if not await auth_policy.may_finish_reset(db, teacher, session.amr):
         raise api_error(
             status.HTTP_403_FORBIDDEN,
             "Another sign-in factor is required.",
@@ -157,7 +155,7 @@ async def reset_password(
 
     try:
         teacher = await complete_password_reset(
-            db, body.token, body.new_password, teacher_id=teacher.id
+            db, body.token, body.new_password, teacher_id=teacher.id, request=request
         )
     except ValueError as err:
         raise api_error(status.HTTP_400_BAD_REQUEST, str(err), "ERR_INVALID_TOKEN") from err

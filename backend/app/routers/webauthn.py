@@ -301,5 +301,5 @@ async def delete_credential(
         raise api_error(status.HTTP_409_CONFLICT, reason, "ERR_LAST_FACTOR_PROTECTED")
 
     # A session earned with the removed passkey must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
-    await restart_as_only_session(db, response, session)
+    await restart_as_only_session(db, request, response, session)
     await audit_svc.log(db, request, teacher, "PASSKEY_REMOVED")

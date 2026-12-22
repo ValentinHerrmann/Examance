@@ -4,7 +4,7 @@ editLink: false
 
 # Erste Schritte
 
-Examance begleitet eine Prüfung von Anfang bis Ende: Aufgaben sammeln, die Prüfung setzen, die gescannten Bögen einlesen, anonym korrigieren und die Ergebnisse auswerten. Alles Sensible (Namen, Scans, Anmerkungen, Punkte) wird in Ihrem Browser verschlüsselt, bevor es gespeichert wird. Der Schlüssel wird aus Ihrem Passwort abgeleitet und verlässt Ihr Gerät nie, sodass nicht einmal die Betreiber des Servers die Daten lesen können.
+Examance begleitet eine Prüfung von Anfang bis Ende: Aufgaben sammeln, die Prüfung setzen, die gescannten Bögen einlesen, anonym korrigieren und die Ergebnisse auswerten. Alles Sensible (Namen, Scans, Anmerkungen, Punkte) wird in Ihrem Browser verschlüsselt, bevor es gespeichert wird. Der Schlüssel wird in Ihrem Browser entsperrt und nie an den Server gesendet; dort liegen diese Daten nur als Chiffrat. Wie mit Ihrem Passwort umgegangen wird: [Verschlüsselung](./security#encryption).
 
 Dieses Benutzerhandbuch erklärt jede Seite im Detail. In der App öffnen die **?**-Schaltflächen (oder **F1**) eine kurze Hilfe zur aktuellen Seite, mit Links auf den passenden Abschnitt hier.
 

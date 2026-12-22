@@ -61,6 +61,7 @@ export const auth = {
         newPasswordPlaceholder: 'Mindestens 12 Zeichen',
         confirmPasswordLabel: 'Neues Passwort bestätigen',
         confirmPasswordPlaceholder: 'Neues Passwort wiederholen',
+        endsAccess: 'Mit dem neuen Passwort werden alle Geräte abgemeldet. Verbundene KI-Agenten brauchen danach einen neuen Zugang.',
         setting: 'Passwort wird festgelegt…',
         setPassword: 'Neues Passwort festlegen',
         proceedToSignIn: 'Weiter zur Anmeldung',

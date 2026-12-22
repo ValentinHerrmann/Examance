@@ -113,7 +113,8 @@ From there a teacher can:
   the browser, re-wrapped under the new password, and written in the same
   request as the password itself, so the two cannot end up disagreeing. Nothing
   is re-encrypted, passkeys and the recovery code keep working, and the browser
-  making the change stays signed in — every other device is signed out.
+  making the change stays signed in — every other device is signed out, and all
+  AI agent tokens end. Removing a factor does the same.
 - **Set up or remove the authenticator**, and regenerate backup codes.
 - **Register or remove passkeys**, each labelled with whether its authenticator
   supports PRF and can therefore open the data.
@@ -174,11 +175,11 @@ Admins can trigger a password reset for any existing user via the Admin UI or CL
 
 For an invited account that never set a password, the same action resends the invitation. It is refused for an account that is still pending approval (`409 ERR_ACCOUNT_PENDING`): such an account has no reset link until it is approved.
 
-**Behavior:** The user's existing password remains operational until they complete setting a new password via the emailed reset link. Once reset, all active sessions and refresh tokens are revoked, forcing re-authentication across all devices.
+**Behavior:** The user's existing password remains operational until they complete setting a new password via the emailed reset link. Once reset, all active sessions and AI agent tokens end, forcing re-authentication across all devices.
 
 **A teacher locked out of a factor** — phone lost, backup codes gone — is cleared
 with `POST /admin/users/{id}/reset-factors`. That removes their authenticator and
-passkeys, revokes their sessions, and drops the key wraps those passkeys held;
+passkeys, ends their sessions and AI agent tokens, and drops the key wraps those passkeys held;
 they enrol again at the next sign-in. It restores the *account*, not the data:
 the recovery code remains the way back to the exams themselves.
 

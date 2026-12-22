@@ -12,6 +12,13 @@
   import RecoveryFactorCard from "./RecoveryFactorCard.svelte";
   import TotpFactorCard from "./TotpFactorCard.svelte";
 
+  interface Props {
+    /** A password change or factor removal ended the other sessions and the agent tokens. */
+    onAccessEnded?: () => void;
+  }
+
+  let { onAccessEnded }: Props = $props();
+
   let status: MfaStatus | null = $state.raw(null);
   let passkeys: PasskeySummary[] = $state.raw([]);
   let errorMsg = $state("");
@@ -30,6 +37,11 @@
     }
   }
 
+  function accessEnded() {
+    onAccessEnded?.();
+    void load();
+  }
+
   onMount(load);
 </script>
 
@@ -40,8 +52,8 @@
   <Alert severity="danger">{errorMsg}</Alert>
 {:else if status && $sessionStore.teacherId}
   <div id="security" class="scroll-mt-16 lg:scroll-mt-4"><FactorSummary {status} /></div>
-  <div><PasswordFactorCard {status} teacherId={$sessionStore.teacherId} onChanged={load} /></div>
-  <div><TotpFactorCard {status} onChanged={load} /></div>
-  <div><PasskeyManager teacherId={$sessionStore.teacherId} {passkeys} onChanged={load} /></div>
+  <div><PasswordFactorCard {status} teacherId={$sessionStore.teacherId} onChanged={accessEnded} /></div>
+  <div><TotpFactorCard {status} onChanged={load} onRemoved={accessEnded} /></div>
+  <div><PasskeyManager teacherId={$sessionStore.teacherId} {passkeys} onChanged={load} onRemoved={accessEnded} /></div>
   <div><RecoveryFactorCard {status} teacherId={$sessionStore.teacherId} onChanged={load} /></div>
 {/if}

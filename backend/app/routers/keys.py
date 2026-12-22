@@ -23,6 +23,7 @@ from app.schemas.key_envelope import (
     KeyEnvelopeSetIn,
 )
 from app.services import audit as audit_svc
+from app.services import auth_policy
 from app.services.key_envelope import AGENT_KIND, replace_envelope_set
 
 router = APIRouter(prefix="/keys", tags=["keys"])
@@ -64,6 +65,15 @@ async def list_envelopes(
 ) -> KeyEnvelopeListOut:
     """Return every wrap for the calling teacher, invalidated rows included and marked, so the client can tell a factor orphaned by an admin password write from one never enrolled."""
     teacher = _require_envelope_scope(session)
+    # During a reset the copies come after the second factor, all or none: the browser's pinned fingerprint covers every row.
+    if session.scope == "reset_pending" and not await auth_policy.may_finish_reset(
+        db, teacher, session.amr
+    ):
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Another sign-in factor is required.",
+            "ERR_MFA_REQUIRED",
+        )
     # Agent wraps stay out: the browser never unwraps with them, so its pinned fingerprint stays the set it wrote (issue #361).
     result = await db.execute(
         select(KeyEnvelope)

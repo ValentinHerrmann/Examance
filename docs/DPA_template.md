@@ -69,5 +69,5 @@ EU/EEA, this row does not apply and should be removed.
 4.4 **Scope of processor access.** The Processor cannot decrypt student
 identity data, submission scans, or grading annotations: those are encrypted in
 the data subject's browser with a data key held in the account's key envelope (unlocked by the
-teacher's password, passkey or recovery code), which is never transmitted. The Processor does have access to per-submission
+teacher's password, passkey or recovery code); the data key itself is never transmitted. The password is transmitted over TLS at sign-in and stored only as an Argon2id hash. The Processor does have access to per-submission
 scores in plaintext and to exam metadata (title, class, subject, date).

@@ -274,7 +274,7 @@ export const settings: Translations['settings'] = {
     },
     hygiene: {
         heading: 'Session Data Hygiene',
-        description: 'Permanently clear all exam, student, scan and result data stored in this browser. In hybrid mode this browser holds the only copy of your results: back them up first (.examance).',
+        description: 'Permanently clear all exam, student, scan and result data stored in this browser and sign out. In hybrid mode this browser holds the only copy of your results: back them up first (.examance).',
         button: 'Clear All Session Data',
         confirm: 'Wipe all local session data from IndexedDB?',
     },

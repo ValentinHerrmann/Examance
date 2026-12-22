@@ -1,7 +1,6 @@
 """Signed-in session: factors, login, refresh, logout, change-password — /api/v1/auth/*"""
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, datetime
 from typing import Annotated, NoReturn
 
@@ -42,6 +41,7 @@ from app.services.auth_session import (
     advance_sign_in,
     auth_response,
     clear_auth_cookies,
+    end_all_access,
     issue_pending,
     issue_session,
     now_seconds,
@@ -53,7 +53,9 @@ from app.services.auth_session import (
     session_expired,
 )
 from app.services.crypto import hash_password_async, needs_rehash, verify_password_async
+from app.services.jwt import predates_password_change
 from app.services.key_envelope import invalidate_password_wrap, replace_envelope_set
+from app.services.password_reset import drop_unused_reset_links
 from app.services.tokens import rowcount
 
 router = APIRouter()
@@ -104,8 +106,9 @@ async def change_password(
         # No re-wrap arrived, so the stored wrap no longer opens under this password and the server has never seen the key. Marking it stale sends the teacher to the recovery code instead of a vault that silently reads as empty.
         await invalidate_password_wrap(db, teacher.id)
 
+    await drop_unused_reset_links(db, teacher.id)
     # No token that predates the password change survives, the caller's included (it is re-issued).
-    access_expires_at = await restart_as_only_session(db, response, session)
+    access_expires_at = await restart_as_only_session(db, request, response, session)
     await audit_svc.log(db, request, teacher, "PASSWORD_CHANGED")
 
     return {"message": "Password changed.", "access_expires_at": access_expires_at.isoformat()}
@@ -335,26 +338,25 @@ async def refresh(
     rt = result.scalar_one_or_none()
     if rt is None:
         raise credentials_exc
-    # Claim it in one conditional UPDATE, so of two concurrent uses only one rotates. A token that was already rotated is presented again: possible theft, so the whole family is revoked.
+    teacher = await db.get(Teacher, rt.teacher_id)
+    if (
+        teacher is None
+        or teacher.approved_at is None
+        or predates_password_change(payload, teacher.password_changed_at)
+    ):
+        raise credentials_exc
+    # Claim it in one conditional UPDATE, so of two concurrent uses only one rotates. A token that was already rotated is presented again: possible theft, so all access ends.
     claimed = await db.execute(
         update(RefreshToken)
         .where(RefreshToken.jti == jti, RefreshToken.revoked.is_(False))
         .values(revoked=True)
     )
     if rowcount(claimed) != 1:
-        await db.execute(
-            update(RefreshToken)
-            .where(RefreshToken.teacher_id == rt.teacher_id, RefreshToken.revoked.is_(False))
-            .values(revoked=True)
-        )
-        # get_db rolls back on the 401 below; the revocation must survive it.
-        await db.commit()
-        raise credentials_exc
-
-    teacher_id = uuid.UUID(payload["sub"])
-    result2 = await db.execute(select(Teacher).where(Teacher.id == teacher_id))
-    teacher = result2.scalar_one_or_none()
-    if teacher is None or teacher.approved_at is None:
+        # A row deleted since the read above was ended on purpose (`end_all_access`), not reused.
+        if await db.scalar(select(RefreshToken.jti).where(RefreshToken.jti == jti)) is not None:
+            await end_all_access(db, teacher, request)
+            # get_db rolls back on the 401 below; the revocation must survive it.
+            await db.commit()
         raise credentials_exc
 
     # Re-check the policy, never trust the token: a refresh cookie must not upgrade a half-finished sign-in to a full session. The `amr` travels on the refresh token; an account whose factors were reset since fails closed into enrollment.

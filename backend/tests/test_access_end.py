@@ -1,0 +1,252 @@
+"""Which account changes end every session and AI-agent token (`auth_session.end_all_access`), and that the caller's own session goes on."""
+from __future__ import annotations
+
+import base64
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
+
+import jwt
+import pytest
+from click.testing import CliRunner
+from httpx import AsyncClient
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import cli as cli_module
+from app.config import settings
+from app.models.agent_token import AgentToken
+from app.models.audit_log import AuditLog
+from app.models.key_envelope import KeyEnvelope
+from app.models.password_reset_token import PasswordResetToken
+from app.models.teacher import Teacher
+from app.services import password_reset
+from app.services.auth_session import end_all_access
+from app.services.jwt import create_access_token, decode_token
+from app.services.password_reset import complete_password_reset, create_reset_token
+
+from .conftest import ClientFactory
+from .factors import (
+    DEFAULT_PASSWORD,
+    complete_login,
+    complete_reset,
+    create_teacher,
+    current_code,
+    enrol_totp,
+    sign_in,
+    unique_email,
+)
+from .test_agent_tokens import _insert_token
+from .test_session_cap import _add_passkeys
+
+NEW_PASSWORD = "a-brand-new-one-99"  # noqa: S105 - test fixture credential
+
+pytestmark = pytest.mark.asyncio
+
+
+async def _agent_access(db: AsyncSession, teacher: Teacher) -> tuple[int, int]:
+    """(tokens, key copies) the account's agents hold."""
+    tokens = select(func.count()).select_from(AgentToken).where(AgentToken.teacher_id == teacher.id)
+    copies = (
+        select(func.count())
+        .select_from(KeyEnvelope)
+        .where(KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind == "agent")
+    )
+    return int(await db.scalar(tokens) or 0), int(await db.scalar(copies) or 0)
+
+
+async def _give_agent(db: AsyncSession, teacher: Teacher) -> None:
+    await _insert_token(db, teacher, ["exercises:read"], envelope=True)
+    assert await _agent_access(db, teacher) == (1, 1)
+
+
+async def _change_password(client: AsyncClient) -> None:
+    resp = await client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": DEFAULT_PASSWORD, "new_password": NEW_PASSWORD},
+    )
+    assert resp.status_code == 200, resp.text
+
+
+async def test_a_password_change_ends_agent_tokens_and_reset_links_but_not_this_session(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    teacher = await sign_in(client, db, unique_email("end-change"))
+    await _give_agent(db, teacher)
+    await create_reset_token(db, teacher)
+    await db.commit()
+
+    await _change_password(client)
+
+    assert await _agent_access(db, teacher) == (0, 0)
+    links = select(PasswordResetToken.id).where(PasswordResetToken.teacher_id == teacher.id)
+    assert await db.scalar(links) is None
+    logged = select(func.count()).select_from(AuditLog).where(
+        AuditLog.teacher_id == teacher.id, AuditLog.action == "AGENT_TOKEN_REVOKED"
+    )
+    assert await db.scalar(logged) == 1
+    # The access cookie and the refresh cookie just issued both work.
+    assert (await client.get("/api/v1/exams")).status_code == 200
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    assert (await client.get("/api/v1/exams")).status_code == 200
+
+
+async def _sign_in_second(client: AsyncClient, email: str, secret: bytes) -> None:
+    """The second device needs the authenticator's next code: each one works once."""
+    first = await client.post("/api/v1/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+    client.cookies.update(first.cookies)
+    second = await client.post(
+        "/api/v1/auth/factor/totp", json={"code": current_code(secret, offset_steps=1)}
+    )
+    assert second.status_code == 200, second.text
+
+
+@pytest.mark.parametrize("change", ["password", "passkey"])
+async def test_a_signed_out_device_leaves_the_new_session_and_new_agent_tokens_alone(
+    client_factory: ClientFactory, db: AsyncSession, change: str
+) -> None:
+    here, there = await client_factory(2)
+    email = unique_email("end-two")
+    teacher = await create_teacher(db, email)
+    secret = await enrol_totp(db, teacher)
+    passkeys = await _add_passkeys(db, teacher, 1)
+    await complete_login(here, email, secret)
+    await _sign_in_second(there, email, secret)
+
+    if change == "password":
+        await _change_password(here)
+    else:
+        cid = base64.urlsafe_b64encode(passkeys[0]).decode().rstrip("=")
+        assert (await here.delete(f"/api/v1/webauthn/credentials/{cid}")).status_code == 204
+    await _give_agent(db, teacher)
+
+    assert (await there.post("/api/v1/auth/refresh")).status_code == 401
+    assert (await here.post("/api/v1/auth/refresh")).status_code == 200
+    assert await _agent_access(db, teacher) == (1, 1)
+
+
+async def test_a_completed_reset_ends_agent_tokens(client: AsyncClient, db: AsyncSession) -> None:
+    teacher = await create_teacher(db, unique_email("end-reset"))
+    secret = await enrol_totp(db, teacher)
+    await _give_agent(db, teacher)
+    raw, _ = await create_reset_token(db, teacher)
+    await db.commit()
+
+    await complete_reset(client, raw, NEW_PASSWORD, secret)
+
+    assert await _agent_access(db, teacher) == (0, 0)
+
+
+@pytest.mark.parametrize("factor", ["totp", "passkey"])
+async def test_removing_a_factor_ends_agent_tokens(
+    client: AsyncClient, db: AsyncSession, factor: str
+) -> None:
+    teacher = await sign_in(client, db, unique_email(f"end-{factor}"))
+    passkeys = await _add_passkeys(db, teacher, 1)
+    await _give_agent(db, teacher)
+
+    cid = base64.urlsafe_b64encode(passkeys[0]).decode().rstrip("=")
+    path = "/api/v1/mfa/totp" if factor == "totp" else f"/api/v1/webauthn/credentials/{cid}"
+    assert (await client.delete(path)).status_code == 204
+
+    assert await _agent_access(db, teacher) == (0, 0)
+    assert (await client.get("/api/v1/exams")).status_code == 200
+
+
+async def test_an_admin_factor_reset_ends_agent_tokens_and_keeps_the_reset_link(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    await sign_in(client, db, unique_email("end-admin"), role="admin")
+    teacher = await create_teacher(db, unique_email("end-by-admin"))
+    await _give_agent(db, teacher)
+    await create_reset_token(db, teacher)
+    await db.commit()
+
+    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors")
+    assert resp.status_code == 200, resp.text
+
+    assert await _agent_access(db, teacher) == (0, 0)
+    links = select(PasswordResetToken.id).where(PasswordResetToken.teacher_id == teacher.id)
+    assert await db.scalar(links) is not None
+
+
+async def test_a_role_change_on_the_server_ends_agent_tokens(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    teacher = await create_teacher(db, unique_email("end-role"))
+    await _give_agent(db, teacher)
+    actions: list[Callable[[AsyncSession, Teacher], Awaitable[str]]] = []
+    # The command opens its own event loop and session; run its action on the test's instead.
+    monkeypatch.setattr(cli_module, "_with_teacher", lambda _email, action: actions.append(action))
+    result = CliRunner().invoke(cli_module.cli, ["set-role", "--email", teacher.email, "--role", "admin"])
+    assert result.exit_code == 0, result.output
+
+    await actions[0](db, teacher)
+
+    assert teacher.role == "admin"
+    assert await _agent_access(db, teacher) == (0, 0)
+
+
+async def test_a_rotated_refresh_token_used_again_ends_agent_tokens(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    teacher = await sign_in(client, db, unique_email("end-reuse"))
+    await _give_agent(db, teacher)
+    rotated = client.cookies["refresh_token"]
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    assert await _agent_access(db, teacher) == (1, 1)
+
+    client.cookies.clear()
+    again = await client.post("/api/v1/auth/refresh", headers={"Cookie": f"refresh_token={rotated}"})
+    assert again.status_code == 401
+    assert await _agent_access(db, teacher) == (0, 0)
+
+
+async def test_ending_access_leaves_other_accounts_alone(db: AsyncSession) -> None:
+    one = await create_teacher(db, unique_email("end-one"))
+    other = await create_teacher(db, unique_email("end-other"))
+    await _give_agent(db, one)
+    await _give_agent(db, other)
+
+    await end_all_access(db, one)
+
+    assert await _agent_access(db, one) == (0, 0)
+    assert await _agent_access(db, other) == (1, 1)
+
+
+async def test_one_reset_link_sets_one_password(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both callers checked the link while it was unused; only the first one to spend it sets a password."""
+    teacher = await create_teacher(db, unique_email("end-once"))
+    raw, _ = await create_reset_token(db, teacher)
+    await db.commit()
+    checked = await password_reset.verify_reset_token(db, raw)
+
+    monkeypatch.setattr(password_reset, "verify_reset_token", AsyncMock(return_value=checked))
+    await complete_password_reset(db, raw, NEW_PASSWORD, teacher_id=teacher.id)
+    first_hash = teacher.password_hash
+    with pytest.raises(ValueError, match="Invalid or expired"):
+        await complete_password_reset(db, raw, "another-new-one-99", teacher_id=teacher.id)
+    assert teacher.password_hash == first_hash
+
+
+async def test_an_access_token_from_before_the_password_change_is_refused(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    teacher = await create_teacher(db, unique_email("end-iat"))
+    await enrol_totp(db, teacher)
+    token = create_access_token(teacher.id, teacher.email, teacher.role, amr=["password", "totp"])
+    headers = {"Cookie": f"access_token={token}"}
+    assert (await client.get("/api/v1/exams", headers=headers)).status_code == 200
+
+    # Same second: the session re-issued by the change itself.
+    issued = datetime.fromtimestamp(decode_token(token)["iat"], tz=UTC)
+    teacher.password_changed_at = issued + timedelta(microseconds=900_000)
+    await db.commit()
+    assert (await client.get("/api/v1/exams", headers=headers)).status_code == 200
+
+    backdated = {**decode_token(token), "iat": int(issued.timestamp()) - 1}
+    old = jwt.encode(backdated, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    refused = await client.get("/api/v1/exams", headers={"Cookie": f"access_token={old}"})
+    assert refused.status_code == 401

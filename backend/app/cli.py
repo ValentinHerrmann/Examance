@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TextIO
 
 import click
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.cli_common import in_session, raise_schema_hint
@@ -156,13 +156,13 @@ def create_user(email: str, role: str, allow_admin: bool, password: str) -> None
     help="Make an account that owns exams or exercises an admin anyway.",
 )
 def set_role(email: str, role: str, force: bool) -> None:
-    """Change an account's role; admins manage users and the server only (issue #58). An admin's own exams and exercises are kept but unreachable until it is a teacher again. Signs the account out everywhere, so every browser picks up the new role."""
+    """Change an account's role; admins manage users and the server only (issue #58). An admin's own exams and exercises are kept but unreachable until it is a teacher again. Ends its sessions and agent tokens, so every browser picks up the new role."""
     from fastapi import HTTPException
 
     from app.models.exam import Exam
     from app.models.exercise import Exercise
-    from app.models.refresh_token import RefreshToken
     from app.services.account_deletion import ensure_not_last_admin
+    from app.services.auth_session import end_all_access
 
     async def _update(db: AsyncSession, teacher: Teacher) -> str:
         if teacher.role == role:
@@ -197,10 +197,8 @@ def set_role(email: str, role: str, force: bool) -> None:
                 )
 
         teacher.role = role
-        await db.execute(
-            update(RefreshToken).where(RefreshToken.teacher_id == teacher.id).values(revoked=True)
-        )
-        return f"{teacher.email} is now {role}; their sessions were signed out."
+        await end_all_access(db, teacher)
+        return f"{teacher.email} is now {role}; their sessions and AI agent tokens have ended."
 
     click.echo(_with_teacher(email, _update))
 
@@ -224,7 +222,7 @@ def set_password(email: str, password: str) -> None:
     from app.services.password_reset import apply_new_password
 
     _with_teacher(email, lambda db, teacher: apply_new_password(db, teacher, password))
-    click.echo(f"Password updated for user: {normalized_email}; their sessions were signed out.")
+    click.echo(f"Password updated for user: {normalized_email}; their sessions and AI agent tokens have ended.")
     click.echo(
         "Note: this does not restore access to the account's encrypted data. "
         "The user must sign in and recover their key with their recovery code."

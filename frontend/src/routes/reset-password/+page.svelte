@@ -306,6 +306,8 @@
         {/snippet}
       </Field>
 
+      <p class="m-0 text-xs text-muted">{$t("auth.resetPassword.endsAccess")}</p>
+
       <Button type="submit" block disabled={isSubmitting || !token}>
         {isSubmitting ? $t("auth.resetPassword.setting") : $t("auth.resetPassword.setPassword")}
       </Button>

@@ -21,7 +21,6 @@ from app.dependencies import DB, AdminTeacher
 from app.errors import api_error
 from app.models.audit_log import AuditLog
 from app.models.key_envelope import KeyEnvelope
-from app.models.refresh_token import RefreshToken
 from app.models.registration_request import RegistrationRequest
 from app.models.teacher import Teacher
 from app.schemas.admin import (
@@ -46,6 +45,7 @@ from app.services.account_features import (
     withdraw_agent_rights,
 )
 from app.services.app_modules import clean_blocked
+from app.services.auth_session import end_all_access
 from app.services.password_reset import create_and_send_reset_token
 from app.services.tokens import rowcount
 
@@ -334,17 +334,15 @@ async def reset_user_factors(
         )
     )
 
-    # Every live session was earned by a factor that no longer exists.
-    await db.execute(
-        update(RefreshToken).where(RefreshToken.teacher_id == user.id).values(revoked=True)
-    )
+    # Every live session and agent token was earned by a factor that no longer exists.
+    await end_all_access(db, user, request)
 
     await audit_svc.log(db, request, admin, "MFA_DISABLED", user.id)
 
     return {
         "message": (
             f"Sign-in factors cleared for {user.email}. They must enrol a second factor "
-            "on their next sign-in. Their encrypted data still needs their recovery code."
+            "on their next sign-in, and their sessions and AI agent tokens have ended. Their encrypted data still needs their recovery code."
         )
     }
 

@@ -132,6 +132,8 @@ Korrigieren Sie dieselbe Abgabe, während der Agent markiert, führt Examance be
 
 **Widerrufen** neben einem Zugang in den Einstellungen beendet ihn sofort, ohne Rückfrage. Widerrufen Sie einen Zugang, sobald Sie ihn nicht mehr brauchen oder vermuten, dass jemand anderes ihn hat. Die Einstellungen zeigen außerdem, wann jeder Zugang zuletzt benutzt wurde und mit welcher Connector-Version.
 
+Alle Zugänge enden außerdem, wenn Sie Ihr Passwort ändern oder zurücksetzen, einen Passkey oder die Authenticator-App entfernen oder Ihre Administration Ihre Anmeldefaktoren zurücksetzt. Erstellen Sie danach für jeden Agenten, den Sie weiter nutzen, einen neuen Zugang.
+
 ## Für Administratoren {#admin}
 
 Zwei Schalter je Konto und je freigegebener Domain steuern Agenten: **KI-Agenten (MCP) mit Prüfungen und Aufgaben arbeiten lassen** und **KI-Agenten Zugriff auf Schülerdaten erlauben (nur lokale KI)**. Beide sind standardmäßig **aus**. Wer KI-Agenten ausschaltet, widerruft sofort alle Zugänge des Kontos; wer Schülerdaten ausschaltet, entfernt die Schlüsselkopien der Zugänge, sodass deren Schülerdaten-Berechtigungen nicht mehr wirken.
