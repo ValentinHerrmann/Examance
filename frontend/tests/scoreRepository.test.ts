@@ -124,6 +124,8 @@ describe('scoreRepository', () => {
 
     const scoped = await scoreRepository.getByExamId('exam-1', key);
     expect(scoped.map((s) => s.exerciseId)).toEqual(['ex-1']);
+    expect((await scoreRepository.getAll(['exam-1'], key)).map((s) => s.exerciseId)).toEqual(['ex-1']);
+    expect((await scoreRepository.getAll(['exam-1', 'exam-2'], key)).map((s) => s.exerciseId)).toEqual(['ex-1', 'ex-2']);
   });
 
   it('hybrid keeps scores local, like submissions and students', async () => {

@@ -99,7 +99,9 @@ async def create_criterion_sheet(
 ) -> CriterionSheetResponse:
     """Create a sheet; a client-minted id that already exists answers 409."""
     sheet_id = body.id or uuid.uuid4()
-    if await db.get(CriterionSheet, sheet_id) is not None:
+    if await db.get(CriterionSheet, sheet_id) is not None or await trash.id_reserved(
+        db, teacher, "criterion_sheet", sheet_id
+    ):
         raise sheets.conflict()
     now = datetime.now(UTC)
     row = CriterionSheet(

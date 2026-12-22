@@ -256,8 +256,10 @@ export async function packProject(
   const key = get(sessionStore).sessionKey;
   const { exams, library, students, submissions } = await loadScope(key, onlyExams);
   // Through the repository, not Dexie directly — in all-server mode the local cache can be empty (e.g. right after a lock).
-  const exerciseScores = await scoreRepository.getAll(exams.map((e) => e.id), key);
-  const gradingReviews = (await Promise.all(exams.map((e) => reviewRepository.listByExam(e.id, key)))).flat();
+  // Sheets kept in this browser may belong to an exam the server no longer lists: their points and objections travel with them.
+  const resultExams = [...new Set([...exams.map((e) => e.id), ...submissions.map((s) => s.examId)])];
+  const exerciseScores = await scoreRepository.getAll(resultExams, key);
+  const gradingReviews = (await Promise.all(resultExams.map((id) => reviewRepository.listByExam(id, key)))).flat();
   // A single-exam archive keeps only entries about that exam, its students or its submissions.
   const auditTargets = await scopedAuditTargets(onlyExams, exams, students, submissions);
   const auditLogs = await loadAuditLogs(key, auditTargets);
