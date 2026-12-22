@@ -305,6 +305,10 @@ async def test_a_proposed_logo_can_be_viewed_and_accepted(setup) -> None:
     logo = await a.get(f"{PROPOSALS}/{sent['id']}/logo")
     assert logo.status_code == 200, logo.text
     assert logo.content == png
+    assert logo.headers["content-type"] == "image/png"
+    assert logo.headers["content-disposition"] == 'inline; filename="examance-logo.png"'
+    assert logo.headers["cache-control"] == "no-store"
+    assert logo.headers["content-security-policy"] == "sandbox; default-src 'none'"
     done = await a.post(f"{PROPOSALS}/{sent['id']}/accept", json={"mode": "in_place", "fields": ["logo"]})
     assert done.status_code == 200, done.text
     assert (await a.get(f"{EXAMS}/{exam['id']}/logo/file")).content == png
