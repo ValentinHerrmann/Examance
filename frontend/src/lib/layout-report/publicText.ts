@@ -58,7 +58,7 @@ const FIXED_MESSAGES = new Set([
   "Illegal unit of measure (pt inserted).",
   "Extra }, or forgotten $.",
   String.raw`Extra }, or forgotten \endgroup.`,
-  "Extra alignment tab has been changed to \\cr.",
+  String.raw`Extra alignment tab has been changed to \cr.`,
   "Misplaced alignment tab character &.",
   "Too many }'s.",
   "Double superscript.",
