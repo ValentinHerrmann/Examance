@@ -35,6 +35,7 @@ from app.services import auth_policy, maintenance, pending_token
 from app.services import webauthn as webauthn_svc
 from app.services.auth_session import (
     advance_sign_in,
+    lock_account,
     reissue_pending_headers,
     restart_as_only_session,
 )
@@ -285,6 +286,7 @@ async def delete_credential(
         )
 
     teacher = session.teacher
+    await lock_account(db, teacher.id)
     remaining = await webauthn_svc.list_credentials(db, teacher.id)
     reason: str | None = None
     if len(remaining) <= 1:

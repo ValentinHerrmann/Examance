@@ -1,12 +1,13 @@
 """Sign-in session mechanics: auth cookies, session and pending-token issue, the sign-in decision (`advance_sign_in`). Shared by the auth, mfa and webauthn routers."""
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal, TypedDict
 
 import jwt
 from fastapi import Request, Response, status
-from sqlalchemy import delete, update
+from sqlalchemy import Select, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -23,6 +24,7 @@ from app.services.jwt import (
     create_refresh_token,
     decode_token,
 )
+from app.services.tokens import aware
 
 # Cookie names
 ACCESS_COOKIE = "access_token"
@@ -132,6 +134,10 @@ def issue_session(
 ) -> datetime:
     """Start a full session: access + refresh token, the revocable refresh row, both cookies; returns when the access token expires. *auth_time* is the full sign-in the session descends from (None: now, a fresh sign-in or a token from before the cap)."""
     now = now_seconds()
+    changed_at = teacher.password_changed_at
+    if changed_at is not None and int(aware(changed_at).timestamp()) > now:
+        # The clock was set back since the change: this session is newer all the same (`predates_password_change`).
+        teacher.password_changed_at = datetime.fromtimestamp(now, tz=UTC)
     started = now if auth_time is None else auth_time
     # The refresh window slides, the cap does not: the last refresh token ends with the cap.
     refresh_ttl = max(
@@ -163,6 +169,16 @@ def issue_session(
     return datetime.fromtimestamp(decode_token(access_token)["exp"], tz=UTC)
 
 
+def account_lock(teacher_id: uuid.UUID) -> Select[uuid.UUID]:
+    """Row lock on the account that leaves inserts referencing it free (FOR NO KEY UPDATE)."""
+    return select(Teacher.id).where(Teacher.id == teacher_id).with_for_update(key_share=True)
+
+
+async def lock_account(db: AsyncSession, teacher_id: uuid.UUID) -> None:
+    """Serialise session rotation and ending access per account until the commit. Always taken before the other rows of the account, so two requests cannot wait for each other."""
+    await db.execute(account_lock(teacher_id))
+
+
 async def end_all_access(
     db: AsyncSession,
     teacher: Teacher,
@@ -171,6 +187,7 @@ async def end_all_access(
     actor: Teacher | None = None,
 ) -> None:
     """End every session and AI-agent token of an account. The refresh rows are deleted, not marked revoked: a marked one counts as reuse when its device refreshes later, which would end the sessions started since. *actor* is the admin who did it for the account."""
+    await lock_account(db, teacher.id)
     await db.execute(delete(RefreshToken).where(RefreshToken.teacher_id == teacher.id))
     if await agent_tokens.revoke(db, teacher.id):
         await audit_svc.write(
@@ -213,6 +230,7 @@ async def advance_sign_in(
 ) -> AuthResponse:
     """Record that *factor* was proven and decide the session; the sign-in rule lives only here. Outcomes: `enroll` token (<2 factors enrolled); full session + refresh cookie + LOGIN audit (passkey or two distinct factors); else `auth_pending` plus the factors that may come next."""
     amr = sorted({*already_presented, factor})
+    await lock_account(db, teacher.id)
     # A new sign-in replaces the session this browser may still hold: every outcome below drops its cookie, so its row must not stay valid either.
     await revoke_presented_refresh(db, request.cookies.get(REFRESH_COOKIE))
 

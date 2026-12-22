@@ -11,6 +11,7 @@ export const auth = {
         enrolledPasskeySignIn: 'Passkey gespeichert. Melden Sie sich jetzt einmal damit an, um die Anmeldung abzuschließen.',
         enrolledEnterNextCode: 'Authenticator-App eingerichtet. Geben Sie den nächsten Code aus der App ein, um die Anmeldung abzuschließen.',
         approvalPending: 'Ihr Konto wartet noch auf die Freigabe durch die Administration. Sie erhalten eine E-Mail, sobald es freigeschaltet ist.',
+        signOutFailed: 'Die Abmeldung hat den Server nicht erreicht, Sie sind in diesem Browser also möglicherweise noch angemeldet. Laden Sie diese Seite neu, sobald Sie wieder online sind, und wählen Sie „Nicht Sie? Neu anmelden“.',
         resume: {
             checking: 'Sitzung wird geprüft …',
             title: 'Willkommen zurück',

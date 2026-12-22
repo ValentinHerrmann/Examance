@@ -160,7 +160,7 @@ describe('envelope fingerprint pin', () => {
     await expect(openWithRecoveryCode(TEACHER_ID, 'ABCD-EFGH')).rejects.toBeInstanceOf(EnvelopeChangedError);
   });
 
-  it('stores nothing when Argon2 fails while an older account gets its key envelope', async () => {
+  it('stores nothing when Argon2 fails while the first key envelope is created', async () => {
     stored = null;
     saved = null;
     failNextArgon2(1);

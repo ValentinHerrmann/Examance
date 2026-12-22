@@ -45,7 +45,7 @@ from app.services.account_features import (
     withdraw_agent_rights,
 )
 from app.services.app_modules import clean_blocked
-from app.services.auth_session import end_all_access
+from app.services.auth_session import end_all_access, lock_account
 from app.services.password_reset import create_and_send_reset_token
 from app.services.tokens import rowcount
 
@@ -323,6 +323,7 @@ async def reset_user_factors(
             "ERR_ADMIN_FACTORS_PROTECTED",
         )
 
+    await lock_account(db, user.id)
     await mfa_svc.disable(db, user.id)
     for credential in await webauthn_svc.list_credentials(db, user.id):
         await db.delete(credential)

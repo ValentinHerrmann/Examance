@@ -15,7 +15,7 @@ from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
 from app.services import account_mail
 from app.services.account_mail import Mail
-from app.services.auth_session import end_all_access
+from app.services.auth_session import end_all_access, lock_account
 from app.services.crypto import hash_password_async
 from app.services.key_envelope import invalidate_password_wrap
 from app.services.tokens import aware, rowcount, sha256_hex
@@ -91,7 +91,9 @@ async def apply_new_password(
     db: AsyncSession, teacher: Teacher, new_password: str, request: Request | None = None
 ) -> None:
     """Every server-side password write: new hash, stale password wrap, open reset links dropped, every session and agent token ended."""
-    teacher.password_hash = await hash_password_async(new_password)
+    password_hash = await hash_password_async(new_password)
+    await lock_account(db, teacher.id)
+    teacher.password_hash = password_hash
     teacher.password_changed_at = datetime.now(UTC)
     # The server never sees the data key, so it cannot re-wrap it for the new password: a stale wrap makes the client offer the recovery code, not a vault of blank fields. The recovery and passkey wraps still hold the same key.
     await invalidate_password_wrap(db, teacher.id)
@@ -112,6 +114,7 @@ async def complete_password_reset(
     if not token_record or not teacher or teacher.id != teacher_id:
         raise ValueError("Invalid or expired password reset token.")
 
+    await lock_account(db, teacher.id)
     # Spent in one conditional UPDATE, so a link sets exactly one password.
     spent = await db.execute(
         update(PasswordResetToken)

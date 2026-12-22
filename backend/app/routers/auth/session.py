@@ -44,6 +44,7 @@ from app.services.auth_session import (
     end_all_access,
     issue_pending,
     issue_session,
+    lock_account,
     now_seconds,
     refresh_claims,
     reissue_pending_headers,
@@ -97,7 +98,9 @@ async def change_password(
 
     await login_throttle.register_success(db, normalized_email, teacher)
 
-    teacher.password_hash = await hash_password_async(body.new_password)
+    password_hash = await hash_password_async(body.new_password)
+    await lock_account(db, teacher.id)
+    teacher.password_hash = password_hash
     teacher.password_changed_at = datetime.now(tz=UTC)
 
     if body.envelope is not None:
@@ -338,6 +341,7 @@ async def refresh(
     rt = result.scalar_one_or_none()
     if rt is None:
         raise credentials_exc
+    await lock_account(db, rt.teacher_id)
     teacher = await db.get(Teacher, rt.teacher_id)
     if (
         teacher is None

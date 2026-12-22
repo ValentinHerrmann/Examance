@@ -9,9 +9,10 @@ from unittest.mock import AsyncMock
 import jwt
 import pytest
 from click.testing import CliRunner
+from fastapi import Response
 from httpx import AsyncClient
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import event, func, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app import cli as cli_module
 from app.config import settings
@@ -20,9 +21,9 @@ from app.models.audit_log import AuditLog
 from app.models.key_envelope import KeyEnvelope
 from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
-from app.services import password_reset
+from app.services import auth_session, password_reset
 from app.services.auth_session import end_all_access
-from app.services.jwt import create_access_token, decode_token
+from app.services.jwt import create_access_token, decode_token, predates_password_change
 from app.services.password_reset import complete_password_reset, create_reset_token
 from app.services.tokens import sha256_hex
 
@@ -257,4 +258,56 @@ async def test_an_access_token_from_before_the_password_change_is_refused(
     backdated = {**decode_token(token), "iat": int(issued.timestamp()) - 1}
     old = jwt.encode(backdated, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     refused = await client.get("/api/v1/exams", headers={"Cookie": f"access_token={old}"})
+    assert refused.status_code == 401
+
+
+async def test_every_path_takes_the_account_before_its_refresh_rows(
+    engine: AsyncEngine, client: AsyncClient, db: AsyncSession
+) -> None:
+    """One lock order for sign-in, refresh and password change, so none of them can wait for each other in a circle."""
+    order: list[str] = []
+
+    def record(_conn: object, _cursor: object, sql: str, *_rest: object) -> None:
+        if sql.split()[:4] == ["SELECT", "teachers.id", "FROM", "teachers"]:
+            order.append("account")
+        elif sql.startswith(("UPDATE refresh_tokens", "DELETE FROM refresh_tokens")):
+            order.append("refresh")
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        await sign_in(client, db, unique_email("end-order"))
+        order.clear()
+        assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+        assert order == ["account", "refresh"]
+        order.clear()
+        await _change_password(client)
+        assert order[0] == "account"
+        assert "refresh" in order
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+
+
+async def test_the_new_session_survives_a_clock_step_back_and_the_other_device_does_not(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    teacher = await sign_in(client, db, unique_email("end-clock"))
+    signed_in = int(datetime.now(tz=UTC).timestamp())
+    claims = decode_token(
+        create_access_token(teacher.id, teacher.email, teacher.role, amr=["password", "totp"])
+    )
+    other = jwt.encode(
+        {**claims, "iat": signed_in - 3}, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+    )
+
+    # The session is issued a second before the change it belongs to.
+    monkeypatch.setattr(auth_session, "now_seconds", lambda: signed_in - 1)
+    teacher.password_changed_at = datetime.fromtimestamp(signed_in, tz=UTC)
+    auth_session.issue_session(db, Response(), teacher, ["password", "totp"])
+    await db.commit()
+
+    own = {**claims, "iat": signed_in - 1}
+    assert not predates_password_change(own, teacher.password_changed_at)
+    refused = await client.get("/api/v1/exams", headers={"Cookie": f"access_token={other}"})
     assert refused.status_code == 401
