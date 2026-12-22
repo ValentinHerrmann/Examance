@@ -58,7 +58,7 @@ Model, versions, groups, `PATCH /exams` wholesale replace, junction-row group me
 
 ## Gotchas
 
-- **API origin only from `apiOrigin()` / `apiUrl()`** (`lib/api/origin.ts`, #198): `https://api.<frontend host>` by default, `PUBLIC_API_URL` when set (same site: cookies are `SameSite=Strict`), this page's origin on loopback (Vite proxies `/api`). Never build an API URL elsewhere or add a server-address setting.
+- **API origin only from `apiOrigin()` / `apiUrl()`** (`lib/api/origin.ts`, #198): the build's `PUBLIC_API_URL` (`npm run build` stops without it), `https://api.<frontend host>` as fallback (same site: cookies are `SameSite=Strict`), this page's origin on loopback (Vite proxies `/api`). Never build an API URL elsewhere or add a server-address setting.
 - **pdf.js only through `loadPdfjs()`** (`lib/pdf/pdfjs.ts`, legacy build; supplies `wasmUrl` or JBIG2/JPX layers render blank); never import `pdfjs-dist` directly.
 - **iPads have no `deviceMemory` and a hard per-tab canvas cap.** Ask `lowMemoryDevice()` (`lib/hardware/detect.ts`); free dropped canvases with `releaseCanvas()` (`utils/canvas.ts`).
 - **QR decoding loads ZXing's WASM from our origin** (`setZXingModuleOverrides`, `lib/workers/qrWorker.ts`); the default jsDelivr fetch is blocked by the CSP and the scanner then silently finds no QR code.

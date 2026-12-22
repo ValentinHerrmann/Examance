@@ -7,12 +7,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MAX_REPORT_FILES = 40
+# 40 files of the exam plus its two public LaTeX copies.
+MAX_REPORT_FILES = 42
+
+# What `lib/layout-report/collect.ts` sends.
+ReportFileType = Literal["text/x-tex", "application/pdf", "image/png", "image/jpeg", "application/octet-stream"]
 
 
 class LayoutReportFileIn(BaseModel):
     filename: str = Field(min_length=1, max_length=255, pattern=r"^[^/\\\"\x00-\x1f]+$")
-    mime_type: str = Field(min_length=1, max_length=150)
+    mime_type: ReportFileType
     content_b64: str
 
 

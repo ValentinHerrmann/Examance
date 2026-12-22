@@ -21,8 +21,7 @@
 #
 # connect-src adds the API: `__API_ORIGINS__` is filled at build by
 # scripts/generate-csp-headers.mjs (scripts/api-origins.mjs) with the exact API
-# origin(s) when PUBLIC_API_URL is set, else with `https:` (the default
-# api.<frontend host> is only known in the browser). Issue #198.
+# origin(s) from PUBLIC_API_URL, which every build needs. Issue #198.
 #
 # THIS FILE IS A TEMPLATE. The `__INLINE_SCRIPT_HASHES__` token in script-src
 # is replaced during `npm run build` by scripts/generate-csp-headers.mjs, which

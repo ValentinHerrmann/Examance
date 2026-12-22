@@ -7998,8 +7998,11 @@ export interface components {
         LayoutReportFileIn: {
             /** Filename */
             filename: string;
-            /** Mime Type */
-            mime_type: string;
+            /**
+             * Mime Type
+             * @enum {string}
+             */
+            mime_type: "text/x-tex" | "application/pdf" | "image/png" | "image/jpeg" | "application/octet-stream";
             /** Content B64 */
             content_b64: string;
         };
