@@ -27,7 +27,7 @@ export interface ShareOverview extends ShareListing {
   examTitle: string;
   /** False when exercise texts are withheld: the solution cannot be built. */
   solutionAvailable: boolean;
-  /** False while nothing is graded: class statistics would be empty (issue #413). */
+  /** Fully graded papers the class statistics cover; 0 = not available (issue #413). */
   statsCount: number;
   /** Agent point suggestions not confirmed yet (issue #361): sending is greyed out while any are open. */
   unconfirmedAgentScores: number;

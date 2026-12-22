@@ -91,7 +91,7 @@ Cookies are issued automatically upon successful login (`POST /api/v1/auth/login
   ```
 
 ### Aggregate Statistics
-- The server computes no aggregate score statistics. Class statistics are computed in the teacher's browser from their own results. The former `GET /api/v1/admin/stats/{exam_id}` was removed (issue #58): it gave every admin the score statistics of any teacher's exam.
+- The server derives counts and the mean total score per exam (`GET /api/v1/exams/summaries`, the teacher's own exams only). All other class statistics are computed in the teacher's browser from their own results. The former `GET /api/v1/admin/stats/{exam_id}` was removed (issue #58): it gave every admin the score statistics of any teacher's exam.
 
 ---
 

@@ -86,7 +86,7 @@ export const sharing: Translations['sharing'] = {
         includeGradingKeyHint: 'Below their paper, students see how many points each grade takes.',
         includeStats: 'Show class statistics',
         includeStatsHint: 'Over the fully graded papers: their number, average points, grade average and grade distribution of the class.',
-        fewStatsWarning: 'Fully graded papers so far: {count}. With so few papers, students can work out each other’s results from the statistics.',
+        fewStatsWarning: 'Fully graded papers so far: {count}. With so few papers, students may be able to draw conclusions about each other’s results from the statistics.',
         statsUnavailable: 'Not available yet: no paper is fully graded.',
         solutionWithheld: 'Not available: the exercises were imported without their code (results only).',
         progress: {

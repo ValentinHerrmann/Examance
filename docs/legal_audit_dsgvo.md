@@ -168,7 +168,7 @@ The checklist gave no DPO, no supervisory authority, no owner of the 72-hour clo
 
 ### L14 — "Anonymized analytics" overstated · Recital 26, Art. 4(5), 28(3) · [C+P] · **Fixed**
 
-The DPA described the analytics as anonymised while per-submission scores are stored server-side in plaintext against a pseudonym. **Fixed:** the template now distinguishes pseudonymous submission data (personal data, full Regulation applies) from aggregated class statistics, which have no minimum group size and count as personal data for small groups.
+The DPA described the analytics as anonymised while per-submission scores are stored server-side in plaintext against a pseudonym. **Fixed:** the template now distinguishes pseudonymous submission data (personal data, full Regulation applies) from aggregated class statistics, which have no minimum group size and count as personal data, in particular for small groups.
 
 ### L15 — Scope note: the access-control defects did not expose student data · [C+P] · **Recorded**
 
