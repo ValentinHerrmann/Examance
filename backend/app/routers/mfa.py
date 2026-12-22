@@ -22,7 +22,8 @@ from app.schemas.mfa import (
 from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services import mfa as mfa_svc
-from app.services.auth_session import lock_account, restart_as_only_session
+from app.services.account_lock import lock_account
+from app.services.auth_session import restart_as_only_session
 
 router = APIRouter(prefix="/mfa", tags=["mfa"])
 

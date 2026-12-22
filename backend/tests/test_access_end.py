@@ -21,7 +21,7 @@ from app.models.audit_log import AuditLog
 from app.models.key_envelope import KeyEnvelope
 from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
-from app.services import auth_session, password_reset
+from app.services import auth_session, mfa, password_reset
 from app.services.auth_session import end_all_access
 from app.services.jwt import create_access_token, decode_token, predates_password_change
 from app.services.password_reset import complete_password_reset, create_reset_token
@@ -41,6 +41,11 @@ from .factors import (
 from .test_agent_tokens import _insert_token
 from .test_session_cap import _add_passkeys
 
+ROW_WRITES = tuple(
+    f"{verb} {table}"
+    for verb in ("UPDATE", "DELETE FROM")
+    for table in ("refresh_tokens", "mfa_credentials", "mfa_backup_codes")
+)
 NEW_PASSWORD = "a-brand-new-one-99"  # noqa: S105 - test fixture credential
 
 pytestmark = pytest.mark.asyncio
@@ -261,28 +266,40 @@ async def test_an_access_token_from_before_the_password_change_is_refused(
     assert refused.status_code == 401
 
 
-async def test_every_path_takes_the_account_before_its_refresh_rows(
+async def test_every_path_takes_the_account_before_its_other_rows(
     engine: AsyncEngine, client: AsyncClient, db: AsyncSession
 ) -> None:
-    """One lock order for sign-in, refresh and password change, so none of them can wait for each other in a circle."""
+    """One lock order for sign-in, refresh, password change and backup codes, so none of them can wait for each other in a circle."""
     order: list[str] = []
 
     def record(_conn: object, _cursor: object, sql: str, *_rest: object) -> None:
         if sql.split()[:4] == ["SELECT", "teachers.id", "FROM", "teachers"]:
             order.append("account")
-        elif sql.startswith(("UPDATE refresh_tokens", "DELETE FROM refresh_tokens")):
-            order.append("refresh")
+        elif sql.startswith(ROW_WRITES):
+            order.append("row")
 
     event.listen(engine.sync_engine, "before_cursor_execute", record)
     try:
-        await sign_in(client, db, unique_email("end-order"))
+        teacher = await create_teacher(db, unique_email("end-order"))
+        secret = await enrol_totp(db, teacher)
+        [backup, *_] = await mfa.issue_backup_codes(db, teacher)
+        await db.commit()
+        order.clear()
+        await complete_login(client, teacher.email, secret)
+        assert "row" in order
+        assert order[0] == "account"
+        order.clear()
+        assert await mfa.consume_backup_code(db, teacher, backup)
+        await db.commit()
+        # The code itself and the authenticator's last use.
+        assert order == ["account", "row", "row"]
         order.clear()
         assert (await client.post("/api/v1/auth/refresh")).status_code == 200
-        assert order == ["account", "refresh"]
+        assert order == ["account", "row"]
         order.clear()
         await _change_password(client)
         assert order[0] == "account"
-        assert "refresh" in order
+        assert "row" in order
     finally:
         event.remove(engine.sync_engine, "before_cursor_execute", record)
 

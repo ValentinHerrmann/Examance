@@ -49,7 +49,7 @@ Details behind the never-rules in `backend/CLAUDE.md` (background: `docs/data_fl
 - `available` is returned only after a factor is proven; an endpoint answering "which factors does this email have" would be an account-existence oracle.
 
 **Ending access.** `auth_session.end_all_access` ends every session and agent token of an account: password write, factor removal, admin factor reset, `set-role`, refresh-token reuse.
-- It and `/auth/refresh` first lock the account row (`lock_account`), so a refresh running at the same moment either finishes before and is deleted, or finds its row gone. Endpoints that call it take the lock before their other writes, so the order is always account first.
+- It, `/auth/refresh` and every accepted factor first lock the account row (`account_lock.lock_account`), so a refresh running at the same moment either finishes before and is deleted, or finds its row gone. Endpoints that call it take the lock before their other writes, so the order is always account first.
 - It deletes the refresh rows. `revoked = true` stays for rotation and sign-out only: presenting a revoked token counts as reuse and ends all access, so a device signed out by a password change would otherwise end the new sessions with its next refresh.
 - `jwt.predates_password_change` refuses access and refresh tokens issued before `password_changed_at`, compared in whole seconds because the change re-issues the caller's session in the same second. If the clock was set back since the change, `issue_session` moves the date back with it.
 - A new password deletes the account's unused reset links (`drop_unused_reset_links`).

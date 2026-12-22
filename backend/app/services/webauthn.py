@@ -30,6 +30,7 @@ from app.models.teacher import Teacher
 from app.models.webauthn_credential import WebAuthnCredential
 from app.schemas.binary import decode_credential_id
 from app.services import ephemeral_store
+from app.services.account_lock import lock_account
 
 # Challenges are single-use and short-lived, so they belong in the ephemeral store rather than the database.
 _CHALLENGE_PREFIX = "webauthn:challenge:"
@@ -238,6 +239,7 @@ async def verify_authentication(
         require_user_verification=True,
     )
 
+    await lock_account(db, stored.teacher_id)
     # The library refuses a counter that did not go up (the clone signal) and accepts a constant 0; tests/test_webauthn.py pins both for the locked version.
     stored.sign_count = verified.new_sign_count
     # The authenticator signed over this RP ID, which fills in credentials registered before it was recorded.

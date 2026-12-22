@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import cli_common
 from app.config import PLACEHOLDER_SECRET_KEYS, Settings, settings
 from app.models.teacher import Teacher
-from app.services.auth_session import account_lock
+from app.services.account_lock import account_lock
 from app.services.crypto import hash_password
 from app.services.jwt import decode_token, predates_password_change
 from app.services.password_reset import apply_new_password, create_and_send_reset_token

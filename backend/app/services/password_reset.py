@@ -14,8 +14,9 @@ from app.config import settings
 from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
 from app.services import account_mail
+from app.services.account_lock import lock_account
 from app.services.account_mail import Mail
-from app.services.auth_session import end_all_access, lock_account
+from app.services.auth_session import end_all_access
 from app.services.crypto import hash_password_async
 from app.services.key_envelope import invalidate_password_wrap
 from app.services.tokens import aware, rowcount, sha256_hex

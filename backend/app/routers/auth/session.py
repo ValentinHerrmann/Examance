@@ -37,6 +37,7 @@ from app.schemas.auth import (
 from app.services import audit as audit_svc
 from app.services import auth_policy, login_throttle
 from app.services import mfa as mfa_svc
+from app.services.account_lock import lock_account
 from app.services.auth_session import (
     advance_sign_in,
     auth_response,
@@ -44,7 +45,6 @@ from app.services.auth_session import (
     end_all_access,
     issue_pending,
     issue_session,
-    lock_account,
     now_seconds,
     refresh_claims,
     reissue_pending_headers,

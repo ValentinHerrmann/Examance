@@ -1,13 +1,12 @@
 """Sign-in session mechanics: auth cookies, session and pending-token issue, the sign-in decision (`advance_sign_in`). Shared by the auth, mfa and webauthn routers."""
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal, TypedDict
 
 import jwt
 from fastapi import Request, Response, status
-from sqlalchemy import Select, delete, select, update
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -18,6 +17,7 @@ from app.models.teacher import Teacher
 from app.schemas.auth import AuthResponse
 from app.services import agent_tokens, auth_policy, login_throttle, maintenance, pending_token
 from app.services import audit as audit_svc
+from app.services.account_lock import lock_account
 from app.services.jwt import (
     access_token_ttl_seconds,
     create_access_token,
@@ -167,16 +167,6 @@ def issue_session(
     )
     _set_auth_cookies(response, access_token, refresh_jwt, refresh_max_age=refresh_ttl)
     return datetime.fromtimestamp(decode_token(access_token)["exp"], tz=UTC)
-
-
-def account_lock(teacher_id: uuid.UUID) -> Select[uuid.UUID]:
-    """Row lock on the account that leaves inserts referencing it free (FOR NO KEY UPDATE)."""
-    return select(Teacher.id).where(Teacher.id == teacher_id).with_for_update(key_share=True)
-
-
-async def lock_account(db: AsyncSession, teacher_id: uuid.UUID) -> None:
-    """Serialise session rotation and ending access per account until the commit. Always taken before the other rows of the account, so two requests cannot wait for each other."""
-    await db.execute(account_lock(teacher_id))
 
 
 async def end_all_access(

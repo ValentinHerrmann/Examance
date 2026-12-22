@@ -33,9 +33,9 @@ from app.schemas.webauthn import (
 from app.services import audit as audit_svc
 from app.services import auth_policy, maintenance, pending_token
 from app.services import webauthn as webauthn_svc
+from app.services.account_lock import lock_account
 from app.services.auth_session import (
     advance_sign_in,
-    lock_account,
     reissue_pending_headers,
     restart_as_only_session,
 )

@@ -44,8 +44,9 @@ from app.services.account_features import (
     patch_features,
     withdraw_agent_rights,
 )
+from app.services.account_lock import lock_account
 from app.services.app_modules import clean_blocked
-from app.services.auth_session import end_all_access, lock_account
+from app.services.auth_session import end_all_access
 from app.services.password_reset import create_and_send_reset_token
 from app.services.tokens import rowcount
 
