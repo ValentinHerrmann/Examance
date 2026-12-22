@@ -5,6 +5,7 @@ import base64
 import secrets
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient, Response
@@ -20,6 +21,7 @@ from app.services.auth_policy import enrolled_factors
 
 from .factors import (
     DEFAULT_PASSWORD,
+    backup_confirmation,
     create_teacher,
     current_code,
     enrol_totp,
@@ -47,13 +49,13 @@ def passkeys(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
             credential_id=secrets.token_bytes(16), credential_public_key=b"k", sign_count=0, aaguid=None
         )
 
-    async def answered(*_: Any) -> WebAuthnCredential:
+    def answered(*_: Any) -> WebAuthnCredential:
         if browser.answers is None:
             raise webauthn_svc.CeremonyError("no")
         return browser.answers
 
     monkeypatch.setattr(webauthn_svc, "verify_registration_response", registered)
-    monkeypatch.setattr(webauthn_svc, "verify_authentication", answered)
+    monkeypatch.setattr(webauthn_svc, "verify_authentication", AsyncMock(side_effect=answered))
     return browser
 
 
