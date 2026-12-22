@@ -38,7 +38,7 @@
           ? $t("security.envelope.changedBody")
           : err instanceof EnvelopeFactorMissingError
             ? $t("security.unlock.passkeyHasNoCopy")
-            : fallbackMsg;
+            : (keyCopyFailureText(err) ?? fallbackMsg);
     } finally {
       isWorking = false;
     }

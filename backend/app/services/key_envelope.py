@@ -32,6 +32,16 @@ async def invalidate_password_wrap(db: AsyncSession, teacher_id: uuid.UUID) -> N
     )
 
 
+async def password_wrap_invalidated(db: AsyncSession, teacher_id: uuid.UUID) -> bool:
+    """True while the password's stored copy is marked unusable (`invalidate_password_wrap`)."""
+    marked = select(KeyEnvelope.id).where(
+        KeyEnvelope.teacher_id == teacher_id,
+        KeyEnvelope.kind == "password",
+        KeyEnvelope.invalidated_at.is_not(None),
+    )
+    return await db.scalar(marked.limit(1)) is not None
+
+
 # Rows a sign-in or the bookkeeping writes. Every other table naming a teacher counts as content, so a new one is covered without being listed.
 _NO_CONTENT_TABLES = {
     "account_deletion_requests",

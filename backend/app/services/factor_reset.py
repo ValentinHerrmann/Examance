@@ -1,7 +1,6 @@
 """Clearing an account's sign-in factors for it: the admin page (`routers/admin/users.py`) and `cli.py reset-factors`."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import Request
@@ -45,9 +44,9 @@ async def reset_factors(
     )
     blocked = reason == "suspected_misuse" and user.password_hash is not None
     if blocked:
+        # Kept only to refuse the same password as the new one; it opens nothing.
+        user.blocked_password_hash = user.password_hash
         user.password_hash = None
-        # Tells a blocked password from an invitation nobody accepted yet (`password_blocked`).
-        user.password_changed_at = datetime.now(UTC)
         await invalidate_password_wrap(db, user.id)
     await end_all_access(db, user, request, actor=actor)
 

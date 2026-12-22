@@ -108,7 +108,8 @@ export const admin = {
         question: 'Was ist passiert?',
         device_lost: {
             title: 'Gerät verloren',
-            text: 'Telefon oder Sicherheitsschlüssel ist weg oder defekt. Das Passwort gilt weiter; bei der nächsten Anmeldung richtet die Person einen neuen zweiten Faktor ein.',
+            text: 'Telefon oder Sicherheitsschlüssel ist weg oder defekt. Das Passwort gilt weiter; bei der nächsten Anmeldung richtet die Person einen neuen zweiten Faktor ein. Hat sie ihre Daten bisher nur mit einem Passkey geöffnet, braucht sie dafür ihren Wiederherstellungscode.',
+            textBlocked: 'Telefon oder Sicherheitsschlüssel ist weg oder defekt. Das Passwort dieses Kontos ist bereits gesperrt und bleibt es; die Person erhält per E-Mail einen neuen Link.',
         },
         suspected_misuse: {
             title: 'Verdacht auf Missbrauch',

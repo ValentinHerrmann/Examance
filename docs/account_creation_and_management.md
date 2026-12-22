@@ -193,7 +193,9 @@ Both choices remove the authenticator, the backup codes and all passkeys (with t
 | **Suspected misuse** (`suspected-misuse`) | blocked at once | choose a new one through the mailed link, enter the recovery code once to open the existing data, set up a new second factor |
 
 - The link goes to the account's e-mail address. If the mailbox may be affected too, have its password changed first.
-- If the mail fails, the reset stands and the app says so: use **Send link again** (CLI: `send-password-reset`). "Forgot password" on the sign-in page works too.
+- If the mail fails, the reset stands and the app says so: use **Send link again** (CLI: `send-password-reset`, or `set-password` without a mail). "Forgot password" on the sign-in page works too.
+- The blocked password cannot be chosen again as the new one.
+- *Device lost* removes the passkeys' key copies too: a teacher who opened the data only with a passkey needs the recovery code.
 - After *suspected misuse* the recovery code is the only way back to the existing encrypted data. Ask for it before you choose.
 - **Admin accounts**, including your own and the last one, are reset only on the server with the same command. It needs no signed-in admin, so an admin who lost every factor gets back in this way.
 

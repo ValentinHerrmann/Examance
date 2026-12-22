@@ -52,7 +52,7 @@
         {value}
         checked={reason === value}
         title={$t(`admin.resetFactors.${value}.title`)}
-        text={$t(`admin.resetFactors.${value}.text`)}
+        text={value === "device_lost" && user?.password_blocked ? $t("admin.resetFactors.device_lost.textBlocked") : $t(`admin.resetFactors.${value}.text`)}
         disabled={busy}
         onToggle={() => user && (chosen = { userId: user.id, reason: value })}
       />

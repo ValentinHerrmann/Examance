@@ -12,6 +12,7 @@ from click.testing import CliRunner
 from httpx import AsyncClient
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app import cli as cli_module
 from app.config import settings
@@ -21,6 +22,10 @@ from app.models.key_envelope import KeyEnvelope
 from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
 from app.models.webauthn_credential import WebAuthnCredential
+from app.routers import agent_tokens as agent_tokens_router
+from app.routers import keys as keys_router
+from app.routers import mfa as mfa_router
+from app.routers import webauthn as webauthn_router
 from app.routers.auth import session as session_router
 from app.services import mfa, password_reset
 from app.services.auth_session import end_all_access
@@ -40,6 +45,7 @@ from .factors import (
     unique_email,
 )
 from .test_agent_tokens import _insert_token
+from .test_key_envelope import _envelope, _payload
 from .test_session_cap import _add_passkeys
 
 ROW_WRITES = tuple(
@@ -304,7 +310,7 @@ async def test_ended_access_counts_at_once_on_every_other_device(
 async def test_a_sign_in_that_overlaps_an_access_end_starts_again(
     client_factory: ClientFactory, db: AsyncSession, monkeypatch: pytest.MonkeyPatch, factor: str
 ) -> None:
-    """The factor was accepted before access ended, the session would start after it."""
+    """A sign-in counts only for the access it began under."""
     here, admin = await client_factory(2)
     email = unique_email("end-overlap")
     teacher = await create_teacher(db, email)
@@ -330,6 +336,53 @@ async def test_a_sign_in_that_overlaps_an_access_end_starts_again(
     monkeypatch.undo()
     await _sign_in_second(admin, email, secret)
     assert (await admin.get("/api/v1/exams")).status_code == 200
+
+
+async def _changes(db: AsyncSession, teacher: Teacher, secret: bytes) -> dict[str, tuple[Any, str, str, Any]]:
+    """Every request that changes factors, password, key copies or agent tokens: its module, method, path, body."""
+    [passkey, *_] = await _add_passkeys(db, teacher, 2)
+    teacher.allow_agent_access = True
+    await db.commit()
+    cid = base64.urlsafe_b64encode(passkey).decode().rstrip("=")
+    confirm = {"factor": "password", "password": DEFAULT_PASSWORD}
+    ceremony = {"handle": "h", "challenge_b64": "abcd", "credential_json": "{}", "supports_prf": True}
+    return {
+        "password": (session_router, "POST", "/auth/change-password", {"current_password": DEFAULT_PASSWORD, "new_password": "a-brand-new-one-99"}),
+        "totp-enroll": (mfa_router, "POST", "/mfa/totp/enroll", None),
+        "totp-confirm": (mfa_router, "POST", "/mfa/totp/confirm", {"code": current_code(secret)}),
+        "backup-codes": (mfa_router, "POST", "/mfa/backup-codes/regenerate", None),
+        "totp-remove": (mfa_router, "DELETE", "/mfa/totp", None),
+        "passkey-add": (webauthn_router, "POST", "/webauthn/register/verify", ceremony),
+        "passkey-remove": (webauthn_router, "DELETE", f"/webauthn/credentials/{cid}", None),
+        "key-copies": (keys_router, "PUT", "/keys/envelopes", _payload(_envelope("password"), _envelope("recovery"))),
+        "agent-token": (agent_tokens_router, "POST", "/user/agent-tokens", {"name": "t", "scopes": ["exams:read"], "confirmation": confirm}),
+    }
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["password", "totp-enroll", "totp-confirm", "backup-codes", "totp-remove", "passkey-add", "passkey-remove", "key-copies", "agent-token"],
+)
+async def test_an_account_change_that_overlaps_an_access_end_is_refused(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    email = unique_email("end-change")
+    teacher = await create_teacher(db, email)
+    secret = await enrol_totp(db, teacher)
+    await complete_login(client, email, secret)
+    module, method, path, body = (await _changes(db, teacher, secret))[change]
+    original = module.lock_current
+
+    async def overlapped(session: AsyncSession, account: Teacher) -> None:
+        began_under = account.sessions_valid_from
+        await end_all_access(session, account)
+        await session.flush()
+        set_committed_value(account, "sessions_valid_from", began_under)
+        await original(session, account)
+
+    monkeypatch.setattr(module, "lock_current", overlapped)
+    resp = await client.request(method, f"/api/v1{path}", json=body)
+    assert (resp.status_code, resp.headers.get("code")) == (401, "ERR_STEP_EXPIRED"), resp.text
 
 
 async def test_an_unfinished_sign_in_does_not_outlive_an_access_end(

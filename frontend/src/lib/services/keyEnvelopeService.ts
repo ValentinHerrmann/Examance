@@ -114,8 +114,16 @@ export class ConfirmationCancelledError extends Error {
   }
 }
 
-/** Asks for the second factor and passes it to `send`, again after a refused one; rejects with `ConfirmationCancelledError` when the teacher gives up (`security/FactorConfirmDialog`). */
-export type ConfirmKeyChange = (send: (confirmation: FactorConfirmation) => Promise<void>) => Promise<void>;
+/** Runs `send`; when the server wants the second factor, asks for it and passes it along, again after a refused one; rejects with `ConfirmationCancelledError` when the teacher gives up (`security/FactorConfirmDialog`). */
+export type ConfirmKeyChange = (send: (confirmation?: FactorConfirmation) => Promise<void>) => Promise<void>;
+
+/** The answer to a save got lost and the server cannot be asked: the new key copies may be stored or not. */
+export class SaveUnclearError extends Error {
+  constructor() {
+    super('It is not known whether the key copies were stored.');
+    this.name = 'SaveUnclearError';
+  }
+}
 
 /** The session was locked while a prompt was open; no key copy was stored. */
 export class SessionLockedError extends Error {
@@ -392,6 +400,22 @@ export async function openWithRecoveryCode(
   return { ...bundle, keyId: existing.keyId };
 }
 
+/** `saveEnvelopes` for a set with a new recovery code, shown only once: when the answer is lost, the server is asked whether it holds the set. */
+async function saveOrFindStored(set: EnvelopeSet, options: Parameters<typeof saveEnvelopes>[1]): Promise<void> {
+  try {
+    await saveEnvelopes(set, options);
+  } catch (err) {
+    // A refusal is an answer; no usable answer (0) and a gateway's 5xx are not.
+    if (err instanceof ApiError && err.status > 0 && err.status < 500) throw err;
+    const stored = await fetchEnvelopes().catch(() => {
+      throw new SaveUnclearError();
+    });
+    const code = (s: EnvelopeSet | null) => s?.envelopes.find((e) => e.kind === 'recovery')?.wrappedBundle;
+    const [mine, theirs] = [code(set), code(stored)];
+    if (!mine || !theirs || !bytesEqual(mine, theirs)) throw err;
+  }
+}
+
 /** Re-wrap the same data key under a new password (change or reset), issuing a fresh recovery code to show once. Passkey wraps are carried through (see `setWithReplacedWrap`): rebuilding from two secrets would delete every other factor's wrap. */
 export async function rewrapForNewPassword(
   teacherId: string,
@@ -409,7 +433,7 @@ export async function rewrapForNewPassword(
     recoveryCode,
     (existing?.envelopes ?? []).filter((e) => e.kind === 'passkey'),
   );
-  await confirm((confirmation) => saveEnvelopes(set, { confirmation }));
+  await confirm((confirmation) => saveOrFindStored(set, { confirmation }));
   await pinFingerprint(teacherId, set);
   return recoveryCode;
 }
@@ -429,7 +453,7 @@ export async function startFreshVault(
   const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
   // An account without key copies replaces nothing, so nothing is asked.
   if (replaced === null) await saveEnvelopes(set);
-  else await confirm((confirmation) => saveEnvelopes(set, { replacesKeyId: replaced.keyId, confirmation }));
+  else await confirm((confirmation) => saveOrFindStored(set, { replacesKeyId: replaced.keyId, confirmation }));
   await pinFingerprint(teacherId, set);
   return { ...source, keyId, newRecoveryCode: recoveryCode };
 }
@@ -481,7 +505,7 @@ export async function regenerateRecoveryCode(
   );
   await confirm(async (confirmation) => {
     assertSessionStillHolds(vault);
-    await saveEnvelopes(set, { confirmation });
+    await saveOrFindStored(set, { confirmation });
   });
   await pinFingerprint(teacherId, set);
   return recoveryCode;

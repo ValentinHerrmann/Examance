@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import time
 from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock
 
@@ -17,6 +18,7 @@ from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
 from app.services import ephemeral_store
 from app.services.auth_policy import enrolled_factors
+from app.services.key_envelope import invalidate_password_wrap
 from app.services.password_reset import create_reset_token
 
 from .conftest import ClientFactory
@@ -129,7 +131,17 @@ async def test_suspected_misuse_blocks_the_password_and_mails_the_way_back(
 
     [mail] = mails_to(sent, email)
     assert "blocked" in mail["body_text"]
-    await complete_reset(device, token_in(mail, "reset-password"), NEW_PASSWORD)
+    reset = token_in(mail, "reset-password")
+    device.cookies.clear()
+    assert (await device.post("/api/v1/auth/reset/start", json={"token": reset})).status_code == 200
+    # The blocked password is refused without spending the link or the step.
+    choice = {"token": reset, "new_password": DEFAULT_PASSWORD}
+    refused = await device.post("/api/v1/auth/reset-password", json=choice)
+    assert (refused.status_code, refused.headers["code"]) == (400, "ERR_PASSWORD_BLOCKED")
+    chosen = await device.post("/api/v1/auth/reset-password", json=dict(choice, new_password=NEW_PASSWORD))
+    assert chosen.status_code == 200, chosen.text
+    await db.refresh(teacher)
+    assert teacher.blocked_password_hash is None
     await _enrol_and_sign_in(device, email, NEW_PASSWORD)
     copies = (await device.get("/api/v1/keys/envelopes")).json()["envelopes"]
     assert {c["kind"]: c["invalidated_at"] is None for c in copies} == {"password": False, "recovery": True}
@@ -216,3 +228,35 @@ async def test_a_reset_works_without_redis(
     await complete_reset(client, token_in(mails_to(sent, email)[0], "reset-password"), NEW_PASSWORD)
     await _enrol_and_sign_in(client, email, NEW_PASSWORD)
     assert await db.scalar(select(KeyEnvelope.id).where(KeyEnvelope.teacher_id == teacher.id)) is None
+
+
+@pytest.mark.parametrize("age", [0, 301])
+async def test_the_recovery_step_right_after_the_sign_in_asks_no_second_time(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch, age: int
+) -> None:
+    """Only while the password's copy is marked unusable, once, and only shortly after the sign-in."""
+    email = unique_email("reset-recover")
+    teacher = await sign_in(client, db, email)
+    base = _payload(_envelope("password"), _envelope("recovery"))
+    renewed = _payload(
+        dict(_envelope("password"), kdf_salt_b64=base64.b64encode(b"\x05" * 16).decode()),
+        dict(_envelope("recovery"), kdf_salt_b64=base64.b64encode(b"\x05" * 16).decode()),
+    )
+    url = "/api/v1/keys/envelopes"
+    assert (await client.put(url, json=base)).status_code == 200
+    # A usable password copy, or a set that leaves it out: asked for, however fresh the sign-in is.
+    for body in (renewed, _payload(renewed["envelopes"][1])):  # type: ignore[index]
+        assert (await client.put(url, json=body)).headers["code"] == "ERR_CONFIRMATION_REQUIRED"
+
+    await invalidate_password_wrap(db, teacher.id)
+    await db.commit()
+    now = time.time()
+    monkeypatch.setattr("app.services.step_up.time.time", lambda: now + age)
+    resp = await client.put(url, json=renewed)
+    monkeypatch.undo()
+    if age:
+        assert resp.headers["code"] == "ERR_CONFIRMATION_REQUIRED"
+        return
+    assert resp.status_code == 200, resp.text
+    # The new password copy works, so the next change is asked for again.
+    assert (await client.put(url, json=base)).headers["code"] == "ERR_CONFIRMATION_REQUIRED"

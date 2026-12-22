@@ -61,7 +61,7 @@ Ist Ihr Telefon oder Sicherheitsschlüssel weg, gehen Sie in dieser Reihenfolge 
 2. Oder melden Sie sich mit einem **anderen Faktor** an, den Sie eingerichtet haben, zum Beispiel einem Passkey auf einem anderen Gerät. Entfernen Sie danach den verlorenen und richten Sie einen neuen ein.
 3. Haben Sie nichts davon, wenden Sie sich an Ihre **Administration**. Sie kann Ihre Anmeldefaktoren zurücksetzen. Ihr Passwort gilt dann weiter, und bei der nächsten Anmeldung richten Sie einen neuen zweiten Faktor ein.
 
-**Vermuten Sie, dass jemand anderes Ihr Konto nutzt oder Ihr Passwort kennt**, sagen Sie das der Administration dazu. Sie sperrt dann auch Ihr bisheriges Passwort, und Sie erhalten per E-Mail einen Link für ein neues. Halten Sie Ihren **Wiederherstellungscode** bereit: Sie brauchen ihn danach einmal, um Ihre bisherigen Daten zu öffnen.
+**Vermuten Sie, dass jemand anderes Ihr Konto nutzt oder Ihr Passwort kennt**, sagen Sie das der Administration dazu. Sie sperrt dann auch Ihr bisheriges Passwort, und Sie erhalten per E-Mail einen Link für ein neues, anderes. Halten Sie Ihren **Wiederherstellungscode** bereit: Sie brauchen ihn danach einmal, um Ihre bisherigen Daten zu öffnen.
 
 ## Passwort vergessen {#reset-password}
 
@@ -69,7 +69,7 @@ Ist Ihr Telefon oder Sicherheitsschlüssel weg, gehen Sie in dieser Reihenfolge 
 
 1. Bestätigen Sie mit einem zweiten Faktor (Passkey oder Authenticator-App).
 2. Wählen Sie ein neues Passwort.
-3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden. Sie erhalten dabei einen neuen Wiederherstellungscode. Überspringen Sie diesen Schritt, fragt Examance bei der nächsten Anmeldung nach dem Code und dazu noch einmal nach Ihrem zweiten Faktor.
+3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden. Sie erhalten dabei einen neuen Wiederherstellungscode. Überspringen Sie diesen Schritt, fragt Examance bei der nächsten Anmeldung nach dem Code.
 
 Es wird nichts neu verschlüsselt. Alle Geräte werden abgemeldet, und verbundene [KI-Agenten](./agents#revoke) brauchen einen neuen Zugang.
 

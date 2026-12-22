@@ -220,6 +220,7 @@ export const security = {
         changedAccept: 'Ich habe das selbst geändert — neuen Schlüssel annehmen',
         changedAcceptHint: 'Bestätigen Sie nur, wenn Sie selbst auf einem anderen Gerät Ihr Passwort geändert oder zurückgesetzt, einen neuen Wiederherstellungscode erzeugt oder einen Passkey hinzugefügt oder entfernt haben. Dieser Browser merkt sich danach die neue Schlüssel-Hinterlegung.',
         copiesMissing: 'Für dieses Konto sind Daten vorhanden, aber die Schlüsselkopien fehlen auf dem Server. Es wurde nichts geändert. Bitte wenden Sie sich an die Administration.',
+        saveUnclear: 'Die Verbindung brach beim Speichern ab, und es ist unklar, ob der neue Wiederherstellungscode schon gilt. Versuchen Sie es noch einmal, sobald Sie wieder online sind; bis dahin verlassen Sie sich nicht auf den bisherigen Code.',
         otherDataKey: 'Dieser Tab verwendet nicht den aktuellen Datenschlüssel Ihres Kontos. Es wurde nichts geändert. Bitte melden Sie sich ab und wieder an und versuchen Sie es dann erneut.',
         lockedMeanwhile: 'Ihre Sitzung wurde inzwischen gesperrt. Es wurde nichts gespeichert. Bitte melden Sie sich erneut an und versuchen Sie es dann noch einmal.',
         tryLater: 'Die Anmeldung ist gerade nicht möglich, vermutlich wird der Server aktualisiert. Es wurde nichts geändert. Bitte versuchen Sie es in einigen Minuten erneut.',

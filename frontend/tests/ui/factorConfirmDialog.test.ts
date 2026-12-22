@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { ApiError } from '../../src/lib/api/client';
 import type { FactorKind } from '../../src/lib/api/mfa';
+import { translate } from '../../src/lib/i18n';
 import { ConfirmationCancelledError } from '../../src/lib/services/keyEnvelopeService';
 
 let enrolled: FactorKind[] = [];
@@ -17,6 +18,12 @@ vi.mock('../../src/lib/services/secondFactor', async (importOriginal) => ({
   passkeyConfirmation: () => passkeyConfirmation(),
 }));
 
+const leaving: ((nav: { to: null; cancel: () => void }) => void)[] = [];
+vi.mock('$app/navigation', () => ({
+  goto: vi.fn(),
+  beforeNavigate: (guard: (nav: { to: null; cancel: () => void }) => void) => leaving.push(guard),
+}));
+
 const { default: FactorConfirmDialog } = await import('../../src/lib/components/security/FactorConfirmDialog.svelte');
 
 const settle = async () => {
@@ -24,7 +31,14 @@ const settle = async () => {
 };
 const proof = { factor: 'passkey', handle: 'h', challenge_b64: 'c', credential_json: '{}' };
 
-async function ask(factors: FactorKind[], send: (c: unknown) => Promise<void>) {
+const required = () => new ApiError(403, 'ERR_CONFIRMATION_REQUIRED', 'confirm');
+
+/** `save` runs with the confirmed factor; the request without one is refused, as the server does. */
+async function ask(factors: FactorKind[], save: (c: unknown) => Promise<void>) {
+  const send = async (c?: unknown) => {
+    if (c === undefined) throw required();
+    await save(c);
+  };
   enrolled = factors;
   const view = render(FactorConfirmDialog);
   const answered = view.component.confirm(send);
@@ -82,5 +96,46 @@ describe('FactorConfirmDialog', () => {
     await settle();
     expect(await view.outcome).toBeInstanceOf(ConfirmationCancelledError);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing when the server wants no factor, and passes on other failures', async () => {
+    const view = render(FactorConfirmDialog);
+    await view.component.confirm(async () => {});
+    const failure = new ApiError(409, 'ERR_KEY_ENVELOPE_EXISTS', 'other');
+    await expect(view.component.confirm(() => Promise.reject(failure))).rejects.toBe(failure);
+    expect(view.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends nothing when closed during the passkey prompt', async () => {
+    let answer!: (c: unknown) => void;
+    passkeyConfirmation.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const send = vi.fn(async () => {});
+    const view = await ask(['passkey'], send);
+    await fireEvent.click(view.getByText('Passkey'));
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    answer(proof);
+    await settle();
+    expect(await view.outcome).toBeInstanceOf(ConfirmationCancelledError);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('cannot be closed or left while saving, and reports the result', async () => {
+    let saved!: () => void;
+    passkeyConfirmation.mockResolvedValue(proof);
+    const view = await ask(['passkey'], () => new Promise<void>((resolve) => (saved = resolve)));
+    await fireEvent.click(view.getByText('Passkey'));
+    await settle();
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    const close = view.getByRole('button', { name: translate('common.close') }) as HTMLButtonElement;
+    expect(close.disabled).toBe(true);
+    await fireEvent.click(close);
+    const cancel = vi.fn();
+    leaving.at(-1)!({ to: null, cancel });
+    expect(cancel).toHaveBeenCalled();
+    expect(view.getByRole('dialog')).toBeTruthy();
+    saved();
+    await settle();
+    expect(await view.outcome).toBe('sent');
+    expect(view.queryByRole('dialog')).toBeNull();
   });
 });

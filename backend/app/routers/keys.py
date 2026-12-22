@@ -26,8 +26,13 @@ from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services.account_lock import lock_current
 from app.services.auth_session import restart_as_only_session
-from app.services.key_envelope import AGENT_KIND, is_fresh_account, replace_envelope_set
-from app.services.step_up import confirm_second_factor
+from app.services.key_envelope import (
+    AGENT_KIND,
+    is_fresh_account,
+    password_wrap_invalidated,
+    replace_envelope_set,
+)
+from app.services.step_up import confirm_second_factor, proven_just_now
 
 router = APIRouter(prefix="/keys", tags=["keys"])
 
@@ -102,12 +107,15 @@ async def replace_envelopes(
     db: DB,
     session: PendingTeacher,
 ) -> KeyEnvelopeListOut:
-    """Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one. Another data key or recovery copy needs the second factor again (`confirmation`)."""
+    """Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one. Another data key or recovery copy needs the second factor again (`confirmation`), except right after a sign-in with one while the password's copy is marked unusable."""
     teacher = _require_envelope_scope(session, write=True)
     enrolling = session.scope == "enroll"
     await lock_current(db, teacher)
 
     async def confirm() -> None:
+        # The recovery step right after a sign-in whose password lost its key copy (only the server marks one so).
+        if proven_just_now(session) and await password_wrap_invalidated(db, teacher.id):
+            return
         await confirm_second_factor(db, request, teacher, body.confirmation)
 
     rows = await replace_envelope_set(

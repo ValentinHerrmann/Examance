@@ -231,7 +231,7 @@ def reset_factors_command(email: str, reason: str) -> None:
     elif asyncio.run(account_mail.send(mail)):
         click.echo("They need a new password: a link was sent.")
     else:
-        click.echo("They need a new password, but the link could not be sent: use set-password.")
+        click.echo("They need a new password, but the link could not be sent: try send-password-reset again, or use set-password.")
 
 
 @cli.command("set-password")
@@ -250,9 +250,14 @@ def set_password(email: str, password: str) -> None:
 
     normalized_email = email.strip().lower()
 
-    from app.services.password_reset import apply_new_password
+    from app.services.password_reset import apply_new_password, is_blocked_password
 
-    _with_teacher(email, lambda db, teacher: apply_new_password(db, teacher, password))
+    async def _set(db: AsyncSession, teacher: Teacher) -> None:
+        if await is_blocked_password(teacher, password):
+            raise click.ClickException("This password has been blocked. Choose a different one.")
+        await apply_new_password(db, teacher, password)
+
+    _with_teacher(email, _set)
     click.echo(f"Password updated for user: {normalized_email}; their sessions and AI agent tokens have ended.")
     click.echo(
         "Note: this does not restore access to the account's encrypted data. "

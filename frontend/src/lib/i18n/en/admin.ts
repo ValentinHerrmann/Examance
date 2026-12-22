@@ -110,7 +110,8 @@ export const admin: Translations['admin'] = {
         question: 'What happened?',
         device_lost: {
             title: 'Device lost',
-            text: 'The phone or security key is gone or broken. The password stays valid; at the next sign-in the person sets up a new second factor.',
+            text: 'The phone or security key is gone or broken. The password stays valid; at the next sign-in the person sets up a new second factor. If they opened their data only with a passkey so far, they need their recovery code for it.',
+            textBlocked: 'The phone or security key is gone or broken. The password of this account is already blocked and stays so; the person gets a new link by e-mail.',
         },
         suspected_misuse: {
             title: 'Suspected misuse',

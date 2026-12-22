@@ -42,6 +42,8 @@ class Teacher(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     # Argon2id; None until the teacher sets a password via the reset link.
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The password an admin blocked, until a new one is set: refused as the new one, never accepted for a sign-in.
+    blocked_password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(
         Enum("teacher", "admin", name="teacher_role"),
         nullable=False,

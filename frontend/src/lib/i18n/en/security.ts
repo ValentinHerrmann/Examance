@@ -223,6 +223,7 @@ export const security: Translations['security'] = {
         changedAccept: 'I changed this myself — accept the new key',
         changedAcceptHint: 'Only confirm if you yourself changed or reset your password, created a new recovery code, or added or removed a passkey on another device. This browser then remembers the new key copy.',
         copiesMissing: 'This account holds data, but its key copies are missing on the server. Nothing was changed. Please contact your administrator.',
+        saveUnclear: 'The connection broke while saving, and it is unclear whether the new recovery code is already valid. Try again once you are back online; until then, do not rely on the previous code.',
         otherDataKey: 'This tab does not use your account’s current data key. Nothing was changed. Please sign out, sign in again and then retry.',
         lockedMeanwhile: 'Your session was locked in the meantime. Nothing was saved. Please sign in again and then retry.',
         tryLater: 'Signing in is not possible right now, the server is probably being updated. Nothing was changed. Please try again in a few minutes.',

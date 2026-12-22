@@ -46,6 +46,12 @@ describe('ResetFactorsDialog', () => {
   });
 });
 
+it('says that a blocked password stays blocked', () => {
+  const user = account({ password_set: false, password_blocked: true });
+  const view = render(ResetFactorsDialog, { user, busy: false, onConfirm: vi.fn(), onCancel: vi.fn() });
+  expect(view.getByText(translate('admin.resetFactors.device_lost.textBlocked'))).toBeTruthy();
+});
+
 describe('AccountList factor reset', () => {
   const props = { busy: new Set<string>(), onToggleFeature: vi.fn(), onResendInvite: vi.fn(), onResetFactors: vi.fn(), ownId: null, onDelete: vi.fn() };
   const offered = (user: AdminUser) => {

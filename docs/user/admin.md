@@ -57,7 +57,9 @@ If a teacher lost their phone or security key and has no backup code and no othe
 |---|---|---|
 | When | The device is gone or broken, nothing else | Someone else may know the password or be signed in |
 | Password | stays valid | is blocked at once; the person gets a link for a new one by e-mail |
-| Afterwards | The person signs in and sets up a new second factor | The person chooses a new password, enters the recovery code once and sets up a new second factor |
+| Afterwards | The person signs in and sets up a new second factor | The person chooses a new, different password, enters the recovery code once and sets up a new second factor |
+
+If the person opened their data only with a passkey so far, they need their recovery code after "Device lost" too. A password that is already blocked stays blocked; the person then gets a new link.
 
 For suspected misuse, mind two things: if the **mailbox** could be affected too, have its password changed first. And ask whether the **recovery code** is at hand; without it, the existing student data and grading stay unreadable. If the e-mail did not arrive, send it once more with **Send link again**.
 

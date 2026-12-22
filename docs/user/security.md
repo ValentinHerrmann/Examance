@@ -61,7 +61,7 @@ If your phone or security key is gone, go in this order:
 2. Or sign in with **another factor** you set up, for example a passkey on another device. Then remove the lost one and set up a new one.
 3. If you have neither, contact your **administrator**, who can reset your sign-in factors. Your password stays valid, and at the next sign-in you set up a new second factor.
 
-**If you suspect that someone else uses your account or knows your password**, tell your administrator so. They then block your current password as well, and you get a link by e-mail to choose a new one. Have your **recovery code** ready: you need it once afterwards to open your existing data.
+**If you suspect that someone else uses your account or knows your password**, tell your administrator so. They then block your current password as well, and you get a link by e-mail to choose a new, different one. Have your **recovery code** ready: you need it once afterwards to open your existing data.
 
 ## Forgot your password {#reset-password}
 
@@ -69,7 +69,7 @@ If your phone or security key is gone, go in this order:
 
 1. confirm with a second factor (passkey or authenticator app);
 2. choose a new password;
-3. enter your **recovery code** once, so your existing encrypted data becomes readable again. You get a new recovery code in return. If you skip this step, Examance asks for the code at the next sign-in, together with your second factor once more.
+3. enter your **recovery code** once, so your existing encrypted data becomes readable again. You get a new recovery code in return. If you skip this step, Examance asks for the code at the next sign-in.
 
 Nothing is re-encrypted. Every device is signed out, and connected [AI agents](./agents#revoke) need a new token.
 

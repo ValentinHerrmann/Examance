@@ -79,6 +79,7 @@ export const errors: Translations['errors'] = {
         ERR_ACCOUNT_PENDING: 'A registration for this address is waiting for approval. Approve or reject it.',
         ERR_ACCOUNT_EXISTS: 'An account with this email address already exists.',
         ERR_ALREADY_APPROVED: 'This account is already approved.',
+        ERR_PASSWORD_BLOCKED: 'This password has been blocked. Please choose a different one.',
         ERR_CONFIRMATION_REQUIRED: 'Confirm this change with your second factor. If the page does not ask for it, reload it.',
         ERR_KEY_ENVELOPE_EXISTS: 'Another data key is already stored for this account. Please sign in again.',
         ERR_LAST_ADMIN: 'The last admin account cannot be deleted. Make another account an admin first.',
