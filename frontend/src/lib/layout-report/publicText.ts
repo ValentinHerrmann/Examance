@@ -1,7 +1,7 @@
 /** What a layout report's public GitHub text may hold (issue #134). Built only from public LaTeX and fixed wording; anything else is left out and named as such. */
 
 import type { ExamRecord } from "#lib/db/schema";
-import type { LayoutReportDetail } from "#lib/api/layoutReports";
+import type { LayoutReportDetail, LayoutReportFileData } from "#lib/api/layoutReports";
 import { escapeLatex } from "#lib/latex/scoreParser";
 import { extractTexErrors } from "#lib/latex/texLog";
 
@@ -10,12 +10,16 @@ export interface ReportTexFile {
   source: string;
 }
 
-const PUBLIC_SUFFIX = "-public.tex";
+/** Each exam sheet and its copy that may be published. */
+const PUBLIC_NAMES = { "exam.tex": "exam-public.tex", "exam-solution.tex": "exam-solution-public.tex" } as const;
 
-/** `exam.tex` → `exam-public.tex`, the copy of an exam sheet that may be published. */
-export const publicTexName = (filename: string) => filename.replace(/\.tex$/, PUBLIC_SUFFIX);
+export const publicTexName = (filename: keyof typeof PUBLIC_NAMES) => PUBLIC_NAMES[filename];
 
-export const isPublicTexName = (filename: string) => filename.endsWith(PUBLIC_SUFFIX);
+/** Exact names only: a teacher's own file may end alike. */
+const isPublicTexName = (filename: string) => (Object.values(PUBLIC_NAMES) as string[]).includes(filename);
+
+/** Whether *file* is one of the generated public copies; attachments never carry the LaTeX type. */
+export const isPublicCopy = (file: Pick<LayoutReportFileData, "filename" | "mimeType">) => file.mimeType === "text/x-tex" && isPublicTexName(file.filename);
 
 /** The layout switches a public sheet copies; every printed text gets a placeholder below. A new exam field stays out until it is listed here. */
 const LAYOUT_FIELDS = [
@@ -98,7 +102,7 @@ function publicPosition(block: string, pairs: { original: string[]; shared: stri
 
 function publicErrors(compileError: string, texFiles: ReportTexFile[], shared: ReportTexFile[]): string {
   const pairs = shared.map((file) => {
-    const original = texFiles.find((f) => f === file || publicTexName(f.filename) === file.filename) ?? file;
+    const original = texFiles.find((f) => f === file || PUBLIC_NAMES[f.filename as keyof typeof PUBLIC_NAMES] === file.filename) ?? file;
     return { original: original.source.split("\n"), shared: file.source.split("\n"), filename: file.filename };
   });
   const errors = extractTexErrors(compileError);

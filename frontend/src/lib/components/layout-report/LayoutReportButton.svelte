@@ -8,7 +8,7 @@
   import { effectiveLatexCompilation } from "#lib/stores/capabilities";
   import { frontendVersion } from "#lib/stores/versionStore";
   import { fetchRetentionPeriods } from "#lib/legal/retentionPeriods";
-  import { isPublicTexName } from "#lib/layout-report/publicText";
+  import { isPublicCopy } from "#lib/layout-report/publicText";
   import { sessionStore } from "#lib/stores/session";
 
   /** "Report layout problem" (issue #134): button plus dialog. Consent is per report, never remembered. */
@@ -41,7 +41,7 @@
   let engine: "server" | "browser" = $state("browser");
 
   /** The public LaTeX copies go along only when the teacher allows publication. */
-  let sentFiles = $derived(allowPublication ? files : files.filter((f) => !isPublicTexName(f.filename)));
+  let sentFiles = $derived(allowPublication ? files : files.filter((f) => !isPublicCopy(f)));
 
   let canSend = $derived(
     consent && problem.trim() !== "" && expected.trim() !== "" && !collecting && !collectError && !sending
@@ -149,7 +149,7 @@
         {:else}
           <ul class="m-0 list-disc pl-5 text-sm text-muted">
             <li class="break-all">{$t("layoutReport.dialog.emailIncluded", { email: $sessionStore.email ?? "" })}</li>
-            {#each sentFiles as file (file.filename)}
+            {#each sentFiles as file (file)}
               <li class="break-all">{file.filename} ({formatBytes(file.content.byteLength)})</li>
             {/each}
             {#if compileError}<li>{$t("layoutReport.dialog.compileErrorIncluded")}</li>{/if}

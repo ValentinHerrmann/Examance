@@ -7,7 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MAX_REPORT_FILES = 40
+# 40 files of the exam plus its two public LaTeX copies.
+MAX_REPORT_FILES = 42
 
 # What `lib/layout-report/collect.ts` sends.
 ReportFileType = Literal["text/x-tex", "application/pdf", "image/png", "image/jpeg", "application/octet-stream"]

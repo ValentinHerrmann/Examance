@@ -24726,7 +24726,7 @@
               "$ref": "#/components/schemas/LayoutReportFileIn"
             },
             "type": "array",
-            "maxItems": 40,
+            "maxItems": 42,
             "title": "Files"
           }
         },

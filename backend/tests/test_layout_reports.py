@@ -88,3 +88,15 @@ async def test_report_files_take_only_the_types_the_app_sends(client, db: AsyncS
 
     assert (await client.post(REPORTS, json=report("text/html"))).status_code == 422
     assert (await client.post(REPORTS, json=report("application/octet-stream"))).status_code == 204
+
+
+async def test_a_report_with_40_files_has_room_for_the_two_public_copies(client, db: AsyncSession) -> None:
+    await sign_in(client, db, unique_email("reporter"))
+    file = {"mime_type": "application/octet-stream", "content_b64": base64.b64encode(b"data").decode()}
+
+    def report(count: int) -> dict[str, object]:
+        files = [{**file, "filename": f"{i}.dat"} for i in range(count)]
+        return {"source_kind": "exam", "engine": "browser", "problem": "Broken", "expected": "Fine", "files": files}
+
+    assert (await client.post(REPORTS, json=report(42))).status_code == 204
+    assert (await client.post(REPORTS, json=report(43))).status_code == 422
