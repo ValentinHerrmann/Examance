@@ -29,6 +29,8 @@ class KeyEnvelopeSetIn(BaseModel):
     """The complete envelope set for a teacher. Replacement is wholesale and atomic: a partially written set is a locked-out teacher, so the endpoint never merges."""
 
     key_id_b64: str
+    # The data key this set replaces; needed only when the stored set belongs to another one (409 otherwise).
+    replaces_key_id_b64: str | None = None
     envelope_version: int = 1
     envelopes: list[KeyEnvelopeIn] = Field(min_length=1)
 
@@ -51,3 +53,5 @@ class KeyEnvelopeOut(BaseModel):
 class KeyEnvelopeListOut(BaseModel):
     key_id_b64: str | None
     envelopes: list[KeyEnvelopeOut]
+    # True only when the account has no key copy and holds nothing yet: the browser then generates its data key.
+    fresh_account: bool = False

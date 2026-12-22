@@ -200,7 +200,7 @@ export class SignInFlow {
     }
   };
 
-  // Recover the data key and start the session. On a pre-envelope account this runs the one-time migration, adopting the old derived key as the data key so nothing is re-encrypted.
+  // Recover the data key and start the session. The account's first password sign-in creates that key and its wraps.
   openVault = async (step: AuthStep) => {
     const normalizedEmail = step.email.trim().toLowerCase();
     let vault;
@@ -239,9 +239,9 @@ export class SignInFlow {
     }
 
     try {
-      // Server-verified, so the one-time migration may run on it.
+      // Server-verified, so it may create the first key copies.
       vault = await openAcceptingChange(
-        () => openWithPassword(step.id, normalizedEmail, this.password, { allowMigration: true }),
+        () => openWithPassword(step.id, normalizedEmail, this.password, { allowCreate: true }),
         this.opts.confirmEnvelopeChange,
       );
     } catch (envelopeErr) {
@@ -332,7 +332,7 @@ export class SignInFlow {
     this.passkeyPending = inProgress;
     try {
       if (!inProgress) {
-        // A passkey-first sign-in never submitted the password field, so its contents are unverified and must not open (or migrate) the vault.
+        // A passkey-first sign-in never submitted the password field, so its contents are unverified and must not open (or create) the vault.
         this.#passwordVerified = false;
         this.#passkeyUnwrap = null;
         this.passkeyToHeal = null;
@@ -388,9 +388,9 @@ export class SignInFlow {
     }
     const step = this.vaultLocked;
     const normalizedEmail = step.email.trim().toLowerCase();
-    // Not checked by the server, so never allowed to run the migration: an account without an envelope must sign in with its password once first.
+    // Not checked by the server, so never allowed to create key copies: an account without an envelope must sign in with its password once first.
     const vault = await openAcceptingChange(
-      () => openWithPassword(step.id, normalizedEmail, entered, { allowMigration: false }),
+      () => openWithPassword(step.id, normalizedEmail, entered, { allowCreate: false }),
       this.opts.confirmEnvelopeChange,
     );
     this.password = entered;

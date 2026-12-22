@@ -25,6 +25,7 @@ let saved: EnvelopeSet | null = null;
 
 vi.mock('../src/lib/api/keyEnvelopes', () => ({
   fetchEnvelopes: async () => stored,
+  fetchKeyState: async () => ({ set: stored, freshAccount: false }),
   saveEnvelopes: async (set: EnvelopeSet) => {
     saved = set;
   },
@@ -63,7 +64,7 @@ async function passkeyEnvelope(
 describe('replacing one wrap', () => {
   const dek = generateDek();
   const keyId = generateKeyId();
-  const vault = { dek, fallback: null, legacy: null, keyId, migrated: false };
+  const vault = { dek, fallback: null, legacy: null, keyId };
 
   beforeEach(async () => {
     saved = null;
@@ -143,12 +144,12 @@ describe('envelope fingerprint pin', () => {
     expect((err as InstanceType<typeof EnvelopeChangedError>).teacherId).toBe(TEACHER_ID);
   });
 
-  it('refuses an empty server set once a set is pinned, before migrating (issue #289)', async () => {
+  it('refuses an empty server set once a set is pinned, before creating one (issue #289)', async () => {
     await openPasskey();
     stored = null;
     saved = null;
 
-    const err = await openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: true }).catch((e: unknown) => e);
+    const err = await openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowCreate: true }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(EnvelopeChangedError);
     expect(saved).toBeNull();
   });
@@ -160,27 +161,27 @@ describe('envelope fingerprint pin', () => {
     await expect(openWithRecoveryCode(TEACHER_ID, 'ABCD-EFGH')).rejects.toBeInstanceOf(EnvelopeChangedError);
   });
 
-  it('stores nothing when Argon2 fails while an older account gets its key envelope', async () => {
+  it('stores nothing when Argon2 fails while an account with records gets its key envelope', async () => {
     stored = null;
     saved = null;
     failNextArgon2(1);
 
-    const migrate = () => openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: true });
-    await expect(migrate()).rejects.toBeInstanceOf(Argon2UnavailableError);
+    const create = () => openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowCreate: true });
+    await expect(create()).rejects.toBeInstanceOf(Argon2UnavailableError);
     expect(saved).toBeNull();
     expect(localStorage.getItem(PIN_KEY)).toBeNull();
 
     // The next sign-in works and keeps the PBKDF2 keys for decrypting.
-    const vault = await migrate();
+    const vault = await create();
     expect(saved).not.toBeNull();
     expect(vault.fallback).not.toBeNull();
     expect(vault.dek).not.toEqual(vault.fallback);
   });
 
-  it('treats an empty server set without a pin as an account still to migrate', async () => {
+  it('treats an empty server set without a pin as an account without key copies', async () => {
     stored = null;
     await expect(
-      openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: false }),
+      openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowCreate: false }),
     ).rejects.toThrow('No usable password wrap');
   });
 

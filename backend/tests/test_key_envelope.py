@@ -2,10 +2,18 @@
 from __future__ import annotations
 
 import base64
+from datetime import UTC, date, datetime
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.course import RosterStudent
+from app.models.exam import Exam
+from app.models.teacher import Teacher
+from app.models.trash_item import TrashItem
 
 from .factors import sign_in
 
@@ -216,3 +224,77 @@ async def test_credential_id_outside_both_alphabets_is_rejected(
         json=_payload(_envelope("password"), _envelope("recovery"), passkey),
     )
     assert put.status_code == 400
+
+
+_KEY_2 = _b64(b"\x08" * 16)
+
+
+@pytest.mark.asyncio
+async def test_another_data_key_must_name_the_one_it_replaces(client: AsyncClient, db: AsyncSession) -> None:
+    await _login(client, db, "one-key@example.com")
+    base = _payload(_envelope("password"), _envelope("recovery"))
+    assert (await client.put("/api/v1/keys/envelopes", json=base)).status_code == 200
+    # The same key again (a retried or re-wrapped set) is fine.
+    assert (await client.put("/api/v1/keys/envelopes", json=base)).status_code == 200
+
+    other = dict(base, key_id_b64=_KEY_2)
+    for body in (other, dict(other, replaces_key_id_b64=_KEY_2)):
+        refused = await client.put("/api/v1/keys/envelopes", json=body)
+        assert refused.status_code == 409
+        assert refused.headers["code"] == "ERR_KEY_ENVELOPE_EXISTS"
+    assert (await client.get("/api/v1/keys/envelopes")).json()["key_id_b64"] == base["key_id_b64"]
+
+    replaced = await client.put(
+        "/api/v1/keys/envelopes", json=dict(other, replaces_key_id_b64=base["key_id_b64"])
+    )
+    assert replaced.status_code == 200
+    assert (await client.get("/api/v1/keys/envelopes")).json()["key_id_b64"] == _KEY_2
+
+
+async def _fresh(client: AsyncClient) -> bool:
+    return bool((await client.get("/api/v1/keys/envelopes")).json()["fresh_account"])
+
+
+@pytest.mark.asyncio
+async def test_only_an_account_without_any_trace_is_fresh(client: AsyncClient, db: AsyncSession) -> None:
+    await _login(client, db, "fresh-1@example.com")
+    assert await _fresh(client)
+    stored = await client.put(
+        "/api/v1/keys/envelopes", json=_payload(_envelope("password"), _envelope("recovery"))
+    )
+    assert stored.json()["fresh_account"] is False
+    assert not await _fresh(client)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["hybrid", "all-server"])
+async def test_a_chosen_storage_mode_ends_fresh(client: AsyncClient, db: AsyncSession, mode: str) -> None:
+    """Results kept in some browser leave no row here; the chosen mode is their only trace."""
+    email = f"fresh-{mode}@example.com"
+    await _login(client, db, email)
+    await db.execute(update(Teacher).where(Teacher.email == email).values(storage_mode=mode))
+    await db.commit()
+    assert not await _fresh(client)
+
+
+_NOW = datetime.now(UTC)
+_CONTENT_ROWS = {
+    "exam": lambda owner: Exam(teacher_id=owner, title="E", retention_until=date(2099, 1, 1)),
+    "trash": lambda owner: TrashItem(
+        teacher_id=owner, group_id=uuid4(), kind="exam", label={}, payload=b"x", deleted_at=_NOW, purge_after=_NOW
+    ),
+    "roster": lambda owner: RosterStudent(
+        teacher_id=owner, payload_ciphertext=b"x", payload_iv=bytes(12), key_id=bytes(16)
+    ),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["exam", "trash", "roster"])
+async def test_a_content_row_ends_fresh(client: AsyncClient, db: AsyncSession, kind: str) -> None:
+    email = f"fresh-{kind}@example.com"
+    await _login(client, db, email)
+    teacher_id = (await db.execute(select(Teacher.id).where(Teacher.email == email))).scalar_one()
+    db.add(_CONTENT_ROWS[kind](teacher_id))
+    await db.commit()
+    assert not await _fresh(client)

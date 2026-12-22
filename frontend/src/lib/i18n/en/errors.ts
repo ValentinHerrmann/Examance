@@ -79,6 +79,7 @@ export const errors: Translations['errors'] = {
         ERR_ACCOUNT_PENDING: 'A registration for this address is waiting for approval. Approve or reject it.',
         ERR_ACCOUNT_EXISTS: 'An account with this email address already exists.',
         ERR_ALREADY_APPROVED: 'This account is already approved.',
+        ERR_KEY_ENVELOPE_EXISTS: 'Another data key is already stored for this account. Please sign in again.',
         ERR_LAST_ADMIN: 'The last admin account cannot be deleted. Make another account an admin first.',
         ERR_INVALID_DELETION_TOKEN: 'This deletion link is invalid or has expired. Request a new one in the settings.',
         ERR_ADMIN_FACTORS_PROTECTED: "An admin account's sign-in factors can only be reset on the server (cli.py).",

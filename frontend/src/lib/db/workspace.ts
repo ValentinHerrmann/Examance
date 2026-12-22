@@ -194,10 +194,18 @@ async function existingDataOpens(): Promise<boolean> {
   return true;
 }
 
-function sameAccount(a: WorkspaceOwner | null, b: WorkspaceOwner): boolean {
+function sameAccount(a: WorkspaceOwner | null, b: Pick<WorkspaceOwner, 'accountId' | 'accountEmail'>): boolean {
   if (!a) return false;
   // A tab restored before teacherId was shared across tabs may only know the e-mail; either matches. `backendOrigin` is not compared: older manifests hold the API host of a server address that no longer exists (issue #198).
   return a.accountId === b.accountId || (!!a.accountEmail && a.accountEmail === b.accountEmail);
+}
+
+/** Whether this browser may hold records of the account, asked before its keys exist: only another owner's or an empty workspace says no. */
+export async function mayHoldDataOf(accountId: string, accountEmail: string): Promise<boolean> {
+  const manifest = await currentManifest();
+  if (manifest?.owner && !sameAccount(manifest.owner, { accountId, accountEmail })) return false;
+  if (manifest && hasQueuedWrites(manifest.workspaceId)) return true;
+  return !(await workspaceIsEmpty());
 }
 
 function isLegacyLocal(manifest: WorkspaceManifestRecord): boolean {

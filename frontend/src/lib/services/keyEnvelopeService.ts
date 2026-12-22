@@ -1,4 +1,4 @@
-/** Envelope lifecycle: how a signed-in browser gets the data key. `openWithPassword` on sign-in (one-time migration for pre-envelope accounts), `openWithRecoveryCode` when the password is gone, `rewrapFor*` after reset/change. None re-encrypt anything: the data key is stable, only its wraps are rewritten. */
+/** Envelope lifecycle: how a signed-in browser gets the data key. `openWithPassword` on sign-in (creates the first set), `openWithRecoveryCode` when the password is gone, `rewrapFor*` after reset/change. None re-encrypt anything: the data key is stable, only its wraps are rewritten. */
 
 import {
   deriveKeyWithFallback,
@@ -27,7 +27,9 @@ import {
   type KeyEnvelope,
   type UnwrappedBundle,
 } from '#lib/crypto/keyEnvelope';
-import { fetchEnvelopes, saveEnvelopes } from '#lib/api/keyEnvelopes';
+import { ApiError } from '#lib/api/client';
+import { ENVELOPE_EXISTS_CODE, fetchEnvelopes, fetchKeyState, saveEnvelopes } from '#lib/api/keyEnvelopes';
+import { mayHoldDataOf } from '#lib/db/workspace';
 import { loginOptions } from '#lib/api/webauthn';
 import { assertedCredentialId, authenticate } from '#lib/webauthn/client';
 import { get } from 'svelte/store';
@@ -84,8 +86,6 @@ export interface OpenedVault extends UnwrappedBundle {
   keyId: Uint8Array;
   /** Set only when a new code was minted and must be shown to the teacher once. */
   newRecoveryCode?: string;
-  /** True when this call performed the one-time migration from the derived key. */
-  migrated: boolean;
 }
 
 function usable(set: EnvelopeSet, kind: KeyEnvelope['kind']): KeyEnvelope | null {
@@ -119,8 +119,12 @@ async function assertPinned(teacherId: string, set: EnvelopeSet): Promise<boolea
   return false;
 }
 
+/** Accounts whose changed set was confirmed in this tab: they had a key copy before, so a missing set never means a new account. */
+const confirmedChanges = new Set<string>();
+
 /** Drop the pin after the teacher explicitly confirmed they changed the key copies on another device; the next successful open pins the new set. Never call without that confirmation: it disarms the substitution alarm. */
 export function acceptChangedEnvelopes(teacherId: string): void {
+  confirmedChanges.add(teacherId);
   safeLocalStorage.removeItem(FINGERPRINT_PREFIX + teacherId);
 }
 
@@ -192,37 +196,73 @@ async function buildSet(
   return { keyId, envelopes };
 }
 
-/** Open the vault with the password, migrating the account if it has no envelope. Migration adopts the *existing* derived key as data key (all records were sealed with it: nothing re-encrypted, no half-converted vault). It is also the only moment the PBKDF2 fallback and legacy keys exist, so they are captured into the bundle here or lost. */
+/** True when neither the server nor this browser can hold a record of the account. Anything unclear counts as "may hold some". */
+async function holdsNothing(teacherId: string, email: string, freshAccount: boolean): Promise<boolean> {
+  if (!freshAccount || confirmedChanges.has(teacherId)) return false;
+  try {
+    return !(await mayHoldDataOf(teacherId, email));
+  } catch (err) {
+    console.warn('[Crypto] Could not check this browser for existing records:', err);
+    return false;
+  }
+}
+
+/** The data key of a first envelope set: generated for a new account; an account that may already hold records keeps the key they were sealed with (and its PBKDF2 keys, which only this moment can still capture). */
+async function firstDataKey(teacherId: string, email: string, password: string, freshAccount: boolean): Promise<UnwrappedBundle> {
+  if (await holdsNothing(teacherId, email, freshAccount)) {
+    return { dek: generateDek(), fallback: null, legacy: null };
+  }
+  const derived = await deriveKeyWithFallback(password, await getUserSalt(email));
+  return {
+    dek: derived.rawMasterKey,
+    fallback: derived.rawFallbackMasterKey,
+    legacy: derived.rawLegacyMasterKey,
+  };
+}
+
+/** Store the account's first envelope set; null when another device stored one first, so this key must be dropped unused. */
+async function createFirstSet(teacherId: string, email: string, password: string, freshAccount: boolean): Promise<OpenedVault | null> {
+  const source = await firstDataKey(teacherId, email, password, freshAccount);
+  const keyId = generateKeyId();
+  const recoveryCode = generateRecoveryCode();
+  const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
+  try {
+    await saveEnvelopes(set);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === ENVELOPE_EXISTS_CODE) return null;
+    throw err;
+  }
+  await pinFingerprint(teacherId, set);
+  return { ...source, keyId, newRecoveryCode: recoveryCode };
+}
+
+/** Open the vault with the password, creating the envelope set on the account's first password sign-in (`firstDataKey`). */
 export async function openWithPassword(
   teacherId: string,
   email: string,
   password: string,
-  opts: { allowMigration: boolean },
+  opts: { allowCreate: boolean },
 ): Promise<OpenedVault> {
-  const existing = await fetchEnvelopes();
+  const { set: existing, freshAccount } = await fetchKeyState();
+  if (existing !== null) return openSetWithPassword(teacherId, password, existing);
 
-  if (existing === null) {
-    // Only the teacher's confirmation of a vanished pinned set may let the migration run.
-    assertNotVanished(teacherId);
-    // Migration seals whatever key this password derives as the data key, so only a password the server just accepted may do it: an unverified one (vault prompt after passkey-only sign-in) would adopt a wrong key and orphan every record.
-    if (!opts.allowMigration) {
-      throw new EnvelopeFactorMissingError('password');
-    }
-    const salt = await getUserSalt(email);
-    const derived = await deriveKeyWithFallback(password, salt);
-    const source: UnwrappedBundle = {
-      dek: derived.rawMasterKey,
-      fallback: derived.rawFallbackMasterKey,
-      legacy: derived.rawLegacyMasterKey,
-    };
-    const keyId = generateKeyId();
-    const recoveryCode = generateRecoveryCode();
-    const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
-    await saveEnvelopes(set);
-    await pinFingerprint(teacherId, set);
-    return { ...source, keyId, newRecoveryCode: recoveryCode, migrated: true };
+  // Only the teacher's confirmation of a vanished pinned set may let a new one be created.
+  assertNotVanished(teacherId);
+  // Only a password the server just accepted may create the set: an unchecked one (vault prompt after a passkey-only sign-in) would lock the data under a typo.
+  if (!opts.allowCreate) {
+    throw new EnvelopeFactorMissingError('password');
   }
+  const created = await createFirstSet(teacherId, email, password, freshAccount);
+  if (created !== null) return created;
 
+  const winner = await fetchEnvelopes();
+  if (winner === null) {
+    throw new EnvelopeFactorMissingError('password');
+  }
+  return openSetWithPassword(teacherId, password, winner);
+}
+
+async function openSetWithPassword(teacherId: string, password: string, existing: EnvelopeSet): Promise<OpenedVault> {
   const firstSeen = await assertPinned(teacherId, existing);
 
   const envelope = usable(existing, 'password');
@@ -242,7 +282,7 @@ export async function openWithPassword(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  const vault: OpenedVault = { ...bundle, keyId: existing.keyId, migrated: false };
+  const vault: OpenedVault = { ...bundle, keyId: existing.keyId };
   await healFallbackWrap(teacherId, vault, 'password', password, usedFallbackKdf);
   return vault;
 }
@@ -293,7 +333,7 @@ export async function openWithRecoveryCode(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  const vault: OpenedVault = { ...bundle, keyId: existing.keyId, migrated: false };
+  const vault: OpenedVault = { ...bundle, keyId: existing.keyId };
   await healFallbackWrap(teacherId, vault, 'recovery', normalized, usedFallbackKdf);
   return vault;
 }
@@ -329,10 +369,11 @@ export async function startFreshVault(
   const recoveryCode = generateRecoveryCode();
   const source: UnwrappedBundle = { dek, fallback: null, legacy: null };
 
+  const replaced = await fetchEnvelopes();
   const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
-  await saveEnvelopes(set);
+  await saveEnvelopes(set, replaced?.keyId);
   await pinFingerprint(teacherId, set);
-  return { ...source, keyId, newRecoveryCode: recoveryCode, migrated: false };
+  return { ...source, keyId, newRecoveryCode: recoveryCode };
 }
 
 /** Rebuild exactly one Argon2id wrap, carrying all others through untouched: `saveEnvelopes` replaces the whole set and `buildSet` only emits wraps it has a secret for, so building a set to change one factor silently deletes the others (passkeys stop opening the vault with no signal until tried). */
@@ -436,7 +477,6 @@ export function vaultFromSession(): OpenedVault | null {
     fallback: state.fallbackMasterKeyRaw,
     legacy: state.legacyMasterKeyRaw,
     keyId: currentKeyId(),
-    migrated: false,
   };
 }
 
@@ -542,7 +582,7 @@ export async function openWithPasskey(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  return { ...bundle, keyId: existing.keyId, migrated: false };
+  return { ...bundle, keyId: existing.keyId };
 }
 
 /** The authenticator signed the assertion but returned no PRF secret. */

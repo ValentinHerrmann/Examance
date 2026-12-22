@@ -23,8 +23,8 @@ Examance uses a zero-knowledge, client-side encryption-at-rest model designed to
 
 ## 2. Key Derivation & Encryption Architecture
 
-The data key is **random and wrapped**, not derived from the password. This is the
-change that makes a password reset survivable: the key that opens the vault stays
+The data key is **created once and wrapped per factor**. This is what makes a
+password reset survivable: the key that opens the vault stays
 the same across one, and only the wraps around it are rewritten.
 
 ```mermaid
@@ -62,7 +62,7 @@ factor (or to an account that never finished enrolling one).
 * **Wrapped payload** is a *bundle*, not a single key: `{dek, fallback, legacy}`.
   `decrypt()` walks primary → PBKDF2-600k → PBKDF2-1k, so a real vault can hold
   records that only open under a superseded key. All three are captured at
-  migration, the one moment they exist together.
+  the account's first envelope set, the one moment they exist together.
 * **AAD** binds each wrap to `teacher_id | kind | key_id | envelope_version`, so a
   wrap cannot be replayed as a different factor or against a different key
   generation.
@@ -88,17 +88,24 @@ factor (or to an account that never finished enrolling one).
   whoever holds the full token can decrypt what its scopes reach, which the server
   enforces per route; revoking deletes the wrap at once, and a new data key drops all
   agent wraps.
-* **Migration adopts, it does not re-key.** On an account created before the
-  envelope, the first sign-in takes the key the old scheme derived and makes *that*
-  the data key. Every existing ciphertext stays valid, the resulting session key is
-  byte-identical to the previous one, and no re-encryption pass runs.
+* **The first password sign-in creates the data key.** For a new account the
+  browser generates it (`generateDek`, 32 random bytes). `GET /keys/envelopes`
+  reports `fresh_account` only while the account has no key copy, no content row
+  and no storage mode chosen (`services/key_envelope.py:is_fresh_account`), and the
+  browser also checks its own workspace. An account that may already hold records
+  keeps the key they were sealed with, so every ciphertext stays valid and nothing
+  is re-encrypted.
+* **One data key per account.** `PUT /keys/envelopes` refuses a set for another data
+  key (`409 ERR_KEY_ENVELOPE_EXISTS`) unless it names the one it replaces, which
+  only "start fresh" does. When two devices sign in for the first time at once, the
+  second drops its unused key and opens the stored one.
 * **A server-side password write cannot re-wrap.** An admin reset or
   `cli.py set-password` marks the password wrap `invalidated_at`; the teacher then
   recovers with their recovery code on the next sign-in. An administrator cannot
   restore a teacher's data — by design.
 
 ### Cryptographic Algorithms
-* **Key-encryption keys**: Argon2id (`time=3, memory=64MB, parallelism=4, hashLen=32`) over a **random 16-byte per-factor salt**, then HKDF-SHA-256 with a per-factor `info` string. The hash runs in a throwaway module Web Worker (`workers/argon2Worker.ts`, terminated after each derivation, password bytes transferred and zeroed there), so the UI does not freeze; parameters and output are unchanged, and only a worker that cannot start or cannot load the Argon2 library falls back to the same hash on the main thread (#414). Where Argon2 is unavailable, nothing is encrypted or wrapped and the app says so. PBKDF2-HMAC-SHA-256 keys (600,000 and the superseded 1,000 iterations) exist only to decrypt records of accounts from before the key envelope.
+* **Key-encryption keys**: Argon2id (`time=3, memory=64MB, parallelism=4, hashLen=32`) over a **random 16-byte per-factor salt**, then HKDF-SHA-256 with a per-factor `info` string. The hash runs in a throwaway module Web Worker (`workers/argon2Worker.ts`, terminated after each derivation, password bytes transferred and zeroed there), so the UI does not freeze; parameters and output are unchanged, and only a worker that cannot start or cannot load the Argon2 library falls back to the same hash on the main thread (#414). Where Argon2 is unavailable, nothing is encrypted or wrapped and the app says so. PBKDF2-HMAC-SHA-256 keys (600,000 and the superseded 1,000 iterations) exist only to decrypt records sealed before the account had a key envelope.
 * **Session Key Derivation**: HKDF-SHA-256 combining the data key and `sessionNonce`. For an authenticated account the nonce is derived from the email address — it is HKDF salt rather than a secret, and every record ever written was sealed under it.
 * **Recovery code**: ~198 bits from `crypto.getRandomValues`, rendered in a Crockford-style base32 alphabet with `I`, `L`, `O` and `U` omitted because they are misread off paper. Shown exactly once.
 * **Symmetric Encryption**: AES-256-GCM with fresh 12-byte IV generated per operation via `crypto.getRandomValues`.
@@ -113,8 +120,8 @@ themselves. Signing in with only a passkey changes nothing about the keys: the
 PRF wrap yields the same data key, and the session key is derived exactly as
 after a password sign-in. A password the server has not just accepted (e.g. the
 vault prompt after a non-PRF passkey sign-in) may unwrap an existing envelope
-but never runs the one-time migration, which would otherwise seal a key derived
-from an unchecked password as the data key. A teacher who enrols all three survives losing any one of them, which is
+but never creates the first one, which would lock the data key under an
+unchecked password. A teacher who enrols all three survives losing any one of them, which is
 the point — a hard second factor with no way back is a support incident waiting
 to happen. `app/services/auth_policy.py` is the single place the rule lives.
 

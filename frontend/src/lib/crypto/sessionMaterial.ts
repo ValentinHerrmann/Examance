@@ -21,7 +21,7 @@ async function importHkdf(raw: Uint8Array): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', toArrayBuffer(raw), 'HKDF', false, ['deriveKey', 'deriveBits']);
 }
 
-/** The session nonce stays `getUserSessionNonce(email)` (HKDF salt, not a secret) because every existing record was sealed under it; migration adopted the old derived key as DEK, so the session key is byte-identical to the old scheme's and nothing is re-encrypted. */
+/** The session nonce stays `getUserSessionNonce(email)` (HKDF salt, not a secret) because every existing record was sealed under it; an account that held records before its first envelope keeps its key as DEK, so the session key is byte-identical and nothing is re-encrypted. */
 export async function deriveSessionMaterial(bundle: UnwrappedBundle, email: string): Promise<SessionKeyMaterial> {
   const sessionNonce = await getUserSessionNonce(email);
   const masterKey = await importHkdf(bundle.dek);

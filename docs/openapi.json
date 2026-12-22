@@ -12432,7 +12432,7 @@
           "keys"
         ],
         "summary": "Replace Envelopes",
-        "description": "Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover.",
+        "description": "Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise).",
         "operationId": "replace_envelopes_api_v1_keys_envelopes_put",
         "parameters": [
           {
@@ -24443,6 +24443,11 @@
             },
             "type": "array",
             "title": "Envelopes"
+          },
+          "fresh_account": {
+            "type": "boolean",
+            "title": "Fresh Account",
+            "default": false
           }
         },
         "type": "object",
@@ -24550,6 +24555,17 @@
           "key_id_b64": {
             "type": "string",
             "title": "Key Id B64"
+          },
+          "replaces_key_id_b64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Key Id B64"
           },
           "envelope_version": {
             "type": "integer",
