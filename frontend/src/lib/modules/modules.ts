@@ -86,11 +86,12 @@ export function courseTabsShown(on: (name: ModuleName) => boolean): CourseTab[] 
 
 /** What an exam step's page needs, with its tab and the grading workspace's parameters. */
 function examPathModules(step: string, sub: string | undefined, search: string): ModuleName[] {
+  // Objections students may still send until their deadline stay answerable whatever was switched off since.
+  if ((step === 'review' && sub === 'objections') || (step === 'grade' && !sub && /[?&]objections=1/.test(search))) return [];
   const needs = [...(EXAM_STEP_MODULES[step] ?? [])];
   if (step === 'grade' && sub && GRADE_TAB_MODULES[sub]) needs.push(GRADE_TAB_MODULES[sub]);
   // The grading workspace itself (a pass or a whole paper) lives on the step's root with parameters.
   if (step === 'grade' && !sub && /[?&](submissionId|exercise|exerciseId|view)=/.test(search)) needs.push('onscreen_grading');
-  if (step === 'review' && sub === 'objections') needs.push('objections');
   return needs;
 }
 

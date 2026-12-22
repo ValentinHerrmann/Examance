@@ -15,14 +15,14 @@ Teachers switch off parts of the app they do not use; admins can hide the same p
 | `seating_plans` | courses | Seating plan tab, the seating view on the Participation tab and in a sheet use's plan, Settings › Rooms | nothing |
 | `criterion_sheets` | | Rubrics menu (the library works without courses), Criterion sheets tab, the sheet method in New grade | nothing |
 | `sheet_planning` | criterion_sheets, courses | dates and topics in a sheet use's plan, projector, schedule PDF, today/this-week home tasks | nothing |
-| `team_signup` | sheet_planning | the student team sign-up link of a sheet use | creating a sign-up link |
+| `team_signup` | sheet_planning | the student team sign-up link of a sheet use | creating or changing a sign-up link; an existing link stops taking teams, the teacher can still read and close it |
 | `grading` | | exam steps Manual and Results | nothing |
 | `analytics` | grading | Analytics menu | nothing |
 | `scans` | grading | exam step Scan, `ungraded` home task, OMR pin list, scan presets and the digital-grading switch on Layout, graded PDFs in exports; new exams get `NEW_EXAM_PAPER` | a submission upload that carries a scan |
 | `omr` | scans | MC check tab and its links, MC detection on upload, OMR and donation cards | OMR training donations (and `training_donation` reads false) |
 | `onscreen_grading` | scans | grade tabs By exercise and Whole exams, grading layout and pen settings; without it scans are graded with pen and the points typed on Manual (the Scan/Grade vs Manual fork goes away) | nothing |
 | `result_sharing` | | exam Review step (also needs `scans`), sheet-use Send tab | creating exam and sheet result shares |
-| `objections` | result_sharing, onscreen_grading | Objections tab, objection window in the send options, review mail card, `objections` home task | a share with `review_until` |
+| `objections` | result_sharing, onscreen_grading | Objections tab, objection window in the send options, review mail card, `objections` home task | a new `review_until` on a share; a link already sent keeps its deadline |
 | `exam_timer` | | Timer buttons and settings card | nothing |
 
 Combinations that are not modules stay UI checks: a course's sheet uses need `courses` and `criterion_sheets`; the exam Review step needs `result_sharing` and `scans`; the grade step shows while `omr` or `onscreen_grading` is on.
@@ -56,7 +56,7 @@ Open findings and decisions taken without the owner:
 - `result_sharing` is a root module, not a child of `grading`: filled criterion sheets are sent without exam grading. The exam's Review step needs `scans` too (graded PDFs are built from scans).
 - The home task for former students (deletion reminder) hides with `courses`; with courses off nobody is reminded to delete old roster rows.
 - With `omr` off, an MC score that an earlier MC detection read stays locked in the score card; its link leads to the "switched off" notice.
-- Not gated on the server: `PUT /grading-reviews` (answering existing objections) and the public objection submit (the window is decided when the share is created).
+- Not gated on the server: `PUT /grading-reviews` (answering existing objections) and the public objection submit (the window is decided when the share is created; students keep the time they were promised). A link sent again after the block keeps its deadline (`keep_review` in `services/result_shares.py`). So the Objections tab, the pages behind it (`/review/objections`, grading with `objections=1`) and the home task need no module while objections are open.
 - With `criterion_sheets` or `participation` off, their columns stay in the gradebook (they count in the averages); opening one shows the "switched off" notice.
 - Without the gradebook, the grading scale is chosen on the Criterion sheets tab or the Participation tab (same `SchemeDialog`).
 - Old mails' bounce forwards (`/courses/{id}/grades?sheet=`) redirect to the Criterion sheets tab, which opens the use's Send tab; new forwards point there directly.

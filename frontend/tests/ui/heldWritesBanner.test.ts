@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { get } from 'svelte/store';
+
+const refreshCapabilities = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../../src/lib/db/workspace', async (orig) => ({ ...(await orig<object>()), refreshCapabilities }));
+
+import HeldWritesBanner from '../../src/lib/components/storage/HeldWritesBanner.svelte';
+import { offlineQueue } from '../../src/lib/services/offlineQueue';
+import { requestedModeSwitch } from '../../src/lib/services/storageModeSwitch';
+import { capabilitiesStore } from '../../src/lib/stores/capabilities';
+import { storagePolicyStore } from '../../src/lib/stores/storagePolicy';
+import { workspaceIdStore } from '../../src/lib/stores/workspaceState';
+import { translate } from '../../src/lib/i18n';
+
+const text = (key: 'send' | 'switch' | 'discard') => translate(`storagePolicy.held.${key}`);
+
+describe('the notice about changes waiting in this browser', () => {
+  beforeEach(() => {
+    workspaceIdStore.set('w');
+    offlineQueue.set([{ id: 'q', url: '/exams/e/submissions', method: 'POST', body: {}, timestamp: 1, workspaceId: 'w', held: true }]);
+    requestedModeSwitch.set(null);
+  });
+  afterEach(cleanup);
+
+  it('asks for the current mode and offers the move while results stay in the browser', async () => {
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    capabilitiesStore.set({ storageMode: 'hybrid', allowedStorageModes: ['all-server', 'hybrid'] } as never);
+    render(HeldWritesBanner);
+    expect(refreshCapabilities).toHaveBeenCalled();
+    expect(screen.queryByText(text('send'))).toBeNull();
+    await fireEvent.click(screen.getByText(text('switch')));
+    expect(get(requestedModeSwitch)).toBe('all-server');
+  });
+
+  it('discards only after a confirmation', async () => {
+    storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
+    render(HeldWritesBanner);
+    expect(screen.getByText(text('send'))).toBeTruthy();
+    await fireEvent.click(screen.getByText(text('discard')));
+    expect(get(offlineQueue)).toHaveLength(1);
+    const buttons = await screen.findAllByRole('button', { name: text('discard') });
+    await fireEvent.click(buttons.at(-1)!);
+    await vi.waitFor(() => expect(get(offlineQueue)).toEqual([]));
+  });
+});

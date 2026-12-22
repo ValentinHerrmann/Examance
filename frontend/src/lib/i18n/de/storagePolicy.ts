@@ -64,6 +64,20 @@ export const storagePolicy = {
         cancel: 'Abbrechen',
     },
 
+    held: {
+        heading: 'Änderungen warten in diesem Browser',
+        body: '{count} Änderung(en) an Ergebnissen hat der Server nicht übernommen, weil Ihr Konto im Hybrid-Modus arbeitet. Sie bleiben in diesem Browser gespeichert.',
+        sendHint: 'Ihr Konto speichert wieder alles auf dem Server: Senden Sie die Änderungen jetzt oder verwerfen Sie sie.',
+        switchHint: 'Nach einem Wechsel zu „Alles auf dem Server“ können Sie sie senden. Brauchen Sie sie nicht mehr, verwerfen Sie sie.',
+        send: 'Jetzt senden',
+        switch: 'Speicherort wechseln',
+        discard: 'Verwerfen',
+        sendTitle: 'Wartende Änderungen senden?',
+        sendConfirm: '{count} Änderung(en) werden an den Server gesendet. Sie ersetzen, was dort inzwischen für dieselben Einträge gespeichert ist.',
+        discardTitle: 'Wartende Änderungen verwerfen?',
+        discardConfirm: '{count} Änderung(en) werden aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen.',
+    },
+
     workspace: {
         switchElsewhereTitle: 'Speicherort wird gewechselt',
         switchElsewhereBody: 'In einem anderen Tab werden gerade Ergebnisse übertragen. Dieser Tab wird danach automatisch neu geladen.',

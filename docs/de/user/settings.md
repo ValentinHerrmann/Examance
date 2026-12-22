@@ -60,6 +60,7 @@ Schaltet eine Administratorin oder ein Administrator „Schülerdaten auf dem Se
 ### Hinweise zu lokalen Daten {#notices}
 
 - Ein Browser im Modus „Alles auf dem Server“, der noch lokale Ergebnisse enthält (zum Beispiel aus früherer Hybrid-Nutzung), bietet an, sie **hochzuladen**.
+- **Änderungen warten in diesem Browser**: Haben Sie den Speicherort auf einem anderen Gerät zu Hybrid geändert, nimmt der Server Ergebnisse, die dieser Browser noch senden wollte, nicht mehr an. Sie bleiben hier gespeichert; Sie können sie verwerfen oder nach einem Wechsel zu „Alles auf dem Server“ senden.
 - Im Hybrid-Modus weist ein Browser ohne Ergebnisse darauf hin: Die Ergebnisse liegen nur in dem Browser, in dem sie erfasst wurden.
 - Der lokale Speicher eines Browsers gehört genau **einem Konto auf einem Server**. Daten eines anderen Kontos werden nicht geöffnet; der Hinweis erklärt, wie Sie sich mit dem passenden Konto anmelden oder den Speicher zurücksetzen.
 - Daten aus dem früheren rein lokalen Modus (ohne Konto) lassen sich nicht mehr öffnen. Sie können sie löschen und weiterarbeiten; sie werden nicht übernommen.

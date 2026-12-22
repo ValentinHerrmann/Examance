@@ -362,3 +362,12 @@ async def test_account_deletion_does_not_bring_back_the_proposals_it_erases(setu
     await account_deletion.delete_account(db, owner, actor=owner)
     await db.commit()
     assert await db.scalar(select(ExamContribution).where(ExamContribution.id == uuid.UUID(sent["id"]))) is None
+
+
+@pytest.mark.asyncio
+async def test_a_proposal_saved_as_a_new_exam_keeps_to_the_retention_window(setup) -> None:
+    a, b = setup["a"], setup["b"]
+    fork = await _changed_fork(a, b, setup["exam"])
+    proposal = await _propose(b, fork["fork"]["id"])
+    body = {"mode": "new_exam", "retention_until": "9999-12-31"}
+    assert (await a.post(f"/api/v1/exam-contributions/{proposal['id']}/accept", json=body)).status_code == 422

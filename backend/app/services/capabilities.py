@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 
 from app.config import settings
 from app.dependencies import get_teaching_teacher
@@ -132,16 +132,35 @@ async def require_student_signup(teacher: Teacher = Depends(get_teaching_teacher
     return teacher
 
 
-# Async without await on purpose: keeps the dependency on the event loop, and trash.py awaits it.
-async def require_server_results_writable(  # NOSONAR(S7503)
-    teacher: Teacher = Depends(get_teaching_teacher),
-) -> Teacher:
-    """The signed-in teacher, if their account may write grading results to the server. A revoked account still in "all-server" keeps writing until resultsMover.ts moved its results out (else they strand offline). Reads and deletes are never gated (move, erasure need them)."""
-    if "all-server" in capabilities_for(teacher).allowed_storage_modes:
-        return teacher
+# Names on each request why a hybrid account's browser writes results to the server: `move` (resultsMover.ts, before the mode is committed) or `erasure` (taking a person out of a kept server copy). Per request, so no stored state can expire during a long move or outlive an interrupted one.
+RESULTS_WRITE_HEADER = "X-Results-Write"
+_RESULTS_WRITES = frozenset({"move", "erasure"})
+
+
+def server_results_writable(teacher: Teacher) -> bool:
+    """Whether results of *teacher* live on the server: not in hybrid, and not where an admin switched it off, except while a revoked account is still in "all-server" (its results are not moved out yet). An account that never chose may write: its first choice moves before it commits."""
     if teacher.storage_mode == "all-server":
+        return True
+    return teacher.storage_mode != "hybrid" and teacher.allow_server_results
+
+
+# Async without await on purpose: keeps the dependency on the event loop, and courses.py awaits it.
+async def require_server_results_writable(  # NOSONAR(S7503) # noqa: RUF029
+    request: Request, teacher: Teacher = Depends(get_teaching_teacher)
+) -> Teacher:
+    """The signed-in teacher, if this request may write grading results to the server. Reads and deletes are never gated (move, erasure need them)."""
+    if server_results_writable(teacher):
         return teacher
-    raise _not_allowed("Storing grading results on the server is not enabled for this account.")
+    if not teacher.allow_server_results:
+        raise _not_allowed("Storing grading results on the server is not enabled for this account.")
+    if request.headers.get(RESULTS_WRITE_HEADER) in _RESULTS_WRITES:
+        return teacher
+    # 503, not 403: every version of the web app keeps a queued write on 5xx and drops it on 4xx.
+    raise api_error(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "This account keeps its results in the browser. Reload the page, then try again; your entries stay in this browser.",
+        "ERR_RESULTS_IN_BROWSER",
+    )
 
 
 # Async without await on purpose: keeps the dependency on the event loop, not the threadpool.

@@ -31,6 +31,8 @@ Opened headers and teams are student-written: they go through `sanitizeHeader` a
 
 `team_signup_links` (one per `course_id` + `scope_key`, the sheet use's pseudonym as for sheet result shares), `team_signup_claims` (primary key link + handle: this is what makes "each name once" hold under races), `team_signup_codes` (spending deletes the row), `team_signup_submissions`. Only `services/team_signups.py` reads or writes them. Teacher routes under `/courses/{id}/sheet-shares/{scope_key}/signup` are registered before `sheet_shares` (its `DELETE /{share_id}` would take `/signup`). Public routes: `POST /signups/{id}/open` (120/min) and `/submit` (30/min), sized for a class behind one school NAT address, body limit `BODY_LIMIT_SHARE_REVIEW`; unknown, expired, closed, wrong-lookup and switched-off links all answer `404 ERR_SIGNUP_NOT_FOUND`. At most 300 waiting teams per link.
 
+Switched off (`student_signup`) or blocked (`team_signup` module), a link takes no more teams (public 404) and none can be opened or changed (`403 ERR_FEATURE_NOT_ALLOWED` on `PUT`, `/claims`, `/codes`); reading it, deleting it and deleting a waiting team stay open to the owner.
+
 ## Hybrid mode
 
 Waiting teams are an inbox: they live on the server only until the teacher's browser adds them to the plan, which then follows the account's mode like every grade item. Claims are opaque handles; the free names are readable only with the link. Documented in `docs/data_flow_and_security.md` next to result sharing.

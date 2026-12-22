@@ -66,6 +66,20 @@ export const storagePolicy: Translations['storagePolicy'] = {
         cancel: 'Cancel',
     },
 
+    held: {
+        heading: 'Changes are waiting in this browser',
+        body: 'The server did not take {count} change(s) to results because your account works in hybrid mode. They stay stored in this browser.',
+        sendHint: 'Your account stores everything on the server again: send the changes now or discard them.',
+        switchHint: 'You can send them after switching to "All Server". If you no longer need them, discard them.',
+        send: 'Send now',
+        switch: 'Change storage location',
+        discard: 'Discard',
+        sendTitle: 'Send the waiting changes?',
+        sendConfirm: '{count} change(s) are sent to the server. They replace what has been stored there for the same entries since.',
+        discardTitle: 'Discard the waiting changes?',
+        discardConfirm: '{count} change(s) are deleted from this browser. This cannot be undone.',
+    },
+
     workspace: {
         switchElsewhereTitle: 'Storage location is changing',
         switchElsewhereBody: 'Results are being transferred in another tab. This tab reloads automatically once it is done.',

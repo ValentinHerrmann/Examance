@@ -40,6 +40,7 @@
   import ImportConflictModal from "#lib/components/storage/ImportConflictModal.svelte";
   import ArchiveReportModal from "#lib/components/storage/ArchiveReportModal.svelte";
   import ExportOptionsModal from "#lib/components/export/ExportOptionsModal.svelte";
+  import HeldWritesBanner from "#lib/components/storage/HeldWritesBanner.svelte";
   import StorageModeSwitchWizard from "#lib/components/storage/StorageModeSwitchWizard.svelte";
   import { pendingSwitchStore, switchOwnedHere, requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { loadWorkspace, localResultCount, openWorkspace, refreshCapabilities } from "#lib/db/workspace";
@@ -411,6 +412,8 @@
       {$t("storagePolicy.switch.hybridElsewhere")}
     </Alert>
   {/if}
+
+  {#if workspaceReady}<HeldWritesBanner />{/if}
 
   {#if $rejectedWritesStore.count > 0}
     <Alert

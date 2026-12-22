@@ -1,5 +1,6 @@
 /** Team sign-up links of a sheet use (issue #434, docs/dev/team_signup.md): open, add submitted teams to the plan, publish claims and the free students, close. The one owner of the link's crypto and API calls on the teacher's side. */
 
+import { ApiError } from '#lib/api/client';
 import { addSignupCodes, changeSignupClaims, closeSignupLink, deleteSignupSubmission, getSignupLink, putSignupLink, type SignupLinkInfo } from '#lib/api/teamSignups';
 import type { CourseMember } from '#lib/courses/courseRoster';
 import { sheetScopeKey, signupHandle } from '#lib/crypto/stickerKey';
@@ -117,7 +118,8 @@ export interface SignupSync {
   skipped: number;
   /** Members left out because they got a grade meanwhile. */
   graded: number;
-  state: SignupLinkState;
+  /** Null when the account may not run the link any more: it takes no more teams. */
+  state: SignupLinkState | null;
 }
 
 /** What a sync changed, for the teacher; empty when nothing. */
@@ -163,7 +165,11 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
     }
     // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
     for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
-    const state = await publish({ ...use, items }, o, settingsOf(o));
+    const state = await publish({ ...use, items }, o, settingsOf(o)).catch((err: unknown) => {
+      // The added teams are stored: the caller must get them, or its next save would write the plan without them.
+      if (!(err instanceof ApiError) || err.code !== 'ERR_FEATURE_NOT_ALLOWED') throw err;
+      return null;
+    });
     return { items, added: applied.added, skipped: applied.skipped, graded: applied.graded, state };
   });
 }

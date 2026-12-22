@@ -126,9 +126,9 @@ def _decode_wrapped_key(value: str | None) -> bytes | None:
 
 
 async def create_or_replace(
-    db: AsyncSession, teacher_id: uuid.UUID, owner: ShareOwner, body: ResultShareCreate
+    db: AsyncSession, teacher_id: uuid.UUID, owner: ShareOwner, body: ResultShareCreate, *, keep_review: bool = False
 ) -> ResultShare:
-    """Store a student's sealed PDF for an exam or a sheet use. Sent again under the student's own share id, the share is updated in place, so the link stays (issue #310); any other share of the student is replaced and its link stops working."""
+    """Store a student's sealed PDF for an exam or a sheet use. Sent again under the student's own share id, the share is updated in place, so the link stays (issue #310); any other share of the student is replaced and its link stops working. *keep_review*: a kept link keeps the objection deadline it was sent with."""
     if body.expiry_days not in settings.RESULT_SHARE_EXPIRY_DAYS:
         raise _bad_request(f"expiry_days must be one of {settings.RESULT_SHARE_EXPIRY_DAYS}.")
     if (body.factor == "none") != (body.kdf_salt_b64 is None):
@@ -164,6 +164,8 @@ async def create_or_replace(
     expires_at = (
         aware(kept.expires_at) if kept is not None and body.keep_expiry else now + timedelta(days=body.expiry_days)
     )
+    if keep_review and review_until is None and kept is not None and kept.review_until is not None:
+        review_until = min(aware(kept.review_until), expires_at)
     if review_until is not None and review_until > expires_at:
         raise api_error(
             status.HTTP_400_BAD_REQUEST, "review_until must not be later than the link's expiry.", "ERR_REVIEW_UNTIL_AFTER_EXPIRY"
