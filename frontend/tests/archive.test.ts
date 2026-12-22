@@ -29,6 +29,7 @@ import {
 } from '../src/lib/db/dbEncryption';
 import { encrypt } from '../src/lib/crypto/aesGcm';
 import { sessionStore } from '../src/lib/stores/session';
+import { scoreRepository } from '../src/lib/repositories/scoreRepository';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import { eraseStudent } from '../src/lib/gdpr/erasure';
 import { logExportAction } from '../src/lib/gdpr/exportAudit';
@@ -360,17 +361,23 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     fakeServer.state.links.set('exam-b', [{ exercise_id: 'ex-b', order_index: 1 }]);
     await saveStudentEncrypted({ pseudonymHmac: 'stu-a', examId: 'exam-a', fallbackCode: 'A-1', piiCt: new Uint8Array([1]), piiIv: new Uint8Array(12) }, testKey);
     await saveStudentEncrypted({ pseudonymHmac: 'stu-b', examId: 'exam-b', fallbackCode: 'B-1', piiCt: new Uint8Array([1]), piiIv: new Uint8Array(12) }, testKey);
+    for (const x of ['a', 'b']) {
+      await saveSubmissionEncrypted({ id: `sub-${x}`, examId: `exam-${x}`, pseudonymHmac: `stu-${x}`, createdAt: '' }, testKey);
+      await scoreRepository.saveOne(`exam-${x}`, { id: `sc-${x}`, submissionId: `sub-${x}`, exerciseId: `ex-${x}`, score: 1 }, testKey);
+    }
 
     const { blob, report } = await packProject(testPassword, undefined, { examIds: ['exam-a'] });
     expect(count(report, 'exams', 'included')).toBe(1);
     expect(count(report, 'exercises', 'included')).toBe(1);
     expect(count(report, 'students', 'included')).toBe(1);
+    expect(count(report, 'scores', 'included')).toBe(1);
 
     const payload = await decryptArchive(new Uint8Array(await blob.arrayBuffer()), testPassword);
     expect(asList<ArchiveRow>(payload.exams).map((e) => e.id)).toEqual(['exam-a']);
     expect(asList<ArchiveRow>(payload.exercises).map((e) => e.id)).toEqual(['ex-a']);
     // Keyed per exam in the archive (payload v5); the raw id travels sealed inside it.
     expect(asList<ArchiveRow>(payload.students).map((s) => s.pseudonymRaw)).toEqual(['stu-a']);
+    expect(asList<ArchiveRow>(payload.exerciseScores).map((s) => s.submissionId)).toEqual(['sub-a']);
   });
 
   it('keeps the chosen exam\'s export log entries, new and from before #473, in its archive', async () => {
