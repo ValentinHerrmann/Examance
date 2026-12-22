@@ -94,7 +94,7 @@ def _send_sync(
     smtp_host = env.sender.host if env.sender else settings.SMTP_HOST
     if not smtp_host:
         # send_email() already guards this; repeating it here keeps the helper safe on its own and stops smtplib from silently falling back to localhost when no relay is configured.
-        logger.error("SMTP_HOST is not configured; cannot send email to %s", to_email)
+        logger.error("SMTP_HOST is not configured; cannot send email")
         return False
 
     try:
@@ -109,10 +109,12 @@ def _send_sync(
         logger.info("Sent email with subject: %s", subject)
         return True
     except Exception as exc:
-        # Never log the body (it carries live tokens) or the address; a refused recipient's error text contains the address, so only its class is logged.
-        reason = (
-            type(exc).__name__ if isinstance(exc, smtplib.SMTPRecipientsRefused) else repr(exc)
-        )
+        # Never log the body (it carries live tokens) or the address: a server's answer can quote it, so only the error's class and SMTP code are logged. Connection and TLS errors never name a recipient.
+        if isinstance(exc, OSError) and not isinstance(exc, smtplib.SMTPException):
+            reason = repr(exc)
+        else:
+            code = getattr(exc, "smtp_code", None)
+            reason = type(exc).__name__ + (f" (SMTP {code})" if code else "")
         logger.error("Failed to send email with subject '%s': %s", subject, reason)
         return False
 
@@ -135,9 +137,8 @@ async def send_email(
             )
             return True
         logger.error(
-            "SMTP_HOST is not configured in environment '%s'; cannot send email to %s",
+            "SMTP_HOST is not configured in environment '%s'; cannot send email",
             settings.ENVIRONMENT,
-            to_email,
         )
         return False
 

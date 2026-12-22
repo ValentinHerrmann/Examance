@@ -24,7 +24,7 @@ from app.models.exam import Exam
 from app.models.registration_request import RegistrationRequest
 from app.models.teacher import Teacher
 from app.services import retention
-from app.services.crypto import hash_password
+from app.services.crypto import hash_ip, hash_password
 from app.services.password_reset import create_reset_token
 from app.services.texrunner import TexResult
 
@@ -565,7 +565,7 @@ async def test_admin_actions_are_audited_with_the_hashed_client_ip(
     )
     assert entry is not None
     assert entry.teacher_id == admin.id
-    assert entry.ip_hash == hashlib.sha256(b"127.0.0.1").hexdigest()
+    assert entry.ip_hash == hash_ip("127.0.0.1")
 
 
 async def test_audit_list_rejects_a_negative_limit(client: AsyncClient, admin: Teacher) -> None:

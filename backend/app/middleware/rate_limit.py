@@ -1,6 +1,7 @@
 """slowapi rate limiting setup."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from slowapi import Limiter
@@ -15,6 +16,18 @@ def _storage_options(uri: str) -> dict[str, Any]:
     if uri.startswith(("redis://", "rediss://")):
         return {"socket_connect_timeout": CONNECT_TIMEOUT_SECONDS, "socket_timeout": OPERATION_TIMEOUT_SECONDS}
     return {}
+
+
+class _WithoutAddress(logging.Filter):
+    """slowapi names the caller's address when a limit is hit; the log keeps the limit and the endpoint only."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if str(record.msg).startswith("ratelimit ") and isinstance(record.args, tuple) and len(record.args) == 3:
+            record.args = (record.args[0], "one client", record.args[2])
+        return True
+
+
+logging.getLogger("slowapi").addFilter(_WithoutAddress())
 
 
 # Shared limiter, Redis-backed in production so counters span workers and survive restarts. get_remote_address trusts uvicorn's peer address: behind a proxy --forwarded-allow-ips must name it explicitly, never "*", or clients can spoof X-Forwarded-For to reset their counters.
