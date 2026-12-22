@@ -9,9 +9,10 @@ import { remapPageBreaks } from '#lib/exam/pageBreaks';
 import { remapVersions, versionsOf, versionsSummary } from '#lib/exam/versions';
 import { compareCodeUnits } from '#lib/utils/compare';
 import { joinKey } from '#lib/crypto/pseudonymKey';
-import type { ExamRecord, StudentRecord } from '#lib/db/schema';
-import { archiveKeyId, archivedJoinKey, archivedPseudonym } from './pseudonyms';
+import type { ExamRecord, ExerciseRecord, ExtraNotes, StudentRecord } from '#lib/db/schema';
+import { archiveKeyId, archivedJoinKey, archivedPseudonym, type ArchivedRow } from './pseudonyms';
 import { printSettingsOf } from '#lib/exam/printLayout';
+import { asList, type ArchivePayload, type ArchiveRow } from './format';
 
 export type ConflictKind = 'exam' | 'exercise' | 'mcGroup' | 'student' | 'submission';
 export type ConflictChoice = 'keep-existing' | 'take-imported' | 'import-as-copy';
@@ -44,7 +45,21 @@ export interface ConflictDecision {
 
 export type DecisionMap = Map<string, ConflictDecision>;
 
-type Row = Record<string, any>;
+/** A stored or archived row as the scan reads it: the id and links it follows, every other field compared as stored. */
+interface Row extends ArchivedRow {
+  id: string;
+  exerciseId?: string;
+  submissionId?: string;
+  mcGroupId?: string;
+}
+/** Archived exams and exercises carry their record's fields; stored ones are those records. */
+const asExam = (r: Row) => r as unknown as ExamRecord;
+const asExercise = (r: Row) => r as unknown as ExerciseRecord;
+/** A label field, when it holds text. */
+const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/** The tables `applyResolutions` rewrites, as arrays; the rest of the payload passes through. */
+export type ResolvedPayload = ArchivePayload & Record<'exams' | 'exercises' | 'examMcGroups' | 'students' | 'submissions' | 'exerciseResources' | 'examLogos' | 'exerciseExams' | 'exerciseScores' | 'gradingReviews', ArchiveRow[]> & { gradeItems?: ArchiveRow[] };
 type Accessors = Record<string, (row: Row) => unknown>;
 
 /** Accessors that read a field of the same name. */
@@ -63,7 +78,7 @@ interface KindSpec {
   allowCopy: boolean;
   allowTake: boolean;
   /** What the target store already holds, for the rows the archive brings. */
-  existing: (rows: Row[], key: CryptoKey | null, ownExamIds: Set<string>) => Promise<Row[]>;
+  existing: (rows: Row[], key: CryptoKey | null, ownExamIds: Set<string>) => Promise<object[]>;
   /** How an archived row and a stored row are matched, when `id` cannot be compared directly (keyed pseudonyms differ per account). */
   matchKey?: (row: Row, side: 'existing' | 'incoming', sameAccount: boolean) => Promise<string>;
 }
@@ -72,14 +87,14 @@ interface KindSpec {
 async function perExam(
   rows: Row[],
   ownExamIds: Set<string>,
-  load: (examId: string) => Promise<Row[]>
-): Promise<Row[]> {
-  const examIds = [...new Set(rows.map((r) => r.examId as string))].filter((id) => ownExamIds.has(id));
+  load: (examId: string) => Promise<object[]>
+): Promise<object[]> {
+  const examIds = [...new Set(rows.map((r) => r.examId))].filter((id): id is string => !!id && ownExamIds.has(id));
   return (await Promise.all(examIds.map(load))).flat();
 }
 
 /** The writing space (issues #156, #228) as one comparable line; null when never set. */
-function extraNotesSummary(notes: Row | null | undefined): string | null {
+function extraNotesSummary(notes: ExtraNotes | null | undefined): string | null {
   if (!notes) return null;
   const line = notes.fill === false ? String(notes.title) : `${notes.title} · ${notes.minHeightCm}–${notes.maxHeightCm} cm`;
   return notes.description ? `${line} · ${notes.description}` : line;
@@ -97,20 +112,20 @@ const SPECS: KindSpec[] = [
     kind: 'exam',
     payloadKey: 'exams',
     id: (r) => r.id,
-    title: (r) => r.title || r.id,
+    title: (r) => asExam(r).title || r.id,
     fields: {
       ...props('title', 'testart', 'fach', 'topic', 'grade', 'klasse', 'course', 'datum', 'nr', 'retentionUntil'),
-      gradingKey: (r) => r.gradingKey?.preset,
+      gradingKey: (r) => asExam(r).gradingKey?.preset,
       // Layout switches travel with the exam; without them a layout-only change counted as "identical" and was dropped.
       nameLine: (r) => r.nameLine === true,
       mcCorrectionHint: (r) => r.mcCorrectionHint === true,
       latexTitles: (r) => r.latexTitles === true,
-      printLayout: (r) => JSON.stringify(printSettingsOf(r)),
-      extraNotes: (r) => extraNotesSummary(r.extraNotes),
+      printLayout: (r) => JSON.stringify(printSettingsOf(asExam(r))),
+      extraNotes: (r) => extraNotesSummary(asExam(r).extraNotes),
       // Labels, dates and page breaks of the groups and retakes (issues #339, #348).
-      versions: (r) => versionsKeyed(r as ExamRecord),
+      versions: (r) => versionsKeyed(asExam(r)),
     },
-    text: (r) => r.latexPreamble ?? '',
+    text: (r) => asExam(r).latexPreamble ?? '',
     optional: ['retentionUntil'],
     allowCopy: true,
     allowTake: false,
@@ -120,7 +135,7 @@ const SPECS: KindSpec[] = [
     kind: 'exercise',
     payloadKey: 'exercises',
     id: (r) => r.id,
-    title: (r) => r.name || r.title || r.id,
+    title: (r) => asExercise(r).name || asExercise(r).title || r.id,
     fields: {
       ...props(
         'name', 'title', 'version', 'variantKey', 'maxPoints', 'questionType', 'penalty',
@@ -128,7 +143,7 @@ const SPECS: KindSpec[] = [
       ),
       latexTitle: (r) => r.latexTitle === true,
     },
-    text: (r) => r.latexBody ?? '',
+    text: (r) => asExercise(r).latexBody ?? '',
     allowCopy: true,
     allowTake: false,
     existing: (_rows, key) => exerciseRepository.getAll(key),
@@ -137,7 +152,7 @@ const SPECS: KindSpec[] = [
     kind: 'mcGroup',
     payloadKey: 'examMcGroups',
     id: (r) => r.id,
-    title: (r) => r.title || r.id,
+    title: (r) => text(r.title) || r.id,
     fields: props('title', 'scoringText'),
     allowCopy: true,
     allowTake: false,
@@ -148,13 +163,13 @@ const SPECS: KindSpec[] = [
     payloadKey: 'students',
     // Archived identity (per exam since issue #177); matched on the keyed value below.
     id: (r) => `${r.examId}:${archivedPseudonym(r).value}`,
-    title: (r) => r.studentName || r.fallbackCode || archivedPseudonym(r).value.slice(0, 8),
+    title: (r) => text(r.studentName) || text(r.fallbackCode) || archivedPseudonym(r).value.slice(0, 8),
     fields: props('studentName', 'studentNumber', 'email', 'fallbackCode'),
     allowCopy: false,
     allowTake: true,
     existing: (rows, key, own) => perExam(rows, own, (id) => studentRepository.getByExamId(id, key)),
     matchKey: async (r, side, sameAccount) =>
-      `${r.examId}:${side === 'existing' ? await joinKey(r as StudentRecord) : (await archivedJoinKey(r, r.examId, sameAccount)).key}`,
+      `${r.examId}:${side === 'existing' ? await joinKey(r as unknown as StudentRecord) : (await archivedJoinKey(r, r.examId ?? '', sameAccount)).key}`,
   },
   {
     kind: 'submission',
@@ -227,7 +242,8 @@ async function scanKind(spec: KindSpec, rows: Row[], key: CryptoKey | null, ownE
   const out: KindScan = { conflicts: [], identical: [] };
   if (rows.length === 0) return out;
   const match = spec.matchKey ?? ((r: Row) => Promise.resolve(spec.id(r)));
-  const stored = await spec.existing(rows, key, ownExamIds);
+  // Stored records are read field by field, like archived rows.
+  const stored = (await spec.existing(rows, key, ownExamIds)) as Row[];
   const storedKeys = await Promise.all(stored.map((r) => match(r, 'existing', sameAccount)));
   const existing = new Map(storedKeys.map((k, i) => [k, stored[i]]));
   const incomingKeys = await Promise.all(rows.map((r) => match(r, 'incoming', sameAccount)));
@@ -242,12 +258,12 @@ async function scanKind(spec: KindSpec, rows: Row[], key: CryptoKey | null, ownE
 }
 
 /** Compares an archive against what the target store holds (via the repositories, so it asks the store the import writes to). Identical collisions are not returned as conflicts; they are listed so the import skips them instead of writing a duplicate. */
-export async function detectConflicts(payload: Row, key: CryptoKey | null): Promise<ConflictScan> {
+export async function detectConflicts(payload: ArchivePayload, key: CryptoKey | null): Promise<ConflictScan> {
   const ownExamIds = new Set((await examRepository.getAll(key)).map((e) => e.id));
   const sameAccount = payload.keyId === archiveKeyId();
   // Kinds are independent reads; the results keep the SPECS order.
   const scans = await Promise.all(
-    SPECS.map((spec) => scanKind(spec, payload[spec.payloadKey] ?? [], key, ownExamIds, sameAccount))
+    SPECS.map((spec) => scanKind(spec, asList<Row>(payload[spec.payloadKey]), key, ownExamIds, sameAccount))
   );
   const conflicts = scans.flatMap((s) => s.conflicts);
   const identical = scans.flatMap((s) => s.identical);
@@ -283,12 +299,12 @@ function remapStrokeExercises(bytes: unknown, idMap: Map<string, string>): unkno
   }
 }
 
-/** Rewrites the payload per the decisions: kept records dropped, copies get one fresh id that every reference follows. Loosely typed on purpose: the archive may carry unknown fields that must round-trip. */
+/** Rewrites the payload per the decisions: kept records dropped, copies get one fresh id that every reference follows. Unknown fields pass through untouched: they must round-trip. */
 export function applyResolutions(
-  payload: Row,
+  payload: ArchivePayload,
   decisions: DecisionMap,
   identical: { id: string }[] = []
-): { payload: Row; idMap: Map<string, string>; skipped: Set<string> } {
+): { payload: ResolvedPayload; idMap: Map<string, string>; skipped: Set<string> } {
   const idMap = new Map<string, string>();
   // Identical records are already there: writing them again only produced 409s and duplicates.
   const skipped = new Set<string>(identical.map((r) => r.id));
@@ -304,13 +320,15 @@ export function applyResolutions(
     submissionIdMap.set(id, fresh);
     return fresh;
   };
-  const rewrite = (key: string, idOf: (r: Row) => string, patch: (r: Row) => Row) =>
-    ((payload[key] ?? []) as Row[]).filter((r) => !skipped.has(idOf(r))).map((r) => ({ ...r, ...patch(r) }));
+  const isSkipped = (id: string | undefined) => id !== undefined && skipped.has(id);
+  const rows = (key: string) => asList<Row>(payload[key]);
+  const rewrite = (key: string, idOf: (r: Row) => string | undefined, patch: (r: Row) => ArchiveRow) =>
+    rows(key).filter((r) => !isSkipped(idOf(r))).map((r) => ({ ...r, ...patch(r) }));
 
-  const next: Row = {
+  const next = {
     ...payload,
     // Page breaks name exercises / MC groups, which a copy gives fresh ids.
-    exams: rewrite('exams', (r) => r.id, (r) => ({ id: remap(r.id), pageBreaks: remapPageBreaks(r.pageBreaks, idMap), versions: remapVersions(r.versions, idMap, idMap) })),
+    exams: rewrite('exams', (r) => r.id, (r) => ({ id: remap(r.id), pageBreaks: remapPageBreaks(asExam(r).pageBreaks, idMap), versions: remapVersions(asExam(r).versions, idMap, idMap) })),
     exercises: rewrite('exercises', (r) => r.id, (r) => ({ id: remap(r.id), examId: remap(r.examId) })),
     examMcGroups: rewrite('examMcGroups', (r) => r.id, (r) => ({ id: remap(r.id), examId: remap(r.examId) })),
     // `keyedExamId` remembers the exam a pseudonym was keyed for, so a copy is re-keyed, not kept (issue #177).
@@ -320,7 +338,7 @@ export function applyResolutions(
     })),
     // A copied exam's submissions get fresh ids too: under their archived ids they would overwrite (or 409 on) the original exam's rows (issue #453).
     submissions: rewrite('submissions', (r) => r.id, (r) => ({
-      id: idMap.has(r.examId) ? freshSubmissionId(r.id) : r.id,
+      id: r.examId && idMap.has(r.examId) ? freshSubmissionId(r.id) : r.id,
       examId: remap(r.examId),
       keyedExamId: r.keyedExamId ?? r.examId,
       annotationBytes: remapStrokeExercises(r.annotationBytes, idMap),
@@ -330,8 +348,8 @@ export function applyResolutions(
     // The logo is part of its exam: a kept exam keeps its own, a copy takes the archived one.
     examLogos: rewrite('examLogos', (r) => r.examId, (r) => ({ examId: remap(r.examId) })),
     // A kept exam keeps its own links. A kept exercise is still linked: the importer reuses the existing exercise instead of dropping the link (`serverImport.ts`).
-    exerciseExams: ((payload.exerciseExams ?? []) as Row[])
-      .filter((j) => !skipped.has(j.examId))
+    exerciseExams: rows('exerciseExams')
+      .filter((j) => !isSkipped(j.examId))
       .map((j) => ({
         ...j,
         examId: remap(j.examId),
@@ -341,21 +359,20 @@ export function applyResolutions(
   };
 
   // Scores follow their submission: a kept submission keeps its own scores. A re-id'd submission's scores and review get fresh row ids, which are global keys too.
-  const importedSubmissions = new Set(((payload.submissions ?? []) as Row[]).filter((s) => !skipped.has(s.id)).map((s) => s.id));
+  const importedSubmissions = new Set(rows('submissions').filter((s) => !skipped.has(s.id)).map((s) => s.id));
   const followSubmission = (r: Row) => {
-    const fresh = submissionIdMap.get(r.submissionId);
+    const fresh = r.submissionId && submissionIdMap.get(r.submissionId);
     return fresh ? { ...r, id: crypto.randomUUID(), submissionId: fresh } : r;
   };
-  next.exerciseScores = ((payload.exerciseScores ?? []) as Row[])
-    .filter((sc) => importedSubmissions.has(sc.submissionId))
+  const isImported = (id: string | undefined) => id !== undefined && importedSubmissions.has(id);
+  const exerciseScores = rows('exerciseScores')
+    .filter((sc) => isImported(sc.submissionId))
     .map((sc) => ({ ...followSubmission(sc), exerciseId: remap(sc.exerciseId) }));
 
   // A copied exam's gradebook settings follow the copy; the original keeps its own.
-  if (Array.isArray(payload.gradeItems)) {
-    next.gradeItems = (payload.gradeItems as Row[]).map((i) => (i.examId ? { ...i, examId: remap(i.examId) } : i));
-  }
+  const gradeItems = Array.isArray(payload.gradeItems) ? { gradeItems: rows('gradeItems').map((i) => (i.examId ? { ...i, examId: remap(i.examId) } : i)) } : {};
 
-  next.gradingReviews = ((payload.gradingReviews ?? []) as Row[]).filter((r) => importedSubmissions.has(r.submissionId)).map(followSubmission);
+  const gradingReviews = rows('gradingReviews').filter((r) => isImported(r.submissionId)).map(followSubmission);
 
-  return { payload: next, idMap, skipped };
+  return { payload: { ...next, exerciseScores, ...gradeItems, gradingReviews }, idMap, skipped };
 }

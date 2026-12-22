@@ -8,8 +8,12 @@ import { participationNoteRepository } from '#lib/repositories/participationRepo
 import { remapSeating } from '#lib/participation/seating';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { bump, type ArchiveReport } from './report';
+import { asList, type ArchivePayload } from './format';
 
-const asList = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+/** The fields of archived exams and exam students this import rewrites. */
+type CourseLinked = { courseId?: string | null; course_id?: string | null };
+type RosterLinked = { rosterStudentId?: string };
+
 const taken = (err: unknown) => err instanceof ApiError && (err.status === 409 || err.status === 404);
 
 /** The archive's course ids mapped to the ones written, and the courses this import created (their seats still name the archive's student ids). */
@@ -18,9 +22,9 @@ interface ImportedCourses {
   created: CourseRecord[];
 }
 
-async function importCourses(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<ImportedCourses> {
+async function importCourses(payload: ArchivePayload, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<ImportedCourses> {
   const archived = asList<CourseRecord>(payload.courses).filter((c) => c.id && !c.decryptFailed);
-  const linked = asList<Record<string, any>>(payload.exams).some((e) => e.courseId ?? e.course_id);
+  const linked = asList<CourseLinked>(payload.exams).some((e) => e.courseId ?? e.course_id);
   const created: CourseRecord[] = [];
   if (!archived.length && !linked) return { map: new Map(), created };
   const own = new Set((await courseRepository.getAll(key)).map((c) => c.id));
@@ -76,7 +80,7 @@ async function remapCourseSeats(created: readonly CourseRecord[], students: Read
 }
 
 /** Participation notes (issue #389) onto the courses and students written; a note already present is never overwritten, and an id another account holds gets a fresh one. */
-async function importParticipationNotes(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
+async function importParticipationNotes(payload: ArchivePayload, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
   const archived = asList<ParticipationNoteRecord>(payload.participationNotes).filter((n) => n.id && !n.decryptFailed);
   if (!archived.length) return;
   const ids = new Set((await participationNoteRepository.getAll(key)).map((n) => n.id));
@@ -116,7 +120,7 @@ async function saveImportedNote(record: ParticipationNoteRecord, key: CryptoKey,
   }
 }
 
-async function importStudents(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<Map<string, string>> {
+async function importStudents(payload: ArchivePayload, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   const archived = asList<RosterStudentRecord>(payload.rosterStudents).filter((s) => s.id && !s.decryptFailed);
   if (!archived.length) return map;
@@ -153,7 +157,7 @@ async function importStudents(payload: Record<string, any>, key: CryptoKey, repo
   return map;
 }
 
-async function importEnrolments(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
+async function importEnrolments(payload: ArchivePayload, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
   const archived = asList<EnrolmentRecord>(payload.courseEnrolments).filter((e) => e.id && !e.decryptFailed);
   if (!archived.length) return;
   const existing = await enrolmentRepository.getAll(key);
@@ -189,7 +193,7 @@ async function itemIdFor(item: GradeItemRecord, courseId: string, taken: Set<str
 }
 
 /** Grade items and grades (issue #375) onto the courses and students written; an item or grade already present is never overwritten. */
-async function importGradebook(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
+async function importGradebook(payload: ArchivePayload, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
   const all = asList<GradeItemRecord>(payload.gradeItems).filter((i) => i.id && !i.decryptFailed);
   // Exam items carry no grades (those come from the exam), only settings keyed by the exam's id.
   const pending = all.flatMap((item) => {
@@ -264,7 +268,7 @@ async function importGradeItems(items: GradeItemRecord[], key: CryptoKey, course
 }
 
 /** Writes the grades whose item and student arrived; a pair already graded keeps its grade. */
-async function importGradeEntries(payload: Record<string, any>, key: CryptoKey, itemMap: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
+async function importGradeEntries(payload: ArchivePayload, key: CryptoKey, itemMap: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
   const pairs = new Set((await gradeEntryRepository.getAll(key)).map((e) => `${e.itemId}|${e.studentId}`));
   for (const entry of asList<GradeEntryRecord>(payload.gradeEntries).filter((e) => e.id && !e.decryptFailed)) {
     const itemId = itemMap.get(entry.itemId);
@@ -291,19 +295,19 @@ async function importGradeEntries(payload: Record<string, any>, key: CryptoKey, 
 }
 
 /** Writes the roster under the live key and points the payload's exams and exam students at what was written; links to courses or students that did not arrive are dropped. Returns the exams' gradebook settings for `importExamGradeItems`. */
-export async function importRoster(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
+export async function importRoster(payload: ArchivePayload, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
   const { map: courses, created } = await importCourses(payload, key, report, errors);
   const students = await importStudents(payload, key, report, errors);
   await remapCourseSeats(created, students, key, errors);
   await importEnrolments(payload, key, courses, students, report, errors);
   const pendingExamItems = await importGradebook(payload, key, courses, students, report, errors);
   await importParticipationNotes(payload, key, courses, students, report, errors);
-  for (const exam of asList<Record<string, any>>(payload.exams)) {
+  for (const exam of asList<CourseLinked>(payload.exams)) {
     const link = exam.courseId ?? exam.course_id;
     delete exam.course_id;
     exam.courseId = link ? (courses.get(link) ?? null) : null;
   }
-  for (const student of asList<Record<string, any>>(payload.students)) {
+  for (const student of asList<RosterLinked>(payload.students)) {
     if (student.rosterStudentId) student.rosterStudentId = students.get(student.rosterStudentId);
   }
   return pendingExamItems;

@@ -13,6 +13,7 @@ import { unpackProject } from './helpers/archive';
 import { applyResolutions, detectConflicts } from '../src/lib/archive/conflicts';
 import { count, newReport } from '../src/lib/archive/report';
 import { readZipExport } from '../src/lib/archive/zipImport';
+import { asList, type ArchiveRow } from '../src/lib/archive/format';
 import { strToU8, zipSync } from 'fflate';
 import { db } from '../src/lib/db/db';
 import { getSubmissionRow } from '../src/lib/db/submissionRows';
@@ -366,10 +367,10 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     expect(count(report, 'students', 'included')).toBe(1);
 
     const payload = await decryptArchive(new Uint8Array(await blob.arrayBuffer()), testPassword);
-    expect(payload.exams.map((e: any) => e.id)).toEqual(['exam-a']);
-    expect(payload.exercises.map((e: any) => e.id)).toEqual(['ex-a']);
+    expect(asList<ArchiveRow>(payload.exams).map((e) => e.id)).toEqual(['exam-a']);
+    expect(asList<ArchiveRow>(payload.exercises).map((e) => e.id)).toEqual(['ex-a']);
     // Keyed per exam in the archive (payload v5); the raw id travels sealed inside it.
-    expect(payload.students.map((s: any) => s.pseudonymRaw)).toEqual(['stu-a']);
+    expect(asList<ArchiveRow>(payload.students).map((s) => s.pseudonymRaw)).toEqual(['stu-a']);
   });
 
   it('keeps the chosen exam\'s export log entries, new and from before #473, in its archive', async () => {
@@ -382,8 +383,8 @@ describe('.bgproj Archive Packer and Unpacker', () => {
 
     const { blob } = await packProject(testPassword, undefined, { examIds: ['exam-a'] });
     const payload = await decryptArchive(new Uint8Array(await blob.arrayBuffer()), testPassword);
-    expect(payload.auditLogs.map((a: any) => a.note).sort()).toEqual(['Grade export in format: CSV', 'Grade export in format: PDF']);
-    expect(payload.auditLogs.find((a: any) => a.note.endsWith('CSV')).targetId).toBe('exam-a');
+    expect(asList<{ note: string; targetId: string }>(payload.auditLogs).map((a) => a.note).sort((a, b) => a.localeCompare(b))).toEqual(['Grade export in format: CSV', 'Grade export in format: PDF']);
+    expect(asList<{ note: string; targetId: string }>(payload.auditLogs).find((a) => a.note.endsWith('CSV'))?.targetId).toBe('exam-a');
   });
 
   it('links an exercise the account already owns on the server instead of copying it', async () => {
@@ -459,7 +460,7 @@ describe('.bgproj Archive Packer and Unpacker', () => {
   it('treats an exam that differs only in its extra-notes block as a conflict, not as identical', async () => {
     await saveExamEncrypted(exam('exam-layout', 'Layout Exam'), testKey);
     const payload = await decryptArchive(await packBlob(testPassword), testPassword);
-    payload.exams[0].extraNotes = { title: 'Mehr Platz', description: '', minHeightCm: 4, maxHeightCm: 12 };
+    asList<ArchiveRow>(payload.exams)[0].extraNotes = { title: 'Mehr Platz', description: '', minHeightCm: 4, maxHeightCm: 12 };
 
     const scan = await detectConflicts(payload, testKey);
     expect(scan.identical.map((i) => i.id)).not.toContain('exam-layout');
@@ -471,8 +472,9 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     await saveExamEncrypted(exam('exam-old-packages', 'Old Packages Exam'), testKey);
     const payload = await decryptArchive(await packBlob(testPassword), testPassword);
     const entries = [{ kind: 'package', name: 'siunitx', options: '' }];
-    payload.exams[0].latexPackages = entries;
-    payload.exams[0].accountLatexPackages = entries;
+    const [archived] = asList<ArchiveRow>(payload.exams);
+    archived.latexPackages = entries;
+    archived.accountLatexPackages = entries;
 
     fakeServer.reset();
     await db.exams.clear();
@@ -491,7 +493,7 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     // Breaks live on the version (issues #339, #348) and are written with the links, not with the exam record.
     fakeServer.state.exams.get('exam-breaks').versions[0].page_breaks = ['ex-a'];
     const payload = await decryptArchive(await packBlob(testPassword), testPassword);
-    payload.exams[0].versions[0].pageBreaks = ['ex-b'];
+    asList<{ versions: ArchiveRow[] }>(payload.exams)[0].versions[0].pageBreaks = ['ex-b'];
 
     const scan = await detectConflicts(payload, testKey);
     const field = scan.conflicts.find((c) => c.id === 'exam-breaks')?.fields.find((f) => f.key === 'versions');

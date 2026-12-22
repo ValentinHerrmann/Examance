@@ -7,9 +7,11 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord, mapExerciseRecordToApi } from '#lib/exercise-library/exerciseMapping';
 import { invalidateOwner } from '#lib/latex/compileCache';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
+import { errorStatus } from '#lib/utils/errorText';
+import type { ApiSchemas, ExerciseApi } from '#lib/api/schemas';
 
 /** An exam's exercises as the API sends them (`/exams/{id}/exercises` or embedded in `GET /exams/{id}`), in exam order. */
-export function mapExamExercises(rawList: any[]): ExerciseRecord[] {
+export function mapExamExercises(rawList: ExerciseApi[]): ExerciseRecord[] {
   const mapped = rawList.map(mapApiToExerciseRecord);
   mapped.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0) || (a.subIndex || 0) - (b.subIndex || 0));
   return mapped;
@@ -18,13 +20,13 @@ export function mapExamExercises(rawList: any[]): ExerciseRecord[] {
 export const exerciseRepository = {
   async getAll(_key: CryptoKey | null): Promise<ExerciseRecord[]> {
     // silentError: a failed read throws and the caller reports it; never an empty library.
-    const rawList = await api.get<any[]>('/exercises', { silentError: true });
+    const rawList = await api.get<ExerciseApi[]>('/exercises', { silentError: true });
     return rawList.map(mapApiToExerciseRecord);
   },
 
   async getByExamId(examId: string, key: CryptoKey | null): Promise<ExerciseRecord[]> {
     try {
-      return mapExamExercises(await api.get<any[]>(`/exams/${examId}/exercises`, { silentError: true }));
+      return mapExamExercises(await api.get<ExerciseApi[]>(`/exams/${examId}/exercises`, { silentError: true }));
     } catch (err) {
       // Server unreachable: fall back to the local copy; without one, never answer "no exercises".
       const links = await db.examExercises.where('examId').equals(examId).toArray();
@@ -53,9 +55,9 @@ export const exerciseRepository = {
     const payload = mapExerciseRecordToApi(ex);
     try {
       await api.post('/exercises', payload, { silentError: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
       // POST /exercises is create-only and answers 409 for an id it already knows. Re-queuing that POST could never succeed — it just replayed the same conflict on every flush. An existing exercise is a PATCH.
-      if (err?.status === 409) {
+      if (errorStatus(err) === 409) {
         const { id: _id, ...patchPayload } = payload;
         return exerciseRepository.update(ex.id, patchPayload);
       }
@@ -77,7 +79,7 @@ export const exerciseRepository = {
 
   /** Copies an own group (current version of each variant) into a new private group. Online-only: a queued duplicate could replay into another workspace. */
   async duplicate(id: string): Promise<{ groupId: string; exercises: ExerciseRecord[] }> {
-    const res = await api.post<{ group_id: string; exercises: any[] }>(`/exercises/${id}/duplicate`, undefined, {
+    const res = await api.post<ApiSchemas['CopyResponse']>(`/exercises/${id}/duplicate`, undefined, {
       silentError: true,
     });
     return { groupId: res.group_id, exercises: res.exercises.map(mapApiToExerciseRecord) };
@@ -89,7 +91,7 @@ export const exerciseRepository = {
     const headers = trashHeaders(opts);
     try {
       await api.delete(`/exercises/${id}`, { silentError: true, headers });
-    } catch (err: any) {
+    } catch (err: unknown) {
       // A refused delete throws here, so the exercise stays on both sides.
       enqueueOrThrow(err, `/exercises/${id}`, 'DELETE', undefined, headers);
     }

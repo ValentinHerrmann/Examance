@@ -26,3 +26,11 @@ export type ProgressCallback = (event: {
   total: number;
   message?: string;
 }) => void;
+
+/** A decrypted archive or ZIP payload: tables by name, each read through `asList`. */
+export type ArchivePayload = Record<string, unknown>;
+/** A payload row read field by field (conflict scan, title inference). */
+export type ArchiveRow = Record<string, unknown>;
+
+/** A payload table as rows of *T*; anything but an array reads as empty. */
+export const asList = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);

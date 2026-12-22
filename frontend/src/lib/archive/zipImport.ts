@@ -11,8 +11,8 @@ import {
   type ExerciseZipManifest,
   type ZipExerciseEntry,
 } from '#lib/export/zipManifest';
+import type { ArchiveRow } from './format';
 
-type Row = Record<string, any>;
 type Files = Record<string, Uint8Array>;
 
 export function isZip(bytes: Uint8Array): boolean {
@@ -45,7 +45,7 @@ function exercise(entry: ZipExerciseEntry, files: Files, groupId: string, varian
 }
 
 /** The exercise's files as archive resource rows; a file missing from the ZIP is skipped (the report lists it). */
-function resources(entry: ZipExerciseEntry, exerciseId: string, files: Files): Row[] {
+function resources(entry: ZipExerciseEntry, exerciseId: string, files: Files): ArchiveRow[] {
   return (entry.resources ?? []).map((filename) => {
     const bytes = files[`${entry.path}/${filename}`];
     return {
@@ -60,7 +60,23 @@ function resources(entry: ZipExerciseEntry, exerciseId: string, files: Files): R
   });
 }
 
-function emptyPayload(): Row {
+/** The payload a ZIP import builds; tables it never fills stay empty. */
+type ZipPayload = {
+  codeWithheld: boolean;
+  exams: ArchiveRow[];
+  exercises: ExerciseRecord[];
+  exerciseExams: ArchiveRow[];
+  examMcGroups: ArchiveRow[];
+  exerciseResources: ArchiveRow[];
+  students: never[];
+  submissions: never[];
+  exerciseScores: never[];
+  gradingReviews: never[];
+  examLogos: never[];
+  auditLogs: never[];
+};
+
+function emptyPayload(): ZipPayload {
   return {
     codeWithheld: false,
     exams: [],
@@ -77,7 +93,7 @@ function emptyPayload(): Row {
   };
 }
 
-function libraryPayload(manifest: ExerciseZipManifest, files: Files): Row {
+function libraryPayload(manifest: ExerciseZipManifest, files: Files): ZipPayload {
   const payload = emptyPayload();
   for (const group of manifest.groups ?? []) {
     // Library ZIPs from before ids were written: one fresh group per folder keeps the variants together.
@@ -93,7 +109,7 @@ function libraryPayload(manifest: ExerciseZipManifest, files: Files): Row {
   return payload;
 }
 
-function examPayload(manifest: ExamZipManifest, files: Files): Row {
+function examPayload(manifest: ExamZipManifest, files: Files): ZipPayload {
   const payload = emptyPayload();
   const examId = manifest.exam.id;
   // A manifest from before versions is one version A holding its own page breaks.
@@ -124,7 +140,7 @@ const MAX_ZIP_ENTRIES = 20_000;
 const MAX_ZIP_BYTES = 1024 * 1024 * 1024;
 
 /** @throws a translated error when the file is no Examance ZIP export, or one without the re-import data. */
-export function readZipExport(bytes: Uint8Array): Row {
+export function readZipExport(bytes: Uint8Array): ZipPayload {
   let files: Files;
   let entries = 0;
   let total = 0;
@@ -142,7 +158,7 @@ export function readZipExport(bytes: Uint8Array): Row {
   }
   const raw = files[ZIP_MANIFEST];
   if (!raw) throw new Error(translate('workspace.zipImport.noManifest'));
-  let manifest: any;
+  let manifest: ExamZipManifest | ExerciseZipManifest;
   try {
     manifest = JSON.parse(strFromU8(raw));
   } catch {

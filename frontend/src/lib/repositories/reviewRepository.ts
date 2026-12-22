@@ -8,11 +8,14 @@ import { encryptReview, decryptReview } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
 import type { GradingReviewRecord } from '#lib/db/schema';
+import type { ApiSchemas } from '#lib/api/schemas';
+
+type ReviewApi = ApiSchemas['GradingReviewResponse'];
 
 const submissionPath = (examId: string, submissionId: string) =>
   `/exams/${examId}/submissions/${submissionId}/grading-review`;
 
-export function fromApi(r: any): GradingReviewRecord {
+export function fromApi(r: ReviewApi): GradingReviewRecord {
   return {
     id: r.id,
     submissionId: r.submission_id,
@@ -34,7 +37,7 @@ export function toApi(r: GradingReviewRecord) {
 
 /** A failed GET throws, never reads as "no review". */
 async function fetchAll(path: string, key: CryptoKey | null) {
-  const rows = (await api.get<any[]>(path, { silentError: true })).map(fromApi);
+  const rows = (await api.get<ReviewApi[]>(path, { silentError: true })).map(fromApi);
   return Promise.all(rows.map((row) => decryptReview(row, key)));
 }
 
@@ -46,7 +49,7 @@ export const reviewRepository = {
       return row ? decryptReview(row, key) : null;
     }
     // The server answers 200 with JSON null for a submission without a review.
-    const raw = await api.get<any>(submissionPath(examId, submissionId), { silentError: true });
+    const raw = await api.get<ReviewApi | null>(submissionPath(examId, submissionId), { silentError: true });
     return raw ? decryptReview(fromApi(raw), key) : null;
   },
 

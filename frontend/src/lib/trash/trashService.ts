@@ -8,7 +8,7 @@ import { decryptRosterStudent, decryptStudent } from '#lib/db/dbEncryption';
 import type { LocalTrashRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
 import { mapApiToRosterStudent } from '#lib/repositories/sealedMapping';
 import { examRepository } from '#lib/repositories/examRepository';
-import { mapApiToStudentRecord } from '#lib/repositories/resultMapping';
+import { mapApiToStudentRecord, type StudentWire } from '#lib/repositories/resultMapping';
 import { listServerTrash, purgeServerGroup, restoreServerGroup, type RestoreResult, type ServerTrashEntry, type ServerTrashList } from './api';
 import { listLocalTrash, purgeLocalGroup, restoreLocalGroup, sweepLocalTrash, LOCAL_TRASH_DAYS } from './localTrash';
 
@@ -58,7 +58,7 @@ const shortPseudonym = (hmac: unknown) => (typeof hmac === 'string' && hmac ? `#
 
 async function serverItem(entry: ServerTrashEntry, key: CryptoKey | null): Promise<TrashItemView> {
   const label = entry.label ?? {};
-  const identity = label.pii_ciphertext_b64 ? mapApiToStudentRecord(label, label.exam_id) : undefined;
+  const identity = label.pii_ciphertext_b64 ? mapApiToStudentRecord(label as StudentWire, label.exam_id) : undefined;
   return {
     id: entry.id,
     kind: entry.kind,

@@ -6,6 +6,7 @@ import type { GradeItemRecord, RubricContent } from '#lib/db/schema';
 import { MAX_ROOMS, type Room } from '#lib/participation/rooms';
 import { fetchRooms, saveRoom } from '#lib/participation/roomsApi';
 import { addMissing, bump, type ArchiveReport } from './report';
+import { asList, type ArchivePayload } from './format';
 
 export interface ArchivedSheet {
   id: string;
@@ -13,7 +14,6 @@ export interface ArchivedSheet {
   content: RubricContent;
 }
 
-const asList = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 const taken = (err: unknown) => err instanceof ApiError && (err.status === 409 || err.status === 404);
 
 /** The own sheets and rooms for an export; a library that cannot be read is reported missing, never silently dropped. */
@@ -25,7 +25,7 @@ export async function loadArchivedLibrary(report: ArchiveReport): Promise<{ crit
 }
 
 /** Writes the archive's sheets and returns their ids mapped to the ones written; a sheet already in the account stays as it is. */
-async function importSheets(payload: Record<string, any>, report: ArchiveReport, errors: string[]): Promise<Map<string, string>> {
+async function importSheets(payload: ArchivePayload, report: ArchiveReport, errors: string[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   const archived = asList<ArchivedSheet>(payload.criterionSheets).filter((s) => s.id && s.name && s.content);
   if (!archived.length) return map;
@@ -61,7 +61,7 @@ async function writeSheet(sheet: ArchivedSheet, report: ArchiveReport): Promise<
 }
 
 /** Writes the archive's rooms the account does not have yet, up to the room limit; rooms are per account, so ids never clash with another teacher's. */
-async function importRooms(payload: Record<string, any>, report: ArchiveReport, errors: string[]): Promise<void> {
+async function importRooms(payload: ArchivePayload, report: ArchiveReport, errors: string[]): Promise<void> {
   const archived = asList<Room>(payload.rooms).filter((r) => r.id && r.name && Array.isArray(r.cells));
   if (!archived.length) return;
   const own = new Set((await fetchRooms()).map((r) => r.id));
@@ -95,7 +95,7 @@ export function remapSheetUses(items: readonly GradeItemRecord[], sheets: Readon
 }
 
 /** Imports the archive's sheets and rooms before the roster and rewrites the sheet links of its grade items. */
-export async function importLibrary(payload: Record<string, any>, report: ArchiveReport, errors: string[]): Promise<void> {
+export async function importLibrary(payload: ArchivePayload, report: ArchiveReport, errors: string[]): Promise<void> {
   const sheets = await importSheets(payload, report, errors);
   remapSheetUses(asList<GradeItemRecord>(payload.gradeItems), sheets);
   await importRooms(payload, report, errors);

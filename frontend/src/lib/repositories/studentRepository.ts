@@ -8,6 +8,7 @@ import { currentKeyId } from '#lib/services/keyEnvelopeService';
 import { examRepository } from './examRepository';
 import { mapApiToStudentRecord } from './resultMapping';
 import type { StudentRecord } from '#lib/db/schema';
+import type { ApiSchemas } from '#lib/api/schemas';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
@@ -74,9 +75,9 @@ export const studentRepository = {
       return Promise.all(raw.map((st) => decryptStudent(st, key)));
     } else {
       // all-server holds nothing locally, so a local fallback would be a silent empty list: a failed read throws and the caller reports it. silentError because callers show their own error.
-      const rawList = await api.get<any[]>(`/exams/${examId}/students`, { silentError: true });
+      const rawList = await api.get<ApiSchemas['StudentIdentityResponse'][]>(`/exams/${examId}/students`, { silentError: true });
       const serverStudents = await Promise.all(
-        rawList.map((st: any) => decryptStudent(mapApiToStudentRecord(st, examId), key))
+        rawList.map((st) => decryptStudent(mapApiToStudentRecord(st, examId), key))
       );
       // Leftovers of a former hybrid browser fill in names the server copy lacks; rows meet on their join key, whatever version each was stored at.
       const localRaw = await db.examStudents.where('examId').equals(examId).toArray();
