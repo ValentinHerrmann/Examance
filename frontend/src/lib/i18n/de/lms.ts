@@ -53,7 +53,7 @@ export const lms = {
             failed: 'Die Reihenfolge konnte nicht gespeichert werden.',
         },
         delete: {
-            title: '{count} Schüler:innen löschen?',
+            title: 'Schüler:innen löschen ({count})?',
             listOnly: 'Für diese Schüler:innen ist keine Arbeit eingescannt; sie werden nur aus der Liste entfernt.',
             scanned: '{count} davon haben eine eingescannte Arbeit.',
             graded: ' {count} davon sind (teilweise) korrigiert.',
@@ -71,7 +71,7 @@ export const lms = {
         edit: {
             action: 'Bearbeiten',
             titleOne: 'Schüler:in bearbeiten',
-            title: '{count} Schüler:innen bearbeiten',
+            title: 'Schüler:innen bearbeiten ({count})',
             warnTitle: 'Bitte prüfen',
             accept: 'Trotzdem speichern',
             save: '{count} Änderung(en) speichern',
@@ -146,7 +146,7 @@ export const lms = {
         token: 'Artemis-Token',
         tokenHint: 'Der Wert des Cookies „jwt“ aus Ihrem angemeldeten Artemis (Entwicklerwerkzeuge → Speicher → Cookies). Er wird nur für diesen Vorgang über den Examance-Server an Artemis weitergereicht und nirgends gespeichert.',
         load: 'Schüler:innen laden',
-        loaded: '{count} Schüler:innen geladen.',
+        loaded: 'Schüler:innen geladen: {count}.',
         loadFailed: 'Die Schüler:innen konnten nicht von Artemis geladen werden.',
         mode: 'Was wird geschickt?',
         modeLink: 'Link zur Arbeit',
@@ -185,6 +185,6 @@ export const lms = {
         language: 'Sprache der Nachricht: {language}.',
         codeIncluded: 'Schlüssel bzw. Code stehen in der Nachricht: Wer sie lesen kann, kann die Arbeit öffnen.',
         hybrid: 'Ihre Ergebnisse liegen sonst nur in diesem Browser; für diesen Versand verlassen die genannten Daten den Browser.',
-        send: 'An {count} Schüler:innen senden',
+        send: 'An Schüler:innen senden ({count})',
     },
 } as const;

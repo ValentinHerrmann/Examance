@@ -106,7 +106,7 @@ export const collected = {
         summary: '{matched} Schüler:innen zugeordnet · {unmatched} nicht in diesem Kurs (werden nicht übernommen)',
         perPart: '{part}: {quizDay} am Testtag, {before} in der Stunde davor',
         nothing: 'Keine Fehltage an Testtagen oder in den Stunden davor.',
-        apply: 'Fehltage von {count} Schüler:innen übernehmen',
+        apply: 'Fehltage übernehmen (Schüler:innen: {count})',
         saved: 'Fehltage übernommen',
     },
     settings: {

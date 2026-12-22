@@ -46,7 +46,7 @@ export const versions = {
         nobody: 'Keine Schüler:innen zum Zuweisen.',
         preview: '{count} Schüler:',
         reshuffle: 'Neu mischen',
-        apply: '{count} Schüler:innen zuweisen',
+        apply: 'Schüler:innen zuweisen ({count})',
         failed: 'Die Versionen konnten nicht zugewiesen werden.',
     },
     // Scan and verify (keys added by that work).
@@ -92,7 +92,7 @@ export const versions = {
             compileOne: '{name} kompilieren',
             showOne: '{name} anzeigen',
             sheetStatus: '{sheet}: {status}',
-            students: '{count} Schüler:innen',
+            students: 'Schüler:innen: {count}',
             angabe: 'Angabe',
             loesung: 'Lösung',
             status: { current: 'aktuell', stale: 'veraltet', none: 'nicht kompiliert' },

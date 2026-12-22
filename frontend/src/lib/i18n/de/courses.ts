@@ -6,7 +6,7 @@ export const courses = {
     emptyBody: 'Legen Sie einen Kurs an und importieren Sie die Klassenliste einmal. Zeitzuschläge und A3-Druck bleiben gespeichert, und jede Prüfung des Kurses übernimmt die Schüler:innen mit einem Klick.',
     loadFailed: 'Die Kurse konnten nicht geladen werden.',
     noSchoolYear: 'Ohne Schuljahr',
-    studentsCount: '{count} Schüler:innen',
+    studentsCount: 'Schüler:innen: {count}',
     leftCount: '{count} ausgetreten',
     fields: {
         title: 'Name',

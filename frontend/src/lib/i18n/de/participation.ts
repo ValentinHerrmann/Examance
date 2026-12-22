@@ -181,7 +181,7 @@ export const participation = {
         lostTitle: 'Schüler:innen verlieren ihren Tisch',
         lostMessage: 'Nach dieser Änderung haben diese Schüler:innen keinen Tisch mehr:',
         lostThis: '{course}: {names}',
-        lostOther: '{course}: {count} Schüler:innen',
+        lostOther: '{course}: {count}',
         saveAnyway: 'Trotzdem speichern',
         save: 'Raum speichern',
         deleteTitle: 'Raum löschen?',

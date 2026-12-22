@@ -275,9 +275,9 @@ def _result_link_mail_de(
         to,
         f"Dein {thing}: {exam_title}" if sheet else f"Deine {thing}: {exam_title}",
         [
-            f"Deine Lehrkraft{by} hat dir dein {thing} „{exam_title}“ geteilt."
+            f"Deine Lehrkraft{by} hat dein {thing} „{exam_title}“ mit dir geteilt."
             if sheet
-            else f"Deine Lehrkraft{by} hat dir deine {thing} „{exam_title}“ geteilt.",
+            else f"Deine Lehrkraft{by} hat deine {thing} „{exam_title}“ mit dir geteilt.",
             second,
         ],
         link=(f"{thing[0].upper()}{thing[1:]} öffnen", url),
@@ -345,8 +345,8 @@ def bounce_forward_mail(to: str, exam_link: str | None, raw: bytes, message_id: 
             [
                 "Eine E-Mail mit dem Link zu einer korrigierten Prüfung oder einem Bewertungsraster "
                 "konnte nicht zugestellt werden. Die Rückmeldung des Mailservers ist angehängt. "
-                "Beim Senden an die Schüler:innen sehen Sie, wen es betrifft; korrigieren Sie die "
-                "Adresse und senden Sie erneut.",
+                "Beim Senden an die Schüler:innen siehst du, wen es betrifft; korrigiere die Adresse "
+                "und sende erneut.",
                 "An e-mail with the link to a graded exam or assessment sheet could not be "
                 "delivered. The mail server's report is attached. The send page shows who is "
                 "affected; correct the address and send again.",

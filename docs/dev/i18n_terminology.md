@@ -18,7 +18,7 @@ The terms the interface uses (review F14, #496; owner decisions in #496). Use th
 | Delete for good or move to the trash | löschen | entfernen |
 | Take out of a list, exam, course or group without deleting it | entfernen | löschen |
 | Make available to colleagues or students | teilen (geteilt, Teilen) | Freigabe, freigeben. Freigabe stays for an admin approving a registration and for enabling a feature on an account |
-| Teacher UI address (and e-mails to teachers) | Sie | du |
+| Teacher UI address | Sie | du |
 | Student-facing pages (`sharing.*`, `signup.*`, result slips, the printed `Deine Initialen`) | du | Sie |
 
 ### Schüler:in
