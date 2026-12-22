@@ -330,7 +330,12 @@ async def create_exam(
         "extra_notes": body.extra_notes.model_dump() if body.extra_notes else None,
         "step_checks": body.step_checks,
     }
+    exists = api_error(
+        status.HTTP_409_CONFLICT, "An exam with this id already exists.", "ERR_EXAM_EXISTS"
+    )
     if body.id:
+        if await trash.id_reserved(db, teacher, "exam", body.id):
+            raise exists
         kwargs["id"] = body.id
     if body.course_id is not None:
         kwargs["course_id"] = await _linkable_course(body.course_id, teacher, db)
@@ -341,11 +346,7 @@ async def create_exam(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise api_error(
-            status.HTTP_409_CONFLICT,
-            "An exam with this id already exists.",
-            "ERR_EXAM_EXISTS",
-        ) from None
+        raise exists from None
 
     version_rows = await create_versions(exam, body.versions, body.page_breaks, db)
     versions = _Versions(version_rows)

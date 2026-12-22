@@ -47,6 +47,26 @@ export interface RestoreResult {
   skipped: RestoreSkip[];
 }
 
+/** One line of the restore report: equal skips together, an exam always on its own with its id. */
+export interface SkipLine {
+  table: string;
+  reason: string;
+  count: number;
+  examId?: string;
+}
+
+export function skipLines(skipped: RestoreSkip[]): SkipLine[] {
+  const lines = new Map<string, SkipLine>();
+  for (const { table, id, reason } of skipped) {
+    const examId = table === 'exams' ? (id ?? undefined) : undefined;
+    const key = JSON.stringify([table, reason, examId]);
+    const line = lines.get(key);
+    if (line) line.count += 1;
+    else lines.set(key, { table, reason, count: 1, ...(examId ? { examId } : {}) });
+  }
+  return [...lines.values()];
+}
+
 export function listServerTrash(): Promise<ServerTrashList> {
   return api.get<ServerTrashList>('/trash', { silentError: true });
 }

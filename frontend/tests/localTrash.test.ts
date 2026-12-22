@@ -6,6 +6,7 @@ import type { ExerciseScoreRecord, SubmissionRecord } from '../src/lib/db/schema
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import { captureLocal, listLocalTrash, purgeLocalGroup, restoreLocalGroup, sweepLocalTrash } from '../src/lib/trash/localTrash';
+import { skipLines } from '../src/lib/trash/api';
 import { examExists } from '../src/lib/trash/trashService';
 import { api } from '../src/lib/api/client';
 
@@ -126,5 +127,19 @@ describe('browser trash (issue #125)', () => {
     await db.trash.toCollection().modify({ purgeAfter: new Date(Date.now() - 1000).toISOString() });
     await sweepLocalTrash();
     expect(await db.trash.count()).toBe(0);
+  });
+});
+
+describe('skipLines', () => {
+  it('lists equal skips once with their count and every exam on its own', () => {
+    const skip = (table: string, id: string, reason: string) => ({ table, id, reason });
+    expect(
+      skipLines([skip('exams', 'e1', 'waiting'), skip('exams', 'e2', 'waiting'), skip('exercise_scores', 's1', 'detached'), skip('exercise_scores', 's2', 'detached'), skip('exercise_scores', 's3', 'waiting')])
+    ).toEqual([
+      { table: 'exams', reason: 'waiting', count: 1, examId: 'e1' },
+      { table: 'exams', reason: 'waiting', count: 1, examId: 'e2' },
+      { table: 'exercise_scores', reason: 'detached', count: 2 },
+      { table: 'exercise_scores', reason: 'waiting', count: 1 },
+    ]);
   });
 });
