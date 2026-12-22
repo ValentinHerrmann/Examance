@@ -38,8 +38,8 @@ export const scoreRepository = {
     return openAll(await db.exerciseScores.where('submissionId').anyOf(submissionIds).toArray(), key);
   },
 
+  /** The scores of exactly these exams, in both storage modes. */
   async getAll(examIds: string[], key: CryptoKey | null) {
-    if (resultsAreLocal()) return openAll(await db.exerciseScores.toArray(), key);
     return (await Promise.all(examIds.map((id) => this.getByExamId(id, key)))).flat();
   },
 
