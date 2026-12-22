@@ -33,6 +33,7 @@ For each entry you can:
 ## What cannot always come back {#limits}
 
 - **Parts whose parent is gone.** A scanned sheet cannot return into an exam that no longer exists. If the exam is still in the trash, restore it first: it brings its sheets with it.
+- **Parts that have no place in your account right now.** Restoring only puts things back into your own exams, exercises and courses. What does not fit there at the moment stays complete in the trash until its 7 days are over, and you can try again later.
 - **A grading you have changed since.** If you cleared a sheet's grading and then graded it again, restoring does not overwrite the new grading.
 - **An exercise version that is no longer the newest.** If another version of the exercise has become current since, the restored version comes back as an older version.
 - **Results from before a pseudonym update.** After Examance re-keys the pseudonyms of an exam, older entries of its students no longer match anyone and are skipped.
