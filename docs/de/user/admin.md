@@ -57,7 +57,7 @@ Hier können Sie auch Konten löschen (mit der Option, die Aufgaben ohne Namen z
 
 Meldet eine Lehrkraft ein LaTeX-Layoutproblem, erhält die Administration eine E-Mail ohne Inhalt, und der Tab **Layout-Meldungen** zeigt die Beschreibung, den mitgesendeten LaTeX-Code, die PDFs und wer gemeldet hat.
 
-- Hat die Lehrkraft der Veröffentlichung zugestimmt, lässt sich der Text unter **Für GitHub** in ein neues GitHub-Issue einfügen. Name, E-Mail-Adresse, Klasse, Datum und Hinweise aus dem Prüfungskopf sind darin ersetzt; lesen Sie ihn vor dem Veröffentlichen noch einmal durch. **Hängen Sie die PDFs und Dateien nicht an**: Die PDFs zeigen den vollständigen Prüfungskopf. Andernfalls darf die Meldung nicht veröffentlicht werden.
+- Hat die Lehrkraft der Veröffentlichung zugestimmt, lässt sich der Text unter **Für GitHub** in ein neues GitHub-Issue einfügen. Die E-Mail-Adresse der Lehrkraft sowie Name, Klasse, Datum und Hinweise aus dem Prüfungskopf sind darin ersetzt; lesen Sie ihn vor dem Veröffentlichen noch einmal durch. **Hängen Sie die PDFs und Dateien nicht an**: Die PDFs zeigen den vollständigen Prüfungskopf. Andernfalls darf die Meldung nicht veröffentlicht werden.
 - **Als gelöst markieren** benachrichtigt die Lehrkraft per E-Mail, wahlweise mit einer Notiz.
 
 ## Wartungsmodus {#maintenance}

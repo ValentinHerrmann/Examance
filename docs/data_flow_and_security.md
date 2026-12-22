@@ -667,7 +667,7 @@ title (admin-only) and the reporter's account id. No student data is collected. 
   the kind and the admin's optional note, never content or title.
 - The admin page builds a GitHub Markdown text (`lib/layout-report/markdown.ts`) that excludes the
   reporter, the title and resource file names. `publicText.ts` replaces the header fields name, class,
-  date, notes, number and group, and the surname and e-mail address everywhere; a LaTeX file whose
+  date, notes, number and group, and everywhere the reporter's e-mail address and the header's surname; a LaTeX file whose
   header cannot be read is left out. The exercise texts stay, so the publication consent names them.
   The stored files are complete, and the page asks the admin not to attach the PDFs.
 - Files are served through `resource_response` (only PDF/PNG/JPEG inline, `nosniff`, sandbox CSP).
