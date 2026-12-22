@@ -132,6 +132,8 @@ If you grade the same submission while the agent marks it, Examance merges both:
 
 **Revoke** next to a token in Settings ends it immediately; there is no confirmation. Revoke a token as soon as you no longer use it or suspect someone else has it. Settings also shows when each token was last used and which connector version used it.
 
+All tokens also end when you change or reset your password, remove a passkey or the authenticator app, or when your administrator resets your sign-in factors. Create a new token afterwards for each agent you still use. They can also end when a connection drops while Examance renews your sign-in and you have to sign in again: if an agent stops working, create a new token.
+
 ## For administrators {#admin}
 
 Two switches per account and per allowed domain control agents: **Let AI agents (MCP) work with exams and exercises** and **Let AI agents access student data (local AI only)**. Both are **off** by default. Switching off AI agents revokes every token of that account at once; switching off student data removes the tokens' key copies, so their student-data permissions stop working.

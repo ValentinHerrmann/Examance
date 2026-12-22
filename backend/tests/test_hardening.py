@@ -2,18 +2,24 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+import time
+import uuid
+from datetime import UTC, datetime, timedelta
 
 import click
+import jwt
 import pytest
 from httpx import AsyncClient
 from pydantic import ValidationError
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import cli_common
-from app.config import PLACEHOLDER_SECRET_KEYS, Settings
+from app.config import PLACEHOLDER_SECRET_KEYS, Settings, settings
 from app.models.teacher import Teacher
+from app.services.account_lock import account_lock
 from app.services.crypto import hash_password
+from app.services.jwt import decode_token, predates_password_change
 from app.services.password_reset import apply_new_password, create_and_send_reset_token
 
 from .factors import create_teacher, sign_in, start_reset
@@ -386,3 +392,30 @@ def test_rekey_has_its_own_body_limit() -> None:
     middleware = BodyLimitMiddleware(app=lambda *_: None)  # type: ignore[arg-type]  # never called
     path = "/api/v1/exams/7f1c2e4a-0000-4000-8000-000000000001/pseudonyms/rekey"
     assert middleware._get_limit(path, "POST") == settings.BODY_LIMIT_REKEY
+
+
+def test_the_account_lock_leaves_rows_that_reference_it_free() -> None:
+    sql = str(account_lock(uuid.uuid4()).compile(dialect=postgresql.dialect()))
+    assert sql.endswith("FOR NO KEY UPDATE")
+
+
+def test_a_password_date_in_the_future_locks_nobody_out() -> None:
+    now = int(time.time())
+    assert predates_password_change({"iat": now}, datetime.now(UTC) + timedelta(hours=1)) is False
+    assert predates_password_change({"iat": now - 5}, datetime.now(UTC)) is True
+    assert predates_password_change({"iat": now - 5}, None) is False
+
+
+@pytest.mark.parametrize("missing", ["exp", "sub", "type"])
+def test_a_token_without_a_required_claim_is_refused(missing: str) -> None:
+    claims = {"exp": int(time.time()) + 60, "sub": str(uuid.uuid4()), "type": "access"}
+    del claims[missing]
+    token = jwt.encode(claims, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    with pytest.raises(jwt.MissingRequiredClaimError):
+        decode_token(token)
+
+
+def test_only_shared_secret_algorithms_are_accepted() -> None:
+    assert Settings(ENVIRONMENT="development", JWT_ALGORITHM="HS512").JWT_ALGORITHM == "HS512"
+    with pytest.raises(ValidationError):
+        Settings(ENVIRONMENT="development", JWT_ALGORITHM="none")

@@ -122,7 +122,7 @@ export async function deriveSecretKek(
   return hkdfKek(rawKey, salt, kind);
 }
 
-/** The same KEK derived with PBKDF2, only for *opening* wraps written while Argon2 was unavailable: `deriveKey` once substituted PBKDF2 on Argon2 failure without recording it, so a wrap can claim `argon2id` yet open only with this. Nothing writes such wraps now; this recovers existing accounts. */
+/** The same KEK derived with PBKDF2, only for *opening*: some stored wraps are labelled `argon2id` but open only with this key. Nothing is ever wrapped under it. */
 export async function deriveFallbackSecretKek(
   secret: string,
   salt: Uint8Array,

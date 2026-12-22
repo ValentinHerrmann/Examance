@@ -53,8 +53,11 @@ flowchart TD
 Each factor that may recover the data key derives a **key-encryption key** in the
 browser and wraps its own copy. The server stores only ciphertext, a public
 per-factor salt and public KDF parameters (`key_envelopes`,
-`backend/app/routers/keys.py`); it never sees a password, a recovery code, or the
-data key, so it cannot unwrap what it holds.
+`backend/app/routers/keys.py`), never a recovery code or the data key. The
+password does reach the server: signing in or confirming with it and setting a new one
+send it over TLS, the server checks or hashes it (Argon2id) and never stores or
+logs it. During a password reset the copies are handed out only after the second
+factor.
 
 * **Wrapped payload** is a *bundle*, not a single key: `{dek, fallback, legacy}`.
   `decrypt()` walks primary → PBKDF2-600k → PBKDF2-1k, so a real vault can hold
@@ -95,7 +98,7 @@ data key, so it cannot unwrap what it holds.
   restore a teacher's data — by design.
 
 ### Cryptographic Algorithms
-* **Key-encryption keys**: Argon2id (`time=3, memory=64MB, parallelism=4, hashLen=32`) over a **random 16-byte per-factor salt**, then HKDF-SHA-256 with a per-factor `info` string. The hash runs in a throwaway module Web Worker (`workers/argon2Worker.ts`, terminated after each derivation, password bytes transferred and zeroed there), so the UI does not freeze; parameters and output are unchanged, and only a worker that cannot start or cannot load the Argon2 library falls back to the same hash on the main thread (#414). Where the Argon2 WASM module is unavailable, PBKDF2-HMAC-SHA-256 at 600,000 iterations is used instead (OWASP 2024 minimum). A decrypt-only path at the superseded 1,000-iteration parameter exists solely to open vaults written before that increase.
+* **Key-encryption keys**: Argon2id (`time=3, memory=64MB, parallelism=4, hashLen=32`) over a **random 16-byte per-factor salt**, then HKDF-SHA-256 with a per-factor `info` string. The hash runs in a throwaway module Web Worker (`workers/argon2Worker.ts`, terminated after each derivation, password bytes transferred and zeroed there), so the UI does not freeze; parameters and output are unchanged, and only a worker that cannot start or cannot load the Argon2 library falls back to the same hash on the main thread (#414). Where Argon2 is unavailable, nothing is encrypted or wrapped and the app says so. PBKDF2-HMAC-SHA-256 keys (600,000 and the superseded 1,000 iterations) exist only to decrypt.
 * **Session Key Derivation**: HKDF-SHA-256 combining the data key and `sessionNonce`. For an authenticated account the nonce is derived from the email address — it is HKDF salt rather than a secret, and every record ever written was sealed under it.
 * **Recovery code**: ~198 bits from `crypto.getRandomValues`, rendered in a Crockford-style base32 alphabet with `I`, `L`, `O` and `U` omitted because they are misread off paper. Shown exactly once.
 * **Symmetric Encryption**: AES-256-GCM with fresh 12-byte IV generated per operation via `crypto.getRandomValues`.

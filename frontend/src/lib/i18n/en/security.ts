@@ -35,7 +35,7 @@ export const security: Translations['security'] = {
         needsUnlock: 'Your session is locked. Sign in again — without an open data key, changing the password would cost you access to your data.',
         notSet: 'This account has no password set.',
         wrapStale: 'Your password does not currently open your encrypted data. That happens after a server-side reset; your recovery code restores access.',
-        otherSessions: 'Other devices are signed out. This one stays signed in, and nothing is re-encrypted.',
+        otherSessions: 'Other devices are signed out and all AI agent tokens end. This device stays signed in, and nothing is re-encrypted.',
     },
     recovery: {
         title: 'Recovery code',
@@ -175,6 +175,7 @@ export const security: Translations['security'] = {
         policyIncomplete: 'This account needs at least {count} sign-in factors.',
         addTotp: 'Set up an authenticator app',
         removeTotp: 'Remove the authenticator app',
+        removeEndsAccess: 'Removing it signs out your other devices and ends all AI agent tokens.',
         loadFailed: 'The security status could not be loaded.',
     },
     reset: {

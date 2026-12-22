@@ -10,7 +10,7 @@ import { clearCapabilities } from '#lib/stores/capabilities';
 import { get, writable } from 'svelte/store';
 import { safeLocalStorage } from '#lib/utils/storage';
 
-import { api } from '#lib/api/client';
+import { endServerSession } from '#lib/auth/signOut';
 
 /** Drops the in-memory compiled-PDF cache. Imported dynamically so the root-layout chunk doesn't pull in the compiler worker asset. */
 async function clearCompileCache(): Promise<void> {
@@ -52,7 +52,7 @@ export async function lockSession(opts?: LockOptions): Promise<void> {
   // The next unlock decides afresh whether its session owns the workspace.
   workspaceStatusStore.set({ state: 'unchecked' });
   try {
-    if (signOut) await api.post('/auth/logout', undefined, { silentError: true }).catch(() => {});
+    if (signOut) await endServerSession();
     if (allServer) await wipeDatabase({ keepAuditLog: true, keep: await strayLocalTables() });
     else await clearCompileCache();
   } finally {

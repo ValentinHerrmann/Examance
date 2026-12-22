@@ -20,7 +20,7 @@ from app.models.teacher import Teacher
 from app.services import maintenance
 from app.services.exam_queries import find_own_exam, find_own_exercise
 from app.services.exercise_sharing import readable_clause
-from app.services.jwt import decode_token
+from app.services.jwt import decode_token, predates_password_change
 
 # One request session; see DbDep for why the scope is fixed.
 DB = Annotated[AsyncSession, DbDep]
@@ -60,6 +60,9 @@ async def _decode_session(
     teacher = result.scalar_one_or_none()
     # A pending account never receives a token (auth.advance_sign_in); refusing one here too keeps a token minted by any other path from reaching anything.
     if teacher is None or teacher.approved_at is None:
+        raise credentials_exc
+    # A password change ends every session from before it at once; the session that made the change is re-issued.
+    if predates_password_change(payload, teacher.password_changed_at):
         raise credentials_exc
     if expected_account and expected_account != str(teacher.id):
         raise api_error(

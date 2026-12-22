@@ -33,7 +33,7 @@ export const security = {
         needsUnlock: 'Ihre Sitzung ist gesperrt. Melden Sie sich erneut an — ohne geöffneten Datenschlüssel lässt sich das Passwort nicht wechseln, ohne den Zugriff auf Ihre Daten zu verlieren.',
         notSet: 'Für dieses Konto ist kein Passwort hinterlegt.',
         wrapStale: 'Ihr Passwort öffnet Ihre verschlüsselten Daten derzeit nicht. Das passiert nach einem serverseitigen Zurücksetzen; Ihr Wiederherstellungscode stellt den Zugriff wieder her.',
-        otherSessions: 'Andere Geräte werden abgemeldet. Dieses Gerät bleibt angemeldet, und es wird nichts neu verschlüsselt.',
+        otherSessions: 'Andere Geräte werden abgemeldet, und alle Agenten-Zugänge enden. Dieses Gerät bleibt angemeldet, und es wird nichts neu verschlüsselt.',
     },
     recovery: {
         title: 'Wiederherstellungscode',
@@ -172,6 +172,7 @@ export const security = {
         policyIncomplete: 'Dieses Konto benötigt mindestens {count} Anmeldefaktoren.',
         addTotp: 'Authenticator-App einrichten',
         removeTotp: 'Authenticator-App entfernen',
+        removeEndsAccess: 'Das Entfernen meldet Ihre anderen Geräte ab und beendet alle Agenten-Zugänge.',
         loadFailed: 'Der Sicherheitsstatus konnte nicht geladen werden.',
     },
     reset: {

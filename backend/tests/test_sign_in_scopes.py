@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import time
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
@@ -16,7 +17,7 @@ from app.services import ephemeral_store
 from app.services.jwt import create_refresh_token, decode_token
 from app.services.password_reset import create_and_send_reset_token
 
-from .factors import DEFAULT_PASSWORD, create_teacher, enrol_totp, start_reset
+from .factors import DEFAULT_PASSWORD, create_teacher, current_code, enrol_totp, start_reset
 
 
 def _b64(value: bytes) -> str:
@@ -70,13 +71,32 @@ async def test_a_reset_session_reads_but_cannot_rewrite_keys(
 ) -> None:
     """The reset stores its new set inside /auth/reset-password, never through PUT."""
     teacher = await create_teacher(db, "reset-scope@example.com")
-    await enrol_totp(db, teacher)
+    secret = await enrol_totp(db, teacher)
     raw_token, _ = await create_and_send_reset_token(db, teacher)
 
     step = await start_reset(client, raw_token)
     assert step["status"] == "factor_required"
 
     assert (await client.put("/api/v1/keys/envelopes", json=_ENVELOPE_SET)).status_code == 403
+    before = await client.get("/api/v1/keys/envelopes")
+    assert before.status_code == 403
+    assert before.headers.get("code") == "ERR_MFA_REQUIRED"
+
+    factor = await client.post("/api/v1/auth/factor/totp", json={"code": current_code(secret)})
+    assert factor.status_code == 200, factor.text
+    client.cookies.update(factor.cookies)
+    assert (await client.get("/api/v1/keys/envelopes")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_reset_without_a_second_factor_enrolled_reads_the_key_copies(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    teacher = await create_teacher(db, "reset-single@example.com")
+    raw_token, _ = await create_and_send_reset_token(db, teacher)
+
+    step = await start_reset(client, raw_token)
+    assert step["status"] == "enroll_required"
     assert (await client.get("/api/v1/keys/envelopes")).status_code == 200
 
 
@@ -156,10 +176,8 @@ async def test_reusing_a_revoked_refresh_token_revokes_every_session(
     resp = await client.post("/api/v1/auth/refresh")
     assert resp.status_code == 401
 
-    revoked = (
-        await db.execute(select(RefreshToken.revoked).where(RefreshToken.jti == live_jti))
-    ).scalar_one()
-    assert revoked is True
+    left = await db.scalar(select(RefreshToken.jti).where(RefreshToken.jti == live_jti))
+    assert left is None
 
 
 @pytest.mark.asyncio
@@ -170,6 +188,26 @@ async def test_a_single_use_marker_is_spent_once() -> None:
     assert await ephemeral_store.take("test:marker") is True
     assert await ephemeral_store.take("test:marker") is False
     assert await ephemeral_store.take("test:never-set") is False
+
+
+@pytest.mark.asyncio
+async def test_a_marker_spent_while_redis_was_away_stays_spent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The marker is still in Redis when it answers again; setting it anew makes it usable again."""
+    ephemeral_store.reset()
+    redis_answer: list[int | None] = [None]
+
+    def _answer(operation: str, *_args: object) -> int | None:
+        return redis_answer[0] if operation == "delete" else None
+
+    monkeypatch.setattr(ephemeral_store, "_call", AsyncMock(side_effect=_answer))
+    await ephemeral_store.set("test:outage", 1, 60)
+    assert await ephemeral_store.take("test:outage") is True
+
+    redis_answer[0] = 1
+    assert await ephemeral_store.take("test:outage") is False
+    await ephemeral_store.set("test:outage", 1, 60)
+    assert await ephemeral_store.take("test:outage") is True
+    ephemeral_store.reset()
 
 
 @pytest.mark.asyncio

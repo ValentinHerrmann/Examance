@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { setArgon2Available } from './mocks/argon2Mock';
+import { failNextArgon2, setArgon2Available } from './mocks/argon2Mock';
 
 // These exercise wrapping, which now refuses to run without Argon2 rather than silently substituting PBKDF2 and writing a wrap labelled with a KDF that did not make it.
 setArgon2Available(true);
@@ -14,6 +14,7 @@ import {
   type EnvelopeSet,
   type KeyEnvelope,
 } from '../src/lib/crypto/keyEnvelope';
+import { Argon2UnavailableError } from '../src/lib/crypto/argon2Core';
 
 /** Guards silent key-material loss: `saveEnvelopes` replaces the whole set and the builder only emits wraps it was given a secret for, so rebuilding to change *one* factor drops the others (e.g. passkeys still sign in but no longer open the vault). */
 
@@ -157,6 +158,23 @@ describe('envelope fingerprint pin', () => {
     stored = null;
     await expect(openPasskey()).rejects.toBeInstanceOf(EnvelopeChangedError);
     await expect(openWithRecoveryCode(TEACHER_ID, 'ABCD-EFGH')).rejects.toBeInstanceOf(EnvelopeChangedError);
+  });
+
+  it('stores nothing when Argon2 fails while the first key envelope is created', async () => {
+    stored = null;
+    saved = null;
+    failNextArgon2(1);
+
+    const migrate = () => openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: true });
+    await expect(migrate()).rejects.toBeInstanceOf(Argon2UnavailableError);
+    expect(saved).toBeNull();
+    expect(localStorage.getItem(PIN_KEY)).toBeNull();
+
+    // The next sign-in works and keeps the PBKDF2 keys for decrypting.
+    const vault = await migrate();
+    expect(saved).not.toBeNull();
+    expect(vault.fallback).not.toBeNull();
+    expect(vault.dek).not.toEqual(vault.fallback);
   });
 
   it('treats an empty server set without a pin as an account still to migrate', async () => {

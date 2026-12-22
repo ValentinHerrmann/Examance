@@ -22,9 +22,11 @@
     /** Owned by the page (not fetched here) so its factor summary moves with add/remove. */
     passkeys: PasskeySummary[];
     onChanged: () => void;
+    /** Removing one also ended the other sessions and the agent tokens. */
+    onRemoved: () => void;
   }
 
-  let { teacherId, passkeys, onChanged }: Props = $props();
+  let { teacherId, passkeys, onChanged, onRemoved }: Props = $props();
 
   let nickname = $state("");
   /** Credential ids with a usable wrap; null until loaded. */
@@ -113,7 +115,7 @@
     errorMsg = "";
     try {
       await deletePasskey(credentialIdB64);
-      onChanged();
+      onRemoved();
     } catch (err: unknown) {
       // The server names the rule it hit (below two factors vs. last means of decrypting data); they need different fixes, so pass the reason through.
       errorMsg =
@@ -212,6 +214,7 @@
           </li>
         {/each}
       </ul>
+      <p class="m-0 text-xs text-muted">{$t("security.panel.removeEndsAccess")}</p>
     {/if}
 
     {#if oldAddress && domainMove}

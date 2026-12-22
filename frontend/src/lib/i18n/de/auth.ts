@@ -11,6 +11,7 @@ export const auth = {
         enrolledPasskeySignIn: 'Passkey gespeichert. Melden Sie sich jetzt einmal damit an, um die Anmeldung abzuschließen.',
         enrolledEnterNextCode: 'Authenticator-App eingerichtet. Geben Sie den nächsten Code aus der App ein, um die Anmeldung abzuschließen.',
         approvalPending: 'Ihr Konto wartet noch auf die Freigabe durch die Administration. Sie erhalten eine E-Mail, sobald es freigeschaltet ist.',
+        signOutFailed: 'Die Abmeldung hat den Server nicht erreicht, Sie sind in diesem Browser also möglicherweise noch angemeldet. Laden Sie diese Seite neu, sobald Sie wieder online sind, und wählen Sie „Nicht Sie? Neu anmelden“.',
         resume: {
             checking: 'Sitzung wird geprüft …',
             title: 'Willkommen zurück',
@@ -61,6 +62,7 @@ export const auth = {
         newPasswordPlaceholder: 'Mindestens 12 Zeichen',
         confirmPasswordLabel: 'Neues Passwort bestätigen',
         confirmPasswordPlaceholder: 'Neues Passwort wiederholen',
+        endsAccess: 'Mit dem neuen Passwort werden alle Geräte abgemeldet. Verbundene KI-Agenten brauchen danach einen neuen Zugang.',
         setting: 'Passwort wird festgelegt…',
         setPassword: 'Neues Passwort festlegen',
         proceedToSignIn: 'Weiter zur Anmeldung',

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.mfa_credential import MfaBackupCode, MfaCredential
 from app.models.teacher import Teacher
 from app.services import totp as totp_svc
+from app.services.account_lock import lock_account
 from app.services.crypto import verify_password_async
 from app.services.mfa_secret import backup_code_digest, decrypt_secret, encrypt_secret
 from app.services.tokens import rowcount
@@ -113,6 +114,7 @@ async def verify_totp(db: AsyncSession, teacher: Teacher, code: str) -> TotpResu
     if check.step is None:
         return "replayed" if check.replayed else "invalid"
 
+    await lock_account(db, teacher.id)
     # Conditional, so a code cannot be replayed by two parallel requests within its window.
     claimed = await db.execute(
         update(MfaCredential)
@@ -177,6 +179,7 @@ async def consume_backup_code(db: AsyncSession, teacher: Teacher, code: str) -> 
         return False
 
     now = datetime.now(tz=UTC)
+    await lock_account(db, teacher.id)
     # Conditional, so two parallel requests cannot both spend the same code.
     spent = await db.execute(
         update(MfaBackupCode)

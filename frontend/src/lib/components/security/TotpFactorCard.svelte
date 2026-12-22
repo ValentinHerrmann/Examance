@@ -12,9 +12,11 @@
   interface Props {
     status: MfaStatus;
     onChanged: () => void;
+    /** Removing it also ended the other sessions and the agent tokens. */
+    onRemoved: () => void;
   }
 
-  let { status, onChanged }: Props = $props();
+  let { status, onChanged, onRemoved }: Props = $props();
 
   /** Below this, a lost phone is close to a lockout. */
   const LOW_WATERMARK = 3;
@@ -51,7 +53,7 @@
     isWorking = true;
     try {
       await disableTotp();
-      onChanged();
+      onRemoved();
     } catch (err: unknown) {
       // The server refuses when this is the last factor keeping the account usable, and says which rule it hit. That reason is more useful than anything this component could word for itself.
       errorMsg =
@@ -92,6 +94,7 @@
         {$t("security.panel.removeTotp")}
       </Button>
     </div>
+    <p class="m-0 text-xs text-muted">{$t("security.panel.removeEndsAccess")}</p>
   {:else}
     <p class="m-0 text-sm text-muted">{$t("security.page.totpMissing")}</p>
     <div>

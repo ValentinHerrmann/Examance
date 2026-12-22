@@ -8,6 +8,7 @@ from typing import Any
 import jwt
 
 from app.config import settings
+from app.services.tokens import aware
 
 ALGORITHM = settings.JWT_ALGORITHM  # "HS256" — set at startup, never dynamic
 
@@ -95,4 +96,18 @@ def create_refresh_token(
 
 def decode_token(token: str) -> dict[str, Any]:
     """Decode and verify *token*. Raises jwt.ExpiredSignatureError, jwt.InvalidTokenError on failure. Algorithm is explicitly pinned — prevents algorithm-confusion attacks."""
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub", "type"]},
+    )
+
+
+def predates_password_change(claims: dict[str, Any], changed_at: datetime | None) -> bool:
+    """True for a token issued before the account's password last changed. Whole seconds, because the change re-issues the caller's session within the same second; a change dated in the future (the clock was set back) is ignored, or nobody could sign in until then."""
+    issued_at = claims.get("iat")
+    if changed_at is None or not isinstance(issued_at, int):
+        return False
+    changed = int(aware(changed_at).timestamp())
+    return issued_at < changed <= int(_now_utc().timestamp())

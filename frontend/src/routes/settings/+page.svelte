@@ -195,17 +195,16 @@
     }
   }
 
+  let agentAccess = $state<AgentAccessCard>();
+
   async function handleClearAllSessionData() {
-    const { clearWorkspace, confirmWorkspaceClear } = await import("#lib/services/archiveService");
+    const { clearWorkspaceAndSignOut, confirmWorkspaceClear } = await import("#lib/services/archiveService");
     try {
       if (!(await confirmWorkspaceClear(translate("settings.hygiene.confirm")))) return;
-      await clearWorkspace();
+      await clearWorkspaceAndSignOut();
     } catch (err) {
       void tellUser(translate("workspace.archive.clearFailed", { message: errorText(err) }), { severity: "error" });
-      return;
     }
-    sessionStore.lock();
-    window.location.href = "/unlock";
   }
 </script>
 
@@ -308,10 +307,10 @@
 
         <SettingsGroupHeading id="group-account" title={$t("settings.groups.account")} />
 
-        <SecuritySection />
+        <SecuritySection onAccessEnded={() => void agentAccess?.reload()} />
 
         {#if !isAdmin}
-          <AgentAccessCard />
+          <AgentAccessCard bind:this={agentAccess} />
         {/if}
 
         {#if !isAdmin}
