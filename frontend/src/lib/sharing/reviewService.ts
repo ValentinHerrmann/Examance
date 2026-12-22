@@ -4,7 +4,7 @@ import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import { examOwner, listExamReviews, listResultShares, openShareReview, replyToShareReview, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
-import type { GradingReviewItem, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
+import type { GradingReviewItem, GradingReviewRecord, ReplyMailFailure, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { reviewStore, type ReviewThread } from '#lib/grading/reviewStore';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { exercisesOfVersion, mcGroupsOfVersion, versionsOf } from '#lib/exam/versions';
@@ -16,7 +16,7 @@ import type { Locale } from '#lib/i18n/types';
 import { translate } from '#lib/i18n';
 import { printableItems } from '#lib/export/reviewPrint';
 import { channelCarries } from './channels';
-import { mailReviewReply } from './delivery';
+import { mailFailureOf, mailReviewReply } from './delivery';
 import { buildReviewItems } from './reviewItems';
 import { saveReviewRecord } from './reviewRecord';
 import { openReviewPart, sanitizeObjection, sanitizeReply, sealReviewPart, shareUrl, unwrapShareKey, type ReviewItem } from './shareCrypto';
@@ -37,8 +37,8 @@ interface ExamReviews {
   itemKeys: ReadonlySet<string>;
 }
 
-/** The reply mail that failed, kept so it can be sent again without touching the reply. */
-interface PendingMail {
+/** One reply mail: what it says and to whom. */
+interface ReplyMail {
   context: { examId: string; examTitle: string; expiresAt: Date; language: Locale };
   student: StudentRecord;
   studentKey: string;
@@ -46,8 +46,6 @@ interface PendingMail {
 }
 
 let loaded: ExamReviews | null = null;
-/** Failed reply mails per student (`joinKey`), so one sent for a student no longer shown is offered again on them. */
-const pendingMails = new Map<string, PendingMail>();
 /** Bumped per `showReview`, so a slow load for an earlier submission cannot overwrite the current one. */
 let showSeq = 0;
 /** Submissions whose reply is still going out, so switching back to one keeps Send disabled instead of starting a second send. */
@@ -98,7 +96,6 @@ export async function loadReviewSources(examId: string, key: CryptoKey) {
 /** Reads every share, objection and e-mail availability of the exam once for the grade page. */
 export async function initReviews(examId: string): Promise<void> {
   loaded = null;
-  pendingMails.clear();
   try {
     const { shares, rows, students, itemKeys } = await loadReviewSources(examId, await sessionKey());
     const byId = new Map(shares.map((share) => [share.id, share]));
@@ -118,7 +115,6 @@ export async function initReviews(examId: string): Promise<void> {
 export function resetReviews(): void {
   void flushDrafts();
   loaded = null;
-  pendingMails.clear();
   showSeq++;
   reviewStore.reset();
 }
@@ -150,17 +146,17 @@ function recordThread(record: GradingReviewRecord | null, studentKey: string): R
   return { shareId: '', studentKey, objections, replies, unreadable: false, submittedAt: record.submittedAt, openedAt: record.submittedAt, repliedAt: record.repliedAt, replyComplete: allAnswered(items), fromRecord: true };
 }
 
-/** The reply texts held for a server thread; a record that cannot be read only loses them, it never blocks the reply. */
-async function heldDrafts(examId: string, submissionId: string): Promise<Record<string, string>> {
+/** The kept record behind a server thread (held reply texts, an unsent reply mail); one that cannot be read only loses them, it never blocks the reply. */
+async function keptRecord(examId: string, submissionId: string): Promise<GradingReviewRecord | null> {
   try {
-    return (await reviewRepository.getBySubmission(examId, submissionId, await sessionKey()))?.drafts ?? {};
+    return await reviewRepository.getBySubmission(examId, submissionId, await sessionKey());
   } catch (err) {
-    console.warn('Held reply texts could not be read:', err);
-    return {};
+    console.warn('The kept review record could not be read:', err);
+    return null;
   }
 }
 
-/** Puts the submission's thread into the store, locking an unopened objection first; reply texts held in the record (issue #236) come back as drafts. */
+/** Puts the submission's thread into the store, locking an unopened objection first; reply texts held in the record (issue #236) come back as drafts, and an unsent reply mail is offered again. */
 export async function showReview(examId: string, sub: SubmissionRecord): Promise<void> {
   const seq = ++showSeq;
   const exam = loaded;
@@ -170,15 +166,14 @@ export async function showReview(examId: string, sub: SubmissionRecord): Promise
   reviewStore.reset();
   const studentKey = await joinKey(sub);
   let thread = exam.threads.get(studentKey) ?? null;
-  let held: Record<string, string> = {};
+  let record: GradingReviewRecord | null = null;
   let error = '';
   try {
     if (thread) {
-      held = await heldDrafts(examId, sub.id);
+      record = await keptRecord(examId, sub.id);
       ({ thread, error } = await lockObjection(examId, exam, thread));
     } else {
-      const record = await reviewRepository.getBySubmission(examId, sub.id, await sessionKey());
-      held = record?.drafts ?? {};
+      record = await reviewRepository.getBySubmission(examId, sub.id, await sessionKey());
       thread = recordThread(record, studentKey);
     }
   } catch (err) {
@@ -189,7 +184,8 @@ export async function showReview(examId: string, sub: SubmissionRecord): Promise
     return;
   }
   const lockFailed = Boolean(error) && !thread.openedAt;
-  reviewStore.set({ submissionId: sub.id, thread, ...replyMailState(exam, thread), drafts: { ...thread.replies, ...held }, notify: true, sending: sendingFor.has(sub.id), error, sentAt: null, mailFailed: pendingMails.has(studentKey), lockFailed, dialog: null });
+  const mail = replyMailState(exam, thread);
+  reviewStore.set({ submissionId: sub.id, thread, ...mail, drafts: { ...thread.replies, ...record?.drafts }, notify: true, sending: sendingFor.has(sub.id), error, sentAt: null, mailFailed: (mail.canMail && record?.mailFailed) || null, lockFailed, dialog: null });
 }
 
 /** Reply texts per item key, trimmed. */
@@ -275,22 +271,43 @@ function replyMailState(exam: ExamReviews, thread: ReviewThread): { canMail: boo
   return { canMail: linked && carries, mailBlocked: linked && !carries };
 }
 
-/** Sends the reply mail; a mail that fails, in any way, is remembered for `resendReviewMail`. */
-async function mailReply(pending: PendingMail): Promise<boolean> {
+/** Sends the reply mail; null once the mail server took it. */
+async function mailReply(mail: ReplyMail): Promise<ReplyMailFailure | null> {
   try {
-    const sent = await mailReviewReply(pending.context, pending.student, pending.studentKey, pending.url);
-    if (sent) pendingMails.delete(pending.studentKey);
-    else pendingMails.set(pending.studentKey, pending);
-    return !sent;
+    return (await mailReviewReply(mail.context, mail.student, mail.studentKey, mail.url)) ? null : 'error';
   } catch (err) {
     console.warn('The reply mail could not be sent:', err);
-    pendingMails.set(pending.studentKey, pending);
-    return true;
+    return mailFailureOf(err);
   }
 }
 
-function pendingMailOf(share: ResultShareInfo, published: Republished, studentKey: string): PendingMail {
-  return { context: { examId: loaded?.examId ?? '', examTitle: published.examTitle, expiresAt: new Date(share.expiresAt), language: share.language ?? DEFAULT_MAIL_LANGUAGE }, student: published.student, studentKey, url: shareUrl(location.origin, published.link) };
+/** Keeps in the submission's record whether the reply's mail is unsent, so it can be sent again after a reload; never throws. */
+function keepMailState(examId: string, submissionId: string, mailFailed: ReplyMailFailure | null): Promise<void> {
+  draftWrite = draftWrite.then(async () => {
+    try {
+      const key = await sessionKey();
+      const record = await reviewRepository.getBySubmission(examId, submissionId, key);
+      if (record) await reviewRepository.save(examId, { ...record, mailFailed: mailFailed ?? undefined }, key);
+    } catch (err) {
+      console.warn('The state of the reply mail could not be kept:', err);
+    }
+  });
+  return draftWrite;
+}
+
+function replyMailOf(examId: string, share: ResultShareInfo, published: Pick<Republished, 'link' | 'student' | 'examTitle'>): ReplyMail {
+  return { context: { examId, examTitle: published.examTitle, expiresAt: new Date(share.expiresAt), language: share.language ?? DEFAULT_MAIL_LANGUAGE }, student: published.student, studentKey: share.studentKey, url: shareUrl(location.origin, published.link) };
+}
+
+/** The mail for a reply published earlier, built from the student's current link and address. */
+async function storedReplyMail(exam: ExamReviews, thread: ReviewThread): Promise<ReplyMail> {
+  const share = shareForReply(exam, thread);
+  if (!share?.wrappedKey) throw new Error(translate('review.errors.notUpdatable'));
+  const key = await sessionKey();
+  const [{ link }, students, ctx] = await Promise.all([unwrapShareKey(share.id, share.wrappedKey), studentRepository.getByExamId(exam.examId, key), loadExamCompileContext(exam.examId, key)]);
+  const student = students[(await joinKeys(students)).indexOf(thread.studentKey)];
+  if (!ctx || !student) throw new Error(translate('review.errors.noSubmission'));
+  return replyMailOf(exam.examId, share, { link, student, examTitle: ctx.exam.title ?? '' });
 }
 
 /** The submission's gradable items (of its version) with their current points. */
@@ -339,9 +356,7 @@ export async function sendReviewReply(examId: string, sub: SubmissionRecord, flu
   if (!share && !thread.fromRecord) return;
   sendingFor.add(sub.id);
   dropPendingDrafts(sub.id);
-  // A newer reply supersedes an older failed mail.
-  pendingMails.delete(thread.studentKey);
-  reviewStore.patch({ sending: true, error: '', sentAt: null, mailFailed: false });
+  reviewStore.patch({ sending: true, error: '', sentAt: null, mailFailed: null });
   // The teacher may move to another student while this runs: the outcome lands only on this one's panel (issue #291).
   const stillShown = () => get(reviewStore).submissionId === sub.id;
   try {
@@ -351,7 +366,9 @@ export async function sendReviewReply(examId: string, sub: SubmissionRecord, flu
     const repliedAt = new Date().toISOString();
     const { published, complete } = await publishReply(examId, sub, thread, share, texts, repliedAt);
     const wantsMail = state.notify && replyMailState(exam, thread).canMail;
-    const mailFailed = published && share && wantsMail ? await mailReply(pendingMailOf(share, published, thread.studentKey)) : false;
+    const mailFailed = published && share && wantsMail ? await mailReply(replyMailOf(examId, share, published)) : null;
+    // The new record starts without an unsent mail, so only a failure is kept.
+    if (mailFailed) await keepMailState(examId, sub.id, mailFailed);
     const sent: ReviewThread = { ...thread, replies: texts, repliedAt, replyComplete: complete };
     if (!thread.fromRecord) exam.threads.set(thread.studentKey, sent);
     if (stillShown()) reviewStore.patch({ thread: sent, sending: false, sentAt: repliedAt, mailFailed });
@@ -362,14 +379,23 @@ export async function sendReviewReply(examId: string, sub: SubmissionRecord, flu
   }
 }
 
-/** Sends the reply mail again after it failed; the reply itself is already stored and published. */
+/** Sends the reply mail again after it failed, also after a reload; the reply itself is already stored and published. */
 export async function resendReviewMail(): Promise<void> {
-  const studentKey = get(reviewStore).thread?.studentKey;
-  const pending = studentKey ? pendingMails.get(studentKey) : undefined;
-  if (!pending) return;
+  const { thread, submissionId, mailFailed: before } = get(reviewStore);
+  const exam = loaded;
+  if (!exam || !thread || !submissionId || !before || sendingFor.has(submissionId)) return;
+  sendingFor.add(submissionId);
   reviewStore.patch({ sending: true, error: '' });
-  const failed = await mailReply(pending);
-  if (get(reviewStore).thread?.studentKey === studentKey) reviewStore.patch({ sending: false, mailFailed: failed });
+  const stillShown = () => get(reviewStore).submissionId === submissionId;
+  try {
+    const mailFailed = await mailReply(await storedReplyMail(exam, thread));
+    await keepMailState(exam.examId, submissionId, mailFailed);
+    if (stillShown()) reviewStore.patch({ sending: false, mailFailed, sentAt: thread.repliedAt });
+  } catch (err) {
+    if (stillShown()) reviewStore.patch({ sending: false, error: errorText(err) });
+  } finally {
+    sendingFor.delete(submissionId);
+  }
 }
 
 /** Whether any submission of the exam has an objection to print; null when it cannot be read, so the print options stay hidden rather than claiming there are none. */

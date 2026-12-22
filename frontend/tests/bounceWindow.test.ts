@@ -19,6 +19,7 @@ describe('bounce window (issue #221)', () => {
     expect(bounceWindowEnd([row({ watchUntil: new Date(later).toISOString() }), row({ channel: 'artemis' })])).toBe(later);
     expect(bounceWindowEnd([row({ watchUntil: new Date(Date.now() - 1000).toISOString() })])).toBeNull();
     expect(bounceWindowEnd([])).toBeNull();
+    expect(bounceWindowEnd([row({ status: 'failed' })])).toBeNull();
   });
 
   it('counts only bounced and failed deliveries as not reached', () => {

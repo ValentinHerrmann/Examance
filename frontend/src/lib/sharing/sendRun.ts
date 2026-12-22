@@ -124,6 +124,13 @@ export function latestDeliveries(deliveries: readonly ResultDeliveryInfo[]): Map
 /** Statuses that need the teacher: the message did not reach the student. */
 export const undelivered = (d: ResultDeliveryInfo | undefined): boolean => d?.status === 'bounced' || d?.status === 'failed';
 
+/** Why an e-mail did not go out, as the server stores it (`services/result_deliveries.py`); any other `detail` is shown as it is. */
+export const UNSENT_REASONS = ['SMTP', 'QUOTA', 'LINK'] as const;
+export type UnsentReason = (typeof UNSENT_REASONS)[number];
+
+export const unsentReason = (d: ResultDeliveryInfo | undefined): UnsentReason | null =>
+  (d?.channel === 'email' && d.status === 'failed' && UNSENT_REASONS.find((reason) => reason === d.detail)) || null;
+
 /** Artemis sends inside the per-student loop, Mebis packs there; slips and e-mail prepare links (e-mail sends at the end). */
 function loopPhaseFor(channel: ShareChannelId): SharePhase {
   if (channel === 'artemis') return 'sending';

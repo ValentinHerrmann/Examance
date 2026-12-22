@@ -92,6 +92,7 @@ export const review: Translations['review'] = {
         notifyNoFactor: 'This link opens without a code, so it is never sent by e-mail.',
         sent: 'Reply sent.',
         mailFailed: 'The reply was saved, but the e-mail could not be sent.',
+        mailQuota: 'The reply was saved, but the e-mail has not been sent yet: your daily quota for e-mails to students was used up. Send the e-mail again the next day.',
         retry: 'Try again',
         resendMail: 'Send e-mail again',
         saveFailed: 'The points could not be saved. Please try again.',

@@ -9,6 +9,8 @@
   import { formatDate } from "#lib/utils/format";
   import ReviewDialog from "./ReviewDialog.svelte";
 
+  const MAIL_FAILED = { quota: "review.bar.mailQuota", error: "review.bar.mailFailed" } as const;
+
   interface Props {
     examId: string;
     sub: SubmissionRecord | undefined;
@@ -25,6 +27,7 @@
   let mine = $derived(Boolean(sub && $reviewStore.submissionId === sub.id && thread?.submittedAt));
   // A reply that leaves an objected item unanswered keeps it open (issue #280).
   let answeredKey = $derived(thread?.replyComplete === false ? ("review.bar.partial" as const) : ("review.bar.answered" as const));
+  let mailText = $derived($reviewStore.mailFailed ? MAIL_FAILED[$reviewStore.mailFailed] : ("review.bar.sent" as const));
   let status = $derived(
     thread?.repliedAt
       ? $t(answeredKey, { date: formatDate(thread.repliedAt) })
@@ -53,7 +56,7 @@
       <p class="m-0 text-xs text-danger-fg">{$reviewStore.error}</p>
     {:else if $reviewStore.sentAt || $reviewStore.mailFailed}
       <p class="m-0 flex items-center gap-2 text-xs {$reviewStore.mailFailed ? 'text-warning-fg' : 'text-success-fg'}">
-        <span class="min-w-0 flex-1">{$reviewStore.mailFailed ? $t("review.bar.mailFailed") : $t("review.bar.sent")}</span>
+        <span class="min-w-0 flex-1">{$t(mailText)}</span>
         {#if $reviewStore.mailFailed}
           <Button size="sm" variant="text" severity="secondary" disabled={$reviewStore.sending} onClick={resendReviewMail}>{$t("review.bar.resendMail")}</Button>
         {/if}

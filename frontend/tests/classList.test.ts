@@ -13,7 +13,7 @@ vi.mock('#lib/api/integrations', async (importOriginal) => ({
   sendArtemisMessage: vi.fn(async (_t: unknown, _u: number, text: string) => {
     artemis.messages.push(text);
   }),
-  sendResultMails: vi.fn(async () => []),
+  sendResultMails: vi.fn(async () => ({ failed: [], unlinked: [] })),
 }));
 
 const { planImport, resolveImport, listedStudent, mergeStudents, duplicateCandidates, editWarnings, numberStudents, nextClassPosition, positionLabel, renumberStudents, moveStudent } = await import('#lib/students/classList');

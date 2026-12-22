@@ -43,7 +43,7 @@
     loading = true;
     try {
       listing = await loadSheetShareListing(source());
-      if (!form.selected.size) form.selected = gradedKeys(listing);
+      form.preselect(gradedKeys(listing));
     } catch (err) {
       error = failureText($t("sharing.errors.load"), err);
     } finally {
@@ -58,6 +58,7 @@
     try {
       const outcome = await form.run((progress) => shareSheets(source(), form.options(allowDowngrade), progress));
       await reload();
+      if (outcome.channel === "email") form.selectStopped();
       if (outcome.channel === "email" && listing) void form.waitForBounces(listing.deliveries, (deliveries) => listing && (listing = withDeliveries(listing, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);

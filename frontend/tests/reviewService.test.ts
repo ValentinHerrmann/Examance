@@ -20,18 +20,19 @@ vi.mock('#lib/api/resultShares', () => ({
 vi.mock('#lib/crypto/pseudonymKey', () => ({ joinKey: vi.fn(async (sub: { id: string }) => (sub.id === 'sub-2' ? 'k2' : 'k1')), joinKeys: vi.fn(async (list: unknown[]) => list.map(() => 'k1')) }));
 vi.mock('#lib/stores/session', () => ({ awaitSessionReady: vi.fn(async () => undefined), sessionStore: writable({ sessionKey: {} }) }));
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: { getByExamId: vi.fn(async () => [{ email: 'a@b.c' }]) } }));
-vi.mock('#lib/repositories/reviewRepository', () => ({ reviewRepository: { getBySubmission: vi.fn(async () => mocks.record), save: vi.fn(async () => undefined) } }));
+vi.mock('#lib/repositories/reviewRepository', () => ({ reviewRepository: { getBySubmission: vi.fn(async () => mocks.record), save: vi.fn(async (_examId: string, record: unknown) => { mocks.record = record; }) } }));
 vi.mock('#lib/repositories/scoreRepository', () => ({ scoreRepository: { getBySubmissionId: vi.fn(async () => []) } }));
-vi.mock('#lib/grading/omrTemplatePrep', () => ({ loadExamCompileContext: vi.fn(async () => ({ exam: { id: 'exam-1' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] })) }));
+vi.mock('#lib/grading/omrTemplatePrep', () => ({ loadExamCompileContext: vi.fn(async () => ({ exam: { id: 'exam-1', title: 'Exam' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] })) }));
 vi.mock('#lib/sharing/shareService', () => ({ republishShare: vi.fn() }));
-vi.mock('#lib/sharing/delivery', () => ({ mailReviewReply: vi.fn() }));
+vi.mock('#lib/sharing/delivery', async (importOriginal) => ({ ...(await importOriginal<typeof import('#lib/sharing/delivery')>()), mailReviewReply: vi.fn() }));
 vi.mock('#lib/sharing/shareCrypto', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/sharing/shareCrypto')>()),
-  unwrapShareKey: vi.fn(async () => ({ link: {}, contentKey: new Uint8Array(32) })),
+  unwrapShareKey: vi.fn(async () => ({ link: { shareId: 's1', token: new Uint8Array(16) }, contentKey: new Uint8Array(32) })),
   openReviewPart: vi.fn(async () => ({ items: { 'ex-1': 'Too few points', 'ghost': 'unknown item', 'ex-2': 7 } })),
   sealReviewPart: vi.fn(async () => ({ iv: new Uint8Array(12), ciphertext: new Uint8Array(1) })),
 }));
 
+const { ApiError } = await import('#lib/api/client');
 const { initReviews, showReview, resetReviews, sendReviewReply, resendReviewMail } = await import('#lib/sharing/reviewService');
 const { reviewStore } = await import('#lib/grading/reviewStore');
 const { republishShare } = await import('#lib/sharing/shareService');
@@ -98,6 +99,12 @@ describe('showReview (issue #226)', () => {
 
 describe('sendReviewReply (issue #291)', () => {
   const published = { link: { shareId: 's1', token: new Uint8Array(16) }, contentKey: new Uint8Array(32), student: { email: 'a@b.c' }, examTitle: 'Exam', before: [], after: [] } as never;
+  /** Publishes like the real one: the record is saved before the PDF is drawn. */
+  const publishes = () =>
+    vi.mocked(republishShare).mockImplementation(async (_examId, _share, options) => {
+      await options?.beforeRender?.({ before: [], after: [] });
+      return published;
+    });
 
   // Regression: a link without a second factor was mailed, so the server and the mail provider could open the graded exam.
   it('never mails a link that opens without a code', async () => {
@@ -131,7 +138,11 @@ describe('sendReviewReply (issue #291)', () => {
   it('keeps the outcome on its own student when the teacher moves on', async () => {
     mocks.openShareReview.mockResolvedValue(undefined);
     let finish: (value: never) => void = () => undefined;
-    vi.mocked(republishShare).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const drawn = new Promise<never>((resolve) => (finish = resolve));
+    vi.mocked(republishShare).mockImplementation(async (_examId, _share, options) => {
+      await options?.beforeRender?.({ before: [], after: [] });
+      return drawn;
+    });
     vi.mocked(mailReviewReply).mockResolvedValue(false);
     await initReviews('exam');
     await showReview('exam', sub);
@@ -142,16 +153,16 @@ describe('sendReviewReply (issue #291)', () => {
     finish(published);
     await sending;
     expect(mailReviewReply).toHaveBeenCalledOnce();
-    expect(get(reviewStore)).toMatchObject({ thread: null, sentAt: null, mailFailed: false });
+    expect(get(reviewStore)).toMatchObject({ thread: null, sentAt: null, mailFailed: null });
 
     await showReview('exam', sub);
-    expect(get(reviewStore).mailFailed).toBe(true);
+    expect(get(reviewStore).mailFailed).toBe('error');
     expect(get(reviewStore).thread?.repliedAt).not.toBeNull();
   });
 
   it('resends only the shown student\'s failed mail', async () => {
     mocks.openShareReview.mockResolvedValue(undefined);
-    vi.mocked(republishShare).mockResolvedValue(published);
+    publishes();
     vi.mocked(mailReviewReply).mockResolvedValue(false);
     await initReviews('exam');
     await showReview('exam', sub);
@@ -163,6 +174,28 @@ describe('sendReviewReply (issue #291)', () => {
     await resendReviewMail();
     expect(mailReviewReply).toHaveBeenCalledTimes(2);
     expect(vi.mocked(mailReviewReply).mock.calls[1][2]).toBe('k1');
+  });
+
+  it('names the daily quota and mails the reply after a reload', async () => {
+    mocks.openShareReview.mockResolvedValue(undefined);
+    publishes();
+    vi.mocked(mailReviewReply).mockRejectedValueOnce(new ApiError(429, 'ERR_MAIL_QUOTA', 'quota')).mockResolvedValue(true);
+    await initReviews('exam');
+    await showReview('exam', sub);
+    await sendReviewReply('exam', sub, async () => undefined);
+    expect(get(reviewStore)).toMatchObject({ mailFailed: 'quota', error: '' });
+
+    resetReviews();
+    await initReviews('exam');
+    await showReview('exam', sub);
+    expect(get(reviewStore).mailFailed).toBe('quota');
+    await resendReviewMail();
+    expect(vi.mocked(mailReviewReply).mock.calls[1]).toEqual(vi.mocked(mailReviewReply).mock.calls[0]);
+    expect(republishShare).toHaveBeenCalledOnce();
+    expect(get(reviewStore)).toMatchObject({ mailFailed: null, sending: false });
+
+    await showReview('exam', sub);
+    expect(get(reviewStore).mailFailed).toBeNull();
   });
 
   it('never puts an error of A onto B', async () => {
@@ -180,16 +213,16 @@ describe('sendReviewReply (issue #291)', () => {
 
   it('a newer reply without mail replaces an older failed mail', async () => {
     mocks.openShareReview.mockResolvedValue(undefined);
-    vi.mocked(republishShare).mockResolvedValue(published);
+    publishes();
     vi.mocked(mailReviewReply).mockResolvedValue(false);
     await initReviews('exam');
     await showReview('exam', sub);
     await sendReviewReply('exam', sub, async () => undefined);
-    expect(get(reviewStore).mailFailed).toBe(true);
+    expect(get(reviewStore).mailFailed).toBe('error');
     reviewStore.patch({ notify: false });
     await sendReviewReply('exam', sub, async () => undefined);
     await showReview('exam', sub);
-    expect(get(reviewStore).mailFailed).toBe(false);
+    expect(get(reviewStore).mailFailed).toBeNull();
   });
 
   it('ignores a second send while the first still runs, also after switching back', async () => {
@@ -234,7 +267,7 @@ describe('sendReviewReply completeness (issue #280)', () => {
 
   beforeEach(async () => {
     vi.mocked(replyToShareReview).mockReset();
-    vi.mocked(loadExamCompileContext).mockResolvedValue({ exam: { id: 'exam-1' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }, { id: 'ex-2', maxPoints: 4, orderIndex: 2 }], mcGroups: [] } as never);
+    vi.mocked(loadExamCompileContext).mockResolvedValue({ exam: { id: 'exam-1', title: 'Exam' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }, { id: 'ex-2', maxPoints: 4, orderIndex: 2 }], mcGroups: [] } as never);
     vi.mocked(openReviewPart).mockResolvedValue({ items: { 'ex-1': 'Too strict', 'ex-2': 'Missed a step' } } as never);
     mocks.openShareReview.mockResolvedValue(undefined);
     await initReviews('exam');
@@ -242,7 +275,7 @@ describe('sendReviewReply completeness (issue #280)', () => {
   });
 
   afterEach(() => {
-    vi.mocked(loadExamCompileContext).mockResolvedValue({ exam: { id: 'exam-1' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] } as never);
+    vi.mocked(loadExamCompileContext).mockResolvedValue({ exam: { id: 'exam-1', title: 'Exam' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] } as never);
     vi.mocked(openReviewPart).mockResolvedValue({ items: { 'ex-1': 'Too few points', 'ghost': 'unknown item', 'ex-2': 7 } } as never);
   });
 

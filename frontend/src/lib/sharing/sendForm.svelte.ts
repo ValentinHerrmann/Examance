@@ -8,7 +8,7 @@ import type { FeatureName } from '#lib/stores/capabilities';
 import { downloadBlob } from '#lib/utils/download';
 import { channelUnavailable, incompatibleStudents, sendsMessage as channelSendsMessage, sendsPdf as channelSendsPdf, SHARE_CHANNELS, type ArtemisMode, type ShareChannelId } from './channels';
 import { watchBounces } from './delivery';
-import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, undelivered, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
+import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, undelivered, unsentReason, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
 import type { ShareFactor } from './shareCrypto';
 
 export type RunProgress = { phase: SharePhase; done: number; total: number };
@@ -64,6 +64,11 @@ export class SendForm {
   /** Chosen students whose kept link has a key or code that a send with protection `none` would drop. */
   downgradeNames = $derived(this.sendsPdf ? [] : this.chosen.filter((s) => s.hasSubmission && downgrades(s.share, this.factor)).map((s) => s.name));
   undeliveredCount = $derived.by(() => this.#listing()?.students.filter((s) => undelivered(s.delivery)).length ?? 0);
+  /** What to do about the students not reached: one hint per reason among them. */
+  undeliveredHints = $derived.by(() => {
+    const reasons = (this.#listing()?.students ?? []).filter((s) => undelivered(s.delivery)).map((s) => unsentReason(s.delivery));
+    return { quota: reasons.includes('QUOTA'), link: reasons.includes('LINK'), address: reasons.some((r) => r !== 'QUOTA' && r !== 'LINK') };
+  });
   activeShares = $derived.by(() => (this.#listing()?.students.filter((s) => s.share).length ?? 0) + (this.#listing()?.orphans.length ?? 0));
   /** The send button's label key. */
   runLabelKey = $derived(RUN_LABELS[this.currentChannel.id]);
@@ -94,6 +99,18 @@ export class SendForm {
       language: this.language,
       includeCode: this.sendsMessage && !this.sendsPdf && this.factor !== 'none' && this.includeCode,
     };
+  }
+
+  /** Ticks exactly the students whose e-mail the daily quota stopped, so the next send continues with them; false when there are none. */
+  selectStopped(): boolean {
+    const stopped = this.#listing()?.students.filter((s) => s.hasSubmission && unsentReason(s.delivery) === 'QUOTA') ?? [];
+    if (stopped.length) this.selected = new Set(stopped.map((s) => s.key));
+    return stopped.length > 0;
+  }
+
+  /** The first selection of a page: the students the quota stopped, else the *graded* ones; a selection already made stays. */
+  preselect(graded: Set<string>): void {
+    if (!this.selected.size && !this.selectStopped()) this.selected = graded;
   }
 
   selectUndelivered(): void {

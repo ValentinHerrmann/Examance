@@ -138,6 +138,13 @@ export const sharing: Translations['sharing'] = {
         undelivered: '{count} students not reached',
         undeliveredHint: 'The message did not reach them. Correct the address or Artemis id on the Students page and send to them again.',
         undeliveredHintSheet: 'The message did not reach them. Correct the address or Artemis id in the course\'s student list and send to them again.',
+        quotaHint: 'Your daily quota was not enough for some of the e-mails. The links stay valid: send to these students again the next day. With codes on a separate slip, hand out the slips of the new send.',
+        linkHint: 'Some links had already expired or been revoked when the e-mails went out. Sending again gives these students a valid link.',
+        reason: {
+            SMTP: 'The mail server did not accept the e-mail.',
+            QUOTA: 'The daily quota for e-mails was used up.',
+            LINK: 'The link had expired or been revoked.',
+        },
         selectUndelivered: 'Select students not reached',
         notMonitored: 'This server does not watch for returned e-mails. "Sent" only means the mail server accepted the message.',
         badge: '{count} not reached',

@@ -337,6 +337,9 @@ export interface GradingReviewItem {
   pointsAfter: number | null;
 }
 
+/** Why a reply's mail is still unsent: the daily quota, or any other reason. */
+export type ReplyMailFailure = 'quota' | 'error';
+
 /** The objection thread of one submission, kept after the result link is gone; one per submission, sealed as one payload. */
 export interface GradingReviewRecord extends MaybeUndecryptable {
   id: string;
@@ -346,7 +349,9 @@ export interface GradingReviewRecord extends MaybeUndecryptable {
   repliedAt: string | null;
   /** Reply texts held until every objected item is answered (the objection pass, issue #236); cleared when the reply is sent. */
   drafts?: Record<string, string>;
-  /** AES-256-GCM encrypted payload containing items, submittedAt, repliedAt and drafts. */
+  /** Set while the last reply's mail is unsent, so it can be sent again after a reload; a new reply clears it. */
+  mailFailed?: ReplyMailFailure;
+  /** AES-256-GCM encrypted payload containing items, submittedAt, repliedAt, drafts and mailFailed. */
   payloadCt?: Uint8Array;
   /** 12-byte GCM IV for payloadCt. */
   payloadIv?: Uint8Array;

@@ -254,18 +254,18 @@ async def _reseal_review(db: AsyncSession, share_id: uuid.UUID, reseal: ReviewRe
         review.reply_iv, review.reply_ct = _sealed(reseal.reply_iv_b64, reseal.reply_ct_b64)
 
 
-async def require_live(db: AsyncSession, owner: ShareOwner, student_keys: Iterable[str]) -> None:
-    """404 unless every student has a link of *owner* that has not expired: a result mail always announces an existing link."""
-    wanted = set(student_keys)
+async def live_students(
+    db: AsyncSession, owner: ShareOwner, student_keys: Iterable[str]
+) -> set[str]:
+    """Those of *student_keys* with a link of *owner* that has not expired: a result mail always announces an existing link."""
     live = await db.scalars(
         select(ResultShare.student_key).where(
             *owner.where(ResultShare),
-            ResultShare.student_key.in_(wanted),
+            ResultShare.student_key.in_(set(student_keys)),
             ResultShare.expires_at > datetime.now(UTC),
         )
     )
-    if wanted - set(live):
-        raise not_found()
+    return set(live)
 
 
 async def list_for(

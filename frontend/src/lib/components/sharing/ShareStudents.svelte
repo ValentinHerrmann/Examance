@@ -4,7 +4,7 @@
   import { faCircleHalfStroke, faRotate } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Checkbox, TableScroller, actionIcons } from "#lib/components/ui";
   import type { ResultDeliveryInfo, ResultShareInfo } from "#lib/api/resultShares";
-  import type { ShareListing, ShareStudent } from "#lib/sharing/sendRun";
+  import { unsentReason, type ShareListing, type ShareStudent } from "#lib/sharing/sendRun";
   import { formatDate } from "#lib/utils/format";
   import { artemisIdOf, mebisIdOf } from "#lib/utils/studentQr";
   import { deliveryBadge } from "#lib/sharing/deliveryBadge";
@@ -43,7 +43,9 @@
 
   function deliveryTitle(d: ResultDeliveryInfo): string {
     const channelLabel = $t(d.channel === "email" ? "sharing.delivery.viaEmail" : "sharing.delivery.viaArtemis");
-    return d.detail ? `${channelLabel}: ${d.detail}` : channelLabel;
+    const reason = unsentReason(d);
+    const detail = reason ? $t(`sharing.delivery.reason.${reason}`) : d.detail;
+    return detail ? `${channelLabel}: ${detail}` : channelLabel;
   }
 
   function stateLabel(s: ShareStudent): string {

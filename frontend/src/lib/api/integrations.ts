@@ -1,6 +1,7 @@
 /** Artemis through the server's allow-listed relay and result links by e-mail: reading (class lists, quiz scores, issue #443) for every teacher, sending (issue #209) behind the `result_delivery` switch. Online-only and `silentError`: the dialogs report per student. The Artemis token passes through and is never stored, here or on the server. */
 
 import { api, ApiError } from './client';
+import type { ApiSchemas } from './schemas';
 import { ownerChanged, type ShareOwner } from './resultShares';
 
 const quiet = { silentError: true } as const;
@@ -109,19 +110,29 @@ export interface ResultMail {
   code?: string;
 }
 
-/** Sends each student their result link; returns the indexes of *recipients* the mail server refused. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
-export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<number[]> {
-  const mailKind = owner.kind === 'sheet' ? 'sheet' : kind;
-  const res = await api.post<{ sent: number; failed: number[] }>(
+/** The indexes of the recipients not mailed; `unlinked` are those of them whose link has expired or was revoked. */
+export interface UnsentMails {
+  failed: number[];
+  unlinked: number[];
+}
+
+/** The most student keys one request may name as still waiting. */
+const MAX_WAITING = 1000;
+
+/** Sends each student their result link; returns who was not mailed. *waiting* are the students the same run mails later: when the daily quota refuses this request, the server records them as not reached too. *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
+export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], options: { kind?: 'result' | 'review_reply'; waiting?: readonly string[] } = {}): Promise<UnsentMails> {
+  const mailKind = owner.kind === 'sheet' ? 'sheet' : (options.kind ?? 'result');
+  const res = await api.post<ApiSchemas['ResultMailsSent']>(
     '/integrations/mail/results',
     {
       ...ownerFields(owner),
       exam_title: examTitle,
       locale: locale === 'en' ? 'en' : 'de',
       ...(mailKind === 'result' ? {} : { kind: mailKind }),
+      ...(options.waiting?.length ? { waiting: options.waiting.slice(0, MAX_WAITING) } : {}),
       recipients: recipients.map((r) => ({ email: r.email, student_key: r.studentKey, url: r.url, expires_at: r.expiresAt.toISOString(), ...(r.code ? { code: r.code } : {}) })),
     },
     quiet
   ).finally(() => ownerChanged(owner));
-  return res.failed;
+  return { failed: res.failed, unlinked: res.unlinked };
 }

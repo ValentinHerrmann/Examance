@@ -70,7 +70,7 @@ def test_non_standard_bounce_is_matched_by_message_id() -> None:
 
 
 def test_status_comes_from_the_smtp_answer_only() -> None:
-    """Part of an IP address or a header is no status code, so it cannot turn "failed" into "delayed"."""
+    """The status code is read from the SMTP answer."""
     head = "Received: from mx (10.4.2.1)\nReceived: from [4.4.7.9]\nFrom: MAILER-DAEMON@mx.example\n"
     quoted = f"Received: from relay ([4.3.2.1])\nMessage-ID: <examance-r.{TOKEN}@x>\n"
     for answer, action, status in (

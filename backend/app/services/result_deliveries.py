@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 
 from fastapi import status
@@ -20,6 +20,10 @@ from app.services.tokens import aware
 # How long the share dialog waits for bounces after an e-mail run; later bounces are forwarded to the teacher.
 BOUNCE_WATCH_SECONDS = 30
 _DETAIL_MAX = 200
+# `detail` of an e-mail that was not handed out: refused by the mail server, stopped by the daily quota, or without a live link.
+DETAIL_SMTP = "SMTP"
+DETAIL_QUOTA = "QUOTA"
+DETAIL_LINK = "LINK"
 
 
 def new_token() -> str:
@@ -79,6 +83,18 @@ async def record(
     row.created_at = now
     row.updated_at = now
     await db.flush()
+
+
+async def record_unsent(
+    db: AsyncSession,
+    teacher_id: uuid.UUID,
+    owner: ShareOwner,
+    student_keys: Iterable[str],
+    detail: str,
+) -> None:
+    """Mark the e-mail to each student as failed for *detail*, so the teacher can pick exactly them for the next send."""
+    for student_key in student_keys:
+        await record(db, teacher_id, owner, student_key, "email", "failed", detail=detail)
 
 
 async def list_for(db: AsyncSession, owner: ShareOwner) -> Sequence[ResultDelivery]:

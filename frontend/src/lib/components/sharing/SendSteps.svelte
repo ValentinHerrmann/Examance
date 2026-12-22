@@ -118,7 +118,9 @@
 
 {#if form.undeliveredCount && !form.running && undeliveredDismissed !== form.undeliveredCount}
   <Alert severity="warning" title={$t("sharing.delivery.undelivered", { count: form.undeliveredCount })} onDismiss={() => (undeliveredDismissed = form.undeliveredCount)}>
-    <p>{$t(examId ? "sharing.delivery.undeliveredHint" : "sharing.delivery.undeliveredHintSheet")}</p>
+    {#if form.undeliveredHints.quota}<p>{$t("sharing.delivery.quotaHint")}</p>{/if}
+    {#if form.undeliveredHints.link}<p>{$t("sharing.delivery.linkHint")}</p>{/if}
+    {#if form.undeliveredHints.address}<p>{$t(examId ? "sharing.delivery.undeliveredHint" : "sharing.delivery.undeliveredHintSheet")}</p>{/if}
     {#snippet actions()}
       <Button size="sm" variant="outlined" severity="secondary" disabled={!!form.waiting} onClick={() => form.selectUndelivered()}>{$t("sharing.delivery.selectUndelivered")}</Button>
     {/snippet}

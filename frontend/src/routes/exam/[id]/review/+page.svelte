@@ -58,7 +58,7 @@
       await awaitSessionReady();
       overview = await loadShareOverview(examId);
       hasReviews = await examHasReviews(examId);
-      if (!form.selected.size) form.selected = gradedKeys(overview);
+      form.preselect(gradedKeys(overview));
     } catch (err) {
       error = failureText($t("sharing.errors.load"), err);
     } finally {
@@ -87,6 +87,7 @@
         )
       );
       await reload();
+      if (outcome.channel === "email") form.selectStopped();
       if (outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);

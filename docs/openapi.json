@@ -15297,7 +15297,7 @@
           "integrations"
         ],
         "summary": "Mail Results",
-        "description": "Mail each student the link to their sealed result; the key or code only when the teacher put it in. Every student needs a live link, and each mail counts towards the account's daily quota.",
+        "description": "Mail each student the link to their sealed result; the key or code only when the teacher put it in. Only a student with a live link is mailed, and each mail handed out counts towards the account's daily quota.",
         "operationId": "mail_results_api_v1_integrations_mail_results_post",
         "parameters": [
           {
@@ -26693,6 +26693,15 @@
             "maxItems": 100,
             "minItems": 1,
             "title": "Recipients"
+          },
+          "waiting": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Waiting"
           }
         },
         "type": "object",
@@ -26715,12 +26724,20 @@
             },
             "type": "array",
             "title": "Failed"
+          },
+          "unlinked": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unlinked"
           }
         },
         "type": "object",
         "required": [
           "sent",
-          "failed"
+          "failed",
+          "unlinked"
         ],
         "title": "ResultMailsSent"
       },
