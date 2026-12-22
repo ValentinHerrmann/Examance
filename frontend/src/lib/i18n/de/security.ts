@@ -45,7 +45,7 @@ export const security = {
         confirmLabel: 'Ich habe den Code sicher notiert.',
         confirm: 'Weiter',
         regenerate: 'Neuen Wiederherstellungscode erstellen',
-        regenerateHint: 'Der bisherige Code wird dabei ungültig. Nutzen Sie das, wenn Sie den alten Code verlegt haben.',
+        regenerateHint: 'Sie bestätigen das mit Ihrem zweiten Faktor; der bisherige Code wird dabei ungültig. Nutzen Sie das, wenn Sie den alten Code verlegt haben.',
         regenerateFailed: 'Es konnte kein neuer Wiederherstellungscode erstellt werden.',
         fileName: 'examance-wiederherstellungscode.txt',
     },
@@ -85,6 +85,11 @@ export const security = {
         passwordIntro: 'Geben Sie das Passwort dieses Kontos ein, um die Anmeldung abzuschließen.',
         chooserTitle: 'Zweiter Faktor',
         chooserIntro: 'Wählen Sie, womit Sie die Anmeldung abschließen möchten.',
+    },
+    confirm: {
+        title: 'Mit dem zweiten Faktor bestätigen',
+        why: 'Damit niemand an einem offenen Gerät Ihren Datenschlüssel oder Wiederherstellungscode ersetzt, bestätigen Sie die Änderung noch einmal. Ist Ihr Telefon nicht zur Hand, genügt ein Backup-Code.',
+        choose: 'Wählen Sie, womit Sie bestätigen möchten.',
     },
     lockout: {
         title: 'Zu viele fehlgeschlagene Versuche',

@@ -1,9 +1,10 @@
 <script lang="ts">
   /** Recovers the data key with the printable recovery code, for when the password wrap is unusable (e.g. a server-side password reset, which cannot re-wrap a key it never saw). */
   import { Button, Field, Modal, TextInput } from "#lib/components/ui";
+  import { ApiError, apiErrorMessage } from "#lib/api/client";
   import { t } from "#lib/i18n";
-  import { EnvelopeChangedError, EnvelopeFactorMissingError } from "#lib/services/keyEnvelopeService";
-
+  import { keyCopyFailureText } from "#lib/auth/signInErrors";
+  import { ConfirmationCancelledError, EnvelopeChangedError, EnvelopeFactorMissingError } from "#lib/services/keyEnvelopeService";
 
   interface Props {
     onSubmit: (recoveryCode: string) => Promise<void>;
@@ -30,6 +31,7 @@
     try {
       await action();
     } catch (err: unknown) {
+      if (err instanceof ConfirmationCancelledError) return;
       // "No passkey copy stored" is actionable, unlike "ceremony failed".
       errorMsg =
         err instanceof EnvelopeChangedError
@@ -51,8 +53,10 @@
     try {
       await onSubmit(recoveryCode);
     } catch (err: unknown) {
-      // Every failure but the changed-key alarm reads the same: this code does not open this account.
-      errorMsg = err instanceof EnvelopeChangedError ? $t("security.envelope.changedBody") : $t("security.unlock.wrong");
+      if (err instanceof ConfirmationCancelledError) return;
+      // The code opened the data, but the new key copies were not stored.
+      if (err instanceof ApiError) errorMsg = keyCopyFailureText(err) ?? apiErrorMessage(err, $t("security.recovery.regenerateFailed"));
+      else errorMsg = err instanceof EnvelopeChangedError ? $t("security.envelope.changedBody") : (keyCopyFailureText(err) ?? $t("security.unlock.wrong"));
     } finally {
       isWorking = false;
     }

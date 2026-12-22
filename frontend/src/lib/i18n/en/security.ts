@@ -47,7 +47,7 @@ export const security: Translations['security'] = {
         confirmLabel: 'I have stored this code somewhere safe.',
         confirm: 'Continue',
         regenerate: 'Generate a new recovery code',
-        regenerateHint: 'The previous code stops working. Use this if you have mislaid the old one.',
+        regenerateHint: 'You confirm this with your second factor; the previous code stops working. Use this if you have mislaid the old one.',
         regenerateFailed: 'A new recovery code could not be created.',
         fileName: 'examance-recovery-code.txt',
     },
@@ -87,6 +87,11 @@ export const security: Translations['security'] = {
         passwordIntro: "Enter this account's password to finish signing in.",
         chooserTitle: 'Second factor',
         chooserIntro: 'Choose how to finish signing in.',
+    },
+    confirm: {
+        title: 'Confirm with your second factor',
+        why: 'So that nobody at an open device replaces your data key or recovery code, confirm the change once more. Without your phone at hand, a backup code works too.',
+        choose: 'Choose how you want to confirm.',
     },
     lockout: {
         title: 'Too many failed attempts',

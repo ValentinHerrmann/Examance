@@ -15,6 +15,8 @@ import {
   type EnvelopeSet,
   type KeyEnvelope,
 } from '../src/lib/crypto/keyEnvelope';
+import type { saveEnvelopes as SaveEnvelopes } from '../src/lib/api/keyEnvelopes';
+import type { ConfirmKeyChange } from '../src/lib/services/keyEnvelopeService';
 import { Argon2UnavailableError } from '../src/lib/crypto/argon2Core';
 
 /** Guards silent key-material loss: `saveEnvelopes` replaces the whole set and the builder only emits wraps it was given a secret for, so rebuilding to change *one* factor drops the others (e.g. passkeys still sign in but no longer open the vault). */
@@ -23,18 +25,26 @@ const TEACHER_ID = '11111111-2222-3333-4444-555555555555';
 
 let stored: EnvelopeSet | null = null;
 let saved: EnvelopeSet | null = null;
+let savedWith: SaveOptions = {};
+
+type SaveOptions = NonNullable<Parameters<typeof SaveEnvelopes>[1]>;
+const confirmation = { factor: 'totp', code: '123456' } as const;
+/** The teacher confirms with the second factor at once. */
+const confirm: ConfirmKeyChange = (send) => send(confirmation);
 
 vi.mock('../src/lib/api/keyEnvelopes', () => ({
   fetchEnvelopes: async () => stored,
   fetchKeyState: async () => ({ set: stored, freshAccount: true }),
-  saveEnvelopes: async (set: EnvelopeSet) => {
+  saveEnvelopes: async (set: EnvelopeSet, options: SaveOptions = {}) => {
     saved = set;
+    savedWith = options;
   },
   envelopeSetToDto: (set: EnvelopeSet) => set,
 }));
 
 const {
   addPasskeyWrap,
+  ConfirmationCancelledError,
   buildResetEnvelopeSet,
   EnvelopeChangedError,
   OtherDataKeyError,
@@ -81,11 +91,21 @@ describe('replacing one wrap', () => {
   });
 
   it('keeps the passkey wraps when a new recovery code is issued', async () => {
-    await regenerateRecoveryCode(TEACHER_ID, vault);
+    await regenerateRecoveryCode(TEACHER_ID, vault, confirm);
 
     expect(saved).not.toBeNull();
     const kinds = saved!.envelopes.map((e) => e.kind).sort();
     expect(kinds).toEqual(['passkey', 'recovery']);
+    expect(savedWith.confirmation).toEqual(confirmation);
+  });
+
+  it('stores nothing when the second factor is not confirmed', async () => {
+    const cancel: ConfirmKeyChange = async () => {
+      throw new ConfirmationCancelledError();
+    };
+    await expect(regenerateRecoveryCode(TEACHER_ID, vault, cancel)).rejects.toBeInstanceOf(ConfirmationCancelledError);
+    await expect(rewrapForNewPassword(TEACHER_ID, vault, 'new password', cancel)).rejects.toBeInstanceOf(ConfirmationCancelledError);
+    expect(saved).toBeNull();
   });
 
   it('keeps the passkey wraps when the password changes', async () => {
@@ -105,9 +125,9 @@ describe('replacing one wrap', () => {
   });
 
   it('replaces rather than duplicates the wrap it rebuilds', async () => {
-    await regenerateRecoveryCode(TEACHER_ID, vault);
+    await regenerateRecoveryCode(TEACHER_ID, vault, confirm);
     stored = saved;
-    await regenerateRecoveryCode(TEACHER_ID, vault);
+    await regenerateRecoveryCode(TEACHER_ID, vault, confirm);
 
     const recovery = saved!.envelopes.filter((e) => e.kind === 'recovery');
     expect(recovery).toHaveLength(1);
@@ -225,9 +245,9 @@ describe('a tab that holds another data key', () => {
   const keyId = generateKeyId();
   const vaultOf = (id: Uint8Array) => ({ dek: generateDek(), fallback: null, legacy: null, keyId: id });
   const writers: [string, (vault: ReturnType<typeof vaultOf>) => Promise<unknown>][] = [
-    ['new recovery code', (v) => regenerateRecoveryCode(TEACHER_ID, v)],
+    ['new recovery code', (v) => regenerateRecoveryCode(TEACHER_ID, v, confirm)],
     ['password change', (v) => rewrapForChangedPassword(TEACHER_ID, v, 'new password')],
-    ['new password after recovery', (v) => rewrapForNewPassword(TEACHER_ID, v, 'new password')],
+    ['new password after recovery', (v) => rewrapForNewPassword(TEACHER_ID, v, 'new password', confirm)],
     ['password reset', (v) => buildResetEnvelopeSet(TEACHER_ID, v, 'new password')],
     ['passkey', (v) => addPasskeyWrap(TEACHER_ID, v, 'bmV3', randomBytes(32))],
   ];

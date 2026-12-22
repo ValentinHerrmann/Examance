@@ -1,5 +1,6 @@
 /** Envelope lifecycle: how a signed-in browser gets the data key. `openWithPassword` on sign-in (creates the first set), `openWithRecoveryCode` when the password is gone, `rewrapFor*` after reset/change. None re-encrypt anything: the data key is stable, only its wraps are rewritten. */
 
+import type { FactorConfirmation } from '#lib/api/mfa';
 import {
   deriveKeyWithFallback,
   getUserSalt,
@@ -99,6 +100,17 @@ export class OtherDataKeyError extends Error {
     this.name = 'OtherDataKeyError';
   }
 }
+
+/** The teacher closed the question for the second factor: nothing was stored. */
+export class ConfirmationCancelledError extends Error {
+  constructor() {
+    super('The second factor was not confirmed.');
+    this.name = 'ConfirmationCancelledError';
+  }
+}
+
+/** Asks for the second factor and passes it to `send`, again after a refused one; rejects with `ConfirmationCancelledError` when the teacher gives up (`security/FactorConfirmDialog`). */
+export type ConfirmKeyChange = (send: (confirmation: FactorConfirmation) => Promise<void>) => Promise<void>;
 
 export interface OpenedVault extends UnwrappedBundle {
   keyId: Uint8Array;
@@ -300,23 +312,22 @@ async function openSetWithPassword(teacherId: string, password: string, existing
     await pinFingerprint(teacherId, existing);
   }
   const vault: OpenedVault = { ...bundle, keyId: existing.keyId };
-  await healFallbackWrap(teacherId, vault, 'password', password, usedFallbackKdf);
+  await healFallbackWrap(teacherId, vault, password, usedFallbackKdf);
   return vault;
 }
 
-/** Rewrite a wrap that opened only under the superseded KDF (labelled `argon2id`, opens only with the PBKDF2 key). Best effort on the sign-in that noticed: the teacher already has the right key, and a failed repair write must not take that away. */
+/** Rewrite a password wrap that opened only under the superseded KDF (labelled `argon2id`, opens only with the PBKDF2 key). Best effort on the sign-in that noticed: the teacher already has the right key, and a failed repair write must not take that away. A recovery wrap stays as it is: it keeps opening, and replacing it would need the second factor. */
 async function healFallbackWrap(
   teacherId: string,
   vault: OpenedVault,
-  kind: 'password' | 'recovery',
-  secret: string,
+  password: string,
   usedFallbackKdf: boolean,
 ): Promise<void> {
   if (!usedFallbackKdf) {
     return;
   }
   try {
-    const set = await setWithReplacedWrap(teacherId, vault, kind, secret);
+    const set = await setWithReplacedWrap(teacherId, vault, 'password', password);
     await saveEnvelopes(set);
     await pinFingerprint(teacherId, set);
   } catch (err) {
@@ -339,9 +350,8 @@ export async function openWithRecoveryCode(
   if (envelope === null) {
     throw new EnvelopeFactorMissingError('recovery');
   }
-  const normalized = normalizeRecoveryCode(recoveryCode);
-  const { bundle, usedFallbackKdf } = await unwrapWithSecret(
-    normalized,
+  const { bundle } = await unwrapWithSecret(
+    normalizeRecoveryCode(recoveryCode),
     envelope,
     teacherId,
     existing.keyId,
@@ -350,9 +360,7 @@ export async function openWithRecoveryCode(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  const vault: OpenedVault = { ...bundle, keyId: existing.keyId };
-  await healFallbackWrap(teacherId, vault, 'recovery', normalized, usedFallbackKdf);
-  return vault;
+  return { ...bundle, keyId: existing.keyId };
 }
 
 /** Re-wrap the same data key under a new password (change or reset), issuing a fresh recovery code to show once. Passkey wraps are carried through (see `setWithReplacedWrap`): rebuilding from two secrets would delete every other factor's wrap. */
@@ -360,6 +368,7 @@ export async function rewrapForNewPassword(
   teacherId: string,
   vault: OpenedVault,
   newPassword: string,
+  confirm: ConfirmKeyChange,
 ): Promise<string> {
   const recoveryCode = generateRecoveryCode();
   const existing = await fetchSetOf(vault);
@@ -371,7 +380,7 @@ export async function rewrapForNewPassword(
     recoveryCode,
     (existing?.envelopes ?? []).filter((e) => e.kind === 'passkey'),
   );
-  await saveEnvelopes(set);
+  await confirm((confirmation) => saveEnvelopes(set, { confirmation }));
   await pinFingerprint(teacherId, set);
   return recoveryCode;
 }
@@ -380,6 +389,7 @@ export async function rewrapForNewPassword(
 export async function startFreshVault(
   teacherId: string,
   password: string,
+  confirm: ConfirmKeyChange,
 ): Promise<OpenedVault> {
   const keyId = generateKeyId();
   const dek = generateDek();
@@ -388,7 +398,9 @@ export async function startFreshVault(
 
   const replaced = await fetchEnvelopes();
   const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
-  await saveEnvelopes(set, replaced?.keyId);
+  // An account without key copies replaces nothing, so nothing is asked.
+  if (replaced === null) await saveEnvelopes(set);
+  else await confirm((confirmation) => saveEnvelopes(set, { replacesKeyId: replaced.keyId, confirmation }));
   await pinFingerprint(teacherId, set);
   return { ...source, keyId, newRecoveryCode: recoveryCode };
 }
@@ -429,6 +441,7 @@ async function setWithReplacedWrap(
 export async function regenerateRecoveryCode(
   teacherId: string,
   vault: OpenedVault,
+  confirm: ConfirmKeyChange,
 ): Promise<string> {
   const recoveryCode = generateRecoveryCode();
   const set = await setWithReplacedWrap(
@@ -437,7 +450,7 @@ export async function regenerateRecoveryCode(
     'recovery',
     normalizeRecoveryCode(recoveryCode),
   );
-  await saveEnvelopes(set);
+  await confirm((confirmation) => saveEnvelopes(set, { confirmation }));
   await pinFingerprint(teacherId, set);
   return recoveryCode;
 }

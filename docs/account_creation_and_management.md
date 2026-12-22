@@ -177,11 +177,25 @@ For an invited account that never set a password, the same action resends the in
 
 **Behavior:** The user's existing password remains operational until they complete setting a new password via the emailed reset link. Once reset, all active sessions and AI agent tokens end, forcing re-authentication across all devices.
 
-**A teacher locked out of a factor** — phone lost, backup codes gone — is cleared
-with `POST /admin/users/{id}/reset-factors`. That removes their authenticator and
-passkeys, ends their sessions and AI agent tokens, and drops the key wraps those passkeys held;
-they enrol again at the next sign-in. It restores the *account*, not the data:
-the recovery code remains the way back to the exams themselves.
+### Resetting the sign-in factors
+
+A teacher who lost the phone first tries a **backup code**, then another factor they set up. Only when nothing is left does an admin reset the factors: **User Management → Accounts → key icon**, or on the server:
+
+```bash
+python -m app.cli reset-factors --email user@school.com --reason device-lost   # or suspected-misuse
+```
+
+Both choices remove the authenticator, the backup codes and all passkeys (with their key copies) and end every session and AI agent token at once. They differ in the password:
+
+| Reason | Password | Next step for the teacher |
+|---|---|---|
+| **Device lost** (`device-lost`) | stays valid | sign in with it and set up a new second factor |
+| **Suspected misuse** (`suspected-misuse`) | blocked at once | choose a new one through the mailed link, enter the recovery code once to open the existing data, set up a new second factor |
+
+- The link goes to the account's e-mail address. If the mailbox may be affected too, have its password changed first.
+- If the mail fails, the reset stands and the app says so: use **Send link again** (CLI: `send-password-reset`). "Forgot password" on the sign-in page works too.
+- After *suspected misuse* the recovery code is the only way back to the existing encrypted data. Ask for it before you choose.
+- **Admin accounts**, including your own and the last one, are reset only on the server with the same command. It needs no signed-in admin, so an admin who lost every factor gets back in this way.
 
 **An admin cannot restore a user's data.** Setting a password server-side — through
 the Admin UI, `send-password-reset`, or `set-password` — marks the password copy of
@@ -309,6 +323,7 @@ python -m app.cli set-role --email user@school.com --role teacher   # or --role 
 | **Approve a pending account (CLI)** | `python -m app.cli approve-user --email user@school.com` (recovery path when no admin can sign in; normally approve in the Admin UI) |
 | **Direct Password Reset** | `python -m app.cli set-password --email user@school.com` (does **not** restore the user's encrypted data) |
 | **Send Reset Email** | `python -m app.cli send-password-reset --email user@school.com` |
+| **Reset Sign-in Factors (CLI)** | `python -m app.cli reset-factors --email user@school.com --reason device-lost` (or `suspected-misuse`, see §5; also for admin accounts) |
 | **Change a Role (CLI)** | `python -m app.cli set-role --email user@school.com --role teacher` (see §8; `--force` makes an account that owns exams or exercises an admin) |
 
 
