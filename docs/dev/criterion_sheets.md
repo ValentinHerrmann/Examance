@@ -1,6 +1,6 @@
 # Criterion sheets (issue #387)
 
-Criterion sheets (Bewertungsbögen) grade any kind of work but oral participation criterion by criterion (New grade → Criterion sheet; mostly presentations and projects). User guide: [criterion-sheets](../user/criterion-sheets.md).
+Criterion sheets (Bewertungsraster) grade any kind of work but oral participation criterion by criterion (New grade → Criterion sheet; mostly presentations and projects). User guide: [criterion-sheets](../user/criterion-sheets.md).
 
 ## Model
 

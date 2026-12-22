@@ -53,7 +53,7 @@ Die Seiten einer Person landen immer in einem Scan, egal in welcher Reihenfolge 
 Seiten, die trotzdem keiner Person zugeordnet werden können, stehen über der Liste unter **Nicht zugeordnete Abgaben** (eine ID, die keine Person und kein Aufkleber trägt, erscheint als `ID-<Nummer>`). Der QR-Code klebt entweder als Aufkleber im Feld **QR Code** oder ist dort aufgedruckt, siehe [QR-Aufkleber](./students#qr-stickers) und [aufgedruckte Exemplare](./students#printed-copies). **Schüler:in zuordnen** öffnet **Zusammenführen / zuordnen**, das auch im Menü ⋯ jeder Zeile steht:
 
 - Wählen Sie den Scan, zu dem diese Seiten gehören: Sie füllen dessen Platzhalter „Seite fehlt“, alle übrigen Seiten kommen hinter seine Seiten, und erkannte MC-Antworten wandern mit. Seiten und Bewertung des anderen Scans bleiben, wo sie sind. Ein schon von Hand korrigierter Scan lässt sich nicht in einen anderen verschieben; führen Sie dann den anderen Scan in ihn zusammen.
-- Oder wählen Sie eine:n Schüler:in ohne Scan: Die Abgabe wechselt einfach zu ihm.
+- Oder wählen Sie eine:n Schüler:in ohne Scan: Die Abgabe wechselt einfach zu dieser Person.
 
 Bei einem Scan `ID-<Nummer>` wird die Person mit dieser ID vorgeschlagen. Der eingefügte Scan kommt in den Papierkorb.
 

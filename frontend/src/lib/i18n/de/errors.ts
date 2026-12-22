@@ -138,7 +138,7 @@ export const errors = {
         ERR_ROSTER_STUDENT_NOT_FOUND: 'Diese Person steht nicht (mehr) in der Liste.',
         ERR_SEALED_ROW_STALE: 'Dieser Eintrag wurde zwischenzeitlich anderswo geändert. Laden Sie die Seite neu.',
         ERR_SHARE_EXISTS: 'Diese ID des Ergebnislinks ist bereits vergeben. Bitte versuchen Sie es erneut.',
-        ERR_SHARE_LINK_MISMATCH: 'Der Link dieses geteilten Ergebnisses lässt sich nicht ändern. Widerrufen Sie ihn und teilen Sie erneut.',
+        ERR_SHARE_LINK_MISMATCH: 'Der Link dieses geteilten Ergebnisses lässt sich nicht ändern. Widerrufen Sie ihn und teilen Sie das Ergebnis erneut.',
         ERR_SHARE_NOT_FOUND: 'Dieser Ergebnislink ist unbekannt, widerrufen oder abgelaufen.',
         ERR_SHARE_REVIEW_CHANGED: 'Der Einspruch hat sich während des Sendens geändert. Bitte senden Sie erneut.',
         ERR_SIGNUP_CODE: 'Der Code ist nicht gültig.',

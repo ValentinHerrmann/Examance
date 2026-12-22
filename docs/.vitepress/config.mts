@@ -45,7 +45,7 @@ export default withMermaid(defineConfig({
               { text: 'Ergebnisse und Auswertung', link: '/de/user/results' },
               { text: 'Kurse und Schüler:innen', link: '/de/user/courses' },
               { text: 'Notenbuch', link: '/de/user/gradebook' },
-              { text: 'Bewertungsbögen', link: '/de/user/criterion-sheets' },
+              { text: 'Bewertungsraster', link: '/de/user/criterion-sheets' },
               { text: 'Sammelnoten', link: '/de/user/collected-grades' },
               { text: 'Mitarbeit', link: '/de/user/participation' },
               { text: 'QR-Aufkleber und Ergebnisse für Schüler:innen', link: '/de/user/students' },

@@ -406,10 +406,10 @@ export const scanning = {
         canvas: 'Arbeitsbereich',
         reviewedIndicator: 'Geprüft',
         unreviewedIndicator: 'Noch nicht geprüft',
-        studentProgressTooltip: 'Geprüfte MC-Fragen für diese/n Schüler:in',
+        studentProgressTooltip: 'Geprüfte MC-Fragen für diese Person',
     },
     itemCard: {
-        verificationLabel: 'Verifikation • Schüler:',
+        verificationLabel: 'Verifikation • Schüler:in:',
         defaultExerciseName: 'MC-Aufgabe',
         itemCounter: 'Element {current} von {total}',
         canvasWorkspace: 'Arbeitsbereich',

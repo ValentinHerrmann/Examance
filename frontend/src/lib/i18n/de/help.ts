@@ -300,7 +300,7 @@ export const help = {
             },
             s6: {
                 h: 'Einwände gegen die Korrektur',
-                p1: 'Mit „Einwände erlauben bis …“ beim Teilen können Schüler:innen über ihren Link zu jeder (Teil-)Aufgabe einen Einwand schreiben (höchstens 500 Zeichen). Du antwortest auf der Korrekturseite unter der Aufgabe; „Antwort senden“ aktualisiert das Ergebnis unter demselben Link und benachrichtigt die Person auf Wunsch per E-Mail. Der Reiter „Einsprüche“ im Schritt Einsicht listet alle offenen und beantworteten Einsprüche mit dem ganzen Gespräch, zuerst ohne Namen.',
+                p1: 'Mit „Einwände erlauben bis …“ beim Teilen können Schüler:innen über ihren Link zu jeder (Teil-)Aufgabe einen Einwand schreiben (höchstens 500 Zeichen). Sie antworten auf der Korrekturseite unter der Aufgabe; „Antwort senden“ aktualisiert das Ergebnis unter demselben Link und benachrichtigt die Person auf Wunsch per E-Mail. Der Reiter „Einsprüche“ im Schritt Einsicht listet alle offenen und beantworteten Einsprüche mit dem ganzen Gespräch, zuerst ohne Namen.',
             },
         },
         analytics: {
@@ -356,7 +356,7 @@ export const help = {
             },
             s3: {
                 h: 'Gruppen',
-                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Rasters. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Raster fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (für jede:n Schüler:in einzeln).',
+                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Rasters. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Raster fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jeder Person).',
             },
             s4: {
                 h: 'Drucken und teilen',
@@ -416,7 +416,7 @@ export const help = {
             },
             s3: {
                 h: 'Austritte und neues Schuljahr',
-                p1: 'Verlässt ein:e Schüler:in den Kurs, tragen Sie den Austritt ein: Er bleibt ausgegraut sichtbar, mit seinen bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ legt einen neuen Kurs mit den gewählten Schüler:innen an und archiviert den alten; der Verlauf jeder Person bleibt erhalten.',
+                p1: 'Verlässt ein:e Schüler:in den Kurs, tragen Sie den Austritt ein: Die Person bleibt ausgegraut sichtbar, mit ihren bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ legt einen neuen Kurs mit den gewählten Schüler:innen an und archiviert den alten; der Verlauf jeder Person bleibt erhalten.',
             },
             s4: {
                 h: 'Datenschutz',

@@ -14,7 +14,7 @@ In den Einstellungen des Zeitraums legen Sie auch eine **Mindestzahl an Einträg
 
 ## Einträge festhalten {#notes}
 
-Tippen Sie einen:eine Schüler:in an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen: **Ein Tipp** auf ein Symbol speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
+Tippen Sie eine:n Schüler:in an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen: **Ein Tipp** auf ein Symbol speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
 
 - **Kommentar**: Schreiben Sie zuerst den Kommentar, wählen Sie dann ein Symbol oder eine Note (oder keins) und **Speichern** Sie.
 - **Liste oder Sitzplan**: Die Seite öffnet immer mit dem [Sitzplan](#seating); oben wechseln Sie zur Klassenliste. Der Sitzplan füllt den ganzen Bildschirm (am Handy auch ohne Browserleiste), darüber stehen dieselben Schaltflächen wie über der Liste (Zeitraum, Ansichtswechsel, Sitzpläne, Symbole) sowie Unterrichtsdatum, Planauswahl und Speicherstatus, und der Raum wird so groß dargestellt, dass jeder Platz hineinpasst. Die Listen-Schaltfläche, die Pfeile oben rechts, Escape oder die Zurück-Taste des Handys führen zurück zur Liste.

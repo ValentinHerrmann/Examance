@@ -56,7 +56,7 @@ Alles wird in Ihrem Browser berechnet; kein externer Dienst zeichnet die Codes.
 
 Statt Aufklebern kann Examance den QR-Code jeder Person **direkt auf ihr eigenes Prüfungsexemplar** drucken. Mit **Direkt auf die Prüfungsexemplare drucken** auf derselben Karte erhalten Sie ein PDF mit einem Exemplar pro Schüler:in, in der Reihenfolge der Liste:
 
-- Der QR-Code steht im QR-Feld auf dem Deckblatt, genau dort, wo sonst der Aufkleber hinkommt; das Scannen funktioniert also wie mit Aufklebern. Ersatzexemplare aus dem normalen Prüfungs-PDF behalten Beschriftung und Initialenfeld des Felds, so dass ein:e Schüler:in, die ein neues Blatt braucht, stattdessen einen Aufkleber bekommt.
+- Der QR-Code steht im QR-Feld auf dem Deckblatt, genau dort, wo sonst der Aufkleber hinkommt; das Scannen funktioniert also wie mit Aufklebern. Ersatzexemplare aus dem normalen Prüfungs-PDF behalten Beschriftung und Initialenfeld des Felds, sodass, wer ein neues Blatt braucht, stattdessen einen Aufkleber bekommt.
 - Die **obere rechte Ecke von Seite 1** trägt jenseits einer gestrichelten Diagonale mit kleiner Schere **Name und persönlichen Schlüssel**. **Schneiden Sie die Ecke vor dem Austeilen** an der Linie ab. Den ganzen Stapel dürfen Sie auf einmal mit der Schneidemaschine schneiden. Die Person erkennt daran ihr Exemplar und behält die Ecke; mit dem Schlüssel öffnet sie später ihr [geteiltes Ergebnis](#share-results).
 - Rund um die Linie ist freier Platz, ein ungenauer Schnitt trifft also weder den Namen noch die Prüfung.
 - Schneiden Sie die Ecken **vor dem Einscannen** ab. Examance speichert jede Seite genau so, wie sie gescannt wurde, und deckt nichts ab: Bei einer nicht abgeschnittenen Ecke ist der Name beim Korrigieren und in Exporten zu sehen.
@@ -166,11 +166,11 @@ Nach dem Versand per E-Mail oder Artemis zeigt die Seite **An Schüler:innen sen
 | **Fehlgeschlagen** | Die Nachricht konnte gar nicht verschickt werden; den Grund hat die Seite beim Senden angezeigt. |
 | **Link widerrufen** | Die Nachricht wurde verschickt, aber der Link darin funktioniert nicht mehr: Sie haben ihn widerrufen oder er ist abgelaufen. Senden Sie erneut, um einen neuen Link zu verschicken. |
 
-Hat deine Installation ein eigenes Postfach für Ergebnis-Mails, werden sie von dort verschickt und bitten die Schüler:innen, nicht zu antworten, sondern sich auf anderem Weg an dich zu wenden: Antworten erreichen dich nicht.
+Hat Ihre Installation ein eigenes Postfach für Ergebnis-Mails, werden sie von dort verschickt und bitten die Schüler:innen, nicht zu antworten, sondern sich auf anderem Weg an Sie zu wenden: Antworten erreichen Sie nicht.
 
 Nach einem E-Mail-Versand wartet die Seite etwa 30 Sekunden und prüft, ob E-Mails zurückkommen. Sie können sie vorher verlassen: Später zurückkommende E-Mails werden an Ihre eigene Adresse weitergeleitet, und das Abzeichen des Schritts **Einsicht** zeigt dann rot, wie viele Schüler:innen nicht erreicht wurden. Zum erneuten Senden korrigieren Sie die Adresse oder Artemis-ID auf der [Schülerseite](#student-data), öffnen **Einsicht → An Schüler:innen senden**, wählen **Nicht erreichte auswählen** und senden.
 
-Sagt die Seite, dass zurückkommende E-Mails nicht überwacht werden, hat deine Installation kein eigenes Postfach für Ergebnis-Mails: Dann heißt „Gesendet“ nur, dass der Mailserver die Nachricht angenommen hat.
+Sagt die Seite, dass zurückkommende E-Mails nicht überwacht werden, hat Ihre Installation kein eigenes Postfach für Ergebnis-Mails: Dann heißt „Gesendet“ nur, dass der Mailserver die Nachricht angenommen hat.
 
 ## Was Schüler:innen sehen {#student-view}
 

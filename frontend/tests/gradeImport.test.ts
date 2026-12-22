@@ -36,6 +36,15 @@ describe('parseGradeTable', () => {
     expect(t.rows[0]).toMatchObject({ name: 'Max Muster', cells: ['2,00'], notes: ['Gut'] });
   });
 
+  it('reads the header in every name column form, including the gender colon form the app shows', () => {
+    for (const head of ['Schüler', 'Schülerin', 'Schüler/in', 'Schüler:in', 'Schüler:innen', 'Schülerinnen', 'Schüler*in']) {
+      const t = parseGradeTable(`${head};Referat\nMuster, Max;2`, symbols);
+      expect(t.columns).toEqual(['Referat']);
+      expect(t.rows).toHaveLength(1);
+      expect(t.rows[0]).toMatchObject({ name: 'Muster, Max', cells: ['2'] });
+    }
+  });
+
   it('splits a headerless tab table', () => {
     const t = parseGradeTable('Muster, Max\t2\t3\nBerg, Anna\t1', symbols);
     expect(t.rows.map((r) => r.cells)).toEqual([['2', '3'], ['1', '']]);

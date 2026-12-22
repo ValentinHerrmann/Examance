@@ -24,7 +24,7 @@ The terms the interface uses (review F14, #496; owner decisions in #496). Use th
 ### Schüler:in
 
 - Plural in every case: Schüler:innen (die Schüler:innen, den Schüler:innen, die Namen der Schüler:innen). Prefer the plural where a sentence works either way.
-- Singular: Schüler:in. Articles and pronouns use the colon too: short forms where they read naturally (ein:e, kein:e, jede:r), otherwise both forms, masculine first like the noun (der:die, den:die, dem:der, einen:eine, einem:einer, jedem:jeder). Rephrase rather than write a genitive singular (des:der Schüler:in) or a gendered pronoun (seine:ihre); "die Person" or the plural usually works.
+- Singular: Schüler:in. Articles and pronouns use the colon too: short forms where they read naturally (ein:e, eine:n, kein:e, jede:r), otherwise both forms, masculine first like the noun (der:die, den:die, dem:der, einem:einer, jedem:jeder). Rephrase rather than write a genitive singular (des:der Schüler:in) or a gendered pronoun (seine:ihre); "die Person" or the plural usually works.
 - Compounds keep the plain stem: Schülerdaten, Schülerliste, Schüler-ID, Schülerbogen.
 - Out of scope: code identifiers, stored data, and output printed on exams or exported PDFs that follows a school form (e.g. the "Schüler/-in:" header of a graded PDF).
 

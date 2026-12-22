@@ -243,7 +243,7 @@ export const gradebook = {
         progress: { done: 'fertig bewertet', partly: 'teilweise bewertet', open: 'noch offen' },
         groupHint: 'Was Sie hier vergeben, gilt für alle {count} Mitglieder. Danach können Sie einzelne Mitglieder anders bewerten, außer bei gemeinsamen Kriterien.',
         perStudentRows: 'Weitere Kriterien bewerten Sie einzeln je Schüler:in ({count}): Wählen Sie dazu eine:n Schüler:in.',
-        appliesToGroup: 'gilt für alle in „{name}“ ({count} Schüler:innen)',
+        appliesToGroup: 'gilt für alle in „{name}“ (Schüler:innen: {count})',
         nextOne: 'Weiter: {name}',
         previous: 'Zurück',
         next: 'Weiter',

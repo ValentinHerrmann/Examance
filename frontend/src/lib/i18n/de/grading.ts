@@ -281,7 +281,7 @@ export const grading = {
             colStatus: 'Abgabestatus',
             totalScore: 'Gesamt: {score} Pkt.',
             inProgress: 'In Bearbeitung',
-            graded: 'Korrigiert: {graded} / {total} Schüler:innen',
+            graded: 'Korrigiert: {graded} / {total}',
             average: 'Durchschnitt für {name}: {avg} / {max} Pkt.',
         },
         studentFirst: {

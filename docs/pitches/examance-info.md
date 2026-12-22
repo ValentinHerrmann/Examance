@@ -19,7 +19,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <p class="lead">Ablauf, Architektur, Verschlüsselung, Rollen und offene Punkte: alles, was man für eine kritische Bewertung braucht.</p>
 </div>
-<figure class="shot"><img src="../screenshots/pitch/06-grading.jpg"><figcaption>Anonyme Korrektur: „Anonymer Schüler #7 von 26“</figcaption></figure>
+<figure class="shot"><img src="../screenshots/pitch/06-grading.jpg"><figcaption>Anonyme Korrektur: „Anonyme:r Schüler:in #7 von 26“</figcaption></figure>
 </div>
 
 ---
@@ -41,7 +41,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 </dl>
 </div>
 <div class="stack">
-<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler mit Einsprüchen, Export; dazu ein Notenbuch je Kurs mit Bewertungsbögen für Referate, Sitzplänen und Mitarbeit am Handy.</p></div>
+<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler:innen mit Einsprüchen, Export; dazu ein Notenbuch je Kurs mit Bewertungsbögen für Referate, Sitzplänen und Mitarbeit am Handy.</p></div>
 <div class="card warn"><h3>Was es nicht ist</h3><p>Keine Online-Prüfung, kein Schulverwaltungsprogramm, keine automatische Bewertung. Examance enthält keine KI und spricht mit keinem KI-Anbieter; den eigenen KI-Agenten der Lehrkraft kann man für Aufgaben und Bewertungsbögen anbinden. Bewerten tut die Lehrkraft.</p></div>
 </div>
 </div>
@@ -153,7 +153,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <figure class="shot h300 bottom"><img src="../screenshots/pitch/05-scan-import.jpg"><figcaption>Nach dem Einlesen: Der Browser ordnet die Codes den Namen zu; der Server kennt nur das Pseudonym</figcaption></figure>
 <ul class="small">
 <li>Statt des Namens klebt der QR-Aufkleber im Feld auf dem Deckblatt; der Browser macht daraus ein Pseudonym je Klausur, nur das erreicht den Server.</li>
-<li>Seiten ohne Aufkleber führt man mit dem Scan des Schülers zusammen, zusammengerutschte trennt man; schiefe Seiten richtet Examance erst nach einer Vorschau gerade aus.</li>
+<li>Seiten ohne Aufkleber führt man mit dem Scan der Person zusammen, zusammengerutschte trennt man; schiefe Seiten richtet Examance erst nach einer Vorschau gerade aus.</li>
 <li>Vier Passmarken pro Seite; die Lage der Kästchen stammt aus einem leeren Satz der Klausur. Darüber füllt Examance beim Korrigieren auch die gedruckten Punktekästchen und die Tabelle am Ende aus.</li>
 </ul>
 </div>
@@ -207,7 +207,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 ---
 
-<span class="kicker">Kurse und Schüler</span>
+<span class="kicker">Kurse und Schüler:innen</span>
 
 <div class="cols" style="grid-template-columns: 7fr 5fr">
 <figure class="shot"><img src="../screenshots/pitch/23-course-roster.jpg"><figcaption>Kurs mit Mebis-IDs, Zeitzuschlägen und einem Austritt</figcaption></figure>
@@ -216,8 +216,8 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 ## Einmal eintragen, über Jahre nutzen
 
 <ul class="small">
-<li>Klassenlisten aus Mebis (CSV), Excel oder Artemis; Schüler werden über ihre ID wiedererkannt.</li>
-<li>Zeitzuschlag und A3-Großdruck gehören zum Schüler und gehen in jede Prüfung des Kurses; der Examtimer bekommt die Zeiten in Minuten.</li>
+<li>Klassenlisten aus Mebis (CSV), Excel oder Artemis; Schüler:innen werden über ihre ID wiedererkannt.</li>
+<li>Zeitzuschlag und A3-Großdruck gehören zur Person und gehen in jede Prüfung des Kurses; der Examtimer bekommt die Zeiten in Minuten.</li>
 <li>„Ins nächste Schuljahr“ legt den Folgekurs an; Austritte bleiben mit Datum sichtbar, die Ergebnisse in der Prüfung.</li>
 <li>Namen, Kennungen und Zuschläge sind verschlüsselt wie alle Schülerdaten; lesbar ist nur der Kursname.</li>
 </ul>
@@ -230,7 +230,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 ## Eine Aufgabe nach der anderen, gleicher Maßstab für alle
 
-<figure class="shot"><img style="height:350px; width:auto; max-width:100%" src="../screenshots/story/grading-pass.jpg"><figcaption>Aufgabe 3 bei allen Schülern hintereinander, daneben die Musterlösung</figcaption></figure>
+<figure class="shot"><img style="height:350px; width:auto; max-width:100%" src="../screenshots/story/grading-pass.jpg"><figcaption>Aufgabe 3 bei allen Schüler:innen hintereinander, daneben die Musterlösung</figcaption></figure>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
 <li>Korrektur nach Aufgaben zeigt nur den Ausschnitt der Antwort; „Nächste unkorrigierte“ springt weiter, Einsprüche bekommen eigene Durchgänge.</li>
 <li>Ein Nachtermin wird eine eigene Version im selben Ablauf: drucken, scannen, korrigieren, zurückgeben.</li>
@@ -244,7 +244,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <div class="cols" style="grid-template-columns: 5fr 7fr">
 <div class="stack">
 
-## Ein Link je Schüler, ein Schlüssel im Link
+## Ein Link je Schüler:in, ein Schlüssel im Link
 
 <ul class="small">
 <li>Die korrigierte Arbeit und auf Wunsch die Musterlösung werden im Browser der Lehrkraft verschlüsselt; der Schlüssel steht nur im Link-Teil nach <code>#</code>, den der Server nie sieht.</li>
@@ -280,7 +280,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <span class="kicker">Noten im Schuljahr · Referate und Mitarbeit</span>
 
-## Bewertungsbogen am Tag, Mitarbeit im Unterricht
+## Bewertungsraster am Tag, Mitarbeit im Unterricht
 
 <div class="cols" style="grid-template-columns: 9fr 3fr; gap: 24px">
 <figure class="shot h340"><img src="../screenshots/story/rubric-grading.jpg"><figcaption>Referat bewerten: Inhalt einmal für die Gruppe, Vortrag je Person</figcaption></figure>
@@ -288,7 +288,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 </div>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
 <li>Bewertungsbögen (Kriterien mit Stufen und Faktor oder Note je Kriterium) liegen ohne Schülerdaten in der Bibliothek; Gruppen, Termine, Themen und Bewertungen sind verschlüsselt.</li>
-<li>Mitarbeit: ein Tipp auf den Platz im Sitzplan oder den Namen, sofort gespeichert. Lückenloses Protokoll: Eintragszeitpunkt fest, Änderungen mit alter Fassung, spätere Löschungen durchgestrichen; CSV je Schüler oder Kurs. Zeichen, Werte und Rechnung (Schnitt oder Punkte mit Schwellen) legt die Lehrkraft fest; der Notenvorschlag je Zeitraum wird übernommen oder geändert. Räume legt man einmal an und nutzt sie in jedem Kurs; Sitzplan als PDF, PNG oder SVG.</li>
+<li>Mitarbeit: ein Tipp auf den Platz im Sitzplan oder den Namen, sofort gespeichert. Lückenloses Protokoll: Eintragszeitpunkt fest, Änderungen mit alter Fassung, spätere Löschungen durchgestrichen; CSV je Schüler:in oder Kurs. Zeichen, Werte und Rechnung (Schnitt oder Punkte mit Schwellen) legt die Lehrkraft fest; der Notenvorschlag je Zeitraum wird übernommen oder geändert. Räume legt man einmal an und nutzt sie in jedem Kurs; Sitzplan als PDF, PNG oder SVG.</li>
 </ul>
 
 ---
@@ -389,7 +389,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <li>Ein Connector (MCP, Node.js 22) auf dem Rechner der Lehrkraft verbindet ihren KI-Agenten (Claude Code, Claude Desktop, LM Studio, Cline) mit dem Konto; Updates nur vom eigenen Server signiert.</li>
 <li>Rechte je Zugang: 8 für Inhalte, 11 für Schülerdaten (u. a. Namen, Scans, Punktvorschläge, Kurse, Sitzpläne, Mitarbeit); höchstens 90 Tage gültig, jederzeit widerrufbar. Anlegen nach Bestätigung mit Passwort, Authenticator-Code oder Passkey.</li>
 <li>Schülerdaten nur mit Freigabe, Ergebnissen auf dem Server, bestätigter lokaler oder selbst betriebener KI und Connector-Start mit <code>--allow-student-data</code>.</li>
-<li>Gesperrt: Anmeldung, Schlüssel, Administration, Teilen mit Schülern, Prüfungen löschen, Papierkorb leeren. Aufgaben und Bögen löscht ein Agent nur in den Papierkorb.</li>
+<li>Gesperrt: Anmeldung, Schlüssel, Administration, Teilen mit Schüler:innen, Prüfungen löschen, Papierkorb leeren. Aufgaben und Bögen löscht ein Agent nur in den Papierkorb.</li>
 </ul>
 </div>
 <figure class="shot"><img style="height:470px; object-fit:cover; object-position:top" src="../screenshots/pitch/29-agent-access.jpg"><figcaption>Neuer Zugang: Rechte einzeln wählbar, Schülerdaten gesondert</figcaption></figure>
@@ -508,12 +508,12 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <li>Regel für private Endgeräte, besonders für den Hybrid-Modus</li>
 <li>Welche Funktionen freigeschaltet werden (Server-Ergebnisse, Teilen, Versand, KI-Agenten)</li>
 <li>Ansprechperson und Supportweg für Lehrkräfte</li>
-<li>Information der Schülerinnen, Schüler und Eltern</li>
+<li>Information der Schüler:innen und Eltern</li>
 </ul>
 </div>
 </div>
 
-<div class="card tint" style="margin-top:18px"><p class="small" style="margin:0">Für Auskunft und Löschung nach Art. 15 und 17 DSGVO gibt es in der App eine eigene Ansicht je Schülerin und Schüler. Ergebnisse lassen sich als Tabelle und als verschlüsseltes Archiv exportieren; Lehrkräfte können ihr Konto selbst löschen.</p></div>
+<div class="card tint" style="margin-top:18px"><p class="small" style="margin:0">Für Auskunft und Löschung nach Art. 15 und 17 DSGVO gibt es in der App eine eigene Ansicht je Schüler:in. Ergebnisse lassen sich als Tabelle und als verschlüsseltes Archiv exportieren; Lehrkräfte können ihr Konto selbst löschen.</p></div>
 
 ---
 

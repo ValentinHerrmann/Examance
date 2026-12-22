@@ -44,7 +44,7 @@ export const versions = {
         withPaper: '{count} Schüler:innen haben bereits eine Abgabe; deren Version hat der Scan bestimmt, sie bleibt.',
         noVersion: 'Wählen Sie mindestens eine Version.',
         nobody: 'Keine Schüler:innen zum Zuweisen.',
-        preview: '{count} Schüler:',
+        preview: 'Schüler:innen ({count}):',
         reshuffle: 'Neu mischen',
         apply: 'Schüler:innen zuweisen ({count})',
         failed: 'Die Versionen konnten nicht zugewiesen werden.',

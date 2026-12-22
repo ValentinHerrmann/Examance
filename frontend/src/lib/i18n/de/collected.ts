@@ -103,7 +103,7 @@ export const collected = {
         fileHint: 'Fehlzeitenbericht als CSV mit Name, Vorname, Datum von und Datum bis.',
         notReport: 'Diese Datei sieht nicht wie ein Fehlzeitenbericht aus.',
         needParts: 'Legen Sie zuerst Teile mit Datum an; übernommen werden nur Fehltage an diesen Tagen und in den Stunden davor.',
-        summary: '{matched} Schüler:innen zugeordnet · {unmatched} nicht in diesem Kurs (werden nicht übernommen)',
+        summary: 'Zugeordnete Schüler:innen: {matched} · nicht in diesem Kurs (werden nicht übernommen): {unmatched}',
         perPart: '{part}: {quizDay} am Testtag, {before} in der Stunde davor',
         nothing: 'Keine Fehltage an Testtagen oder in den Stunden davor.',
         apply: 'Fehltage übernehmen (Schüler:innen: {count})',

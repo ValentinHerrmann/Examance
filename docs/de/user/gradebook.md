@@ -54,7 +54,7 @@ Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte un
 
 ## Noten eintragen {#entry}
 
-**In der Tabelle.** Tippen Sie auf eine Zelle: Direkt dort öffnet sich ein kleines Fenster mit dem Namen, den Notenknöpfen, einer Notiz und **Alle Schüler:innen…** für die Klassenliste dieser Bewertung.
+**In der Tabelle.** Tippen Sie auf eine Zelle: Direkt dort öffnet sich ein kleines Fenster mit dem Namen, den Notenknöpfen, einer Notiz und **Ganze Klasse…** für die Klassenliste dieser Bewertung.
 
 - **Noten**: eine Reihe 1 bis 6. Ist eine Note gewählt, fügen **+** und **−** daneben eine Tendenz hinzu (es gibt kein 1+ und kein 6−). Tendenzen sind nur Anzeige und zählen wie die ganze Note. Einzelnoten sind immer ganze Noten: Eine Note mit Nachkommastelle, ob eingetippt, importiert oder aus einem Prüfungs- oder Notenschlüssel, einem Bewertungsraster oder einer anderen Skala, zählt als nächste ganze Note, genau x,5 als die bessere (2,7 wird 3, 2,5 wird 2; 10,5 Punkte werden 11). Durchschnitte behalten ihre Nachkommastellen, und die Statistik einer Prüfung behält die genauen Noten ihres Schlüssels (1,3 bleibt 1,3).
 - **Punkte 0–15**: sechs Gruppen wie die Noten (15–13, 12–10, 9–7, 6–4, 3–1, 0). Ein Tippen auf eine Gruppe zeigt ihre genauen Punkte.

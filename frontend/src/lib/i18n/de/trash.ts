@@ -58,7 +58,7 @@ export const trash = {
         exercises: 'Aufgabenversion',
         criterion_sheets: 'Bewertungsraster',
         exercise_resources: 'Dateien: {count}',
-        student_identities: 'Schüler: {count}',
+        student_identities: 'Schüler:innen: {count}',
         scan_submissions: 'Scans: {count}',
         exercise_scores: 'Punkte: {count}',
         grading_reviews: 'Einsprüche: {count}',
