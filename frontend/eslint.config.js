@@ -31,7 +31,7 @@ export default [
 
   {
     rules: {
-      // A warning so new `any` shows up in review: type API shapes from `#lib/api/schemas` (generated OpenAPI types); `any` stays only at untyped third-party boundaries (the LaTeX engine's WASM exports, pdf.js).
+      // Only a warning in tests, e2e and scripts; an error in the app and the bridge (below).
       '@typescript-eslint/no-explicit-any': 'warn',
 
       '@typescript-eslint/no-unused-vars': [
@@ -54,6 +54,14 @@ export default [
       'svelte/no-navigation-without-resolve': 'off',
       // Collections in components are `$state.raw` and replaced on change, or plain locals; SvelteMap/Set would alter that.
       'svelte/prefer-svelte-reactivity': 'off',
+    },
+  },
+
+  {
+    files: ['src/**', 'bridge/**'],
+    rules: {
+      // Type API shapes from `#lib/api/schemas` (generated OpenAPI types) and caught errors as `unknown`; a deliberate exception gets a disable comment with its reason.
+      '@typescript-eslint/no-explicit-any': 'error',
     },
   },
 

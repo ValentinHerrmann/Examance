@@ -6,6 +6,7 @@ import { buildExamLinkPayload, deriveVersion, splitByVersion } from '#lib/exam/v
 import { findVersion, newVersion, structureIssues, versionIdOf, versionShape, versionsOf, type VersionContent } from '#lib/exam/versions';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { defaultRetentionUntil } from '#lib/exam/retention';
+import type { ApiSchemas, ExamApi, ExerciseApi } from '#lib/api/schemas';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
 import { DEFAULT_MC_GROUP_SCORING_TEXT, DEFAULT_MC_GROUP_TITLE } from '#lib/exam/mcGroupStaging';
@@ -36,7 +37,7 @@ interface Loaded {
   updatedAt?: string;
 }
 
-function load(remote: any): Loaded {
+function load(remote: ExamApi): Loaded {
   const exam = mapApiToExamRecord(remote);
   const exercises: ExerciseRecord[] = (remote.exercises ?? []).map(mapApiToExerciseRecord);
   const groups = Array.isArray(remote.mc_groups) ? mapRemoteMcGroups(remote.mc_groups) : [];
@@ -66,7 +67,7 @@ function describeItem(item: ExamItemRef, exercises: ExerciseRecord[], groups: Mc
 }
 
 /** One exam for the agent: metadata, versions with points and per version the items in print order. */
-function examView(remote: any) {
+function examView(remote: ExamApi) {
   const loaded = load(remote);
   const { exam, exercises, groups, contents } = loaded;
   return {
@@ -145,7 +146,7 @@ function checkItems(items: readonly Resolved[], byId: ReadonlyMap<string, Exerci
 }
 
 async function fetchExam(ctx: ToolContext, examId: string): Promise<Loaded> {
-  return load(await ctx.api.get<any>(`/exams/${idPart(examId)}`));
+  return load(await ctx.api.get<ExamApi>(`/exams/${idPart(examId)}`));
 }
 
 /** Saves every version's links (and *extra* exam fields) as the Exam step does: `PATCH /exams/{id}` replaces versions, MC groups and links wholesale, so only onto the exam as read at *updatedAt* (a teacher's edit since answers 412). */
@@ -161,7 +162,7 @@ const UNCHECKED = "Whether students have points on the removed exercises was not
 
 /** Exercises of *removed* that a submission of *versionId* has a score row for; such rows would drop out of the results. */
 async function gradedRemovals(ctx: ToolContext, exam: ExamRecord, versionId: string, removed: readonly string[]): Promise<string[]> {
-  const [rows, subs] = await Promise.all([ctx.api.get<{ submission_id: string; exercise_id: string }[]>(`/exams/${idPart(exam.id)}/scores`), ctx.api.get<any[]>(`/exams/${idPart(exam.id)}/submissions`)]);
+  const [rows, subs] = await Promise.all([ctx.api.get<{ submission_id: string; exercise_id: string }[]>(`/exams/${idPart(exam.id)}/scores`), ctx.api.get<ApiSchemas['SubmissionResponse'][]>(`/exams/${idPart(exam.id)}/submissions`)]);
   const inVersion = new Set(subs.filter((s) => versionIdOf({ versionId: s.version_id }, exam) === versionId).map((s) => s.id));
   const gone = new Set(removed);
   return [...new Set(rows.filter((r) => gone.has(r.exercise_id) && inVersion.has(r.submission_id)).map((r) => r.exercise_id))];
@@ -177,7 +178,7 @@ async function editItems(ctx: ToolContext, examId: string, version: string | und
   const byId = new Map(all.map((e) => [e.id, e]));
   const wanted = items.flatMap(exerciseIdsOf);
   const missing = [...new Set(wanted)].filter((id) => !byId.has(id));
-  for (const raw of await Promise.all(missing.map((id) => ctx.api.get<any>(`/exercises/${idPart(id)}`)))) byId.set(raw.id, mapApiToExerciseRecord(raw));
+  for (const raw of await Promise.all(missing.map((id) => ctx.api.get<ExerciseApi>(`/exercises/${idPart(id)}`)))) byId.set(raw.id, mapApiToExerciseRecord(raw));
   const warnings = checkItems(items, byId);
   const mcGroups: McGroup[] = [];
   const exercises: ExerciseRecord[] = [];
@@ -229,7 +230,7 @@ export function registerExamTools(ctx: ToolContext): void {
       },
       ({ include_archived, ...filters }) =>
         answer(ctx, 'exams_list', async () =>
-          (await api.get<any[]>('/exams', filters))
+          (await api.get<ExamApi[]>('/exams', filters))
             .filter((e) => include_archived || !e.archived_at)
             .map((e) => {
               const loaded = load(e);
@@ -254,7 +255,7 @@ export function registerExamTools(ctx: ToolContext): void {
     { title: 'Duplicate an exam', description: 'Copies an exam with its header, settings, versions and exercises into a new exam (never students or results), e.g. for another class.', inputSchema: { exam_id: z.string(), ...metadata } },
     ({ exam_id, ...changes }) =>
       answer(ctx, 'exam_duplicate', async () => {
-        const copy = await api.post<any>(`/exams/${idPart(exam_id)}/duplicate`, { retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow), ...NEW_EXAM });
+        const copy = await api.post<ExamApi>(`/exams/${idPart(exam_id)}/duplicate`, { retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow), ...NEW_EXAM });
         const body = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
         return examView(Object.keys(body).length ? await api.patch(`/exams/${idPart(copy.id)}`, body) : copy);
       }),
@@ -344,7 +345,7 @@ function registerItemTools(ctx: ToolContext): void {
     },
     ({ exam_id, kind, from_version, datum }) =>
       answer(ctx, 'exam_add_version', async () => {
-        const [{ exam, contents, updatedAt }, library] = await Promise.all([fetchExam(ctx, exam_id), api.get<any[]>('/exercises')]);
+        const [{ exam, contents, updatedAt }, library] = await Promise.all([fetchExam(ctx, exam_id), api.get<ExerciseApi[]>('/exercises')]);
         const version = newVersion(exam, kind, datum);
         if (!version) throw new Error(kind === 'group' ? 'This exam already has four groups (A–D).' : 'This exam already has the most retakes.');
         const source = contents.get(findVersion(exam, from_version).id) ?? { exercises: [], mcGroups: [], items: [] };

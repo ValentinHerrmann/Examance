@@ -1,5 +1,6 @@
 /** Exercise tools (`exercises:read`, `exercises:write`): the own library through the app's endpoints and mappers; an edit always makes a new version, a delete goes to the trash. MC questions get their answer key from the LaTeX exactly as in the editor (issue #378). */
 import { z } from 'zod';
+import type { ApiSchemas, ExerciseApi } from '#lib/api/schemas';
 import { mapApiToExerciseRecord, mapExerciseRecordToApi } from '#lib/exercise-library/exerciseMapping';
 import { draftPenalty, MC_DEFAULT_PENALTY, mcAnswerKey, mcBodyError, withoutMetaTags } from '#lib/exercise-library/exerciseDraft';
 import { isMcQuestion } from '#lib/grading/mcScore';
@@ -13,7 +14,7 @@ import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './c
 await loadLocale('en');
 
 /** The fields an agent needs to pick an exercise; the full record comes from `exercise_get`. */
-function summary(raw: any) {
+function summary(raw: ExerciseApi) {
   return {
     id: raw.id,
     name: raw.name,
@@ -68,9 +69,9 @@ function sameKey(a: { options?: unknown; correct?: unknown } | null | undefined,
 }
 
 /** A saved exercise for the agent: the summary plus, for an MC question, its answer key and deduction, and the warnings. */
-function written(raw: any, warnings: string[]) {
+function written(raw: ExerciseApi, warnings: string[]) {
   const mc = isMcQuestion({ questionType: raw.question_type });
-  const correct = mc ? (raw.correct_answers?.correct?.length ?? 0) : 0;
+  const correct = mc ? ((raw.correct_answers as { correct?: unknown[] } | null | undefined)?.correct?.length ?? 0) : 0;
   // Each correct option is one point; a stray \BE raises the maximum the ticks can never reach.
   if (raw.question_type === 'mc' && raw.max_points !== correct) warnings.push(String.raw`The question is worth ${raw.max_points} points but has ${correct} correct option(s): a multiple-choice question gets one point per correct option, so remove other point marks such as \BE.`);
   return { ...summary(raw), penalty: mc ? raw.penalty : undefined, answer_key: mc ? raw.correct_answers : undefined, warnings: warnings.length ? warnings : undefined };
@@ -95,13 +96,13 @@ const mcFields = {
 const filters = { search: z.string().optional(), subject: z.string().optional(), grade: z.string().optional(), topic_tag: z.string().optional() };
 
 async function getFull(ctx: ToolContext, id: string) {
-  const [raw, resources] = await Promise.all([ctx.api.get<any>(`/exercises/${idPart(id)}`), ctx.api.get<{ filename: string }[]>(`/exercises/${idPart(id)}/resources`)]);
+  const [raw, resources] = await Promise.all([ctx.api.get<ExerciseApi>(`/exercises/${idPart(id)}`), ctx.api.get<{ filename: string }[]>(`/exercises/${idPart(id)}/resources`)]);
   return { ...raw, resources: resources.map((r) => r.filename) };
 }
 
 /** One group: its variants (current versions, with LaTeX and points) and, on request, the older versions. */
 async function groupView(ctx: ToolContext, groupId: string, history: boolean) {
-  const rows = await ctx.api.get<any[]>('/exercises', { group_id: idPart(groupId), current_only: !history });
+  const rows = await ctx.api.get<ExerciseApi[]>('/exercises', { group_id: idPart(groupId), current_only: !history });
   if (rows.length === 0) throw new Error(`No exercise group ${groupId} in the library.`);
   const current = rows.filter((r) => r.is_current !== false);
   return {
@@ -128,7 +129,7 @@ export function registerExerciseTools(ctx: ToolContext): void {
       },
       ({ include_archived, group_id, question_type, ...args }) =>
         answer(ctx, 'exercises_list', async () => {
-          const rows = await api.get<any[]>('/exercises', { ...args, group_id: group_id ? idPart(group_id) : undefined });
+          const rows = await api.get<ExerciseApi[]>('/exercises', { ...args, group_id: group_id ? idPart(group_id) : undefined });
           return rows.filter((r) => (include_archived || !r.group_archived_at) && (!question_type || kindOf(r.question_type) === question_type)).map(summary);
         }),
     );
@@ -152,8 +153,8 @@ export function registerExerciseTools(ctx: ToolContext): void {
       },
       ({ group_id, exercise_id, include_history }) =>
         answer(ctx, 'exercise_group_get', async () => {
-          let id = group_id;
-          if (!id && exercise_id) id = (await api.get<any>(`/exercises/${idPart(exercise_id)}`)).exercise_group_id;
+          let id: string | null | undefined = group_id;
+          if (!id && exercise_id) id = (await api.get<ExerciseApi>(`/exercises/${idPart(exercise_id)}`)).exercise_group_id;
           if (!id) throw new Error('Give group_id or exercise_id.');
           return groupView(ctx, id, include_history === true);
         }),
@@ -192,10 +193,10 @@ export function registerExerciseTools(ctx: ToolContext): void {
       ({ exercise_id, variant_key, latex_body }) =>
         answer(ctx, 'exercise_create_variant', async () => {
           // A variant keeps the group's kind: an MC question gets MC variants, so exam_add_version can swap them in.
-          const base = await api.get<any>(`/exercises/${idPart(exercise_id)}`);
+          const base = await api.get<ExerciseApi>(`/exercises/${idPart(exercise_id)}`);
           const kind = kindOf(base.question_type);
           const warnings = checkBody(kind, latex_body);
-          const created = await api.post<any>(`/exercises/${idPart(exercise_id)}/new-variant`, { latex_body, variant_key });
+          const created = await api.post<ExerciseApi>(`/exercises/${idPart(exercise_id)}/new-variant`, { latex_body, variant_key });
           // The server copies the base variant's answer key; the new LaTeX has its own.
           const key = mcAnswerKey({ questionType: kind, latexBody: latex_body });
           if (key && !sameKey(key, created.correct_answers)) return written(await api.patch(`/exercises/${idPart(created.id)}`, { correct_answers: key }), warnings);
@@ -214,9 +215,9 @@ export function registerExerciseTools(ctx: ToolContext): void {
           const body = changesOf({ ...changes, question_type, penalty });
           const warnings: string[] = [];
           if (changes.latex_body !== undefined || question_type !== undefined || penalty !== undefined) {
-            const old = await api.get<any>(`/exercises/${idPart(exercise_id)}`);
+            const old = await api.get<ExerciseApi>(`/exercises/${idPart(exercise_id)}`);
             const kind = question_type ?? kindOf(old.question_type);
-            const latex: string | null = changes.latex_body ?? old.latex_body;
+            const latex: string | null | undefined = changes.latex_body ?? old.latex_body;
             if (kind !== 'mc' && penalty !== undefined) throw new Error('penalty applies only to multiple-choice questions (question_type "mc").');
             if (!latex) throw new Error('The code of this exercise was withheld, so its LaTeX cannot be checked; edit it in the app.');
             warnings.push(...checkBody(kind, latex));
@@ -247,7 +248,7 @@ export function registerExerciseTools(ctx: ToolContext): void {
     { title: 'Duplicate an exercise', description: 'Copies an exercise group (current version of every variant, with its files) into a new, independent group, e.g. as the start of a similar exercise.', inputSchema: { exercise_id: z.string() } },
     ({ exercise_id }) =>
       answer(ctx, 'exercise_duplicate', async () => {
-        const res = await api.post<{ group_id: string; exercises: any[] }>(`/exercises/${idPart(exercise_id)}/duplicate`);
+        const res = await api.post<ApiSchemas['CopyResponse']>(`/exercises/${idPart(exercise_id)}/duplicate`);
         return { group_id: res.group_id, exercises: res.exercises.map(summary) };
       }),
   );

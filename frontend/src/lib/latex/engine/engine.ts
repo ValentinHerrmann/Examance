@@ -44,6 +44,7 @@ class ExitSignal {
 /** Thrown by `_emscripten_throw_longjmp`, caught by the invoke_* wrappers (emscripten's JS setjmp/longjmp ABI). */
 const LONGJMP = Symbol('longjmp');
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the WASM exports mix functions of many signatures, and nothing describes them
 type Exports = Record<string, any> & { memory: WebAssembly.Memory };
 
 interface Checkpoint {

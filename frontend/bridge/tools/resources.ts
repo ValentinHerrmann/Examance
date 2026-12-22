@@ -55,7 +55,7 @@ export function registerResourceTools(ctx: ToolContext): void {
     (args) =>
       answer(ctx, 'exercise_resource_rename', async () => {
         const id = await resourceId(ctx, args.exercise_id, args.filename);
-        return api.patch(`/exercises/${idPart(args.exercise_id)}/resources/${idPart(id)}`, { filename: args.new_filename }).then((r: any) => ({ filename: r.filename }));
+        return api.patch<{ filename: string }>(`/exercises/${idPart(args.exercise_id)}/resources/${idPart(id)}`, { filename: args.new_filename }).then((r) => ({ filename: r.filename }));
       }),
   );
   server.registerTool(

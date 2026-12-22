@@ -217,7 +217,7 @@
     errorMsg = "";
     try {
       exercises = await loadLibraryExercises(get(sessionStore).sessionKey);
-    } catch (err: any) {
+    } catch (err: unknown) {
       errorMsg = failText(err, "exercises.page.loadFailed");
     }
     usage.reset();

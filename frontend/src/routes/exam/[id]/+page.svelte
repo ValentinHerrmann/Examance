@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
+  import { errorMessage, errorText } from "#lib/utils/errorText";
   import { moduleOn } from "#lib/modules/modules";
   // The exam's Overview (issue #212): its details, the key figures the step badges don't show, the linked workflow, the exam-wide actions and "Continue" into the next unfinished step. Navigation lives in the sidebar only.
   import { createLoadGuard } from "#lib/utils/loadGuard";
@@ -142,8 +142,8 @@
       if (outcome.deleteFailed.length) throw outcome.deleteFailed[0].error;
       if (outcome.keepFailed.length) actionError = translate("stats.keepOption.saveFailed", { items: exam.title ?? "" });
       else window.location.href = "/exams";
-    } catch (err: any) {
-      actionError = translate("exam.page.delete.failed", { message: err.message });
+    } catch (err: unknown) {
+      actionError = translate("exam.page.delete.failed", { message: errorMessage(err) });
     } finally {
       busy = false;
     }
@@ -160,8 +160,8 @@
       await deleteScans(examId, submissions, { group: newTrashGroup(), key });
       confirming = null;
       notice = translate("exam.page.submissions.allDeleted");
-    } catch (err: any) {
-      actionError = translate("exam.page.submissions.deleteFailed", { message: err.message });
+    } catch (err: unknown) {
+      actionError = translate("exam.page.submissions.deleteFailed", { message: errorMessage(err) });
     } finally {
       busy = false;
     }
@@ -177,8 +177,8 @@
     try {
       const copy = await examRepository.duplicate(exam.id);
       await goto(`/exam/${copy.id}`);
-    } catch (err: any) {
-      loadError = translate("dashboard.duplicateFailed", { message: err?.message ?? "" });
+    } catch (err: unknown) {
+      loadError = translate("dashboard.duplicateFailed", { message: errorMessage(err) ?? "" });
     } finally {
       isDuplicating = false;
     }

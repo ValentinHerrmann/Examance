@@ -2,6 +2,7 @@
   import { faArrowsRotate, faLayerGroup, faPenToSquare, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { goto } from "$app/navigation";
+  import { errorMessage } from "#lib/utils/errorText";
   import { page } from "$app/state";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -137,8 +138,8 @@
           : "") +
         (unreadable > 0 ? translate("scanning.verify.rerunUnreadable", { count: unreadable }) : "");
       await refresh();
-    } catch (err: any) {
-      rerunMcError = err.message || translate("scanning.verify.rerunError");
+    } catch (err: unknown) {
+      rerunMcError = errorMessage(err) || translate("scanning.verify.rerunError");
       rerunMcMessage = "";
     } finally {
       isRerunningMc = false;
@@ -158,8 +159,8 @@
 
       resetReviewsMessage = translate("scanning.verify.resetReviewsComplete", { count: resetCount });
       await refresh();
-    } catch (err: any) {
-      resetReviewsError = err.message || translate("scanning.verify.resetReviewsError");
+    } catch (err: unknown) {
+      resetReviewsError = errorMessage(err) || translate("scanning.verify.resetReviewsError");
     } finally {
       isResettingReviews = false;
     }
