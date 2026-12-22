@@ -176,7 +176,14 @@ async def submit_result_share_review(
     teacher = await db.get(Teacher, share.teacher_id)
     exam = await db.get(Exam, share.exam_id) if share.exam_id is not None else None
     if teacher is not None and exam is not None:
-        await audit_svc.log(db, request, teacher, "REVIEW_SUBMITTED", exam.id)
+        # Without an address: the entry is in the teacher's name, the request is the student's.
+        await audit_svc.write(
+            db,
+            teacher_id=teacher.id,
+            teacher_email=teacher.email,
+            action="REVIEW_SUBMITTED",
+            target_id=str(exam.id),
+        )
         # One mail per share and hour: edits and resubmits through one link must not flood the inbox.
         if (
             mail_configured()

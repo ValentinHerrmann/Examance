@@ -170,7 +170,12 @@ api.examance.example.org {
 }
 ```
 
-Check: the backend's access log (`docker compose … logs backend`) shows visitors' addresses, no longer the CDN's.
+Check that the backend sees visitors' addresses, not the proxy's or the CDN's: sign in, then compare the hash of your own public address (here `203.0.113.7`; IPv4 or IPv6, whichever the browser used) with the newest sign-in in the audit log. Both commands must print the same value:
+
+```bash
+$COMPOSE exec backend python -c "from app.services.crypto import hash_ip; print(hash_ip('203.0.113.7'))"
+$COMPOSE exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT ip_hash FROM audit_logs WHERE action = '"'LOGIN'"' ORDER BY created_at DESC LIMIT 1"'
+```
 
 ### 4.5 LaTeX worker and format cache
 
@@ -281,6 +286,8 @@ Migrations run forward only: going back to an older image does not undo them.
 ```bash
 $COMPOSE logs --tail 200 backend
 ```
+
+The backend logs operating and error messages, not single requests, and no IP addresses; the privacy page says so. Caddy writes an access log only if you add a `log` directive, and a CDN keeps its own logs: if you switch such a log on, add it to your privacy statement.
 
 **What is deployed**: `curl -s https://api.examance.example.org/api/health`.
 
