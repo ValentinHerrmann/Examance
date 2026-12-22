@@ -95,6 +95,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Drag-to-resize edges → `utils/resizeDrag.ts`.
 - Single-key window shortcuts (no modifier, no field, no open dialog, held keys only where allowed) → `utils/shortcuts.ts` `isPlainShortcut`.
 - Setting choices as tiles (icon, title, short line; `onHighlight` stresses its part in the Layout preview; `dense` for title-only tiles; `onRequest` for choices saved asynchronously, so a failed save keeps the old tile) → `ui/OptionTile`; `ui/Switch` and `ui/Checkbox` take the same `onRequest` for an on/off state saved asynchronously.
+- Layout report text for a public GitHub issue → `layout-report/publicText.ts`: `publicExam` (an exam with placeholder header, for LaTeX that may be published), `publicReport`.
 - Every row of an offset-paged server list (`{ items, total }`, e.g. admin accounts, layout reports) → `api/paging.ts` `readAllPages` (overlapping pages, starts over when the list shifted).
 - Layout step's dense setting rows (label left, title-only tiles, one explanation line) → `exam/LayoutChoiceRow` (`menu` snippet for controls beside each tile): radio groups, and with `type="checkbox"` on/off settings (an on/off whose two cases need a word each is two radio tiles; confirmations, status ticks and list selections stay plain checkboxes).
 - Text fields → `ui/inputStyles.ts` `controlClass` (field background `--color-control`, darker `--color-control-line` border, so a field never looks like a tile; also the LaTeX editor, #272).

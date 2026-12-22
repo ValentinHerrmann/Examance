@@ -57,7 +57,7 @@ You can also delete accounts here (with the option to keep the exercises without
 
 When a teacher reports a LaTeX layout problem, administrators receive an e-mail without content, and the **Layout reports** tab shows the description, the attached LaTeX code, the PDFs and who reported it.
 
-- If the teacher agreed to publication, the text under **For GitHub** contains no personal data and can be pasted into a new GitHub issue; then drag the PDFs into it. Otherwise the report must not be published.
+- If the teacher agreed to publication, the text under **For GitHub** can be pasted into a new GitHub issue. It holds the teacher's description, the kind and position of the error and the LaTeX code of the exercises; the exam header consists of placeholders, and anything that cannot be published is marked "left out". Read it for names and other personal details before publishing. **Do not attach the PDFs or files**: the PDFs show the full exam header. Otherwise the report must not be published.
 - **Mark as resolved** notifies the teacher by e-mail, optionally with a note.
 
 ## Maintenance mode {#maintenance}

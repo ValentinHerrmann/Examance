@@ -24795,7 +24795,7 @@
               "$ref": "#/components/schemas/LayoutReportFileIn"
             },
             "type": "array",
-            "maxItems": 40,
+            "maxItems": 42,
             "title": "Files"
           }
         },
@@ -24937,8 +24937,13 @@
           },
           "mime_type": {
             "type": "string",
-            "maxLength": 150,
-            "minLength": 1,
+            "enum": [
+              "text/x-tex",
+              "application/pdf",
+              "image/png",
+              "image/jpeg",
+              "application/octet-stream"
+            ],
             "title": "Mime Type"
           },
           "content_b64": {
