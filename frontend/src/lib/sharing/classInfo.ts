@@ -10,9 +10,12 @@ export interface ClassInfoChoice {
   includeStats: boolean;
 }
 
-/** Whether class statistics can be shared at all: at least one paper is fully graded. */
-export function classStatsAvailable(computed: ComputedResults): boolean {
-  return computed.stats.results.some((r) => r.isComplete);
+/** Below this many fully graded papers the share options warn; the teacher still decides. */
+export const FEW_STATS_PAPERS = 5;
+
+/** How many fully graded papers class statistics would cover; 0 means they cannot be shared yet. */
+export function classStatsCount(computed: ComputedResults): number {
+  return computed.stats.results.filter((r) => r.isComplete).length;
 }
 
 /** Aggregates of the fully graded papers only, so partial grading never reaches students as final. */

@@ -79,7 +79,7 @@
             examId,
             includeSolution: includeSolution && !sendsPdf && !!overview?.solutionAvailable,
             includeGradingKey: includeGradingKey && !sendsPdf,
-            includeStats: includeStats && !sendsPdf && !!overview?.statsAvailable,
+            includeStats: includeStats && !sendsPdf && !!overview?.statsCount,
             reviewUntil: reviewOn && !sendsPdf && moduleEnabled("objections") ? reviewDeadline(reviewDate, limitDays) : null,
             reviewPrint,
           },
@@ -179,7 +179,7 @@
             sendsPdf={form.sendsPdf}
             sendsMessage={form.sendsMessage}
             solutionAvailable={overview?.solutionAvailable ?? false}
-            statsAvailable={overview?.statsAvailable ?? false}
+            statsCount={overview?.statsCount ?? 0}
             blockedCount={form.blockedCount}
             factorMuted={form.factorMuted}
             chosenCount={form.chosen.length}
