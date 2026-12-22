@@ -12,7 +12,7 @@ This Data Processing Agreement ("DPA") supplements the main terms of service bet
 - Local zero-knowledge encryption of student personal data (PII).
 - Server-side storage of encrypted blobs (AES-256-GCM).
 - Class statistics for the teacher and, if the teacher chooses, for students (aggregates, no minimum group size; a teacher who includes them is warned below 5 fully graded papers).
-- One statistics record per exam (points and chosen multiple-choice options per graded paper, without name or pseudonym), stored only as ciphertext, treated as confidential and kept after the results are erased.
+- One statistics record per exam (points and chosen multiple-choice options per graded paper, without name or pseudonym), stored only as ciphertext, treated as confidential and kept when the retention job erases the results.
 
 1.4 **Note on "anonymous":** submissions are **pseudonymous**, not anonymous.
 Each is keyed by an HMAC of a student identifier, and the total score is stored
