@@ -4137,7 +4137,7 @@ export interface paths {
         put?: never;
         /**
          * Mail Results
-         * @description Mail each student the link to their sealed result. The key or code is never part of the mail.
+         * @description Mail each student the link to their sealed result; the key or code only when the teacher put it in. Every student needs a live link, and each mail counts towards the account's daily quota.
          */
         post: operations["mail_results_api_v1_integrations_mail_results_post"];
         delete?: never;

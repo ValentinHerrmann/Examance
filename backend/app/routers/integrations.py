@@ -11,10 +11,18 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, EmailStr, Field
 
+from app.config import settings
 from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
 from app.errors import api_error
 from app.middleware.rate_limit import limiter
-from app.services import account_mail, artemis, bounces, result_deliveries
+from app.services import (
+    account_mail,
+    artemis,
+    bounces,
+    ephemeral_store,
+    result_deliveries,
+    result_shares,
+)
 from app.services import email as email_svc
 from app.services.blob_validation import check_upload, payload_too_large
 from app.services.capabilities import mail_configured, require_result_delivery
@@ -34,6 +42,7 @@ read_router = APIRouter(
 
 _MAX_PDF_BYTES = 10 * 1024 * 1024
 _MAX_LINK = 500
+_MAIL_QUOTA_PREFIX = "result-mail:q:"
 _FILENAME_UNSAFE = re.compile(r"[^\w.\- ]")
 
 JWT = Annotated[str, Field(min_length=1, max_length=8192)]
@@ -270,7 +279,7 @@ def _link_invalid() -> HTTPException:
 async def mail_results(
     request: Request, body: ResultMails, teacher: TeachingTeacher, db: DB
 ) -> ResultMailsSent:
-    """Mail each student the link to their sealed result. The key or code is never part of the mail."""
+    """Mail each student the link to their sealed result; the key or code only when the teacher put it in. Every student needs a live link, and each mail counts towards the account's daily quota."""
     owner = _owner(body.exam_id, body.sheet_course_id, body.sheet_scope_key)
     if owner is None or (body.kind == "sheet") != (owner.exam_id is None):
         raise _bad_request("Result mails name their exam; sheet mails their course and sheet.")
@@ -291,6 +300,22 @@ async def mail_results(
             "ERR_MAIL_UNAVAILABLE",
         )
     await result_deliveries.require_own(db, teacher.id, owner)
+    await result_shares.require_live(db, owner, (r.student_key for r in body.recipients))
+    # Reserved last, so a refused request never spends quota; a mail the server refuses still counts.
+    if (
+        await ephemeral_store.reserve_daily_quota(
+            _MAIL_QUOTA_PREFIX,
+            teacher.id,
+            settings.RESULT_MAILS_PER_TEACHER_PER_DAY,
+            len(body.recipients),
+        )
+        is None
+    ):
+        raise api_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Daily quota for result mails reached.",
+            "ERR_MAIL_QUOTA",
+        )
     failed: list[int] = []
     tracked = body.kind != "review_reply"
     for index, recipient in enumerate(body.recipients):

@@ -136,6 +136,10 @@ async def test_sheet_mail_uses_sheet_wording_and_records_status(
     }
     # A sheet mail must name the sheet, and a sheet owner must send the sheet wording.
     assert (await client.post("/api/v1/integrations/mail/results", json={**body, "kind": "result"})).status_code == 400
+    # The student needs a live link of this sheet use.
+    assert (await client.post("/api/v1/integrations/mail/results", json=body)).status_code == 404
+    share = _share(os.urandom(32), student=STUDENT)
+    assert (await client.post(_base(course_id), json=share)).status_code == 201
     resp = await client.post("/api/v1/integrations/mail/results", json=body)
     assert resp.status_code == 200, resp.text
     assert sent[0].subject == "Dein Bewertungsraster: Referat"

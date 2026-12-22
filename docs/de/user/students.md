@@ -126,6 +126,8 @@ Jede:r Schüler:in bekommt eine E-Mail mit dem Link. Dafür brauchen die Schüle
 
 Weil die E-Mail über den Examance-Server geht, darf ein per E-Mail verschickter Link die Arbeit nie allein öffnen: Es gibt nur **Schlüssel vom QR-Aufkleber** und **Code auf eigenem Zettel** (außer Sie schreiben den Schlüssel selbst in die Nachricht, siehe [Linkschutz](#link-protection)). Mit Codes werden am Ende die Code-Zettel heruntergeladen; teilen Sie sie im Unterricht aus.
 
+Pro Tag können Sie **250 Ergebnis-E-Mails** verschicken (Ihre Installation kann eine andere Grenze festlegen); Antworten auf Einwände und [Bewertungsraster](./criterion-sheets) zählen mit. Examance verschickt E-Mails in Gruppen von bis zu 20; passt eine Gruppe nicht mehr in die Tagesgrenze, wird sie nicht verschickt, und die Seite nennt die betroffenen Schüler:innen. Deren Links bleiben gültig: Kreuzen Sie diese Schüler:innen am nächsten Tag an und senden Sie erneut, oder teilen Sie Zettel aus.
+
 ## Mebis und Artemis {#lms}
 
 Examance arbeitet mit Mebis und Artemis so zusammen wie DiRueLei. Über Mebis oder Artemis erreichbar ist ein:e Schüler:in nur mit einer Kennung dieser Plattform: aus der importierten Liste oder auf der Seite Schüler:innen eingetragen. Die Nummer auf einem QR-Aufkleber allein zählt nicht, weil sie nicht verrät, zu welcher Plattform sie gehört.

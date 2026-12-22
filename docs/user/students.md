@@ -126,6 +126,8 @@ Each student gets an e-mail with their link. For that, the students of the exam 
 
 Because the mail goes through the Examance server, a link sent by e-mail must never open the exam on its own: only **key from the QR sticker** and **code on a separate slip** are offered (unless you put the key into the message yourself, see [Link protection](#link-protection)). With codes, the code slips are downloaded at the end; hand them out in class.
 
+You can send **250 result e-mails per day** (your installation may set another limit); answers to objections and [criterion sheets](./criterion-sheets) count too. Examance sends e-mails in groups of up to 20; a group that no longer fits into the day's limit is not sent, and the page names the students concerned. Their links stay valid: tick these students and send again the next day, or hand out slips.
+
 ## Mebis and Artemis {#lms}
 
 Examance works with Mebis and Artemis in the same way as DiRueLei. A student is reachable through Mebis or Artemis only with an ID from that platform: from its imported list or entered on the Students page. The number on a QR sticker alone is not used, because it does not say which platform it belongs to.
