@@ -88,7 +88,9 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(api.delete).not.toHaveBeenCalled();
     expect(get(heldWritesCount)).toBe(2);
     const order: string[] = [];
-    for (const fn of [api.post, api.put, api.delete]) fn.mockImplementation(async (path: string) => void order.push(path));
+    for (const fn of [api.post, api.put, api.delete]) fn.mockImplementation(async (path: string) => {
+      order.push(path);
+    });
     await releaseHeldWrites();
     expect(order).toEqual([url, deleted]);
   });

@@ -255,7 +255,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
     @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
         # Without the refused input: it need not be valid JSON (NaN), and an answer that cannot be written would become a 500.
         details = [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(details)})
