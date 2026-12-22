@@ -40,7 +40,7 @@ export async function getUserSessionNonce(email: string): Promise<Uint8Array> {
   return new Uint8Array(digest).slice(0, 12);
 }
 
-/** OWASP 2024 minimum for PBKDF2-HMAC-SHA-256. `deriveKeyWithFallback` captures this key at migration and `decrypt()` retries with it; it never encrypts. */
+/** OWASP 2024 minimum for PBKDF2-HMAC-SHA-256. Only `decrypt()` retries with this key; it never encrypts. */
 export const PBKDF2_ITERATIONS = 600_000;
 
 /** Superseded; kept only to decrypt vaults written before the increase. Never use it to derive a key that encrypts. */

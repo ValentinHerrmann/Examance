@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { failNextArgon2, setArgon2Available } from './mocks/argon2Mock';
 
@@ -25,6 +26,7 @@ let saved: EnvelopeSet | null = null;
 
 vi.mock('../src/lib/api/keyEnvelopes', () => ({
   fetchEnvelopes: async () => stored,
+  fetchKeyState: async () => ({ set: stored, freshAccount: true }),
   saveEnvelopes: async (set: EnvelopeSet) => {
     saved = set;
   },
@@ -32,15 +34,20 @@ vi.mock('../src/lib/api/keyEnvelopes', () => ({
 }));
 
 const {
+  addPasskeyWrap,
+  buildResetEnvelopeSet,
   EnvelopeChangedError,
+  OtherDataKeyError,
   openAcceptingChange,
   openWithPasskey,
   openWithPassword,
   openWithRecoveryCode,
   regenerateRecoveryCode,
   rewrapForChangedPassword,
+  rewrapForNewPassword,
   sameCredential,
 } = await import('../src/lib/services/keyEnvelopeService');
+const { keyCopyFailureText } = await import('../src/lib/auth/signInErrors');
 
 async function passkeyEnvelope(
   dek: Uint8Array,
@@ -63,7 +70,7 @@ async function passkeyEnvelope(
 describe('replacing one wrap', () => {
   const dek = generateDek();
   const keyId = generateKeyId();
-  const vault = { dek, fallback: null, legacy: null, keyId, migrated: false };
+  const vault = { dek, fallback: null, legacy: null, keyId };
 
   beforeEach(async () => {
     saved = null;
@@ -143,12 +150,12 @@ describe('envelope fingerprint pin', () => {
     expect((err as InstanceType<typeof EnvelopeChangedError>).teacherId).toBe(TEACHER_ID);
   });
 
-  it('refuses an empty server set once a set is pinned, before migrating (issue #289)', async () => {
+  it('refuses an empty server set once a set is pinned, before creating one (issue #289)', async () => {
     await openPasskey();
     stored = null;
     saved = null;
 
-    const err = await openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: true }).catch((e: unknown) => e);
+    const err = await openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowCreate: true }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(EnvelopeChangedError);
     expect(saved).toBeNull();
   });
@@ -165,22 +172,20 @@ describe('envelope fingerprint pin', () => {
     saved = null;
     failNextArgon2(1);
 
-    const migrate = () => openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: true });
-    await expect(migrate()).rejects.toBeInstanceOf(Argon2UnavailableError);
+    const create = () => openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowCreate: true });
+    await expect(create()).rejects.toBeInstanceOf(Argon2UnavailableError);
     expect(saved).toBeNull();
     expect(localStorage.getItem(PIN_KEY)).toBeNull();
 
-    // The next sign-in works and keeps the PBKDF2 keys for decrypting.
-    const vault = await migrate();
-    expect(saved).not.toBeNull();
-    expect(vault.fallback).not.toBeNull();
-    expect(vault.dek).not.toEqual(vault.fallback);
+    // The next sign-in works.
+    const vault = await create();
+    expect(saved!.keyId).toEqual(vault.keyId);
   });
 
-  it('treats an empty server set without a pin as an account still to migrate', async () => {
+  it('treats an empty server set without a pin as an account without key copies', async () => {
     stored = null;
     await expect(
-      openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowMigration: false }),
+      openWithPassword(TEACHER_ID, 'teacher@example.test', 'pw', { allowCreate: false }),
     ).rejects.toThrow('No usable password wrap');
   });
 
@@ -212,6 +217,39 @@ describe('envelope fingerprint pin', () => {
   it('never pins a set that failed to open', async () => {
     await expect(openWithPasskey(TEACHER_ID, CRED, randomBytes(32))).rejects.toThrow();
     expect(localStorage.getItem(PIN_KEY)).toBeNull();
+  });
+});
+
+/** Every writer of a key copy: only a session holding the stored set's data key may add or renew one. */
+describe('a tab that holds another data key', () => {
+  const keyId = generateKeyId();
+  const vaultOf = (id: Uint8Array) => ({ dek: generateDek(), fallback: null, legacy: null, keyId: id });
+  const writers: [string, (vault: ReturnType<typeof vaultOf>) => Promise<unknown>][] = [
+    ['new recovery code', (v) => regenerateRecoveryCode(TEACHER_ID, v)],
+    ['password change', (v) => rewrapForChangedPassword(TEACHER_ID, v, 'new password')],
+    ['new password after recovery', (v) => rewrapForNewPassword(TEACHER_ID, v, 'new password')],
+    ['password reset', (v) => buildResetEnvelopeSet(TEACHER_ID, v, 'new password')],
+    ['passkey', (v) => addPasskeyWrap(TEACHER_ID, v, 'bmV3', randomBytes(32))],
+  ];
+
+  beforeEach(async () => {
+    localStorage.clear();
+    saved = null;
+    stored = { keyId, envelopes: [await passkeyEnvelope(generateDek(), keyId)] };
+  });
+
+  it.each(writers)('stores no key copy: %s', async (_name, write) => {
+    for (const other of [generateKeyId(), new Uint8Array(16)]) {
+      await expect(write(vaultOf(other))).rejects.toBeInstanceOf(OtherDataKeyError);
+    }
+    expect(saved).toBeNull();
+    expect(keyCopyFailureText(new OtherDataKeyError())).toBeTruthy();
+  });
+
+  it.each(writers)('writes it under its own key id when the keys match: %s', async (_name, write) => {
+    const result = (await write(vaultOf(keyId))) as { set?: EnvelopeSet; keyId?: Uint8Array };
+    const set = saved ?? result.set ?? result;
+    expect(set.keyId).toEqual(keyId);
   });
 });
 

@@ -1,4 +1,4 @@
-/** Envelope lifecycle: how a signed-in browser gets the data key. `openWithPassword` on sign-in (one-time migration for pre-envelope accounts), `openWithRecoveryCode` when the password is gone, `rewrapFor*` after reset/change. None re-encrypt anything: the data key is stable, only its wraps are rewritten. */
+/** Envelope lifecycle: how a signed-in browser gets the data key. `openWithPassword` on sign-in (creates the first set), `openWithRecoveryCode` when the password is gone, `rewrapFor*` after reset/change. None re-encrypt anything: the data key is stable, only its wraps are rewritten. */
 
 import {
   deriveKeyWithFallback,
@@ -27,11 +27,15 @@ import {
   type KeyEnvelope,
   type UnwrappedBundle,
 } from '#lib/crypto/keyEnvelope';
-import { fetchEnvelopes, saveEnvelopes } from '#lib/api/keyEnvelopes';
+import { ApiError } from '#lib/api/client';
+import { ENVELOPE_EXISTS_CODE, fetchEnvelopes, fetchKeyState, saveEnvelopes } from '#lib/api/keyEnvelopes';
+import { holdsDataOf } from '#lib/db/workspace';
+import { opensExistingRecords } from '#lib/services/keyProof';
 import { loginOptions } from '#lib/api/webauthn';
 import { assertedCredentialId, authenticate } from '#lib/webauthn/client';
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
+import { bytesEqual } from '#lib/utils/bytes';
 import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
 
 const FINGERPRINT_PREFIX = 'bg_envelope_fp:';
@@ -47,12 +51,17 @@ const KEY_ID_STORAGE = 'bg_key_id';
 
 /** Remember which data-key generation this session opened: a non-secret random label so records can say which key sealed them. In sessionStorage, so it dies with the keys. */
 export function rememberKeyId(keyId: Uint8Array): void {
-  safeSessionStorage.setItem(KEY_ID_STORAGE, uint8ArrayToBase64(keyId));
+  const label = uint8ArrayToBase64(keyId);
+  safeSessionStorage.setItem(KEY_ID_STORAGE, label);
+  unsavedKeyId = safeSessionStorage.getItem(KEY_ID_STORAGE) === label ? null : label;
 }
+
+/** The label when this browser refuses to store it. */
+let unsavedKeyId: string | null = null;
 
 /** The current data-key generation, or 16 zero bytes when unknown (matches placeholder identity rows and pre-envelope clients, so it stays a valid "none recorded" marker, not an error). */
 export function currentKeyId(): Uint8Array {
-  const stored = safeSessionStorage.getItem(KEY_ID_STORAGE);
+  const stored = unsavedKeyId ?? safeSessionStorage.getItem(KEY_ID_STORAGE);
   if (!stored) {
     return new Uint8Array(16);
   }
@@ -80,12 +89,42 @@ export class EnvelopeFactorMissingError extends Error {
   }
 }
 
+/** The account holds data, but its key copies are gone and nothing proves another key: nothing was stored, an administrator has to bring the copies back. */
+export class KeyCopiesMissingError extends Error {
+  constructor() {
+    super('The key copies of this account are missing.');
+    this.name = 'KeyCopiesMissingError';
+  }
+}
+
+/** This tab holds another data key than the stored copies: nothing was stored, a new sign-in loads the current key. */
+export class OtherDataKeyError extends Error {
+  constructor() {
+    super('This tab does not hold the current data key.');
+    this.name = 'OtherDataKeyError';
+  }
+}
+
+/** The session was locked while a prompt was open; no key copy was stored. */
+export class SessionLockedError extends Error {
+  constructor() {
+    super('The session was locked in the meantime.');
+    this.name = 'SessionLockedError';
+  }
+}
+
+/** The server does not say whether the account is new (it is being updated); nothing was stored. */
+export class KeyStateUnknownError extends Error {
+  constructor() {
+    super('The server did not report the state of the key copies.');
+    this.name = 'KeyStateUnknownError';
+  }
+}
+
 export interface OpenedVault extends UnwrappedBundle {
   keyId: Uint8Array;
   /** Set only when a new code was minted and must be shown to the teacher once. */
   newRecoveryCode?: string;
-  /** True when this call performed the one-time migration from the derived key. */
-  migrated: boolean;
 }
 
 function usable(set: EnvelopeSet, kind: KeyEnvelope['kind']): KeyEnvelope | null {
@@ -119,8 +158,12 @@ async function assertPinned(teacherId: string, set: EnvelopeSet): Promise<boolea
   return false;
 }
 
+/** Accounts whose changed set was confirmed in this tab: they had a key copy before, so a missing set never means a new account. */
+const confirmedChanges = new Set<string>();
+
 /** Drop the pin after the teacher explicitly confirmed they changed the key copies on another device; the next successful open pins the new set. Never call without that confirmation: it disarms the substitution alarm. */
 export function acceptChangedEnvelopes(teacherId: string): void {
+  confirmedChanges.add(teacherId);
   safeLocalStorage.removeItem(FINGERPRINT_PREFIX + teacherId);
 }
 
@@ -138,6 +181,18 @@ export async function openAcceptingChange<T>(
     acceptChangedEnvelopes(err.teacherId);
     return await openVault();
   }
+}
+
+/** The stored set, only if its copies hold the vault's data key: a copy of any other key would open nothing that is saved from now on. */
+async function fetchSetOf(vault: OpenedVault): Promise<EnvelopeSet | null> {
+  const existing = await fetchEnvelopes();
+  if (existing !== null && !bytesEqual(existing.keyId, vault.keyId)) throw new OtherDataKeyError();
+  return existing;
+}
+
+/** @throws OtherDataKeyError when the open session cannot add or renew key copies. */
+export async function assertCurrentDataKey(vault: OpenedVault): Promise<void> {
+  await fetchSetOf(vault);
 }
 
 async function buildSet(
@@ -192,37 +247,68 @@ async function buildSet(
   return { keyId, envelopes };
 }
 
-/** Open the vault with the password, migrating the account if it has no envelope. Migration adopts the *existing* derived key as data key (all records were sealed with it: nothing re-encrypted, no half-converted vault). It is also the only moment the PBKDF2 fallback and legacy keys exist, so they are captured into the bundle here or lost. */
+/** The data key of the first envelope set. While the account holds data, the key must open existing records, or nothing is stored. */
+async function firstDataKey(teacherId: string, email: string, password: string, freshAccount: boolean | null): Promise<UnwrappedBundle> {
+  if (freshAccount === null) throw new KeyStateUnknownError();
+  if (freshAccount && !confirmedChanges.has(teacherId) && !(await holdsDataOf(teacherId, email))) {
+    return { dek: generateDek(), fallback: null, legacy: null };
+  }
+  const derived = await deriveKeyWithFallback(password, await getUserSalt(email));
+  const bundle = { dek: derived.rawMasterKey, fallback: derived.rawFallbackMasterKey, legacy: derived.rawLegacyMasterKey };
+  if (!(await opensExistingRecords(bundle, teacherId, email))) throw new KeyCopiesMissingError();
+  return bundle;
+}
+
+/** Store the account's first envelope set; null when another device stored one first, so this key must be dropped unused. */
+async function createFirstSet(teacherId: string, email: string, password: string, freshAccount: boolean | null): Promise<OpenedVault | null> {
+  let source: UnwrappedBundle;
+  try {
+    source = await firstDataKey(teacherId, email, password, freshAccount);
+  } catch (err) {
+    // Another device may have stored the set since the first look.
+    if (err instanceof KeyCopiesMissingError && (await fetchEnvelopes()) !== null) return null;
+    throw err;
+  }
+  const keyId = generateKeyId();
+  const recoveryCode = generateRecoveryCode();
+  const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
+  try {
+    await saveEnvelopes(set);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === ENVELOPE_EXISTS_CODE) return null;
+    throw err;
+  }
+  await pinFingerprint(teacherId, set);
+  return { ...source, keyId, newRecoveryCode: recoveryCode };
+}
+
+/** Open the vault with the password, creating the envelope set on the account's first password sign-in (`firstDataKey`). */
 export async function openWithPassword(
   teacherId: string,
   email: string,
   password: string,
-  opts: { allowMigration: boolean },
+  opts: { allowCreate: boolean },
 ): Promise<OpenedVault> {
-  const existing = await fetchEnvelopes();
+  const { set: existing, freshAccount } = await fetchKeyState();
+  if (existing !== null) return openSetWithPassword(teacherId, password, existing);
 
-  if (existing === null) {
-    // Only the teacher's confirmation of a vanished pinned set may let the migration run.
-    assertNotVanished(teacherId);
-    // Migration seals whatever key this password derives as the data key, so only a password the server just accepted may do it: an unverified one (vault prompt after passkey-only sign-in) would adopt a wrong key and orphan every record.
-    if (!opts.allowMigration) {
-      throw new EnvelopeFactorMissingError('password');
-    }
-    const salt = await getUserSalt(email);
-    const derived = await deriveKeyWithFallback(password, salt);
-    const source: UnwrappedBundle = {
-      dek: derived.rawMasterKey,
-      fallback: derived.rawFallbackMasterKey,
-      legacy: derived.rawLegacyMasterKey,
-    };
-    const keyId = generateKeyId();
-    const recoveryCode = generateRecoveryCode();
-    const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
-    await saveEnvelopes(set);
-    await pinFingerprint(teacherId, set);
-    return { ...source, keyId, newRecoveryCode: recoveryCode, migrated: true };
+  // Only the teacher's confirmation of a vanished pinned set may let a new one be created.
+  assertNotVanished(teacherId);
+  // Only a password the server just accepted may create the set: an unchecked one (vault prompt after a passkey-only sign-in) would lock the data under a typo.
+  if (!opts.allowCreate) {
+    throw new EnvelopeFactorMissingError('password');
   }
+  const created = await createFirstSet(teacherId, email, password, freshAccount);
+  if (created !== null) return created;
 
+  const winner = await fetchEnvelopes();
+  if (winner === null) {
+    throw new EnvelopeFactorMissingError('password');
+  }
+  return openSetWithPassword(teacherId, password, winner);
+}
+
+async function openSetWithPassword(teacherId: string, password: string, existing: EnvelopeSet): Promise<OpenedVault> {
   const firstSeen = await assertPinned(teacherId, existing);
 
   const envelope = usable(existing, 'password');
@@ -242,7 +328,7 @@ export async function openWithPassword(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  const vault: OpenedVault = { ...bundle, keyId: existing.keyId, migrated: false };
+  const vault: OpenedVault = { ...bundle, keyId: existing.keyId };
   await healFallbackWrap(teacherId, vault, 'password', password, usedFallbackKdf);
   return vault;
 }
@@ -293,7 +379,7 @@ export async function openWithRecoveryCode(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  const vault: OpenedVault = { ...bundle, keyId: existing.keyId, migrated: false };
+  const vault: OpenedVault = { ...bundle, keyId: existing.keyId };
   await healFallbackWrap(teacherId, vault, 'recovery', normalized, usedFallbackKdf);
   return vault;
 }
@@ -305,10 +391,10 @@ export async function rewrapForNewPassword(
   newPassword: string,
 ): Promise<string> {
   const recoveryCode = generateRecoveryCode();
-  const existing = await fetchEnvelopes();
+  const existing = await fetchSetOf(vault);
   const set = await buildSet(
     teacherId,
-    existing?.keyId ?? vault.keyId,
+    vault.keyId,
     { dek: vault.dek, fallback: vault.fallback, legacy: vault.legacy },
     newPassword,
     recoveryCode,
@@ -329,10 +415,11 @@ export async function startFreshVault(
   const recoveryCode = generateRecoveryCode();
   const source: UnwrappedBundle = { dek, fallback: null, legacy: null };
 
+  const replaced = await fetchEnvelopes();
   const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
-  await saveEnvelopes(set);
+  await saveEnvelopes(set, replaced?.keyId);
   await pinFingerprint(teacherId, set);
-  return { ...source, keyId, newRecoveryCode: recoveryCode, migrated: false };
+  return { ...source, keyId, newRecoveryCode: recoveryCode };
 }
 
 /** Rebuild exactly one Argon2id wrap, carrying all others through untouched: `saveEnvelopes` replaces the whole set and `buildSet` only emits wraps it has a secret for, so building a set to change one factor silently deletes the others (passkeys stop opening the vault with no signal until tried). */
@@ -342,8 +429,8 @@ async function setWithReplacedWrap(
   kind: 'password' | 'recovery',
   secret: string,
 ): Promise<EnvelopeSet> {
-  const existing = await fetchEnvelopes();
-  const keyId = existing?.keyId ?? vault.keyId;
+  const existing = await fetchSetOf(vault);
+  const keyId = vault.keyId;
   const kept = (existing?.envelopes ?? []).filter((e) => e.kind !== kind);
 
   const salt = randomBytes(16);
@@ -408,10 +495,10 @@ export async function buildResetEnvelopeSet(
   newPassword: string,
 ): Promise<{ set: EnvelopeSet; recoveryCode: string }> {
   const recoveryCode = generateRecoveryCode();
-  const existing = await fetchEnvelopes();
+  const existing = await fetchSetOf(vault);
   const set = await buildSet(
     teacherId,
-    existing?.keyId ?? vault.keyId,
+    vault.keyId,
     { dek: vault.dek, fallback: vault.fallback, legacy: vault.legacy },
     newPassword,
     recoveryCode,
@@ -431,13 +518,20 @@ export function vaultFromSession(): OpenedVault | null {
   if (!state.masterKeyRaw) {
     return null;
   }
+  // Own copies: a lock zero-fills the session's arrays while a caller may still be waiting.
   return {
-    dek: state.masterKeyRaw,
-    fallback: state.fallbackMasterKeyRaw,
-    legacy: state.legacyMasterKeyRaw,
+    dek: state.masterKeyRaw.slice(),
+    fallback: state.fallbackMasterKeyRaw?.slice() ?? null,
+    legacy: state.legacyMasterKeyRaw?.slice() ?? null,
     keyId: currentKeyId(),
-    migrated: false,
   };
+}
+
+/** Call after every prompt, before storing a copy of `vault`: throws unless the session is still open with the same data key. */
+export function assertSessionStillHolds(vault: OpenedVault): void {
+  const now = vaultFromSession();
+  if (now === null) throw new SessionLockedError();
+  if (!bytesEqual(now.keyId, vault.keyId) || !bytesEqual(now.dek, vault.dek)) throw new OtherDataKeyError();
 }
 
 /** An agent token's key copy as the API takes it (`AgentEnvelopeIn`). */
@@ -486,7 +580,7 @@ export async function addPasskeyWrap(
   credentialIdB64: string,
   prfOutput: Uint8Array,
 ): Promise<void> {
-  const existing = await fetchEnvelopes();
+  const existing = await fetchSetOf(vault);
   if (existing === null) {
     throw new EnvelopeFactorMissingError('recovery');
   }
@@ -542,7 +636,7 @@ export async function openWithPasskey(
   if (firstSeen) {
     await pinFingerprint(teacherId, existing);
   }
-  return { ...bundle, keyId: existing.keyId, migrated: false };
+  return { ...bundle, keyId: existing.keyId };
 }
 
 /** The authenticator signed the assertion but returned no PRF secret. */
@@ -587,5 +681,6 @@ export async function enablePasskeyUnlock(
   if (!assertion.prfOutput) {
     throw new PrfUnavailableError();
   }
+  assertSessionStillHolds(vault);
   await addPasskeyWrap(teacherId, vault, credentialIdB64, assertion.prfOutput);
 }

@@ -62,7 +62,7 @@ factor.
 * **Wrapped payload** is a *bundle*, not a single key: `{dek, fallback, legacy}`.
   `decrypt()` walks primary → PBKDF2-600k → PBKDF2-1k, so a real vault can hold
   records that only open under a superseded key. All three are captured at
-  migration, the one moment they exist together.
+  the account's first envelope set, the one moment they exist together.
 * **AAD** binds each wrap to `teacher_id | kind | key_id | envelope_version`, so a
   wrap cannot be replayed as a different factor or against a different key
   generation.
@@ -88,10 +88,16 @@ factor.
   whoever holds the full token can decrypt what its scopes reach, which the server
   enforces per route; revoking deletes the wrap at once, and a new data key drops all
   agent wraps.
-* **Migration adopts, it does not re-key.** On an account created before the
-  envelope, the first sign-in takes the key the old scheme derived and makes *that*
-  the data key. Every existing ciphertext stays valid, the resulting session key is
-  byte-identical to the previous one, and no re-encryption pass runs.
+* **The first password sign-in creates the data key** and its wraps, exactly once
+  (`openWithPassword`). Every ciphertext stays valid and nothing is re-encrypted.
+* **One data key per account.** `PUT /keys/envelopes` refuses a set for another data
+  key (`409 ERR_KEY_ENVELOPE_EXISTS`) unless it names the one it replaces, which
+  only "start fresh" does; that also ends the account's other sessions and agent
+  tokens. When two devices sign in for the first time at once, both open the stored
+  key. The browser writes a key copy only for the data key in use.
+* **Missing key copies.** If an account holds data but its key copies are missing on
+  the server, nothing is stored unless an existing record opens; the sign-in then
+  says to contact the administrator (`docs/backup_and_restore.md`).
 * **A server-side password write cannot re-wrap.** An admin reset or
   `cli.py set-password` marks the password wrap `invalidated_at`; the teacher then
   recovers with their recovery code on the next sign-in. An administrator cannot
@@ -113,8 +119,8 @@ themselves. Signing in with only a passkey changes nothing about the keys: the
 PRF wrap yields the same data key, and the session key is derived exactly as
 after a password sign-in. A password the server has not just accepted (e.g. the
 vault prompt after a non-PRF passkey sign-in) may unwrap an existing envelope
-but never runs the one-time migration, which would otherwise seal a key derived
-from an unchecked password as the data key. A teacher who enrols all three survives losing any one of them, which is
+but never creates the first one, which would lock the data key under an
+unchecked password. A teacher who enrols all three survives losing any one of them, which is
 the point — a hard second factor with no way back is a support incident waiting
 to happen. `app/services/auth_policy.py` is the single place the rule lives.
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import select
 
 from app.dependencies import (
@@ -24,7 +24,8 @@ from app.schemas.key_envelope import (
 )
 from app.services import audit as audit_svc
 from app.services import auth_policy
-from app.services.key_envelope import AGENT_KIND, replace_envelope_set
+from app.services.auth_session import restart_as_only_session
+from app.services.key_envelope import AGENT_KIND, is_fresh_account, replace_envelope_set
 
 router = APIRouter(prefix="/keys", tags=["keys"])
 
@@ -84,6 +85,7 @@ async def list_envelopes(
     return KeyEnvelopeListOut(
         key_id_b64=encode_b64(rows[0].key_id) if rows else None,
         envelopes=[_to_out(row) for row in rows],
+        fresh_account=not rows and await is_fresh_account(db, teacher),
     )
 
 
@@ -94,14 +96,17 @@ async def list_envelopes(
 async def replace_envelopes(
     body: KeyEnvelopeSetIn,
     request: Request,
+    response: Response,
     db: DB,
     session: PendingTeacher,
 ) -> KeyEnvelopeListOut:
-    """Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover."""
+    """Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one."""
     teacher = _require_envelope_scope(session, write=True)
     enrolling = session.scope == "enroll"
     rows = await replace_envelope_set(db, teacher, body, keep_secret_wraps=enrolling)
 
+    if body.replaces_key_id_b64 not in (None, body.key_id_b64) and not enrolling:
+        await restart_as_only_session(db, request, response, session)
     await audit_svc.log(db, request, teacher, "KEY_ENVELOPE_RESET")
 
     return KeyEnvelopeListOut(
