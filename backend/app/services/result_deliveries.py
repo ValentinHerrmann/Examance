@@ -105,6 +105,18 @@ async def announce(
             await record(db, teacher_id, owner, student_key, "email", "waiting", mail_token=token)
 
 
+async def known_students(
+    db: AsyncSession, owner: ShareOwner, student_keys: Iterable[str]
+) -> set[str]:
+    """Those of *student_keys* that have a status already."""
+    rows = await db.scalars(
+        select(ResultDelivery.student_key).where(
+            *owner.where(ResultDelivery), ResultDelivery.student_key.in_(set(student_keys))
+        )
+    )
+    return set(rows)
+
+
 async def quota_reached(db: AsyncSession, owner: ShareOwner) -> None:
     """Name the daily quota as the reason for every e-mail of *owner* that is still waiting."""
     await db.execute(
@@ -160,8 +172,8 @@ def window_open(row: ResultDelivery) -> bool:
 
 
 def apply_bounce(row: ResultDelivery, action: str, smtp_status: str | None) -> None:
-    """Mark *row* bounced or delayed; a later "delayed" never hides a bounce."""
-    if action == "delayed" and row.status == "bounced":
+    """Mark *row* bounced or delayed; a later "delayed" never hides a bounce, and one about an earlier mail never ends the waiting for the next."""
+    if action == "delayed" and row.status in ("bounced", "waiting"):
         return
     row.status = "bounced" if action == "failed" else "delayed"
     row.detail = smtp_status

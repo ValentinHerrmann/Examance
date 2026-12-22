@@ -389,15 +389,17 @@ def _result_mail(
 async def announce_result_mails(
     request: Request, body: ResultMailRun, teacher: TeachingTeacher, db: DB
 ) -> None:
-    """Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed without a live link."""
+    """Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored."""
     owner = _mail_owner(body)
     _require_mail()
     await result_deliveries.require_own(db, teacher.id, owner)
     keys = set(body.student_keys)
-    live = await result_shares.live_students(db, owner, keys)
+    live = await result_shares.linked_students(db, owner, keys)
+    ended = await result_deliveries.known_students(db, owner, keys - live)
+    ended |= await result_shares.linked_students(db, owner, keys - live, ended=True)
     await result_deliveries.announce(db, teacher.id, owner, live)
     await result_deliveries.record_unsent(
-        db, teacher.id, owner, keys - live, result_deliveries.DETAIL_LINK
+        db, teacher.id, owner, ended, result_deliveries.DETAIL_LINK
     )
 
 
@@ -415,7 +417,7 @@ async def mail_results(
     await result_deliveries.require_own(db, teacher.id, owner)
     tracked = body.kind != "review_reply"
     keys = [r.student_key for r in body.recipients]
-    live = await result_shares.live_students(db, owner, keys)
+    live = await result_shares.linked_students(db, owner, keys)
     unlinked = [index for index, key in enumerate(keys) if key not in live]
     if unlinked and not tracked:
         raise result_shares.not_found()

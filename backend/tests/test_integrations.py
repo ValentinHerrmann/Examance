@@ -23,7 +23,7 @@ from app.models.result_delivery import ResultDelivery
 from app.models.result_share import ResultShare
 from app.models.teacher import Teacher
 from app.routers.integrations import _mail_requests_per_hour
-from app.services import account_mail, artemis
+from app.services import account_mail, artemis, result_deliveries
 
 from .factors import sign_in
 from .test_result_shares import _share
@@ -624,8 +624,17 @@ async def test_an_announced_run_keeps_who_is_still_waiting(
     monkeypatch.setattr(account_mail, "send", lambda _mail: _true())
     await _teacher(client, db, "run-a@example.com")
     second, unlinked = "c" * 64, "e" * 64
-    exam_id = await _exam(client, second)
-    run = {"exam_id": exam_id, "student_keys": [STUDENT, second, unlinked]}
+    exam_id = await _exam(client, second, unlinked)
+    share = await db.scalar(
+        select(ResultShare).where(
+            ResultShare.exam_id == uuid.UUID(exam_id), ResultShare.student_key == unlinked
+        )
+    )
+    assert share is not None
+    share.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    await db.commit()
+    # A key without a link or a status ("f") is ignored.
+    run = {"exam_id": exam_id, "student_keys": [STUDENT, second, unlinked, "f" * 64]}
     assert (await client.post(API + "/mail/runs", json=run)).status_code == 204
     assert await _statuses(client, exam_id) == {
         STUDENT: ("waiting", None),
@@ -649,6 +658,9 @@ async def test_an_announced_run_keeps_who_is_still_waiting(
         second: ("waiting", "QUOTA"),
         unlinked: ("failed", "LINK"),
     }
+    # The database is shared: another test counts the expired shares.
+    await db.delete(share)
+    await db.commit()
 
 
 @pytest.mark.asyncio
@@ -666,6 +678,8 @@ async def test_announcing_a_run_keeps_a_bounce_and_the_earlier_token(
     assert (await client.post(API + "/mail/runs", json=run)).status_code == 204
     await db.refresh(row)
     assert (row.status, row.mail_token) == ("waiting", token)
+    result_deliveries.apply_bounce(row, "delayed", "4.4.1")
+    assert row.status == "waiting"
     row.status, row.detail = "bounced", "5.1.1"
     await db.commit()
     assert (await client.post(API + "/mail/runs", json=run)).status_code == 204

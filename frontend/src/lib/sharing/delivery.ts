@@ -21,6 +21,8 @@ export interface ArtemisTarget extends ArtemisCourse {
 export interface Delivery {
   /** True when the channel sends the graded PDF itself, so no link is made. */
   sendsPdf: boolean;
+  /** Runs before any link of the run changes, with the students who have one: a run that stops early still leaves them as waiting. */
+  prepare?(keys: readonly string[]): Promise<void>;
   /** *key* is the student's pseudonym, under which the server records the outcome; *code* is set only when the teacher chose to send the key or code along with the link; *expiresAt* is that student's link expiry (a kept link keeps its own, issue #310). */
   deliverLink(student: Recipient, key: string, name: string, url: string, code: string | null, expiresAt: Date): Promise<void>;
   deliverPdf(student: Recipient, key: string, name: string, filename: string, pdf: Uint8Array): Promise<void>;
@@ -84,6 +86,7 @@ export function createDelivery(channel: ShareChannelId, context: DeliveryContext
     const queued: { mail: ResultMail; name: string }[] = [];
     return {
       sendsPdf: false,
+      prepare: (keys) => announceResultMails(context.owner, keys),
       deliverLink(student, key, name, url, code, expiresAt) {
         if (!student.email) return Promise.reject(new Error(translate('sharing.channels.email.missing')));
         queued.push({ mail: { email: student.email, studentKey: key, url, expiresAt, ...(code ? { code: formatCode(code) } : {}) }, name });

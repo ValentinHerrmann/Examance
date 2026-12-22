@@ -299,6 +299,8 @@ export async function openRun(options: SendOptions, context: { owner: ShareOwner
     return reason ? [`${c.name}: ${translate(reason)}`] : [];
   });
   const current = delivery.sendsPdf ? new Map<string, ResultShareInfo>() : new Map((await listResultShares(context.owner)).map((share) => [share.studentKey, share]));
+  const linked = chosen.filter((c) => !blocked.has(c.student) && current.has(c.key)).map((c) => c.key);
+  if (linked.length) await delivery.prepare?.(linked);
   const entries: SlipEntry[] = [];
   let sentPdfs = 0;
 

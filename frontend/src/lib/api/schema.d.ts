@@ -4137,7 +4137,7 @@ export interface paths {
         put?: never;
         /**
          * Announce Result Mails
-         * @description Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed without a live link.
+         * @description Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored.
          */
         post: operations["announce_result_mails_api_v1_integrations_mail_runs_post"];
         delete?: never;

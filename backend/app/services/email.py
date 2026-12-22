@@ -50,8 +50,8 @@ class Envelope:
     headers: tuple[tuple[str, str], ...] = ()
 
 
-# Per answer of the mail server; some take their time to accept a mail.
-_SMTP_TIMEOUT_SECONDS = 30
+# Per answer of the mail server; some take their time to accept a mail. Below the app's 25 s request timeout, so an admin who sends a mail still gets the answer.
+_SMTP_TIMEOUT_SECONDS = 20
 # The connection ended while the mail was handed over: the server may have taken it.
 _UNANSWERED = (smtplib.SMTPServerDisconnected, TimeoutError, ConnectionError, ssl.SSLError)
 
