@@ -120,14 +120,14 @@ async def test_a_submission_and_its_scores_wait_while_its_id_is_in_use(client: A
     exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-own-sub"))
     await _score(client, exam_id, sub_id, exercise_id)
     assert (await client.delete(f"/api/v1/exams/{exam_id}/submissions/{sub_id}")).status_code == 204
-    other_exam = str(uuid.uuid4())
+    other_exam, pseudonym = str(uuid.uuid4()), uuid.uuid4().hex * 2
     db.add(_exam(await _colleague(db), other_exam))
     await db.flush()
     db.add(StudentIdentity(
-            pseudonym_hmac="b" * 64, exam_id=uuid.UUID(other_exam), pii_ciphertext=b"x", iv=b"\x00" * 12, encryption_salt=b"s" * 16
+            pseudonym_hmac=pseudonym, exam_id=uuid.UUID(other_exam), pii_ciphertext=b"x", iv=b"\x00" * 12, encryption_salt=b"s" * 16
         ))
     await db.flush()
-    db.add(ScanSubmission(id=uuid.UUID(sub_id), exam_id=uuid.UUID(other_exam), pseudonym_hmac="b" * 64, scan_iv=b"\x00" * 12))
+    db.add(ScanSubmission(id=uuid.UUID(sub_id), exam_id=uuid.UUID(other_exam), pseudonym_hmac=pseudonym, scan_iv=b"\x00" * 12))
     await db.commit()
 
     (group,) = await _groups(client)
