@@ -1,84 +1,109 @@
-/** The publishable form of a layout report: exam header fields, the teacher's surname and the e-mail address become neutral text (issue #134). */
+/** What a layout report's public GitHub text may hold (issue #134). Built only from public LaTeX and fixed wording; anything else is left out and named as such. */
 
+import type { ExamRecord } from "#lib/db/schema";
 import type { LayoutReportDetail } from "#lib/api/layoutReports";
-import { maskComments, matchBrace } from "#lib/latex/exerciseStructure";
-import { unescapeLatex } from "#lib/latex/scoreParser";
+import { escapeLatex } from "#lib/latex/scoreParser";
+import { extractTexErrors } from "#lib/latex/texLog";
 
 export interface ReportTexFile {
   filename: string;
   source: string;
 }
 
-/** Header macros of `buildExamLatex` and what the public text prints instead. */
-const HEADER_PLACEHOLDERS: Record<string, string> = {
-  Lehrernachname: "Name",
-  Klasse: "Class",
-  Datum: "Date",
-  Info: "",
-  Nr: "1",
-  Gruppe: "A",
-};
+const PUBLIC_SUFFIX = "-public.tex";
 
-const headerMacro = () => new RegExp(String.raw`\\(${Object.keys(HEADER_PLACEHOLDERS).join("|")})(?![A-Za-z])\s*\{`, "g");
+/** `exam.tex` → `exam-public.tex`, the copy of an exam sheet that may be published. */
+export const publicTexName = (filename: string) => filename.replace(/\.tex$/, PUBLIC_SUFFIX);
 
-/** The `{...}` groups of the header macros in *text*; `end` is -1 for an unbalanced group. */
-function headerGroups(text: string): { macro: string; start: number; end: number }[] {
-  return [...text.matchAll(headerMacro())].map((m) => {
-    const start = m.index + m[0].length - 1;
-    return { macro: m[1], start, end: matchBrace(text, start) };
+export const isPublicTexName = (filename: string) => filename.endsWith(PUBLIC_SUFFIX);
+
+/** The layout switches a public sheet copies; every printed text gets a placeholder below. A new exam field stays out until it is listed here. */
+const LAYOUT_FIELDS = [
+  "latexTitles", "pageBreaks", "nameLine", "mcCorrectionHint", "pageCodes", "printLayout", "printMode", "stickerSpots", "paperStyle",
+  "extraPages", "digitalGrading", "resultsQrBox", "cutCorner", "foldStrip", "dottedFields", "fontSize",
+] as const satisfies readonly (keyof ExamRecord)[];
+
+/** The exam as its public LaTeX is built: same layout and exercises, placeholders for the header and the writing space texts. */
+export function publicExam(exam: ExamRecord): ExamRecord {
+  const layout = Object.fromEntries(LAYOUT_FIELDS.map((field) => [field, exam[field]])) as Partial<ExamRecord>;
+  return {
+    ...layout,
+    id: "00000000-0000-0000-0000-000000000000",
+    teacherId: "",
+    fach: "Subject",
+    testart: "Exam",
+    course: "Class",
+    datum: "Date",
+    nr: "1",
+    lehrernachname: "Name",
+    infoText: "",
+    versionLabel: exam.versionLabel ? "A" : null,
+    extraNotes: exam.extraNotes ? { ...exam.extraNotes, title: "Notes", description: "" } : exam.extraNotes,
+  };
+}
+
+/** TeX messages without any quoted text; every other message is reduced to its kind. */
+const FIXED_MESSAGES = new Set([
+  "Undefined control sequence.",
+  "Missing $ inserted.",
+  "Missing { inserted.",
+  "Missing } inserted.",
+  String.raw`Missing \endcsname inserted.`,
+  "Missing number, treated as zero.",
+  "Missing delimiter (. inserted).",
+  "Illegal unit of measure (pt inserted).",
+  "Extra }, or forgotten $.",
+  String.raw`Extra }, or forgotten \endgroup.`,
+  "Extra alignment tab has been changed to \\cr.",
+  "Misplaced alignment tab character &.",
+  "Too many }'s.",
+  "Double superscript.",
+  "Double subscript.",
+  "Dimension too large.",
+  "Emergency stop.",
+  String.raw`LaTeX Error: Missing \begin{document}.`,
+  String.raw`LaTeX Error: Something's wrong--perhaps a missing \item.`,
+  "LaTeX Error: There's no line here to end.",
+  "LaTeX Error: Bad math environment delimiter.",
+  "LaTeX Error: Not in outer par mode.",
+  "LaTeX Error: Too deeply nested.",
+]);
+
+function errorKind(line: string): string {
+  const message = line.replace(/^!\s*/, "").trim();
+  if (FIXED_MESSAGES.has(message)) return message;
+  const kind = /^(LaTeX|Package|Class)\b[^:]*\bError:/.exec(message)?.[1] ?? "TeX";
+  return `${kind} error (message left out)`;
+}
+
+/** The public file and line a TeX error points at, or null. The reported line only selects a line of the public file, so nothing else can get through. */
+function publicPosition(block: string, pairs: { original: string[]; shared: string[]; filename: string }[]): string | null {
+  const context = /^l\.(\d+)(?: (.*))?$/m.exec(block);
+  if (!context) return null;
+  const number = Number(context[1]);
+  // TeX shortens a long line at its start.
+  const quoted = (context[2] ?? "").replace(/^\.\.\./, "").trim();
+  for (const { original, shared, filename } of pairs) {
+    const line = original[number - 1];
+    if (!line?.trim() || !line.includes(quoted)) continue;
+    // Headers differ in length, the exercises end alike.
+    const expected = number - 1 + shared.length - original.length;
+    const hits = shared.flatMap((text, i) => (text === line ? [i] : []));
+    if (hits.length === 0) continue;
+    const hit = hits.reduce((best, i) => (Math.abs(i - expected) < Math.abs(best - expected) ? i : best), hits[0]);
+    return `${filename}, line ${hit + 1}: ${shared[hit].trim()}`;
+  }
+  return null;
+}
+
+function publicErrors(compileError: string, texFiles: ReportTexFile[], shared: ReportTexFile[]): string {
+  const pairs = shared.map((file) => {
+    const original = texFiles.find((f) => f === file || publicTexName(f.filename) === file.filename) ?? file;
+    return { original: original.source.split("\n"), shared: file.source.split("\n"), filename: file.filename };
   });
-}
-
-/** Where an unbalanced group in an error message ends: its line, plus the indented rest of the source line TeX prints below. */
-function looseEnd(text: string, start: number): number {
-  return start + (/^[^\n]*(?:\n[ \t]+[^\n]*)?/.exec(text.slice(start))?.[0].length ?? 0);
-}
-
-/** *text* with neutral header fields; groups are looked up in *lookup*, which has the same offsets. */
-function neutralHeader(text: string, lookup = text): string {
-  let out = "";
-  let pos = 0;
-  for (const { macro, start, end } of headerGroups(lookup)) {
-    if (start < pos) continue; // nested in a field already replaced
-    out += `${text.slice(pos, start)}{${HEADER_PLACEHOLDERS[macro]}}`;
-    pos = end === -1 ? looseEnd(text, start) : end;
-  }
-  return out + text.slice(pos);
-}
-
-/** A LaTeX file with neutral header fields, or null when a field cannot be read safely. */
-export function neutralTexHeader(source: string): string | null {
-  const masked = maskComments(source);
-  if (headerGroups(masked).some((g) => g.end === -1)) return null;
-  // The second pass covers fields in comments.
-  return neutralHeader(neutralHeader(source, masked));
-}
-
-const FORMS_OF_ADDRESS = new Set(["Herr", "Frau", "Prof", "Dipl", "StR", "StRin", "OStR", "OStRin", "StD", "StDin"]);
-
-/** The surname as typed (LaTeX and plain) and its single name parts, longest first. */
-function surnameForms(texFiles: ReportTexFile[]): string[] {
-  const forms = new Set<string>();
-  for (const { source } of texFiles) {
-    const masked = maskComments(source);
-    for (const { macro, start, end } of headerGroups(masked)) {
-      if (macro !== "Lehrernachname" || end === -1) continue;
-      const value = source.slice(start + 1, end - 1).trim();
-      const plain = unescapeLatex(value).replace(/\\[A-Za-z]+/g, " ").replace(/[{}]/g, "").trim();
-      const parts = plain.match(/\p{Lu}[\p{L}\p{M}'’-]{2,}/gu) ?? [];
-      for (const form of [value, plain, ...parts]) if (form.length > 1 && !FORMS_OF_ADDRESS.has(form)) forms.add(form);
-    }
-  }
-  return [...forms].sort((a, b) => b.length - a.length);
-}
-
-const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`);
-
-/** Replaces whole, case-sensitive words only, also with a genitive s; `\b` would break at umlauts. */
-function replaceNames(text: string, names: string[]): string {
-  if (names.length === 0) return text;
-  const pattern = new RegExp(String.raw`(?<![\p{L}\p{N}\\])(?:${names.map(escapeRegExp).join("|")})(?=s?(?![\p{L}\p{N}]))`, "gu");
-  return text.replace(pattern, "Name");
+  const errors = extractTexErrors(compileError);
+  if (errors.length === 0) return "Error message left out.";
+  return errors.map((block) => `${errorKind(block.split("\n")[0])}\n${publicPosition(block, pairs) ?? "Position left out."}`).join("\n\n");
 }
 
 export interface PublicReport {
@@ -86,26 +111,24 @@ export interface PublicReport {
   expected: string;
   compileError: string | null;
   texFiles: ReportTexFile[];
-  /** LaTeX files left out because a header field could not be read. */
-  omitted: string[];
+  /** True when the report has LaTeX but no copy that may be published. */
+  texLeftOut: boolean;
 }
 
-export function publicReport(report: Pick<LayoutReportDetail, "problem" | "expected" | "compile_error" | "reporter_email">, texFiles: ReportTexFile[]): PublicReport {
-  const names = surnameForms(texFiles);
-  const withoutContact = (text: string) => replaceNames(report.reporter_email ? text.replaceAll(report.reporter_email, "e-mail address") : text, names);
-  const freeText = (text: string) => withoutContact(neutralHeader(text));
-  const files: ReportTexFile[] = [];
-  const omitted: string[] = [];
-  for (const { filename, source } of texFiles) {
-    const neutral = neutralTexHeader(source);
-    if (neutral === null) omitted.push(filename);
-    else files.push({ filename, source: withoutContact(neutral) });
-  }
+export function publicReport(
+  report: Pick<LayoutReportDetail, "source_kind" | "problem" | "expected" | "compile_error" | "reporter_email">,
+  texFiles: ReportTexFile[]
+): PublicReport {
+  // An exercise sheet has no header, so its LaTeX is public as it is.
+  const shared = report.source_kind === "exam" ? texFiles.filter((f) => isPublicTexName(f.filename)) : texFiles;
+  const email = report.reporter_email;
+  const contacts = email ? [email, escapeLatex(email)].map((form) => form.replace(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)) : [];
+  const withoutEmail = (text: string) => (contacts.length ? text.replace(new RegExp(contacts.join("|"), "gi"), "e-mail address") : text);
   return {
-    problem: freeText(report.problem),
-    expected: freeText(report.expected),
-    compileError: report.compile_error ? freeText(report.compile_error) : null,
-    texFiles: files,
-    omitted,
+    problem: withoutEmail(report.problem),
+    expected: withoutEmail(report.expected),
+    compileError: report.compile_error ? withoutEmail(publicErrors(report.compile_error, texFiles, shared)) : null,
+    texFiles: shared.map(({ filename, source }) => ({ filename, source: withoutEmail(source) })),
+    texLeftOut: texFiles.length > 0 && shared.length === 0,
   };
 }

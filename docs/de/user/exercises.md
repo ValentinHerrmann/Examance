@@ -186,7 +186,7 @@ Sieht ein PDF falsch aus oder lässt es sich nicht kompilieren, obwohl der Code 
 
 1. Beschreiben Sie kurz, was falsch ist und wie es aussehen sollte.
 2. Mit Ihrer Einwilligung werden LaTeX-Code, PDFs und Dateien **unverschlüsselt** an die Administration Ihrer Installation gesendet.
-3. Ein eigenes, freiwilliges Häkchen (standardmäßig aus) erlaubt es, Beschreibung, Fehlermeldung und LaTeX-Code mit den Aufgabentexten als öffentliches GitHub-Issue zu veröffentlichen. Ihre E-Mail-Adresse sowie Name, Klasse, Datum und Hinweise aus dem Prüfungskopf werden dabei durch neutrale Angaben ersetzt.
+3. Ein eigenes, freiwilliges Häkchen (standardmäßig aus) erlaubt es, die Meldung als öffentliches GitHub-Issue zu veröffentlichen. Darin stehen Ihre Beschreibung, so wie Sie sie eingeben, Art und Stelle des Fehlers, Kompilierungsart, App-Version und Datum der Meldung sowie der LaTeX-Code mit allen Aufgaben samt Titeln, Lösungen und Namen eingebundener Dateien. In Prüfungen stehen für den Prüfungskopf (Name, Klasse, Datum, Fach, Testart, Nummer, Infotext) und für Überschrift und Hinweis des Schreibplatzes Platzhalter. Ihr Name und Ihre E-Mail-Adresse werden nicht hinzugefügt.
 
 Ist das Problem gelöst, erhalten Sie eine E-Mail, gegebenenfalls mit einer Notiz.
 

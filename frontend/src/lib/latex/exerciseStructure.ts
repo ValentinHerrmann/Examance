@@ -56,12 +56,12 @@ interface PartRange {
 }
 
 /** Replaces `%` comments (not `\%`, but after `\\`) with spaces so offsets stay valid and commented macros don't count. */
-export function maskComments(latex: string): string {
+function maskComments(latex: string): string {
   return mapComments(latex, (comment) => " ".repeat(comment.length));
 }
 
 /** Index just past the brace group opening at `open` (which must be `{`), or -1 when unbalanced. */
-export function matchBrace(text: string, open: number): number {
+function matchBrace(text: string, open: number): number {
   let depth = 0;
   for (let i = open; i < text.length; i++) {
     const ch = text[i];

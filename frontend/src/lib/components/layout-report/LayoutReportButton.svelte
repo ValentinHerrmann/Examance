@@ -8,6 +8,7 @@
   import { effectiveLatexCompilation } from "#lib/stores/capabilities";
   import { frontendVersion } from "#lib/stores/versionStore";
   import { fetchRetentionPeriods } from "#lib/legal/retentionPeriods";
+  import { isPublicTexName } from "#lib/layout-report/publicText";
   import { sessionStore } from "#lib/stores/session";
 
   /** "Report layout problem" (issue #134): button plus dialog. Consent is per report, never remembered. */
@@ -38,6 +39,9 @@
   let sent = $state(false);
   let retentionDays: number | null = $state(null);
   let engine: "server" | "browser" = $state("browser");
+
+  /** The public LaTeX copies go along only when the teacher allows publication. */
+  let sentFiles = $derived(allowPublication ? files : files.filter((f) => !isPublicTexName(f.filename)));
 
   let canSend = $derived(
     consent && problem.trim() !== "" && expected.trim() !== "" && !collecting && !collectError && !sending
@@ -88,7 +92,7 @@
         expected: expected.trim(),
         compileError: compileError || null,
         allowPublication,
-        files,
+        files: sentFiles,
       });
       sent = true;
     } catch (err) {
@@ -145,7 +149,7 @@
         {:else}
           <ul class="m-0 list-disc pl-5 text-sm text-muted">
             <li class="break-all">{$t("layoutReport.dialog.emailIncluded", { email: $sessionStore.email ?? "" })}</li>
-            {#each files as file (file.filename)}
+            {#each sentFiles as file (file.filename)}
               <li class="break-all">{file.filename} ({formatBytes(file.content.byteLength)})</li>
             {/each}
             {#if compileError}<li>{$t("layoutReport.dialog.compileErrorIncluded")}</li>{/if}
@@ -162,6 +166,7 @@
       <div class="flex flex-col gap-2">
         <Checkbox bind:checked={consent} required label={$t("layoutReport.dialog.consent")} />
         <Checkbox bind:checked={allowPublication} label={$t("layoutReport.dialog.publication")} />
+        <p class="m-0 text-sm text-muted">{$t("layoutReport.dialog.publicationContent")}</p>
       </div>
       <p class="m-0 text-xs text-subtle">
         {$t("layoutReport.dialog.noStudentData")}

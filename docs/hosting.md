@@ -275,7 +275,7 @@ The app explains this in the console itself. **Never fix it by widening `script-
    ```
 
    Also take `docker-compose.deploy.yml` and `restore-backup.sh` from the new release, and compare `.env` with the new `deploy/env.prod.example`.
-4. Frontend: build and deploy the same release (section 5), with the installation's connector signing key.
+4. Frontend: build and deploy the same release (section 5), with the required build variables: `PUBLIC_API_URL` and the installation's connector signing key. Check them before you update the backend; if the build stops, set the missing variable and build again.
 5. Check that the footer shows one version without colour.
 
 Migrations run forward only: going back to an older image does not undo them.

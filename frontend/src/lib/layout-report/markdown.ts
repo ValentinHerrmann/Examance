@@ -1,4 +1,4 @@
-/** GitHub issue text for a layout report (issue #134). Every text goes through `publicReport` first; the reporter, the exam/exercise title and resource file names are never added, since the admin pastes it into a public issue. */
+/** GitHub issue text for a layout report (issue #134). It holds only what `publicReport` returns, since the admin pastes it into a public issue: never the reporter, the exam title or the list of files. The LaTeX does carry exercise titles and the names of included files. */
 
 import type { LayoutReportDetail } from "#lib/api/layoutReports";
 import { publicReport, type PublicReport, type ReportTexFile } from "./publicText";
@@ -36,7 +36,7 @@ function issueBody(report: LayoutReportDetail, content: PublicReport, texFiles: 
       `<details><summary>LaTeX source: ${file.filename}</summary>\n\n${fence(file.source, "latex")}\n\n</details>`
     );
   }
-  for (const filename of content.omitted) parts.push(`_LaTeX source ${filename} is not included: its exam header could not be read._`);
+  if (content.texLeftOut) parts.push("_LaTeX source left out; administrators see it in Examance._");
   return parts.join("\n\n");
 }
 

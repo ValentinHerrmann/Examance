@@ -5,6 +5,9 @@ import { translate } from '../../src/lib/i18n';
 
 vi.mock('../../src/lib/legal/retentionPeriods', () => ({ fetchRetentionPeriods: async () => null }));
 
+const submitLayoutReport = vi.fn(async () => {});
+vi.mock('../../src/lib/api/layoutReports', () => ({ submitLayoutReport: (...args: unknown[]) => submitLayoutReport(...(args as [])) }));
+
 const { default: LayoutReportButton } = await import('../../src/lib/components/layout-report/LayoutReportButton.svelte');
 
 afterEach(cleanup);
@@ -23,5 +26,22 @@ describe('LayoutReportButton', () => {
     await fireEvent.click(screen.getByRole('button', { name: translate('common.cancel') }));
     await fireEvent.click(openButton);
     expect((await publication()).checked).toBe(false);
+  });
+
+  it.each([false, true])('sends the public copy only with the tick (%s)', async (allowed) => {
+    submitLayoutReport.mockClear();
+    const file = (filename: string) => ({ filename, mimeType: 'text/x-tex', content: new Uint8Array(1) });
+    render(LayoutReportButton, { kind: 'exam', title: 'Exam', collectFiles: async () => [file('exam.tex'), file('exam-public.tex')] });
+    await fireEvent.click(screen.getByRole('button', { name: translate('layoutReport.button') }));
+    await screen.findByText(/^exam\.tex/);
+    if (allowed) await fireEvent.click(await publication());
+    expect(screen.queryByText(/^exam-public\.tex/) !== null).toBe(allowed);
+    await fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(translate('layoutReport.dialog.consent').slice(0, 40)) }));
+    for (const box of screen.getAllByRole('textbox')) await fireEvent.input(box, { target: { value: 'x' } });
+    await fireEvent.click(screen.getByRole('button', { name: translate('layoutReport.dialog.submit') }));
+    await vi.waitFor(() => expect(submitLayoutReport).toHaveBeenCalledTimes(1));
+    const [sent] = submitLayoutReport.mock.calls[0] as unknown as [{ allowPublication: boolean; files: { filename: string }[] }];
+    expect(sent.allowPublication).toBe(allowed);
+    expect(sent.files.map((f) => f.filename)).toEqual(allowed ? ['exam.tex', 'exam-public.tex'] : ['exam.tex']);
   });
 });
