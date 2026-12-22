@@ -91,6 +91,9 @@ class TrashScope:
         """Store *snap* in the trash, in the caller's transaction. Nothing is stored for an empty snapshot."""
         if snap.empty:
             return None
+        shared = await _shared_exercises(db, self.teacher, snap)
+        if shared:
+            snap.meta["shared_exercises"] = shared
         now = datetime.now(UTC)
         item = TrashItem(
             id=uuid.uuid4(),
@@ -107,6 +110,15 @@ class TrashScope:
         db.add(item)
         await audit_svc.log(db, self.request, self.teacher, "TRASH_CAPTURED", item.id)
         return item
+
+
+async def _shared_exercises(db: AsyncSession, teacher: Teacher, snap: Snapshot) -> list[str]:
+    """Exercises the copied links and scores name that are not the teacher's own (linked before issue #65): a restore may link exactly these again."""
+    used = {r["exercise_id"] for name in ("exam_exercises", "exercise_scores") for r in snap.rows.get(name, [])}
+    if not used:
+        return []
+    own = set(await db.scalars(select(Exercise.id).where(Exercise.id.in_(used), Exercise.teacher_id == teacher.id)))
+    return sorted(str(exercise_id) for exercise_id in used - own)
 
 
 def _parse_group(raw: str | None) -> uuid.UUID:
@@ -281,8 +293,9 @@ class _Parent:
 
 
 async def _parents_of(
-    db: AsyncSession, teacher: Teacher, table: Table, row: dict[str, Any], waiting: set[tuple[str, str]]
+    db: AsyncSession, teacher: Teacher, table: Table, row: dict[str, Any], waiting: set[tuple[str, str]], shared: Sequence[str] = ()
 ) -> list[_Parent]:
+    """The row's links with whose they are; an exercise in *shared* counts as own while it exists."""
     parents: list[_Parent] = []
     for fk in table.foreign_key_constraints:
         names = [el.parent.name for el in fk.elements]
@@ -290,6 +303,8 @@ async def _parents_of(
             continue
         target = fk.referred_table
         own = await _is_own(db, teacher, target, and_(*(el.column == row[el.parent.name] for el in fk.elements)))
+        if own is False and target.name == "exercises" and str(row[names[0]]) in shared:
+            own = True
         kept = (table.name, names[0]) in _KEPT_LINKS and (target.name, str(row[names[0]])) in waiting
         parents.append(_Parent(names, kept or not all(table.c[n].nullable for n in names), own))
     return parents
@@ -355,7 +370,7 @@ async def _restore_row(
 ) -> None:
     ref = row_ref(table, row)
     # Whose the parents and the id are comes first: a row that has to wait must not be skipped for good below.
-    parents = await _parents_of(db, teacher, table, row, waiting)
+    parents = await _parents_of(db, teacher, table, row, waiting, meta.get("shared_exercises", ()))
     if any(p.required and p.own is False for p in parents):
         report.skip(table.name, ref, "parent_missing")
         return

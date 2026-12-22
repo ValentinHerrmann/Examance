@@ -214,6 +214,22 @@ async def test_an_exercise_file_returns_only_to_an_own_exercise(client: AsyncCli
     assert (await _restore(client, group["group_id"]))["restored"] == {"exercises": 1, "exercise_resources": 1}
 
 
+async def test_an_exam_keeps_its_link_to_an_exercise_shared_before_issue_65(client: AsyncClient, db: AsyncSession) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-own-shared"))
+    await _score(client, exam_id, sub_id, exercise_id)
+    exercise = await db.scalar(select(Exercise).where(Exercise.id == uuid.UUID(exercise_id)))
+    assert exercise is not None
+    exercise.teacher_id = (await _colleague(db)).id
+    await db.commit()
+    assert (await client.delete(f"/api/v1/exams/{exam_id}")).status_code == 204
+
+    (group,) = await _groups(client)
+    body = await _restore(client, group["group_id"])
+    assert body["skipped"] == []
+    assert body["restored"]["exam_exercises"] == 1
+    assert body["restored"]["exercise_scores"] == 1
+
+
 async def test_proposals_wait_with_their_exam(setup, db: AsyncSession) -> None:  # noqa: F811
     a, b, exam = setup["a"], setup["b"], setup["exam"]
     state = await _changed_fork(a, b, exam)
