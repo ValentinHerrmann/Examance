@@ -174,6 +174,8 @@ export function buildBundle(
   fallback: Uint8Array | null,
   legacy: Uint8Array | null,
 ): KeyBundle {
+  // A wiped array is not a key: every key copy is built here, so none is ever made of it.
+  if (dek.every((byte) => byte === 0)) throw new Error('The data key is empty.');
   return {
     v: ENVELOPE_VERSION,
     dek: toBase64url(dek),

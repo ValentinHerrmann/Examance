@@ -216,6 +216,8 @@ export const security = {
         changedAcceptHint: 'Bestätigen Sie nur, wenn Sie selbst auf einem anderen Gerät Ihr Passwort geändert oder zurückgesetzt, einen neuen Wiederherstellungscode erzeugt oder einen Passkey hinzugefügt oder entfernt haben. Dieser Browser merkt sich danach die neue Schlüssel-Hinterlegung.',
         copiesMissing: 'Für dieses Konto sind Daten vorhanden, aber die Schlüsselkopien fehlen auf dem Server. Es wurde nichts geändert. Bitte wenden Sie sich an die Administration.',
         otherDataKey: 'Dieser Tab verwendet nicht den aktuellen Datenschlüssel Ihres Kontos. Es wurde nichts geändert. Bitte melden Sie sich ab und wieder an und versuchen Sie es dann erneut.',
+        lockedMeanwhile: 'Ihre Sitzung wurde inzwischen gesperrt. Es wurde nichts gespeichert. Bitte melden Sie sich erneut an und versuchen Sie es dann noch einmal.',
+        tryLater: 'Die Anmeldung ist gerade nicht möglich, vermutlich wird der Server aktualisiert. Es wurde nichts geändert. Bitte versuchen Sie es in einigen Minuten erneut.',
         missingPassword: 'Für dieses Konto ist keine gültige Passwort-Kopie des Schlüssels hinterlegt. Bitte stellen Sie den Zugriff mit Ihrem Wiederherstellungscode wieder her.',
     },
 } as const;

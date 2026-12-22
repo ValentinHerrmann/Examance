@@ -51,12 +51,17 @@ const KEY_ID_STORAGE = 'bg_key_id';
 
 /** Remember which data-key generation this session opened: a non-secret random label so records can say which key sealed them. In sessionStorage, so it dies with the keys. */
 export function rememberKeyId(keyId: Uint8Array): void {
-  safeSessionStorage.setItem(KEY_ID_STORAGE, uint8ArrayToBase64(keyId));
+  const label = uint8ArrayToBase64(keyId);
+  safeSessionStorage.setItem(KEY_ID_STORAGE, label);
+  unsavedKeyId = safeSessionStorage.getItem(KEY_ID_STORAGE) === label ? null : label;
 }
+
+/** The label when this browser refuses to store it. */
+let unsavedKeyId: string | null = null;
 
 /** The current data-key generation, or 16 zero bytes when unknown (matches placeholder identity rows and pre-envelope clients, so it stays a valid "none recorded" marker, not an error). */
 export function currentKeyId(): Uint8Array {
-  const stored = safeSessionStorage.getItem(KEY_ID_STORAGE);
+  const stored = unsavedKeyId ?? safeSessionStorage.getItem(KEY_ID_STORAGE);
   if (!stored) {
     return new Uint8Array(16);
   }
@@ -97,6 +102,22 @@ export class OtherDataKeyError extends Error {
   constructor() {
     super('This tab does not hold the current data key.');
     this.name = 'OtherDataKeyError';
+  }
+}
+
+/** The session was locked while a prompt was open; no key copy was stored. */
+export class SessionLockedError extends Error {
+  constructor() {
+    super('The session was locked in the meantime.');
+    this.name = 'SessionLockedError';
+  }
+}
+
+/** The server does not say whether the account is new (it is being updated); nothing was stored. */
+export class KeyStateUnknownError extends Error {
+  constructor() {
+    super('The server did not report the state of the key copies.');
+    this.name = 'KeyStateUnknownError';
   }
 }
 
@@ -227,7 +248,8 @@ async function buildSet(
 }
 
 /** The data key of the first envelope set. While the account holds data, the key must open existing records, or nothing is stored. */
-async function firstDataKey(teacherId: string, email: string, password: string, freshAccount: boolean): Promise<UnwrappedBundle> {
+async function firstDataKey(teacherId: string, email: string, password: string, freshAccount: boolean | null): Promise<UnwrappedBundle> {
+  if (freshAccount === null) throw new KeyStateUnknownError();
   if (freshAccount && !confirmedChanges.has(teacherId) && !(await holdsDataOf(teacherId, email))) {
     return { dek: generateDek(), fallback: null, legacy: null };
   }
@@ -238,8 +260,15 @@ async function firstDataKey(teacherId: string, email: string, password: string, 
 }
 
 /** Store the account's first envelope set; null when another device stored one first, so this key must be dropped unused. */
-async function createFirstSet(teacherId: string, email: string, password: string, freshAccount: boolean): Promise<OpenedVault | null> {
-  const source = await firstDataKey(teacherId, email, password, freshAccount);
+async function createFirstSet(teacherId: string, email: string, password: string, freshAccount: boolean | null): Promise<OpenedVault | null> {
+  let source: UnwrappedBundle;
+  try {
+    source = await firstDataKey(teacherId, email, password, freshAccount);
+  } catch (err) {
+    // Another device may have stored the set since the first look.
+    if (err instanceof KeyCopiesMissingError && (await fetchEnvelopes()) !== null) return null;
+    throw err;
+  }
   const keyId = generateKeyId();
   const recoveryCode = generateRecoveryCode();
   const set = await buildSet(teacherId, keyId, source, password, recoveryCode);
@@ -489,12 +518,20 @@ export function vaultFromSession(): OpenedVault | null {
   if (!state.masterKeyRaw) {
     return null;
   }
+  // Own copies: a lock zero-fills the session's arrays while a caller may still be waiting.
   return {
-    dek: state.masterKeyRaw,
-    fallback: state.fallbackMasterKeyRaw,
-    legacy: state.legacyMasterKeyRaw,
+    dek: state.masterKeyRaw.slice(),
+    fallback: state.fallbackMasterKeyRaw?.slice() ?? null,
+    legacy: state.legacyMasterKeyRaw?.slice() ?? null,
     keyId: currentKeyId(),
   };
+}
+
+/** Call after every prompt, before storing a copy of `vault`: throws unless the session is still open with the same data key. */
+export function assertSessionStillHolds(vault: OpenedVault): void {
+  const now = vaultFromSession();
+  if (now === null) throw new SessionLockedError();
+  if (!bytesEqual(now.keyId, vault.keyId) || !bytesEqual(now.dek, vault.dek)) throw new OtherDataKeyError();
 }
 
 /** An agent token's key copy as the API takes it (`AgentEnvelopeIn`). */
@@ -644,5 +681,6 @@ export async function enablePasskeyUnlock(
   if (!assertion.prfOutput) {
     throw new PrfUnavailableError();
   }
+  assertSessionStillHolds(vault);
   await addPasskeyWrap(teacherId, vault, credentialIdB64, assertion.prfOutput);
 }

@@ -219,6 +219,8 @@ export const security: Translations['security'] = {
         changedAcceptHint: 'Only confirm if you yourself changed or reset your password, created a new recovery code, or added or removed a passkey on another device. This browser then remembers the new key copy.',
         copiesMissing: 'This account holds data, but its key copies are missing on the server. Nothing was changed. Please contact your administrator.',
         otherDataKey: 'This tab does not use your account’s current data key. Nothing was changed. Please sign out, sign in again and then retry.',
+        lockedMeanwhile: 'Your session was locked in the meantime. Nothing was saved. Please sign in again and then retry.',
+        tryLater: 'Signing in is not possible right now, the server is probably being updated. Nothing was changed. Please try again in a few minutes.',
         missingPassword: 'No usable password copy of the key is stored for this account. Please restore access with your recovery code.',
     },
 };
