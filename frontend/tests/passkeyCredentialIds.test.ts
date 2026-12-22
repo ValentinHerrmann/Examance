@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { base64ToUint8Array, toBase64url, uint8ArrayToBase64 } from '../src/lib/crypto/aesGcm';
 import { buildBundle, derivePrfKek, generateDek, generateKeyId, randomBytes, wrapBundle, type EnvelopeSet, type KeyEnvelope } from '../src/lib/crypto/keyEnvelope';
+import { compareCodeUnits } from '../src/lib/utils/compare';
 
 /** The server spells a credential id in standard base64, the passkey list and the browser in base64url: one passkey, whatever the spelling. */
 
@@ -40,7 +41,7 @@ async function passkey(id: string): Promise<KeyEnvelope> {
 
 /** The pin as versions up to 0.10.7 wrote it: ids as they came. */
 async function earlierPin(set: EnvelopeSet): Promise<string> {
-  const parts = set.envelopes.map((e) => `${e.kind}:${e.credentialIdB64 ?? ''}:${toBase64url(e.wrappedBundle)}`).sort();
+  const parts = set.envelopes.map((e) => `${e.kind}:${e.credentialIdB64 ?? ''}:${toBase64url(e.wrappedBundle)}`).sort(compareCodeUnits);
   const material = new TextEncoder().encode(`${toBase64url(set.keyId)}|${parts.join('|')}`);
   return toBase64url(new Uint8Array(await crypto.subtle.digest('SHA-256', material)));
 }
@@ -57,8 +58,8 @@ beforeEach(async () => {
 });
 
 it('uses ids whose spellings differ', () => {
-  expect(ID).toMatch(/\+.*\/.*==$|\/.*\+.*==$/);
-  expect(padded(ID)).toMatch(/[-_].*==$/);
+  for (const part of ['+', '/', '==']) expect(ID).toContain(part);
+  for (const part of ['-', '_', '==']) expect(padded(ID)).toContain(part);
   expect(bare(ID)).not.toContain('=');
 });
 
