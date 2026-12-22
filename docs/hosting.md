@@ -29,13 +29,13 @@ flowchart LR
 ```
 
 - **Frontend**: a static build (HTML, JavaScript, WebAssembly). Encryption, decryption, scan processing and the browser LaTeX engine run in the browser, so the frontend host never sees plaintext.
-- **One site**: the API is at `api.` plus the frontend's host unless the build sets `PUBLIC_API_URL` (section 5.1). Either way it shares the frontend's registrable domain, because the session cookies are `SameSite=Strict`. CORS admits only the frontend's origins (`FRONTEND_ORIGINS`).
+- **One site**: the API is at the address the frontend build gets in `PUBLIC_API_URL` (section 5.1). It shares the frontend's registrable domain, because the session cookies are `SameSite=Strict`. CORS admits only the frontend's origins (`FRONTEND_ORIGINS`).
 - **Backend stack** (`deploy/docker-compose.deploy.yml`): the API, a separate LaTeX worker (TeX Live, no secrets, no database access, no internet), Postgres, Redis, a daily retention job, and optionally encrypted backups. Postgres and Redis publish no ports; the API binds only to loopback, behind your reverse proxy.
 
 ## 2. Requirements
 
 - A Linux server with Docker and the Compose plugin, with a correct clock (NTP): sign-in codes from authenticator apps are time-based, so a drifting clock rejects correct codes.
-- Two host names with HTTPS on the same registrable domain: one for the frontend and one for the API, by default `api.` plus the frontend's host (for example `examance.example.org` and `api.examance.example.org`). To avoid a second subdomain level, any other API host on the same domain works with `PUBLIC_API_URL` (for example `examance-api.example.org`).
+- Two host names with HTTPS on the same registrable domain: one for the frontend and one for the API (for example `examance.example.org` and `api.examance.example.org`, or `examance-api.example.org` to avoid a second subdomain level).
 - A reverse proxy that terminates TLS on the server. [Caddy](https://caddyserver.com) gets and renews certificates by itself; the examples use it.
 - An SMTP account. Self-registration, invitations and password resets send links by e-mail.
 - Outbound internet access for image builds: `texlive.info` (the pinned TeX Live snapshot). Running containers need no internet for LaTeX.
@@ -105,6 +105,7 @@ Fill in `.env`. The template explains every setting; these are the ones you must
 | `SMTP_*` | your mail account | Without SMTP, links are only written to the log. |
 | `MAIL_TLS_CA_FILE` | optional: path of a PEM file inside the backend container | The mail servers' certificates (SMTP with `SMTP_USE_TLS`, IMAP of the result mailbox) are always checked against the system CAs. A server with a certificate from a private CA needs that CA's file here (mount it into the container); a certificate whose name does not match the host name is refused either way. |
 | `RESULT_MAIL_*` | optional: a dedicated result mailbox, e.g. `examance-noreply@example.org` | Result mails to students are sent from it, and teachers see which ones came back ([below](#result-mailbox)). Leave empty to switch it off. |
+| `RESULT_MAILS_PER_TEACHER_PER_DAY` | `250` (default) | How many result mails (graded exams, answers to objections, criterion sheets) one teacher may send to students per day (UTC). Mails the mail server refuses do not count. The hourly limit per teacher grows with this value, so the whole amount can go out in one run. Above the limit, sending is refused until the next day; links stay valid. Raise it for teachers with many large classes. |
 | `ARTEMIS_ALLOWED_HOSTS` | `artemis.tum.de` (default) | Artemis servers teachers may send graded results to (comma list or JSON array, bare host names). The backend only talks to these hosts. The "result delivery" switch per account (admin) enables it; e-mailing result links additionally needs SMTP. |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | your admin account | Creates the first admin on startup if it does not exist yet ([details](account_creation_and_management.md#_1-initial-admin-bootstrap-automatic-startup)). Remove the password afterwards. |
 
@@ -118,7 +119,7 @@ Result mails can come back (unknown address, full mailbox). Examance can watch f
 
 - Create a **mailbox of its own** for result mails, e.g. `examance-noreply@example.org` (never `SMTP_FROM_EMAIL`: the backend refuses to start then). Set `RESULT_MAIL_ADDRESS`, `RESULT_MAIL_PASSWORD` and `RESULT_MAIL_IMAP_HOST`; optionally `RESULT_MAIL_USERNAME` (default: the address), `RESULT_MAIL_SMTP_HOST` (default: `SMTP_HOST`, with `SMTP_PORT` and `SMTP_USE_TLS`), `RESULT_MAIL_IMAP_PORT` (993, TLS) and `RESULT_MAIL_IMAP_FOLDER` (`INBOX`). The password is a secret like `SMTP_PASSWORD`. Without all three required settings, result mails go out from `SMTP_FROM_EMAIL` as before and nothing is watched.
 - Result mails are **sent from that mailbox** with its own login, so sender and envelope sender are the mailbox itself: no send-as permission and no subaddressing (`+tag`) are needed. Each mail carries a random token in its Message-ID, which bounces quote back. The mail asks students not to reply and to contact their teacher another way. Account mails (sign-in, invitations, notices) keep using `SMTP_FROM_EMAIL`.
-- Examance reads only unread messages of that mailbox: while a teacher's share dialog waits (30 s after sending, every 5 s) and every 5 minutes from the `bounce-cron` service. Every message it handles is **deleted** from the mailbox, because bounces contain students' addresses. A bounce that arrives after the dialog closed is forwarded to the teacher who sent the mail; a message Examance cannot match (a student's reply, spam) is forwarded to `SMTP_FROM_EMAIL`. A message whose forward fails stays unread and is retried.
+- Examance reads only unread messages of that mailbox: while a teacher's share dialog waits (30 s after sending, every 5 s) and every 5 minutes from the `bounce-cron` service. Every message it handles is **deleted** from the mailbox, because bounces contain students' addresses. A bounce that arrives after the dialog closed is forwarded to the teacher who sent the mail; every other message (a student's reply, an out-of-office answer, spam, a report Examance cannot match) changes no delivery status and is forwarded to `SMTP_FROM_EMAIL`. A message whose forward fails stays unread and is retried.
 - Never point it at a mailbox people use: Examance empties it. Production and preview each need their own mailbox (or only one of them uses it): each stack deletes the messages it reads.
 - The server keeps only each student's status (sent, failed, delayed, not delivered) under their pseudonym, for `DELIVERY_STATUS_RETENTION_DAYS` (30) days; addresses and bounce texts are never stored or logged.
 
@@ -207,6 +208,7 @@ Build from the same release tag as the backend, with the Node version in `fronte
 git clone --branch 1.4.0 --depth 1 https://github.com/ValentinHerrmann/Examance.git
 cd Examance/frontend
 npm ci
+PUBLIC_API_URL="https://api.examance.example.org" \
 VITE_LEGAL_NAME="…" VITE_LEGAL_STREET="…" VITE_LEGAL_POSTCODE_CITY="…" VITE_LEGAL_EMAIL="…" \
 npm run build
 ```
@@ -227,7 +229,7 @@ Set them in the build environment or in `frontend/.env` (template: `frontend/.en
 
 | Build variable | Purpose |
 |---|---|
-| `PUBLIC_API_URL` | Optional: the API's address. Empty means `https://api.` plus the frontend's host, worked out in the browser. Set it to avoid a second subdomain level (`preview.example.org` → `https://preview-api.example.org` instead of `api.preview.example.org`, which many wildcard certificates do not cover). It must share the frontend's registrable domain, or the `SameSite=Strict` session cookies are not sent. Setting it also puts the exact origin into the Content Security Policy's `connect-src` (otherwise it allows any `https:` address). |
+| `PUBLIC_API_URL` | **Required**: the API's address, for example `https://api.examance.example.org`; the build stops without it. It must share the frontend's registrable domain, or the `SameSite=Strict` session cookies are not sent. The build puts this exact origin into the Content Security Policy's `connect-src`. For a build you only try out on your own computer use `http://localhost:8000`; `npm run dev` does not need it. |
 | `VITE_LEGAL_NAME`, `VITE_LEGAL_STREET`, `VITE_LEGAL_POSTCODE_CITY`, `VITE_LEGAL_EMAIL`, optional `VITE_LEGAL_PHONE` | Operator details on the legal notice and privacy policy (`/legal/impressum`, `/legal/datenschutz`). They are built into the public pages, not stored in the repository. Without them both pages show marked placeholders and a "not configured" banner. Retention periods on the privacy page come from the backend at runtime. |
 | `BRIDGE_SIGNING_KEY` | **Required** unless `frontend/.bridge-signing-key` exists: the connector's Ed25519 signing key ([above](#connector-signing-key)). Optional `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS` lists old public keys during a key change. |
 | `PUBLIC_DOCS_URL` | Optional: base URL of this documentation site, for the footer's "Documentation" link and the in-app help's links to user-guide sections (default: `https://docs.examance.de/`). |
@@ -274,7 +276,7 @@ The app explains this in the console itself. **Never fix it by widening `script-
    ```
 
    Also take `docker-compose.deploy.yml` and `restore-backup.sh` from the new release, and compare `.env` with the new `deploy/env.prod.example`.
-4. Frontend: build and deploy the same release (section 5), with the installation's connector signing key.
+4. Frontend: build and deploy the same release (section 5), with the required build variables: `PUBLIC_API_URL` and the installation's connector signing key. Check them before you update the backend; if the build stops, set the missing variable and build again.
 5. Check that the footer shows one version without colour.
 
 Migrations run forward only: going back to an older image does not undo them.

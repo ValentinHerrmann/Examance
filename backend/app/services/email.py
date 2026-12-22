@@ -50,6 +50,12 @@ class Envelope:
     headers: tuple[tuple[str, str], ...] = ()
 
 
+# Per answer of the mail server; some take their time to accept a mail. Below the app's 25 s request timeout, so an admin who sends a mail still gets the answer.
+_SMTP_TIMEOUT_SECONDS = 20
+# The connection ended while the mail was handed over: the server may have taken it.
+_UNANSWERED = (smtplib.SMTPServerDisconnected, TimeoutError, ConnectionError, ssl.SSLError)
+
+
 def _build_message(
     to_email: str, subject: str, body_text: str, body_html: str | None, env: Envelope
 ) -> EmailMessage:
@@ -88,8 +94,8 @@ def _send_sync(
     body_text: str,
     body_html: str | None = None,
     envelope: Envelope | None = None,
-) -> bool:
-    """Synchronous SMTP email delivery."""
+) -> bool | None:
+    """Synchronous SMTP email delivery: True once the server took the mail, False when it did not, None when the connection ended without an answer."""
     env = envelope or Envelope()
     smtp_host = env.sender.host if env.sender else settings.SMTP_HOST
     if not smtp_host:
@@ -97,18 +103,28 @@ def _send_sync(
         logger.error("SMTP_HOST is not configured; cannot send email")
         return False
 
+    accepted: bool | None = False
     try:
         msg = _build_message(to_email, subject, body_text, body_html, env)
-        with smtplib.SMTP(smtp_host, settings.SMTP_PORT, timeout=10) as server:
+        with smtplib.SMTP(smtp_host, settings.SMTP_PORT, timeout=_SMTP_TIMEOUT_SECONDS) as server:
             if settings.SMTP_USE_TLS:
                 server.starttls(context=mail_tls_context())
             _login(server, env.sender)
             # The envelope sender follows From, so bounces return to the mailbox that sent the mail.
-            server.send_message(msg)
+            try:
+                server.send_message(msg)
+            except _UNANSWERED:
+                accepted = None
+                raise
+            accepted = True
         # No recipient address in logs (personal data the privacy statement does not list there).
         logger.info("Sent email with subject: %s", subject)
         return True
     except Exception as exc:
+        if accepted:
+            # The mail is with the server; only closing the connection failed.
+            logger.info("Sent email with subject: %s (connection closed early)", subject)
+            return True
         # Never log the body (it carries live tokens) or the address: a server's answer can quote it, so only the error's class and SMTP code are logged. Connection and TLS errors never name a recipient.
         if isinstance(exc, OSError) and not isinstance(exc, smtplib.SMTPException):
             reason = repr(exc)
@@ -116,7 +132,7 @@ def _send_sync(
             code = getattr(exc, "smtp_code", None)
             reason = type(exc).__name__ + (f" (SMTP {code})" if code else "")
         logger.error("Failed to send email with subject '%s': %s", subject, reason)
-        return False
+        return accepted
 
 
 async def send_email(
@@ -125,8 +141,8 @@ async def send_email(
     body_text: str,
     body_html: str | None = None,
     envelope: Envelope | None = None,
-) -> bool:
-    """Send an email via SMTP or log it in dev mode if SMTP_HOST is not configured."""
+) -> bool | None:
+    """Send an email via SMTP or log it in dev mode if SMTP_HOST is not configured; None when it is not known whether the server took it."""
     if not (envelope and envelope.sender) and not settings.SMTP_HOST:
         if settings.is_dev:
             logger.info(

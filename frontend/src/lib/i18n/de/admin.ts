@@ -29,7 +29,7 @@ export const admin = {
     },
     reports: {
         title: 'Layout-Meldungen',
-        intro: 'Von Lehrkräften gemeldete Layout-Probleme. Der Text unter „Für GitHub“ enthält keine personenbezogenen Daten und kann direkt in ein neues GitHub-Issue kopiert werden; ziehen Sie die PDFs anschließend dort hinein.',
+        intro: 'Von Lehrkräften gemeldete Layout-Probleme. Hinweise zum Veröffentlichen stehen bei jeder Meldung.',
     },
     maintenance: {
         title: 'Wartungsmodus',

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import ssl
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -16,11 +18,15 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.middleware.rate_limit import limiter
 from app.models.result_delivery import ResultDelivery
+from app.models.result_share import ResultShare
 from app.models.teacher import Teacher
-from app.services import account_mail, artemis
+from app.routers.integrations import _mail_requests_per_hour
+from app.services import account_mail, artemis, result_deliveries
 
 from .factors import sign_in
+from .test_result_shares import _share
 
 API = "/api/v1/integrations"
 JWT = "eyJ-secret-artemis-token"  # noqa: S105 - test fixture credential
@@ -49,13 +55,18 @@ def _mock_artemis(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> None:
 STUDENT = "b" * 64
 
 
-async def _exam(client: AsyncClient) -> str:
+async def _exam(client: AsyncClient, *students: str) -> str:
+    """An exam with a live result link for STUDENT and every other student named."""
     resp = await client.post(
         "/api/v1/exams",
         json={"title": "Analysis I", "retention_until": (date.today() + timedelta(days=30)).isoformat()},
     )
     assert resp.status_code == 201, resp.text
-    return str(resp.json()["id"])
+    exam_id = str(resp.json()["id"])
+    for student in (STUDENT, *students):
+        share = _share(os.urandom(32), student=student)
+        assert (await client.post(f"/api/v1/exams/{exam_id}/shares", json=share)).status_code == 201
+    return exam_id
 
 
 def _mail_body(url: str = RESULT_URL, exam_id: str | None = None) -> dict[str, object]:
@@ -383,7 +394,7 @@ async def test_mail_is_sent_and_failures_are_counted(
     body["recipients"] = [recipients[0], recipients[0]]
     resp = await client.post(API + "/mail/results", json=body)
     assert resp.status_code == 200, resp.text
-    assert resp.json() == {"sent": 1, "failed": [1]}
+    assert resp.json() == {"sent": 1, "failed": [1], "unlinked": [], "unclear": []}
     assert sent[0].subject == "Deine korrigierte Prüfung: Analysis I"
     assert RESULT_URL in sent[0].text
 
@@ -405,10 +416,10 @@ async def test_review_reply_mail_is_not_a_tracked_delivery(
     rows = select(ResultDelivery).where(ResultDelivery.exam_id == uuid.UUID(exam_id))
     body["kind"] = "review_reply"
     ok = await client.post(API + "/mail/results", json=body)
-    assert ok.json() == {"sent": 1, "failed": []}
+    assert ok.json() == {"sent": 1, "failed": [], "unlinked": [], "unclear": []}
     assert await db.scalar(rows) is None
     failed = await client.post(API + "/mail/results", json=body)
-    assert failed.json() == {"sent": 0, "failed": [0]}
+    assert failed.json() == {"sent": 0, "failed": [0], "unlinked": [], "unclear": []}
     assert await db.scalar(rows) is None
     assert sent[0].envelope is None or sent[0].envelope.message_id is None
 
@@ -502,7 +513,7 @@ async def test_mail_records_each_students_status(
         return next(outcomes)
 
     monkeypatch.setattr(account_mail, "send", fake_send)
-    exam_id = await _exam(client)
+    exam_id = await _exam(client, "c" * 64)
     body = _mail_body(exam_id=exam_id)
     recipients = body["recipients"]
     assert isinstance(recipients, list)
@@ -524,3 +535,217 @@ async def test_mail_for_a_foreign_exam_is_refused(
     monkeypatch.setattr(account_mail, "send", lambda _mail: asyncio.sleep(0, True))
     resp = await client.post(API + "/mail/results", json=_mail_body())
     assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["result", "review_reply"])
+async def test_mail_goes_only_to_students_with_a_live_link(
+    kind: str, client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _teacher(client, db, f"live-link-{kind}@example.com")
+    sent: list[account_mail.Mail] = []
+
+    async def fake_send(mail: account_mail.Mail) -> bool:
+        await asyncio.sleep(0)
+        sent.append(mail)
+        return True
+
+    monkeypatch.setattr(account_mail, "send", fake_send)
+    exam_id = await _exam(client)
+    body = {**_mail_body(exam_id=exam_id), "kind": kind}
+    recipient = body["recipients"][0]  # type: ignore[index]
+    unknown = {**body, "recipients": [{**recipient, "student_key": "c" * 64}, recipient]}
+    resp = await client.post(API + "/mail/results", json=unknown)
+    listed = (await client.get(f"/api/v1/exams/{exam_id}/deliveries")).json()
+    statuses = {d["student_key"]: (d["status"], d["detail"]) for d in listed}
+    if kind == "review_reply":
+        assert resp.status_code == 404
+        assert resp.headers["code"] == "ERR_SHARE_NOT_FOUND"
+        assert (sent, statuses) == ([], {})
+    else:
+        assert resp.json() == {"sent": 1, "failed": [0], "unlinked": [0], "unclear": []}
+        assert len(sent) == 1
+        assert statuses == {STUDENT: ("sent", None), "c" * 64: ("failed", "LINK")}
+    sent.clear()
+
+    share = await db.scalar(select(ResultShare).where(ResultShare.exam_id == uuid.UUID(exam_id)))
+    assert share is not None
+    share.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    await db.commit()
+    resp = await client.post(API + "/mail/results", json=body)
+    if kind == "review_reply":
+        assert resp.status_code == 404
+    else:
+        assert resp.json() == {"sent": 0, "failed": [0], "unlinked": [0], "unclear": []}
+    assert sent == []
+    # The database is shared: another test counts the expired shares.
+    await db.delete(share)
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_daily_mail_quota_is_per_teacher_and_covers_every_kind(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert settings.RESULT_MAILS_PER_TEACHER_PER_DAY == 250
+    monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 3)
+    monkeypatch.setattr(account_mail, "send", lambda _mail: _true())
+    await _teacher(client, db, "quota-a@example.com")
+    body = _mail_body(exam_id=await _exam(client))
+    recipient = body["recipients"][0]  # type: ignore[index]
+    two = {**body, "recipients": [recipient, recipient]}
+    # A refused request spends nothing.
+    assert (await client.post(API + "/mail/results", json={**two, "exam_id": str(uuid.uuid4())})).status_code == 404
+    assert (await client.post(API + "/mail/results", json=two)).status_code == 200
+    over = await client.post(API + "/mail/results", json=two)
+    assert over.status_code == 429
+    assert over.headers["code"] == "ERR_MAIL_QUOTA"
+    reply = {**body, "kind": "review_reply"}
+    assert (await client.post(API + "/mail/results", json=reply)).status_code == 200
+    assert (await client.post(API + "/mail/results", json=reply)).status_code == 429
+
+    client.cookies.clear()
+    await _teacher(client, db, "quota-b@example.com")
+    other = _mail_body(exam_id=await _exam(client))
+    assert (await client.post(API + "/mail/results", json=other)).status_code == 200
+
+
+async def _statuses(client: AsyncClient, exam_id: str) -> dict[str, tuple[str, str | None]]:
+    listed = (await client.get(f"/api/v1/exams/{exam_id}/deliveries")).json()
+    return {d["student_key"]: (d["status"], d["detail"]) for d in listed}
+
+
+@pytest.mark.asyncio
+async def test_an_announced_run_keeps_who_is_still_waiting(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Announced students wait until their mail goes out, a stop by the quota names the reason, and a reply leaves the statuses alone."""
+    monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 1)
+    monkeypatch.setattr(account_mail, "send", lambda _mail: _true())
+    await _teacher(client, db, "run-a@example.com")
+    second, unlinked = "c" * 64, "e" * 64
+    exam_id = await _exam(client, second, unlinked)
+    share = await db.scalar(
+        select(ResultShare).where(
+            ResultShare.exam_id == uuid.UUID(exam_id), ResultShare.student_key == unlinked
+        )
+    )
+    assert share is not None
+    share.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    await db.commit()
+    # A key without a link or a status ("f") is ignored.
+    run = {"exam_id": exam_id, "student_keys": [STUDENT, second, unlinked, "f" * 64]}
+    assert (await client.post(API + "/mail/runs", json=run)).status_code == 204
+    assert await _statuses(client, exam_id) == {
+        STUDENT: ("waiting", None),
+        second: ("waiting", None),
+        unlinked: ("failed", "LINK"),
+    }
+
+    body = _mail_body(exam_id=exam_id)
+    recipient = body["recipients"][0]  # type: ignore[index]
+    assert (await client.post(API + "/mail/results", json=body)).status_code == 200
+    reply = {**body, "kind": "review_reply"}
+    assert (await client.post(API + "/mail/results", json=reply)).status_code == 429
+    assert (await _statuses(client, exam_id))[second] == ("waiting", None)
+
+    # The refused group names a student another run has mailed meanwhile: that status stays.
+    group = {**body, "recipients": [recipient, {**recipient, "student_key": second}]}
+    over = await client.post(API + "/mail/results", json=group)
+    assert (over.status_code, over.headers["code"]) == (429, "ERR_MAIL_QUOTA")
+    assert await _statuses(client, exam_id) == {
+        STUDENT: ("sent", None),
+        second: ("waiting", "QUOTA"),
+        unlinked: ("failed", "LINK"),
+    }
+    # The database is shared: another test counts the expired shares.
+    await db.delete(share)
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_announcing_a_run_keeps_a_bounce_and_the_earlier_token(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(account_mail, "send", lambda _mail: _true())
+    await _teacher(client, db, "run-b@example.com")
+    exam_id = await _exam(client)
+    assert (await client.post(API + "/mail/results", json=_mail_body(exam_id=exam_id))).status_code == 200
+    row = await db.scalar(select(ResultDelivery).where(ResultDelivery.exam_id == uuid.UUID(exam_id)))
+    assert row is not None
+    token = row.mail_token
+    run = {"exam_id": exam_id, "student_keys": [STUDENT]}
+    assert (await client.post(API + "/mail/runs", json=run)).status_code == 204
+    await db.refresh(row)
+    assert (row.status, row.mail_token) == ("waiting", token)
+    result_deliveries.apply_bounce(row, "delayed", "4.4.1")
+    assert row.status == "waiting"
+    row.status, row.detail = "bounced", "5.1.1"
+    await db.commit()
+    assert (await client.post(API + "/mail/runs", json=run)).status_code == 204
+    assert await _statuses(client, exam_id) == {STUDENT: ("bounced", "5.1.1")}
+
+
+@pytest.mark.asyncio
+async def test_a_mail_without_an_answer_is_unclear(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It counts towards the quota, and an interrupted request leaves the rest of its group unclear as well."""
+    monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 1)
+    monkeypatch.setattr(account_mail, "send", AsyncMock(return_value=None))
+    await _teacher(client, db, "run-c@example.com")
+    exam_id = await _exam(client)
+    body = _mail_body(exam_id=exam_id)
+    resp = await client.post(API + "/mail/results", json=body)
+    assert resp.json() == {"sent": 0, "failed": [], "unlinked": [], "unclear": [0]}
+    assert await _statuses(client, exam_id) == {STUDENT: ("unclear", None)}
+    assert (await client.post(API + "/mail/results", json=body)).status_code == 429
+
+    monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 9)
+    second = "c" * 64
+    exam_id = await _exam(client, second)
+    recipient = body["recipients"][0]  # type: ignore[index]
+    group = {**body, "exam_id": exam_id, "recipients": [recipient, {**recipient, "student_key": second}]}
+    monkeypatch.setattr(account_mail, "send", AsyncMock(side_effect=[True, RuntimeError("stopped")]))
+    with pytest.raises(RuntimeError):
+        await client.post(API + "/mail/results", json=group)
+    assert await _statuses(client, exam_id) == {STUDENT: ("sent", None), second: ("unclear", None)}
+
+
+@pytest.mark.asyncio
+async def test_the_hourly_mail_limit_counts_per_account(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The whole daily quota fits into one run, and two accounts behind one address do not share the limit."""
+    assert _mail_requests_per_hour() == "70/hour"
+    monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 0)
+    await _teacher(client, db, "hour-a@example.com")
+    run = {"exam_id": str(uuid.uuid4()), "student_keys": [STUDENT]}
+    monkeypatch.setattr(limiter, "enabled", True)
+    try:
+        codes = [(await client.post(API + "/mail/runs", json=run)).status_code for _ in range(21)]
+        assert codes == [404] * 20 + [429]
+        monkeypatch.setattr(limiter, "enabled", False)
+        client.cookies.clear()
+        await _teacher(client, db, "hour-b@example.com")
+        monkeypatch.setattr(limiter, "enabled", True)
+        assert (await client.post(API + "/mail/runs", json=run)).status_code == 404
+    finally:
+        limiter.reset()
+
+
+@pytest.mark.asyncio
+async def test_a_mail_the_server_refuses_gives_its_quota_back(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "RESULT_MAILS_PER_TEACHER_PER_DAY", 2)
+
+    monkeypatch.setattr(account_mail, "send", AsyncMock(side_effect=[False, False, True, False, True]))
+    await _teacher(client, db, "quota-d@example.com")
+    body = _mail_body(exam_id=await _exam(client))
+    recipient = body["recipients"][0]  # type: ignore[index]
+    two = {**body, "recipients": [recipient, recipient]}
+    assert (await client.post(API + "/mail/results", json=two)).json()["sent"] == 0
+    assert (await client.post(API + "/mail/results", json=two)).json()["sent"] == 1
+    assert (await client.post(API + "/mail/results", json=body)).json()["sent"] == 1
+    assert (await client.post(API + "/mail/results", json=body)).status_code == 429
