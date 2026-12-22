@@ -121,8 +121,7 @@ async def change_password(
     return {"message": "Password changed.", "access_expires_at": access_expires_at.isoformat()}
 
 
-# Async without await on purpose: `replace_envelope_set` awaits its callback.
-async def _refuse_key_change() -> NoReturn:  # NOSONAR(S7503)
+def _refuse_key_change() -> NoReturn:
     raise confirmation_required()
 
 

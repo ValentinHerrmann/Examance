@@ -56,11 +56,11 @@ function toDto(envelope: KeyEnvelope): Record<string, unknown> {
   };
 }
 
-/** Fetch the envelope set; null means none exists yet, not an error. `freshAccount` is the server's word that the account holds nothing yet; a server that does not say counts as no. */
-export async function fetchKeyState(): Promise<{ set: EnvelopeSet | null; freshAccount: boolean }> {
+/** Fetch the envelope set; null means none exists yet, not an error. `freshAccount` is the server's word that the account holds nothing yet; null when the server does not say. */
+export async function fetchKeyState(): Promise<{ set: EnvelopeSet | null; freshAccount: boolean | null }> {
   const dto = await timed('envelopes', () => api.get<KeyEnvelopeListDto>('/keys/envelopes', { silentError: true }));
   if (!dto.key_id_b64 || dto.envelopes.length === 0) {
-    return { set: null, freshAccount: dto.fresh_account === true };
+    return { set: null, freshAccount: dto.fresh_account ?? null };
   }
   return {
     set: { keyId: base64ToUint8Array(dto.key_id_b64), envelopes: dto.envelopes.map(fromDto) },

@@ -180,8 +180,9 @@
   function handleResendInvite(user: AdminUser) {
     return run("accounts", user.id, "admin.accounts.failed", async () => {
       const res = await resendSetPasswordLink(user.id);
+      const sent = user.password_blocked ? "admin.accounts.linkResent" : "admin.accounts.resent";
       notices.accounts = res.password_reset_sent
-        ? success(translate(user.password_blocked ? "admin.accounts.linkResent" : "admin.accounts.resent", { email: user.email }))
+        ? success(translate(sent, { email: user.email }))
         : { severity: "warning", text: translate("admin.accounts.resendMailFailed", { email: user.email }) };
     });
   }

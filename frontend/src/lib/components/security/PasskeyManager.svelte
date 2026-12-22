@@ -96,7 +96,7 @@
       noticeMsg = "";
       if (wrap === "noPrf") {
         unlockNotes = { ...unlockNotes, [summary.credential_id_b64]: "noPrf" };
-      } else if (wrap === "pending") {
+      } else if (wrap === "pending" || wrap === "noVault") {
         // Registered all the same; only the wrap is outstanding.
         noticeMsg = $t("security.passkey.addedUnlockPending");
       }

@@ -16,7 +16,7 @@ import {
   type KeyEnvelope,
 } from '../src/lib/crypto/keyEnvelope';
 import type { saveEnvelopes as SaveEnvelopes } from '../src/lib/api/keyEnvelopes';
-import type { ConfirmKeyChange } from '../src/lib/services/keyEnvelopeService';
+import type { ConfirmKeyChange, OpenedVault } from '../src/lib/services/keyEnvelopeService';
 import { Argon2UnavailableError } from '../src/lib/crypto/argon2Core';
 
 /** Guards silent key-material loss: `saveEnvelopes` replaces the whole set and the builder only emits wraps it was given a secret for, so rebuilding to change *one* factor drops the others (e.g. passkeys still sign in but no longer open the vault). */
@@ -47,6 +47,8 @@ const {
   ConfirmationCancelledError,
   buildResetEnvelopeSet,
   EnvelopeChangedError,
+  materializeSession,
+  SessionLockedError,
   OtherDataKeyError,
   openAcceptingChange,
   openWithPasskey,
@@ -57,7 +59,15 @@ const {
   rewrapForNewPassword,
   sameCredential,
 } = await import('../src/lib/services/keyEnvelopeService');
+const { sessionStore } = await import('../src/lib/stores/session');
 const { keyCopyFailureText } = await import('../src/lib/auth/signInErrors');
+
+/** A new recovery code from settings: the session is open with this vault. */
+async function renewCode(vault: OpenedVault, answer: ConfirmKeyChange = confirm): Promise<string> {
+  const keys = await materializeSession(vault, 't@example.org');
+  await sessionStore.unlock({ ...keys, masterKeyRaw: vault.dek, sessionNonce: new Uint8Array(16), email: 't@example.org', teacherId: TEACHER_ID });
+  return regenerateRecoveryCode(TEACHER_ID, vault, answer);
+}
 
 async function passkeyEnvelope(
   dek: Uint8Array,
@@ -91,7 +101,7 @@ describe('replacing one wrap', () => {
   });
 
   it('keeps the passkey wraps when a new recovery code is issued', async () => {
-    await regenerateRecoveryCode(TEACHER_ID, vault, confirm);
+    await renewCode(vault);
 
     expect(saved).not.toBeNull();
     const kinds = saved!.envelopes.map((e) => e.kind).sort();
@@ -103,8 +113,17 @@ describe('replacing one wrap', () => {
     const cancel: ConfirmKeyChange = async () => {
       throw new ConfirmationCancelledError();
     };
-    await expect(regenerateRecoveryCode(TEACHER_ID, vault, cancel)).rejects.toBeInstanceOf(ConfirmationCancelledError);
+    await expect(renewCode(vault, cancel)).rejects.toBeInstanceOf(ConfirmationCancelledError);
     await expect(rewrapForNewPassword(TEACHER_ID, vault, 'new password', cancel)).rejects.toBeInstanceOf(ConfirmationCancelledError);
+    expect(saved).toBeNull();
+  });
+
+  it('stores nothing when the session was locked while the second factor was asked', async () => {
+    const lockFirst: ConfirmKeyChange = async (send) => {
+      sessionStore.lock();
+      await send(confirmation);
+    };
+    await expect(renewCode(vault, lockFirst)).rejects.toBeInstanceOf(SessionLockedError);
     expect(saved).toBeNull();
   });
 
@@ -125,9 +144,9 @@ describe('replacing one wrap', () => {
   });
 
   it('replaces rather than duplicates the wrap it rebuilds', async () => {
-    await regenerateRecoveryCode(TEACHER_ID, vault, confirm);
+    await renewCode(vault);
     stored = saved;
-    await regenerateRecoveryCode(TEACHER_ID, vault, confirm);
+    await renewCode(vault);
 
     const recovery = saved!.envelopes.filter((e) => e.kind === 'recovery');
     expect(recovery).toHaveLength(1);
@@ -245,7 +264,7 @@ describe('a tab that holds another data key', () => {
   const keyId = generateKeyId();
   const vaultOf = (id: Uint8Array) => ({ dek: generateDek(), fallback: null, legacy: null, keyId: id });
   const writers: [string, (vault: ReturnType<typeof vaultOf>) => Promise<unknown>][] = [
-    ['new recovery code', (v) => regenerateRecoveryCode(TEACHER_ID, v, confirm)],
+    ['new recovery code', (v) => renewCode(v)],
     ['password change', (v) => rewrapForChangedPassword(TEACHER_ID, v, 'new password')],
     ['new password after recovery', (v) => rewrapForNewPassword(TEACHER_ID, v, 'new password', confirm)],
     ['password reset', (v) => buildResetEnvelopeSet(TEACHER_ID, v, 'new password')],

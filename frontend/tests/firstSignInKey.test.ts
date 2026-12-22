@@ -13,12 +13,12 @@ const TEACHER_ID = '11111111-2222-3333-4444-555555555555';
 const EMAIL = 'teacher@example.test';
 
 /** The server's side: one set, whose data key only a named replacement may change (backend/tests/test_key_envelope.py). */
-const server = { set: null as EnvelopeSet | null, freshAccount: true, saves: 0, beforeSave: async () => {}, afterSave: async () => {} };
+const server = { set: null as EnvelopeSet | null, freshAccount: true as boolean | null, saves: 0, beforeSave: async () => {}, afterSave: async () => {} };
 
 vi.mock('../src/lib/api/keyEnvelopes', () => ({
   ENVELOPE_EXISTS_CODE: 'ERR_KEY_ENVELOPE_EXISTS',
   fetchEnvelopes: async () => server.set,
-  fetchKeyState: async () => ({ set: server.set, freshAccount: server.set === null && server.freshAccount }),
+  fetchKeyState: async () => ({ set: server.set, freshAccount: server.set === null ? server.freshAccount : false }),
   saveEnvelopes: async (set: EnvelopeSet, { replacesKeyId, confirmation }: { replacesKeyId?: Uint8Array; confirmation?: unknown } = {}) => {
     await server.beforeSave();
     const current = server.set?.keyId.join();
@@ -39,8 +39,8 @@ const { deriveArgon2Key, getUserSalt } = await import('../src/lib/crypto/keyDeri
 const { sealJson, aadFor, BYTES_AAD } = await import('../src/lib/crypto/recordCodec');
 const { deriveSessionMaterial } = await import('../src/lib/crypto/sessionMaterial');
 const { uint8ArrayToBase64 } = await import('../src/lib/crypto/aesGcm');
-const { vaultFailureMessage } = await import('../src/lib/auth/signInErrors');
-const { KeyCopiesMissingError, openAcceptingChange, openWithPassword, openWithRecoveryCode, startFreshVault } = await import(
+const { unlockFailureText, vaultFailureMessage } = await import('../src/lib/auth/signInErrors');
+const { KeyCopiesMissingError, KeyStateUnknownError, openAcceptingChange, openWithPassword, openWithRecoveryCode, startFreshVault } = await import(
   '../src/lib/services/keyEnvelopeService'
 );
 
@@ -180,6 +180,28 @@ describe('an account that holds data while its key copies are missing', () => {
     expect(vault.dek).toEqual(await knownKey());
     expect(vault.fallback).not.toBeNull();
     expect(vault.legacy).not.toBeNull();
+    expect(server.saves).toBe(1);
+  });
+
+  it('asks to try again later when the server does not say whether the account is new', async () => {
+    server.freshAccount = null;
+    const err = await signIn().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(KeyStateUnknownError);
+    expect(vaultFailureMessage(err)).toBe(unlockFailureText(err));
+    expect(server.set).toBeNull();
+  });
+
+  it('opens the set another device stored in the meantime', async () => {
+    server.freshAccount = true;
+    const first = await signIn();
+    const late = server.set;
+    Object.assign(server, { set: null, freshAccount: false });
+    localStorage.clear();
+    vi.spyOn(api, 'get').mockImplementation(async () => {
+      server.set = late;
+      return [] as never;
+    });
+    expect((await signIn()).dek).toEqual(first.dek);
     expect(server.saves).toBe(1);
   });
 

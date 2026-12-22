@@ -1,7 +1,7 @@
 import { ApiError } from "#lib/api/client";
 import { httpErrorStore } from "#lib/stores/httpErrorStore";
 import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
-import { EnvelopeChangedError, EnvelopeFactorMissingError, KeyCopiesMissingError, OtherDataKeyError } from "#lib/services/keyEnvelopeService";
+import { EnvelopeChangedError, EnvelopeFactorMissingError, KeyCopiesMissingError, KeyStateUnknownError, OtherDataKeyError, SessionLockedError } from "#lib/services/keyEnvelopeService";
 import { translate } from "#lib/i18n";
 import type { AuthStep } from "#lib/api/mfa";
 
@@ -27,6 +27,7 @@ export function vaultFailureMessage(err: unknown): string | null {
     return translate("security.envelope.changedBody");
   }
   if (err instanceof KeyCopiesMissingError) return translate("security.envelope.copiesMissing");
+  if (err instanceof KeyStateUnknownError) return translate("security.envelope.tryLater");
   // The factor was right; sign-in is paused for maintenance (issue #130).
   if (err instanceof ApiError && err.code === "ERR_MAINTENANCE_LOGIN_BLOCKED") {
     return translate("errors.code.ERR_MAINTENANCE_LOGIN_BLOCKED");
@@ -37,6 +38,7 @@ export function vaultFailureMessage(err: unknown): string | null {
 /** Why a key copy was not written, when the reason is the key and not the factor; else null. */
 export function keyCopyFailureText(err: unknown): string | null {
   if (err instanceof Argon2UnavailableError) return translate("security.vaultUnlock.kdfUnavailable");
+  if (err instanceof SessionLockedError) return translate("security.envelope.lockedMeanwhile");
   const otherKey = err instanceof OtherDataKeyError || (err instanceof ApiError && err.code === "ERR_KEY_ENVELOPE_EXISTS");
   return otherKey ? translate("security.envelope.otherDataKey") : null;
 }
@@ -60,6 +62,7 @@ export function unlockFailureText(err: unknown): string {
   if (err instanceof ApiError && err.code === "ERR_ACCOUNT_LOCKED") return translate("errors.code.ERR_ACCOUNT_LOCKED");
   if (err instanceof EnvelopeChangedError) return translate("security.envelope.changedBody");
   if (err instanceof KeyCopiesMissingError) return translate("security.envelope.copiesMissing");
+  if (err instanceof KeyStateUnknownError) return translate("security.envelope.tryLater");
   if (err instanceof EnvelopeFactorMissingError) return translate("security.envelope.missingPassword");
   // "Failed to fetch" is the browser's opaque network error: the server could not be reached.
   const raw = (err as { message?: string } | null)?.message || "";
