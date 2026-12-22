@@ -474,7 +474,8 @@ export const gradebook = {
         differs: 'weicht von der Gruppe ab',
         column: 'Spalte',
         delete: 'Präsentation löschen',
-        deleteMessage: 'Alle {count} Spalten mit ihren Noten kommen in den Papierkorb ({days} Tage).',
+        deleteMessage: 'Alle {count} Spalten mit ihren Noten kommen in den Papierkorb ({days} Tage). Ergebnis-Links und Gruppen-Link werden geschlossen und kommen beim Wiederherstellen nicht zurück.',
+        lastColumnLinks: 'Ist es die letzte Spalte des Rasters, werden auch Ergebnis-Links und Gruppen-Link geschlossen; sie kommen beim Wiederherstellen nicht zurück.',
     },
     sheetList: {
         title: 'Bewertungsraster',

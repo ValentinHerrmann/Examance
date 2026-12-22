@@ -71,6 +71,8 @@
       }
       const notice = syncNotice(synced);
       if (notice) onNotice?.(notice);
+      // Thrown only now, so the new groups are in the open plan; the known link stays.
+      if (synced?.error) throw synced.error;
       onSignup(synced?.state ?? null);
     },
   });

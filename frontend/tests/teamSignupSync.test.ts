@@ -80,4 +80,17 @@ describe('team sign-up sync (#467)', () => {
     const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
     expect(sync).toMatchObject({ added: [expect.stringContaining('(Ada)')], state: null });
   });
+
+  it('hands back the added teams with the error when the link could not be updated', async () => {
+    const { putSignupLink } = await import('../src/lib/api/teamSignups');
+    const { saveSheetPlan } = await import('../src/lib/gradebook/gradebookData');
+    vi.mocked(putSignupLink).mockRejectedValueOnce(new Error('offline'));
+    const stored = [{ id: 'i1' }] as unknown as Awaited<ReturnType<typeof saveSheetPlan>>;
+    vi.mocked(saveSheetPlan).mockResolvedValueOnce(stored);
+    const members = [{ student: { id: 's1', studentName: 'Ada' } }] as unknown as CourseMember[];
+    const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
+    expect(sync).toMatchObject({ items: stored, added: [expect.stringContaining('(Ada)')], error: new Error('offline') });
+    // Not null: that would read as "no link", and opening a new one would replace the live link.
+    expect(sync?.state).toBeUndefined();
+  });
 });

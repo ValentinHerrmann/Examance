@@ -185,7 +185,7 @@
 
 {#snippet buttons()}
     {#if item && !isExam && onDeleted}
-      <Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" onClick={() => (confirmDelete = true)}>{$t("gradebook.item.delete")}</Button>
+      <Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" onClick={() => ((error = ""), (confirmDelete = true))}>{$t("gradebook.item.delete")}</Button>
     {/if}
     {#if !inline}<Button variant="outlined" severity="secondary" onClick={() => onClose?.()}>{$t("common.cancel")}</Button>{/if}
     <Button loading={busy} disabled={invalid || busy} onClick={save}>{item ? $t("common.save") : $t("gradebook.item.create")}</Button>
@@ -299,7 +299,7 @@
 <ConfirmDialog
   open={confirmDelete}
   title={$t("gradebook.item.deleteTitle")}
-  message={$t("gradebook.item.deleteMessage", { title: start.title ?? "", days: TRASH_DAYS })}
+  message={$t("gradebook.item.deleteMessage", { title: start.title ?? "", days: TRASH_DAYS }) + (item?.rubric ? ` ${$t("gradebook.sheetUse.lastColumnLinks")}` : "")}
   confirmText={$t("gradebook.item.delete")}
   cancelText={$t("common.cancel")}
   severity="danger"

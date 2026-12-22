@@ -69,7 +69,7 @@
   {/if}
   {@render children?.()}
   <section class="mt-4 border-t border-line pt-4">
-    <Button variant="outlined" severity="danger" icon={actionIcons.delete} onClick={() => (confirm = true)}>{deleteLabel}</Button>
+    <Button variant="outlined" severity="danger" icon={actionIcons.delete} onClick={() => ((error = ""), (confirm = true))}>{deleteLabel}</Button>
     {#if error}<p class="mt-2 mb-0 text-sm text-danger-fg" role="alert">{error}</p>{/if}
   </section>
 </div>

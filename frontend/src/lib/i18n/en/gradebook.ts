@@ -476,7 +476,8 @@ export const gradebook: Translations['gradebook'] = {
         differs: 'differs from the group',
         column: 'Column',
         delete: 'Delete presentation',
-        deleteMessage: 'All {count} columns with their grades go to the trash ({days} days).',
+        deleteMessage: 'All {count} columns with their grades go to the trash ({days} days). Result links and the sign-up link are closed and do not come back when you restore it.',
+        lastColumnLinks: 'If it is the last column of the sheet, its result links and sign-up link are closed too; they do not come back when you restore it.',
     },
     sheetList: {
         title: 'Criterion sheets',

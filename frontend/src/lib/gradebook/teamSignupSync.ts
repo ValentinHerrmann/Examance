@@ -119,8 +119,10 @@ export interface SignupSync {
   skipped: number;
   /** Members left out because they got a grade meanwhile. */
   graded: number;
-  /** Null when the account may not run the link any more: it takes no more teams. */
-  state: SignupLinkState | null;
+  /** Null when the account may not run the link any more: it takes no more teams. Undefined with `error`: the link lives, its state is unknown. */
+  state: SignupLinkState | null | undefined;
+  /** The link could not be updated after the teams were stored; the caller takes the items first, then reports this. */
+  error?: unknown;
 }
 
 /** What a sync changed, for the teacher; empty when nothing. */
@@ -164,16 +166,20 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
       const normal = { teams: applied.plan.teams, schedule: planRows(applied.plan, idsOf(use)).map((r) => r.slot) };
       items = await saveSheetPlan(items, normal, use.key);
     }
-    // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
-    for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
-    const state = await publish({ ...use, items }, o, settingsOf(o)).catch((err: unknown) => {
+    let state: SignupLinkState | null | undefined;
+    let error: unknown;
+    try {
+      // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
+      for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
+      state = await publish({ ...use, items }, o, settingsOf(o));
+    } catch (err) {
       // The added teams are stored: the caller must get them, or its next save would write the plan without them.
-      if (!(err instanceof ApiError) || err.code !== 'ERR_FEATURE_NOT_ALLOWED') throw err;
-      return null;
-    });
+      if (err instanceof ApiError && err.code === 'ERR_FEATURE_NOT_ALLOWED') state = null;
+      else error = err;
+    }
     const nameById = new Map(use.members.map((m) => [m.student.id, formatStudentName(m.student.studentName) || '?']));
     const added = applied.added.map((team) => `${team.name} (${team.memberIds.map((id) => nameById.get(id) ?? '?').join(', ')})`);
-    return { items, added, skipped: applied.skipped, graded: applied.graded, state };
+    return { items, added, skipped: applied.skipped, graded: applied.graded, state, error };
   });
 }
 
