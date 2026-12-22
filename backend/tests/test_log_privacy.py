@@ -1,16 +1,19 @@
-"""What the server's logs and the audit log keep about a person: no per-request log, no IP or e-mail address, only a keyed address hash."""
+"""The server log has no request lines, client addresses or mail recipients; the audit log writes the client address as a keyed hash."""
 from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import smtplib
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import main  # noqa: F401 - configures logging
 from app.config import settings
 from app.middleware import rate_limit  # noqa: F401 - installs the slowapi log filter
 from app.services import email as email_svc
@@ -24,7 +27,29 @@ _RECIPIENT = "student@example.org"
 
 @pytest.mark.parametrize("name", ["backend/Dockerfile", "deploy/docker-compose.deploy.yml"])
 def test_the_api_runs_without_an_access_log(name: str) -> None:
-    assert "--no-access-log" in (_ROOT / name).read_text(encoding="utf-8")
+    text = (_ROOT / name).read_text(encoding="utf-8")
+    assert re.search(r'--no-access-log[\s",-]+ws[\s",-]+none\b', text)
+
+
+def test_the_latex_worker_runs_without_an_access_log() -> None:
+    text = (_ROOT / "deploy/docker-compose.deploy.yml").read_text(encoding="utf-8")
+    command = next(line for line in text.splitlines() if "app.latex_worker:app" in line)
+    assert "--no-access-log" in command
+
+
+def test_the_api_has_no_websocket_route() -> None:
+    """The start command switches WebSockets off (`--ws none`)."""
+    sources = (_ROOT / "backend/app").rglob("*.py")
+    assert not [path for path in sources if "websocket" in path.read_text(encoding="utf-8").lower()]
+
+
+@pytest.mark.asyncio
+async def test_outgoing_calls_are_not_logged(caplog: pytest.LogCaptureFixture) -> None:
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200))
+    with caplog.at_level("INFO"):
+        async with httpx.AsyncClient(transport=transport) as outgoing:
+            await outgoing.get("https://artemis.example.org/api/conversations/42")
+    assert "artemis.example.org" not in caplog.text
 
 
 def test_address_hash_is_keyed(monkeypatch: pytest.MonkeyPatch) -> None:

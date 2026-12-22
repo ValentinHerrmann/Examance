@@ -170,7 +170,7 @@ api.examance.example.org {
 }
 ```
 
-Check that the backend sees visitors' addresses, not the proxy's or the CDN's: sign in, then compare the hash of your own public address (here `203.0.113.7`) with the newest sign-in in the audit log. Both commands must print the same value:
+Check that the backend sees visitors' addresses, not the proxy's or the CDN's: sign in, then compare the hash of your own public address (here `203.0.113.7`; IPv4 or IPv6, whichever the browser used) with the newest sign-in in the audit log. Both commands must print the same value:
 
 ```bash
 $COMPOSE exec backend python -c "from app.services.crypto import hash_ip; print(hash_ip('203.0.113.7'))"

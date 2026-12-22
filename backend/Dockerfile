@@ -82,6 +82,6 @@ EXPOSE 8000
 # bucket and poison the audit log's IP hashes. Override at deploy time with the
 # proxy's real address/CIDR; the loopback default is safe but means every
 # request behind a proxy is attributed to the proxy.
-# --no-access-log: requests are not logged one by one; the error log stays.
+# --no-access-log, --ws none: requests are not logged one by one (the API has no WebSocket route); the error log stays.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
-     "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1", "--no-access-log"]
+     "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1", "--no-access-log", "--ws", "none"]

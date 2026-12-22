@@ -275,7 +275,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 **Audit.** `USER_REGISTERED`, `USER_APPROVED` (actor `system:allowed-domain` for an automatic approval), `USER_REJECTED`, `USER_FEATURES_CHANGED`, `ALLOWED_DOMAIN_ADDED`, `ALLOWED_DOMAIN_CHANGED`, `ALLOWED_DOMAIN_REMOVED`. Migration `0028` also adds `PASSWORD_CHANGED` to the audit enum: `/auth/change-password` had been writing it without it ever being a member, which PostgreSQL rejects.
 
-**Addresses in the audit log.** An entry of a signed-in or registering person's request keeps the client's IP address only as a keyed hash (HMAC-SHA-256, key derived from `SECRET_KEY`, `services/crypto.hash_ip`), so equal addresses can be matched; after a rotation of `SECRET_KEY` new hashes no longer match earlier ones. No endpoint returns the hash. The retention job deletes every entry, hash included, after `AUDIT_LOG_RETENTION_DAYS` (default 365). The backend's own log holds operating and error messages without IP addresses; requests are not logged one by one.
+**Addresses in the audit log.** For a request made for an account (signed in, registering, requesting a password reset, or a failed sign-in, `LOGIN_FAILED`), the audit log writes the client's IP address as a keyed hash (HMAC-SHA-256, key derived from `SECRET_KEY`, `services/crypto.hash_ip`), so equal addresses can be matched; after a rotation of `SECRET_KEY` new hashes no longer match earlier ones. No endpoint returns the hash. The retention job deletes every entry, hash included, after `AUDIT_LOG_RETENTION_DAYS` (default 365). The backend's own log holds operating and error messages without IP addresses; requests are not logged one by one.
 
 ---
 
