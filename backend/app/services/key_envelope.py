@@ -15,6 +15,7 @@ from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, decode_credential_id
 from app.schemas.key_envelope import KEY_ID_BYTES, KeyEnvelopeSetIn
+from app.services.account_lock import lock_account
 
 
 async def invalidate_password_wrap(db: AsyncSession, teacher_id: uuid.UUID) -> None:
@@ -62,7 +63,7 @@ async def _assert_same_data_key(
 ) -> None:
     """A set for another data key is refused unless it names the one it replaces: two devices setting up at once must end with one key."""
     # Serialises the writers: both would otherwise see no set and store one each.
-    await db.execute(select(Teacher.id).where(Teacher.id == teacher.id).with_for_update())
+    await lock_account(db, teacher.id)
     current = await current_key_id(db, teacher.id)
     if current is None or current == key_id:
         return

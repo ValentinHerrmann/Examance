@@ -2,12 +2,12 @@
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setArgon2Available } from './mocks/argon2Mock';
-import { ApiError } from '../src/lib/api/client';
+import { ApiError, api } from '../src/lib/api/client';
 import type { EnvelopeSet } from '../src/lib/crypto/keyEnvelope';
 
 setArgon2Available(true);
 
-/** The data key of an account's first password sign-in: random when nothing can exist yet, the key of the existing records otherwise. */
+/** The first password sign-in creates one data key, once; without proof that it is right, nothing is stored. */
 
 const TEACHER_ID = '11111111-2222-3333-4444-555555555555';
 const EMAIL = 'teacher@example.test';
@@ -33,21 +33,36 @@ vi.mock('../src/lib/api/keyEnvelopes', () => ({
 
 const { db, vaultTables } = await import('../src/lib/db/db');
 const { deriveArgon2Key, getUserSalt } = await import('../src/lib/crypto/keyDerivation');
-const { openAcceptingChange, openWithPassword, openWithRecoveryCode, startFreshVault } = await import(
+const { sealJson, aadFor, BYTES_AAD } = await import('../src/lib/crypto/recordCodec');
+const { deriveSessionMaterial } = await import('../src/lib/crypto/sessionMaterial');
+const { uint8ArrayToBase64 } = await import('../src/lib/crypto/aesGcm');
+const { vaultFailureMessage } = await import('../src/lib/auth/signInErrors');
+const { KeyCopiesMissingError, openAcceptingChange, openWithPassword, openWithRecoveryCode, startFreshVault } = await import(
   '../src/lib/services/keyEnvelopeService'
 );
 
 const signIn = (teacherId = TEACHER_ID) => openWithPassword(teacherId, EMAIL, 'pw', { allowCreate: true });
-const keyOfExistingRecords = async () => (await deriveArgon2Key('pw', await getUserSalt(EMAIL))).rawKey;
+const knownKey = async (password = 'pw') => (await deriveArgon2Key(password, await getUserSalt(EMAIL))).rawKey;
+const sessionKeyOf = async (dek: Uint8Array) => (await deriveSessionMaterial({ dek, fallback: null, legacy: null }, EMAIL)).sessionKey;
 
-function claimBrowser(accountId: string, accountEmail: string) {
+/** What the two list endpoints answer: records the account sealed. */
+const records = { '/statistics': [] as object[], '/roster/students': [] as object[] };
+async function sealedRow(dek: Uint8Array, aad: Uint8Array) {
+  const { ct, iv } = await sealJson(await sessionKeyOf(dek), { v: 1 }, aad);
+  return { payload_ciphertext_b64: uint8ArrayToBase64(ct), payload_iv_b64: uint8ArrayToBase64(iv) };
+}
+const statistics = async (dek: Uint8Array) => ({ exam_id: 'e1', ...(await sealedRow(dek, BYTES_AAD.examStats('e1'))) });
+const student = async (dek: Uint8Array, id: string, updated_at: string) => ({ id, updated_at, ...(await sealedRow(dek, aadFor('rosterStudent', id))) });
+
+async function claimBrowser(accountId: string, accountEmail: string, dek?: Uint8Array) {
+  const canary = dek && (await sealJson(await sessionKeyOf(dek), 'canary'));
   return db.workspace.put({
     id: 'current',
     workspaceId: 'w1',
     mode: 'hybrid',
     owner: { kind: 'account', accountId, accountEmail, backendOrigin: null },
-    canaryCt: null,
-    canaryIv: null,
+    canaryCt: canary?.ct ?? null,
+    canaryIv: canary?.iv ?? null,
     createdAt: '2026-01-01T00:00:00Z',
   });
 }
@@ -55,16 +70,18 @@ const putLocalResult = () => db.examStudents.put({ examId: 'e1', pseudonymHmac: 
 
 beforeEach(async () => {
   localStorage.clear();
+  Object.assign(records, { '/statistics': [], '/roster/students': [] });
+  vi.spyOn(api, 'get').mockImplementation(async (path) => records[path as keyof typeof records] as never);
   Object.assign(server, { set: null, freshAccount: true, saves: 0, beforeSave: async () => {}, afterSave: async () => {} });
   if (!db.isOpen()) await db.open();
   await Promise.all([...vaultTables(), db.workspace].map((t) => t.clear()));
 });
 
-describe('a new account', () => {
-  it('gets a random data key that the password and the recovery code reopen', async () => {
+describe('the first password sign-in', () => {
+  it('creates a data key that the password and the recovery code reopen', async () => {
     const first = await signIn();
     expect(first.dek).toHaveLength(32);
-    expect(first.dek).not.toEqual(await keyOfExistingRecords());
+    expect(first.dek).not.toEqual(await knownKey());
     expect(first.fallback).toBeNull();
     expect(first.legacy).toBeNull();
 
@@ -102,10 +119,14 @@ describe('a new account', () => {
     expect(server.set).toBe(late);
   });
 
-  it('gets a random key in a browser that holds only another account\'s data', async () => {
-    await claimBrowser('someone-else', 'other@example.test');
+  it.each([
+    ['another account', () => claimBrowser('someone-else', 'other@example.test')],
+    ['an earlier account with the same address', () => claimBrowser('someone-else', EMAIL)],
+    ['nobody', async () => {}],
+  ])('is not affected by data in this browser that belongs to %s', async (_owner, claim) => {
+    await claim();
     await putLocalResult();
-    expect((await signIn()).dek).not.toEqual(await keyOfExistingRecords());
+    expect((await signIn()).dek).not.toEqual(await knownKey());
   });
 
   it('never creates key copies from a password the server did not check', async () => {
@@ -114,42 +135,67 @@ describe('a new account', () => {
   });
 });
 
-describe('an account without key copies that may hold records', () => {
-  const expectExistingKey = async () => {
-    const vault = await signIn();
-    expect(vault.dek).toEqual(await keyOfExistingRecords());
-    expect(vault.fallback).not.toBeNull();
-    expect(vault.legacy).not.toBeNull();
+describe('an account that holds data while its key copies are missing', () => {
+  beforeEach(() => {
+    server.freshAccount = false;
+  });
+
+  const expectNothingStored = async (attempt: () => Promise<unknown> = signIn) => {
+    const err = await attempt().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(KeyCopiesMissingError);
+    expect(vaultFailureMessage(err)).toBeTruthy();
+    expect(server.set).toBeNull();
+    expect(localStorage).toHaveLength(0);
   };
 
-  it('keeps the key of its records when the server does not call it fresh', async () => {
-    server.freshAccount = false;
-    await expectExistingKey();
+  it('stores nothing without a record to check', () => expectNothingStored());
+
+  it('stores nothing when the records do not open', async () => {
+    records['/statistics'] = [await statistics(await knownKey('other'))];
+    await expectNothingStored();
   });
 
-  it('keeps it when this browser holds results of the account', async () => {
-    await claimBrowser(TEACHER_ID, EMAIL);
+  it('stores nothing when only an older record opens', async () => {
+    records['/statistics'] = [await statistics(await knownKey())];
+    records['/roster/students'] = [
+      await student(await knownKey(), 's1', '2026-01-01T00:00:00Z'),
+      await student(await knownKey('other'), 's2', '2026-02-01T00:00:00Z'),
+    ];
+    await expectNothingStored();
+  });
+
+  it('stores nothing when the records cannot be read', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new ApiError(0, 'ERR_NETWORK', 'no answer'));
+    await expect(signIn()).rejects.toThrow('no answer');
+    expect(server.set).toBeNull();
+  });
+
+  it('opens when the key opens the newest records', async () => {
+    records['/statistics'] = [await statistics(await knownKey())];
+    records['/roster/students'] = [await student(await knownKey(), 's1', '2026-01-01T00:00:00Z')];
+    const vault = await signIn();
+    expect(vault.dek).toEqual(await knownKey());
+    expect(vault.fallback).not.toBeNull();
+    expect(vault.legacy).not.toBeNull();
+    expect(server.saves).toBe(1);
+  });
+
+  it('checks the results this browser holds, whatever the server says', async () => {
+    server.freshAccount = true;
+    await claimBrowser(TEACHER_ID, EMAIL, await knownKey('other'));
     await putLocalResult();
-    await expectExistingKey();
+    await expectNothingStored();
+
+    await claimBrowser(TEACHER_ID, EMAIL, await knownKey());
+    expect((await signIn()).dek).toEqual(await knownKey());
   });
 
-  it('keeps it when this browser holds rows nobody claimed', async () => {
-    await putLocalResult();
-    await expectExistingKey();
-  });
-
-  it('keeps it when this browser cannot be checked', async () => {
-    const spy = vi.spyOn(db.workspace, 'get').mockRejectedValueOnce(new Error('blocked'));
-    await expectExistingKey();
-    spy.mockRestore();
-  });
-
-  it('keeps it after the teacher confirmed that a known set is gone', async () => {
+  it('stores nothing after the teacher confirmed that a known set is gone', async () => {
     const other = '99999999-2222-3333-4444-555555555555';
+    server.freshAccount = true;
     await signIn(other);
     server.set = null;
-    const vault = await openAcceptingChange(() => signIn(other), async () => true);
-    expect(vault.dek).toEqual(await keyOfExistingRecords());
+    await expectNothingStored(() => openAcceptingChange(() => signIn(other), async () => true));
   });
 });
 

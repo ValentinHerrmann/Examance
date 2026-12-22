@@ -23,8 +23,8 @@ Examance uses a zero-knowledge, client-side encryption-at-rest model designed to
 
 ## 2. Key Derivation & Encryption Architecture
 
-The data key is **created once and wrapped per factor**. This is what makes a
-password reset survivable: the key that opens the vault stays
+The data key is **random and wrapped**, not derived from the password. This is the
+change that makes a password reset survivable: the key that opens the vault stays
 the same across one, and only the wraps around it are rewritten.
 
 ```mermaid
@@ -88,17 +88,16 @@ factor.
   whoever holds the full token can decrypt what its scopes reach, which the server
   enforces per route; revoking deletes the wrap at once, and a new data key drops all
   agent wraps.
-* **The first password sign-in creates the data key.** For a new account the
-  browser generates it (`generateDek`, 32 random bytes). `GET /keys/envelopes`
-  reports `fresh_account` only while the account has no key copy, no content row
-  and no storage mode chosen (`services/key_envelope.py:is_fresh_account`), and the
-  browser also checks its own workspace. An account that may already hold records
-  keeps the key they were sealed with, so every ciphertext stays valid and nothing
-  is re-encrypted.
+* **The first password sign-in creates the data key** and its wraps, exactly once
+  (`openWithPassword`). Every ciphertext stays valid and nothing is re-encrypted.
 * **One data key per account.** `PUT /keys/envelopes` refuses a set for another data
   key (`409 ERR_KEY_ENVELOPE_EXISTS`) unless it names the one it replaces, which
-  only "start fresh" does. When two devices sign in for the first time at once, the
-  second drops its unused key and opens the stored one.
+  only "start fresh" does; that also ends the account's other sessions and agent
+  tokens. When two devices sign in for the first time at once, both open the stored
+  key. The browser writes a key copy only for the data key in use.
+* **Missing key copies.** If an account holds data but its key copies are missing on
+  the server, nothing is stored unless an existing record opens; the sign-in then
+  says to contact the administrator (`docs/backup_and_restore.md`).
 * **A server-side password write cannot re-wrap.** An admin reset or
   `cli.py set-password` marks the password wrap `invalidated_at`; the teacher then
   recovers with their recovery code on the next sign-in. An administrator cannot

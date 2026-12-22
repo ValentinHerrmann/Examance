@@ -214,6 +214,8 @@ export const security = {
         changedBody: 'Die auf dem Server hinterlegte Schlüsselkopie unterscheidet sich von der, die dieser Browser kennt. Das passiert normalerweise nach einem Passwort-Zurücksetzen auf einem anderen Gerät. Wenn Sie das nicht selbst veranlasst haben, melden Sie sich nicht an und wenden Sie sich an die Administration.',
         changedAccept: 'Ich habe das selbst geändert — neuen Schlüssel annehmen',
         changedAcceptHint: 'Bestätigen Sie nur, wenn Sie selbst auf einem anderen Gerät Ihr Passwort geändert oder zurückgesetzt, einen neuen Wiederherstellungscode erzeugt oder einen Passkey hinzugefügt oder entfernt haben. Dieser Browser merkt sich danach die neue Schlüssel-Hinterlegung.',
+        copiesMissing: 'Für dieses Konto sind Daten vorhanden, aber die Schlüsselkopien fehlen auf dem Server. Es wurde nichts geändert. Bitte wenden Sie sich an die Administration.',
+        otherDataKey: 'Dieser Tab verwendet nicht den aktuellen Datenschlüssel Ihres Kontos. Es wurde nichts geändert. Bitte melden Sie sich ab und wieder an und versuchen Sie es dann erneut.',
         missingPassword: 'Für dieses Konto ist keine gültige Passwort-Kopie des Schlüssels hinterlegt. Bitte stellen Sie den Zugriff mit Ihrem Wiederherstellungscode wieder her.',
     },
 } as const;

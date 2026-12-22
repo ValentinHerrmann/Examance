@@ -451,7 +451,7 @@ export class SignInFlow {
     } catch (err: unknown) {
       this.isFinishing = false;
       showInvalidCredentialsPopup(err);
-      this.errorMsg = errorMessage(err) || translate("auth.unlock.errors.unlockFailed");
+      this.errorMsg = vaultFailureMessage(err) ?? (errorMessage(err) || translate("auth.unlock.errors.unlockFailed"));
     } finally {
       this.isLoading = false;
     }

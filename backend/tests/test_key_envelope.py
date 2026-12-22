@@ -3,17 +3,33 @@ from __future__ import annotations
 
 import base64
 from datetime import UTC, date, datetime
+from typing import Any
 from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Enum,
+    Float,
+    Integer,
+    LargeBinary,
+    Uuid,
+    insert,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.course import RosterStudent
-from app.models.exam import Exam
+from app.database import Base
+from app.models.refresh_token import RefreshToken
 from app.models.teacher import Teacher
-from app.models.trash_item import TrashItem
+from app.services.key_envelope import _NO_CONTENT_TABLES
 
 from .factors import sign_in
 
@@ -277,24 +293,80 @@ async def test_a_chosen_storage_mode_ends_fresh(client: AsyncClient, db: AsyncSe
     assert not await _fresh(client)
 
 
-_NOW = datetime.now(UTC)
-_CONTENT_ROWS = {
-    "exam": lambda owner: Exam(teacher_id=owner, title="E", retention_until=date(2099, 1, 1)),
-    "trash": lambda owner: TrashItem(
-        teacher_id=owner, group_id=uuid4(), kind="exam", label={}, payload=b"x", deleted_at=_NOW, purge_after=_NOW
-    ),
-    "roster": lambda owner: RosterStudent(
-        teacher_id=owner, payload_ciphertext=b"x", payload_iv=bytes(12), key_id=bytes(16)
-    ),
-}
+def _any_value(column: Column[Any]) -> Any:
+    kind = column.type
+    if isinstance(kind, Enum) and kind.enums:
+        return kind.enums[0]
+    for sql_type, value in (
+        (Uuid, uuid4()),
+        (Boolean, False),
+        (Integer, 1),
+        (Float, 1.0),
+        (DateTime, datetime.now(UTC)),
+        (Date, date(2099, 1, 1)),
+        (LargeBinary, uuid4().bytes),
+        (JSON, {}),
+    ):
+        if isinstance(kind, sql_type):
+            return value
+    return uuid4().hex[: getattr(kind, "length", None) or 32]
+
+
+_OWNER_COLUMNS = [
+    column
+    for table in Base.metadata.sorted_tables
+    for column in table.columns
+    if any(key.column.table is Teacher.__table__ for key in column.foreign_keys)
+]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("kind", ["exam", "trash", "roster"])
-async def test_a_content_row_ends_fresh(client: AsyncClient, db: AsyncSession, kind: str) -> None:
-    email = f"fresh-{kind}@example.com"
+@pytest.mark.parametrize("owner", _OWNER_COLUMNS, ids=str)
+async def test_every_content_row_ends_fresh(client: AsyncClient, db: AsyncSession, owner: Column[Any]) -> None:
+    """One bare row per column naming a teacher (the test database checks no foreign keys), so a new table cannot slip through."""
+    email = f"fresh-{uuid4().hex[:8]}@example.com"
     await _login(client, db, email)
     teacher_id = (await db.execute(select(Teacher.id).where(Teacher.email == email))).scalar_one()
-    db.add(_CONTENT_ROWS[kind](teacher_id))
-    await db.commit()
-    assert not await _fresh(client)
+    values = {c.name: _any_value(c) for c in owner.table.columns if not c.nullable}
+    # The sign-in already wrote some of these; they must not count.
+    excluded = owner.table.name in _NO_CONTENT_TABLES
+    if not excluded:
+        await db.execute(text("PRAGMA ignore_check_constraints = ON"))
+        await db.execute(insert(owner.table).values({**values, owner.name: teacher_id}))
+        await db.commit()
+        await db.execute(text("PRAGMA ignore_check_constraints = OFF"))
+    assert await _fresh(client) is excluded
+
+
+def test_excluded_tables_hold_nothing_sealed_with_the_data_key() -> None:
+    for name in _NO_CONTENT_TABLES:
+        columns = {c.name for c in Base.metadata.tables[name].columns}
+        # The authenticator secret is sealed by the server.
+        sealed = {c for c in columns if "cipher" in c or c.endswith("_ct")} - ({"secret_ct"} if name == "mfa_credentials" else set())
+        assert not sealed, name
+
+
+@pytest.mark.asyncio
+async def test_replacing_the_data_key_ends_the_other_sessions(client: AsyncClient, client_factory: Any, db: AsyncSession) -> None:
+    email = "replace-key@example.com"
+    await _login(client, db, email)
+    (other,) = await client_factory(1)
+    other.cookies.update(client.cookies)
+    base = _payload(_envelope("password"), _envelope("recovery"))
+    assert (await client.put("/api/v1/keys/envelopes", json=base)).status_code == 200
+    # A set for the same key signs nobody out.
+    teacher_id = (await db.execute(select(Teacher.id).where(Teacher.email == email))).scalar_one()
+    live = select(RefreshToken.jti).where(RefreshToken.teacher_id == teacher_id)
+    before = set((await db.scalars(live)).all())
+    assert before
+
+    swap = dict(base, key_id_b64=_KEY_2, replaces_key_id_b64=base["key_id_b64"])
+    replaced = await client.put("/api/v1/keys/envelopes", json=swap)
+    assert replaced.status_code == 200
+    client.cookies.update(replaced.cookies)
+
+    after = set((await db.scalars(live)).all())
+    assert len(after) == 1
+    assert not after & before
+    assert (await other.post("/api/v1/auth/refresh")).status_code == 401
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 200

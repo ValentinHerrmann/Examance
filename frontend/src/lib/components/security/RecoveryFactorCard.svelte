@@ -2,7 +2,7 @@
   import FactorCard from "./FactorCard.svelte";
   /** The recovery code: not a sign-in factor, the last way back to the data. It is unrecoverable (server holds a wrap it cannot open), so only a replacement minted from the open vault is offered. */
   import { Alert, Button } from "#lib/components/ui";
-  import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
+  import { keyCopyFailureText } from "#lib/auth/signInErrors";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import type { MfaStatus } from "#lib/api/mfa";
@@ -34,10 +34,7 @@
       freshCode = await regenerateRecoveryCode(teacherId, vault);
       onChanged();
     } catch (err: unknown) {
-      errorMsg =
-        err instanceof Argon2UnavailableError
-          ? $t("security.vaultUnlock.kdfUnavailable")
-          : $t("security.recovery.regenerateFailed");
+      errorMsg = keyCopyFailureText(err) ?? $t("security.recovery.regenerateFailed");
     } finally {
       isWorking = false;
     }

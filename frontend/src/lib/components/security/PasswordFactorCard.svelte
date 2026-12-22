@@ -4,7 +4,7 @@
   import { Button, Field, TextInput } from "#lib/components/ui";
   import { t } from "#lib/i18n";
   import { ApiError } from "#lib/api/client";
-  import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
+  import { keyCopyFailureText } from "#lib/auth/signInErrors";
   import { changePassword, type MfaStatus } from "#lib/api/mfa";
   import { envelopeSetToDto } from "#lib/api/keyEnvelopes";
   import { pinEnvelopeSet, rewrapForChangedPassword, vaultFromSession } from "#lib/services/keyEnvelopeService";
@@ -74,13 +74,12 @@
       const code = err instanceof ApiError ? err.code : "";
       errorMsg =
         // Refusing beats writing a wrap that only the fallback KDF can open — which is unrecoverable once the browser can load Argon2 again.
-        err instanceof Argon2UnavailableError
-          ? $t("security.vaultUnlock.kdfUnavailable")
-          : code === "ERR_INVALID_CREDENTIALS"
-            ? $t("security.password.wrongCurrent")
-            : code === "ERR_ACCOUNT_LOCKED"
-              ? $t("errors.code.ERR_ACCOUNT_LOCKED")
-              : $t("security.password.failed");
+        keyCopyFailureText(err) ??
+        (code === "ERR_INVALID_CREDENTIALS"
+          ? $t("security.password.wrongCurrent")
+          : code === "ERR_ACCOUNT_LOCKED"
+            ? $t("errors.code.ERR_ACCOUNT_LOCKED")
+            : $t("security.password.failed"));
     } finally {
       isWorking = false;
     }

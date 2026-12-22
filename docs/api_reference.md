@@ -339,7 +339,7 @@ and which factors they use.
 | Method | Endpoint | Summary |
 |---|---|---|
 | `GET` | `/keys/envelopes` | The calling teacher's wrapped data-key copies; `fresh_account` is true while the account has none and holds nothing yet. |
-| `PUT` | `/keys/envelopes` | Replace the whole set atomically. A set for another data key needs `replaces_key_id_b64`, else `409 ERR_KEY_ENVELOPE_EXISTS`. |
+| `PUT` | `/keys/envelopes` | Replace the whole set atomically. A set for another data key needs `replaces_key_id_b64`, else `409 ERR_KEY_ENVELOPE_EXISTS`, and ends the account's other sessions. |
 
 Everything crossing this boundary is opaque to the server: ciphertext, a public
 per-factor salt and public KDF parameters. Wrapping and unwrapping happen in the

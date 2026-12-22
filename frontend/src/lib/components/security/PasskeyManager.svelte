@@ -6,6 +6,7 @@
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { ApiError } from "#lib/api/client";
+  import { keyCopyFailureText } from "#lib/auth/signInErrors";
   import { deletePasskey, type PasskeySummary } from "#lib/api/webauthn";
   import { isSupported } from "#lib/webauthn/client";
   import {
@@ -71,7 +72,7 @@
       if (err instanceof PrfUnavailableError) {
         unlockNotes = { ...unlockNotes, [credentialIdB64]: "noPrf" };
       } else {
-        errorMsg = $t("security.passkey.failed");
+        errorMsg = keyCopyFailureText(err) ?? $t("security.passkey.failed");
       }
     } finally {
       enabling = null;
@@ -105,7 +106,7 @@
       errorMsg =
         err instanceof ApiError && err.code === "ERR_PASSKEY_OLD_ADDRESS"
           ? err.message
-          : $t("security.passkey.failed");
+          : (keyCopyFailureText(err) ?? $t("security.passkey.failed"));
     } finally {
       isWorking = false;
     }

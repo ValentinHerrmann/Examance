@@ -13,7 +13,7 @@ export const KEK_KDF_PARAMS = { t: 3, m: 65536, p: 4 } as const;
 /** `agent`: a copy for one agent token's bridge (issue #361); the server never lists it with the browser's set, so it is outside the pinned fingerprint. */
 export type EnvelopeKind = 'password' | 'recovery' | 'passkey' | 'agent';
 
-/** What a wrap protects: not just the DEK. `decrypt()` walks primary -> fallback -> legacy, so records may open only under superseded PBKDF2 keys. The first envelope set of an account that already holds records is the only moment all three exist together, so all are captured; wrapping the DEK alone would strand those records at the first passwordless sign-in. */
+/** What a wrap protects: not just the DEK. `decrypt()` walks primary -> fallback -> legacy, so records may open only under superseded PBKDF2 keys. All are captured with the first envelope set; wrapping the DEK alone would strand those records at the first passwordless sign-in. */
 export interface KeyBundle {
   v: number;
   dek: string;

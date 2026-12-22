@@ -53,5 +53,5 @@ class KeyEnvelopeOut(BaseModel):
 class KeyEnvelopeListOut(BaseModel):
     key_id_b64: str | None
     envelopes: list[KeyEnvelopeOut]
-    # True only when the account has no key copy and holds nothing yet: the browser then generates its data key.
+    # True only while the account has no key copy and holds nothing yet: the first password sign-in then creates both.
     fresh_account: bool = False

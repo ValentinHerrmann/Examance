@@ -29,11 +29,13 @@ import {
 } from '#lib/crypto/keyEnvelope';
 import { ApiError } from '#lib/api/client';
 import { ENVELOPE_EXISTS_CODE, fetchEnvelopes, fetchKeyState, saveEnvelopes } from '#lib/api/keyEnvelopes';
-import { mayHoldDataOf } from '#lib/db/workspace';
+import { holdsDataOf } from '#lib/db/workspace';
+import { opensExistingRecords } from '#lib/services/keyProof';
 import { loginOptions } from '#lib/api/webauthn';
 import { assertedCredentialId, authenticate } from '#lib/webauthn/client';
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
+import { bytesEqual } from '#lib/utils/bytes';
 import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
 
 const FINGERPRINT_PREFIX = 'bg_envelope_fp:';
@@ -79,6 +81,22 @@ export class EnvelopeFactorMissingError extends Error {
   constructor(kind: string) {
     super(`No usable ${kind} wrap is stored for this account.`);
     this.name = 'EnvelopeFactorMissingError';
+  }
+}
+
+/** The account holds data, but its key copies are gone and nothing proves another key: nothing was stored, an administrator has to bring the copies back. */
+export class KeyCopiesMissingError extends Error {
+  constructor() {
+    super('The key copies of this account are missing.');
+    this.name = 'KeyCopiesMissingError';
+  }
+}
+
+/** This tab holds another data key than the stored copies: nothing was stored, a new sign-in loads the current key. */
+export class OtherDataKeyError extends Error {
+  constructor() {
+    super('This tab does not hold the current data key.');
+    this.name = 'OtherDataKeyError';
   }
 }
 
@@ -144,6 +162,18 @@ export async function openAcceptingChange<T>(
   }
 }
 
+/** The stored set, only if its copies hold the vault's data key: a copy of any other key would open nothing that is saved from now on. */
+async function fetchSetOf(vault: OpenedVault): Promise<EnvelopeSet | null> {
+  const existing = await fetchEnvelopes();
+  if (existing !== null && !bytesEqual(existing.keyId, vault.keyId)) throw new OtherDataKeyError();
+  return existing;
+}
+
+/** @throws OtherDataKeyError when the open session cannot add or renew key copies. */
+export async function assertCurrentDataKey(vault: OpenedVault): Promise<void> {
+  await fetchSetOf(vault);
+}
+
 async function buildSet(
   teacherId: string,
   keyId: Uint8Array,
@@ -196,28 +226,15 @@ async function buildSet(
   return { keyId, envelopes };
 }
 
-/** True when neither the server nor this browser can hold a record of the account. Anything unclear counts as "may hold some". */
-async function holdsNothing(teacherId: string, email: string, freshAccount: boolean): Promise<boolean> {
-  if (!freshAccount || confirmedChanges.has(teacherId)) return false;
-  try {
-    return !(await mayHoldDataOf(teacherId, email));
-  } catch (err) {
-    console.warn('[Crypto] Could not check this browser for existing records:', err);
-    return false;
-  }
-}
-
-/** The data key of a first envelope set: generated for a new account; an account that may already hold records keeps the key they were sealed with (and its PBKDF2 keys, which only this moment can still capture). */
+/** The data key of the first envelope set. While the account holds data, the key must open existing records, or nothing is stored. */
 async function firstDataKey(teacherId: string, email: string, password: string, freshAccount: boolean): Promise<UnwrappedBundle> {
-  if (await holdsNothing(teacherId, email, freshAccount)) {
+  if (freshAccount && !confirmedChanges.has(teacherId) && !(await holdsDataOf(teacherId, email))) {
     return { dek: generateDek(), fallback: null, legacy: null };
   }
   const derived = await deriveKeyWithFallback(password, await getUserSalt(email));
-  return {
-    dek: derived.rawMasterKey,
-    fallback: derived.rawFallbackMasterKey,
-    legacy: derived.rawLegacyMasterKey,
-  };
+  const bundle = { dek: derived.rawMasterKey, fallback: derived.rawFallbackMasterKey, legacy: derived.rawLegacyMasterKey };
+  if (!(await opensExistingRecords(bundle, teacherId, email))) throw new KeyCopiesMissingError();
+  return bundle;
 }
 
 /** Store the account's first envelope set; null when another device stored one first, so this key must be dropped unused. */
@@ -345,10 +362,10 @@ export async function rewrapForNewPassword(
   newPassword: string,
 ): Promise<string> {
   const recoveryCode = generateRecoveryCode();
-  const existing = await fetchEnvelopes();
+  const existing = await fetchSetOf(vault);
   const set = await buildSet(
     teacherId,
-    existing?.keyId ?? vault.keyId,
+    vault.keyId,
     { dek: vault.dek, fallback: vault.fallback, legacy: vault.legacy },
     newPassword,
     recoveryCode,
@@ -383,8 +400,8 @@ async function setWithReplacedWrap(
   kind: 'password' | 'recovery',
   secret: string,
 ): Promise<EnvelopeSet> {
-  const existing = await fetchEnvelopes();
-  const keyId = existing?.keyId ?? vault.keyId;
+  const existing = await fetchSetOf(vault);
+  const keyId = vault.keyId;
   const kept = (existing?.envelopes ?? []).filter((e) => e.kind !== kind);
 
   const salt = randomBytes(16);
@@ -449,10 +466,10 @@ export async function buildResetEnvelopeSet(
   newPassword: string,
 ): Promise<{ set: EnvelopeSet; recoveryCode: string }> {
   const recoveryCode = generateRecoveryCode();
-  const existing = await fetchEnvelopes();
+  const existing = await fetchSetOf(vault);
   const set = await buildSet(
     teacherId,
-    existing?.keyId ?? vault.keyId,
+    vault.keyId,
     { dek: vault.dek, fallback: vault.fallback, legacy: vault.legacy },
     newPassword,
     recoveryCode,
@@ -526,7 +543,7 @@ export async function addPasskeyWrap(
   credentialIdB64: string,
   prfOutput: Uint8Array,
 ): Promise<void> {
-  const existing = await fetchEnvelopes();
+  const existing = await fetchSetOf(vault);
   if (existing === null) {
     throw new EnvelopeFactorMissingError('recovery');
   }
