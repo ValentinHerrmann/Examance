@@ -7,3 +7,5 @@ export type ExamSummaryApi = ApiSchemas['ExamSummaryResponse'];
 export type ExamVersionApi = ApiSchemas['ExamVersionResponse'];
 export type ExamMcGroupApi = ApiSchemas['ExamMcGroupResponse'];
 export type ExerciseApi = ApiSchemas['ExerciseResponse'];
+/** The API's nulls typed away, for mappers whose record types have no null; nulls still pass through at runtime. */
+export type NoNull<T> = { [K in keyof T]: Exclude<T[K], null> };

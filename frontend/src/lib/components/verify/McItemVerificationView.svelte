@@ -1,6 +1,7 @@
 <script lang="ts">
   // One MC item of the MC tab (`/exam/[id]/check/mc?submissionId=…&exerciseId=…&queue=…`, M5, issue #368). The step layout loads the stats once for dashboard and item; this view loads only the item's scan and scores.
   import { goto } from "$app/navigation";
+  import { errorMessage } from "#lib/utils/errorText";
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
@@ -141,10 +142,10 @@
       currentNeighbourRects = neighbourRectsOf(scores, exerciseId);
       const index = activeQueueItems.findIndex((i) => i.submissionId === submissionId && i.exerciseId === exerciseId);
       if (index >= 0) prefetch.prefetch(examId, { submissionId, exerciseId }, activeQueueItems.slice(index + 1, index + 1 + PREFETCH_AHEAD), exercises);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isStale()) return;
       console.error("Failed to load MC verification item:", err);
-      errorMsg = err.message || translate("scanning.verifyItem.loadError");
+      errorMsg = errorMessage(err) || translate("scanning.verifyItem.loadError");
     } finally {
       if (!isStale()) loading = false;
     }

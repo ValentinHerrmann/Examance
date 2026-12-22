@@ -2,12 +2,13 @@
 
 import { scanViewport } from '#lib/scan/scanViewport';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 /** pdf.js render scale of scan pages; stroke coordinates are stored in these canvas pixels, so it never changes. */
 export const PDF_RENDER_SCALE = 2;
 
 /** Opens a scan PDF and measures every page up front, so the stack has its final height; null (document destroyed) when `stale()` turns true meanwhile. */
-export async function openScanPdf(bytes: Uint8Array, stale: () => boolean): Promise<{ doc: any; sizes: { w: number; h: number }[] } | null> {
+export async function openScanPdf(bytes: Uint8Array, stale: () => boolean): Promise<{ doc: PDFDocumentProxy; sizes: { w: number; h: number }[] } | null> {
   const pdfjsLib = await loadPdfjs();
   const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
   const sizes: { w: number; h: number }[] = [];
@@ -35,15 +36,15 @@ export interface ScanPageView {
 }
 
 export class ScanPageRenderer {
-  /** The pdf.js document (loaded lazily and untyped, `lib/pdf/pdfjs.ts`). */
-  private current: any = null;
+  /** The pdf.js document (loaded lazily, `lib/pdf/pdfjs.ts`). */
+  private current: PDFDocumentProxy | null = null;
   private rendered = new Set<number>();
   private observer: IntersectionObserver | null = null;
 
   constructor(private readonly view: ScanPageView) {}
 
   /** Replaces the document (null = none) and destroys the previous one. */
-  setDocument(doc: any) {
+  setDocument(doc: PDFDocumentProxy | null) {
     if (this.current && this.current !== doc) void this.current.loadingTask?.destroy();
     this.current = doc;
   }

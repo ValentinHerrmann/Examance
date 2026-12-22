@@ -16,10 +16,10 @@ self.onmessage = async (e: MessageEvent<Argon2WorkerRequest>) => {
   try {
     await warm;
     const hash = await argon2idHash(pass, salt);
-    (self as any).postMessage({ hash } satisfies Argon2WorkerResponse, [hash.buffer]);
+    self.postMessage({ hash } satisfies Argon2WorkerResponse, { transfer: [hash.buffer as ArrayBuffer] });
   } catch (err) {
     const reply: Argon2WorkerResponse = err instanceof Argon2UnavailableError ? { unavailable: String(err) } : { error: String(err) };
-    (self as any).postMessage(reply);
+    self.postMessage(reply);
   } finally {
     pass.fill(0);
   }

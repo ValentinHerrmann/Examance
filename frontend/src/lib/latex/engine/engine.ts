@@ -495,10 +495,10 @@ export class TexEngine {
     return since >= this.spacing || this.linesSinceCheckpoint >= 30;
   }
 
-  private importFor(module: string, name: string): (...a: any[]) => unknown {
+  private importFor(module: string, name: string): (...a: never[]) => unknown {
     if (name.startsWith('invoke_')) return this.invoke.bind(this);
     const own = (this as unknown as Record<string, unknown>)[`imp_${name}`];
-    if (typeof own === 'function') return own.bind(this) as (...a: any[]) => unknown;
+    if (typeof own === 'function') return own.bind(this) as (...a: never[]) => unknown;
     return () => {
       this.unknownImports.add(`${module}.${name}`);
       return -E.NOSYS;

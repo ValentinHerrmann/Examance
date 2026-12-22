@@ -186,7 +186,7 @@
       if (thisRequestId !== cropRequestId) return;
       cropDataUrl = url.plain;
       cropMarkedUrl = url.marked;
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (thisRequestId !== cropRequestId) return;
       console.error("Failed to render crop:", err);
       cropError = translate("scanning.itemCard.cropRenderError");

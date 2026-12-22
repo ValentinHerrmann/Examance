@@ -1,5 +1,7 @@
 /** Fork networks of shared exams, exercise groups and criterion sheets (issue #251, docs/dev/exam_sharing.md): the server places every listed item; this groups them for the shared views. Pure. */
 
+import type { ApiSchemas } from '#lib/api/schemas';
+
 export type NetworkRole = 'head' | 'fork' | 'last_shared';
 export type HeadState = 'shared' | 'own' | 'unavailable';
 
@@ -25,7 +27,7 @@ export interface NetworkGroup<T> {
   unchangedForks: number;
 }
 
-export function mapNetwork(raw: any): NetworkInfo | null {
+export function mapNetwork(raw: ApiSchemas['NetworkInfo'] | null | undefined): NetworkInfo | null {
   if (!raw) return null;
   return {
     rootId: String(raw.root_id),

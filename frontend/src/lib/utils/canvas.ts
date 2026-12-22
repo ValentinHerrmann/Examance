@@ -1,3 +1,6 @@
+
+
+import type { PageViewport, PDFPageProxy } from 'pdfjs-dist';
 /** Frees a canvas's pixels now: WebKit keeps a dropped canvas's backing store until GC and ends the tab once the sum passes its canvas cap (iPad crashes). Call it on every large canvas you drop. */
 export function releaseCanvas(canvas: HTMLCanvasElement | undefined | null): void {
   if (!canvas) return;
@@ -5,7 +8,7 @@ export function releaseCanvas(canvas: HTMLCanvasElement | undefined | null): voi
   canvas.height = 0;
 }
 
-type RenderablePage = { render(params: any): { promise: Promise<unknown> } };
+type RenderablePage = Pick<PDFPageProxy, 'render'>;
 
 /** Thrown when the browser gives no 2D context (canvas budget spent); callers that skip the page catch it. */
 export class NoCanvasContextError extends Error {
@@ -16,7 +19,7 @@ export class NoCanvasContextError extends Error {
 }
 
 /** The rendered canvas with its context, so callers read pixels without asking for the context twice. */
-async function renderOnto(page: RenderablePage, viewport: { width: number; height: number }, roundUp: boolean): Promise<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> {
+async function renderOnto(page: RenderablePage, viewport: PageViewport, roundUp: boolean): Promise<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> {
   const canvas = document.createElement('canvas');
   canvas.width = roundUp ? Math.ceil(viewport.width) : viewport.width;
   canvas.height = roundUp ? Math.ceil(viewport.height) : viewport.height;
@@ -32,12 +35,12 @@ async function renderOnto(page: RenderablePage, viewport: { width: number; heigh
 }
 
 /** Renders one pdf.js page onto a fresh canvas the size of *viewport* (rounded up with `roundUp`, else cut as a plain size assignment does); the caller frees it with `releaseCanvas`. */
-export async function renderPageToCanvas(page: RenderablePage, viewport: { width: number; height: number }, roundUp = false): Promise<HTMLCanvasElement> {
+export async function renderPageToCanvas(page: RenderablePage, viewport: PageViewport, roundUp = false): Promise<HTMLCanvasElement> {
   return (await renderOnto(page, viewport, roundUp)).canvas;
 }
 
 /** A pdf.js page's pixels at *viewport* size; the canvas is freed even when the page fails, and a missing 2D context throws `NoCanvasContextError` before any render. */
-export async function renderPageToImageData(page: RenderablePage, viewport: { width: number; height: number }): Promise<ImageData> {
+export async function renderPageToImageData(page: RenderablePage, viewport: PageViewport): Promise<ImageData> {
   const { canvas, ctx } = await renderOnto(page, viewport, false);
   try {
     return ctx.getImageData(0, 0, canvas.width, canvas.height);

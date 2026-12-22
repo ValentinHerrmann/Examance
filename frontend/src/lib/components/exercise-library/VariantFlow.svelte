@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ExerciseRecord } from "#lib/db/schema";
+  import { errorMessage } from "#lib/utils/errorText";
   import { api } from "#lib/api/client";
   import { serializeMcAnswers } from "#lib/grading/mcExerciseHash";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
@@ -60,8 +61,8 @@
 
       dirtyClose.force();
       await onSaved();
-    } catch (err: any) {
-      error = translate("exercises.page.variantCreateFailed", { message: err.message });
+    } catch (err: unknown) {
+      error = translate("exercises.page.variantCreateFailed", { message: errorMessage(err) });
     } finally {
       saving = false;
     }

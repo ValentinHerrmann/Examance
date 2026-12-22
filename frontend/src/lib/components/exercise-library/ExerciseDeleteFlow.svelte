@@ -1,6 +1,7 @@
 <script lang="ts">
   // Deleting one exercise from the library, after checking which exams use it. Opened through `open()`; a failed usage check blocks the delete (issue #298).
   import type { ExerciseRecord } from "#lib/db/schema";
+  import { errorMessage } from "#lib/utils/errorText";
   import { t, translate } from "#lib/i18n";
   import { loadExamUsage, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
@@ -56,8 +57,8 @@
       isOpen = false;
       exercise = null;
       await onSaved();
-    } catch (err: any) {
-      error = translate("exercises.page.deleteFailed", { message: err.message });
+    } catch (err: unknown) {
+      error = translate("exercises.page.deleteFailed", { message: errorMessage(err) });
     } finally {
       busy = false;
     }

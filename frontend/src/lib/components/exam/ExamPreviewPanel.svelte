@@ -15,6 +15,7 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { errorMessage } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import type { McGroup } from "#lib/db/dbEncryption";
@@ -247,12 +248,12 @@
       } else {
         omrPrepareMessage = result.message;
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (quiet) {
         console.warn("[PrepareOMR]", err);
         return;
       }
-      errorMsg = err.message || translate("exam.page.omr.failedGeneric");
+      errorMsg = errorMessage(err) || translate("exam.page.omr.failedGeneric");
       rememberCompileLog(errorMsg, err);
       omrPrepareMessage = "";
     } finally {
@@ -302,9 +303,9 @@
       compileSucceeded = true;
       // An edit during the compile leaves the new preview marked as outdated.
       previewOutdated = layoutVersion !== versionAtStart;
-    } catch (err: any) {
+    } catch (err: unknown) {
       errorMsg = translate("exam.page.preview.failed", {
-        message: err.message || translate("exam.page.preview.unknownError"),
+        message: errorMessage(err) || translate("exam.page.preview.unknownError"),
       });
       rememberCompileLog(errorMsg, err);
     } finally {

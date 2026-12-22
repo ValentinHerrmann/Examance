@@ -1,6 +1,7 @@
 /** Web Worker for OMR and fiducial alignment: binarize (Otsu), locate the 4 corner fiducials (the set of candidates that forms the page), homography (4-point DLT, 3-point affine fallback), sample each bubble's fill ratio, score via mcScore.ts. No OpenCV.js: bubble positions come from the PDF's `omr://` link annotations ("Prepare OMR"); only fiducials are detected. */
 
 import type { OmrPageTemplate } from '#lib/db/schema';
+import { errorMessage } from '#lib/utils/errorText';
 import { buildAffine3, bubbleBBoxInImage, registerPage, transformPoint, type Homography } from '#lib/grading/omrRegistration';
 import { computeMcScore, type McQuestionType } from '#lib/grading/mcScore';
 import { estimateSkew } from '#lib/scan/straighten';
@@ -440,7 +441,7 @@ self.onmessage = (event: MessageEvent<OmrWorkerRequest | OmrRegisterRequest | Om
   }
   try {
     self.postMessage(processPage(event.data));
-  } catch (err: any) {
-    self.postMessage({ type: 'ERROR', message: err.message || 'OMR processing failed' });
+  } catch (err: unknown) {
+    self.postMessage({ type: 'ERROR', message: errorMessage(err) || 'OMR processing failed' });
   }
 };

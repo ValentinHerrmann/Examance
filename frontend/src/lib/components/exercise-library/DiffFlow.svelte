@@ -6,6 +6,7 @@
   import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { api, apiErrorMessage } from "#lib/api/client";
+  import type { ExerciseApi } from "#lib/api/schemas";
   import { parseExerciseScore } from "#lib/latex/scoreParser";
   import { normalizeMcExercise, serializeMcAnswers } from "#lib/grading/mcExerciseHash";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
@@ -60,7 +61,7 @@
 
     if (ex.exerciseGroupId) {
       try {
-        const remoteExs = await api.get<any[]>(`/exercises?group_id=${encodeURIComponent(ex.exerciseGroupId)}&current_only=false`, { silentError: true });
+        const remoteExs = await api.get<ExerciseApi[]>(`/exercises?group_id=${encodeURIComponent(ex.exerciseGroupId)}&current_only=false`, { silentError: true });
         groupExs = remoteExs.map(mapApiToExerciseRecord);
       } catch (err) {
         console.warn("Failed to fetch group exercises for diff:", err);

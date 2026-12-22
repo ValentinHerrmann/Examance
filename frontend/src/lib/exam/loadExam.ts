@@ -2,6 +2,7 @@
 import { errorText } from "#lib/utils/errorText";
 import { browser } from "$app/env";
 import { api } from "#lib/api/client";
+import type { ExamApi } from "#lib/api/schemas";
 import { db } from "#lib/db/db";
 import type { ExamExerciseRecord, ExamRecord, ExerciseRecord, SubmissionRecord } from "#lib/db/schema";
 import {
@@ -49,7 +50,7 @@ export async function loadExamData(id: string, ctx: ExamLoadContext, target: Exa
 /** The server copy, mirrored into Dexie. False when the run went stale; throws when the server cannot answer. */
 async function loadFromServer(id: string, ctx: ExamLoadContext, target: ExamLoadTarget): Promise<boolean> {
   const { isStale } = ctx;
-  const remoteExam = (await api.get(`/exams/${id}`)) as any;
+  const remoteExam = await api.get<ExamApi>(`/exams/${id}`);
   if (isStale()) return false;
   target.exam = mapApiToExamRecord(remoteExam);
   const remoteExercises: ExerciseRecord[] = remoteExam.exercises.map(mapApiToExerciseRecord);
@@ -92,12 +93,12 @@ async function mirrorExercises(
   groupsAreAuthoritative: boolean,
   { key, isStale }: ExamLoadContext,
 ): Promise<boolean> {
-  const encExs = await Promise.all(remoteExercises.map((ex: any) => encryptExercise(ex, key)));
+  const encExs = await Promise.all(remoteExercises.map((ex) => encryptExercise(ex, key)));
   // When the response said nothing about groups, membership comes from the rows we already hold rather than from the response's silence.
   const storedLinks = groupsAreAuthoritative
     ? new Map<string, ExamExerciseRecord>()
     : new Map((await db.examExercises.where("examId").equals(id).toArray()).map((link) => [`${link.versionId}:${link.exerciseId}`, link]));
-  const junctions = remoteExercises.map((ex: any, idx: number) => {
+  const junctions = remoteExercises.map((ex, idx) => {
     const stored = storedLinks.get(`${ex.versionId ?? ""}:${ex.id}`);
     return {
       examId: id,

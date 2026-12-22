@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { errorMessage } from "#lib/utils/errorText";
   import { createAutosave, IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
   import { t, locale, translate } from "#lib/i18n";
@@ -143,8 +144,8 @@
       try {
         await setExamLogo(updated.id, logo.mode, logo.bytes);
         if (logoChange === logo) logoChange = null;
-      } catch (err: any) {
-        logoError = translate("logo.exam.saveFailed", { message: err.message });
+      } catch (err: unknown) {
+        logoError = translate("logo.exam.saveFailed", { message: errorMessage(err) });
       }
     }
     onSaved(updated);

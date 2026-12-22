@@ -1,6 +1,7 @@
 /** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): the account's library, sharing, copies and resync. Online-only on purpose (never the offline queue); every call is `silentError`, so the page reports inline. */
 
 import type { RubricContent } from '#lib/db/schema';
+import type { ApiSchemas } from '#lib/api/schemas';
 import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
 import { trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { api } from './client';
@@ -76,7 +77,7 @@ export async function setCriterionSheetShared(id: string, shared: boolean): Prom
 }
 
 export async function listSharedCriterionSheets(): Promise<SharedCriterionSheet[]> {
-  const rows = await api.get<{ id: string; name: string; content: RubricContent; updated_at: string; network?: unknown }[]>(`${BASE}/shared`, quiet);
+  const rows = await api.get<{ id: string; name: string; content: RubricContent; updated_at: string; network?: ApiSchemas['NetworkInfo'] | null }[]>(`${BASE}/shared`, quiet);
   return rows.map((r) => ({ id: r.id, name: r.name, content: r.content, updatedAt: r.updated_at, network: mapNetwork(r.network) }));
 }
 

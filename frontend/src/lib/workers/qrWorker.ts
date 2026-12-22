@@ -1,5 +1,9 @@
 import { readBarcodesFromImageData, setZXingModuleOverrides } from 'zxing-wasm/reader';
+import { errorMessage } from '#lib/utils/errorText';
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
+
+/** The Shape Detection API's reader; not in lib.dom yet. */
+type BarcodeDetectorCtor = new (opts: { formats: string[] }) => { detect(source: ImageData): Promise<{ rawValue: string }[]> };
 
 export interface QrWorkerRequest {
   type: 'QR_DECODE';
@@ -28,7 +32,7 @@ export async function decode(imageData: ImageData): Promise<string[]> {
     wasmError = wasmErr;
   }
   if ('BarcodeDetector' in self) {
-    const detector = new (self as any).BarcodeDetector({ formats: ['qr_code'] });
+    const detector = new (self as unknown as { BarcodeDetector: BarcodeDetectorCtor }).BarcodeDetector({ formats: ['qr_code'] });
     const barcodes: { rawValue: string }[] = await detector.detect(imageData);
     return barcodes.map((b) => b.rawValue);
   }
@@ -41,7 +45,7 @@ self.onmessage = async (event: MessageEvent<QrWorkerRequest>) => {
     // An empty list is a page without a code; ERROR is kept for a reader that failed.
     const response: QrWorkerResponse = { type: 'QR_CODES', texts: await decode(event.data.imageData) };
     self.postMessage(response);
-  } catch (err: any) {
-    self.postMessage({ type: 'ERROR', message: err.message || 'QR decoding error' });
+  } catch (err: unknown) {
+    self.postMessage({ type: 'ERROR', message: errorMessage(err) || 'QR decoding error' });
   }
 };
