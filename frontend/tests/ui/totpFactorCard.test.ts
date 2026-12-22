@@ -72,3 +72,17 @@ it('adds an authenticator with the passkey of the account, and the set-up can be
   expect(await view.findByText(CODES[0]!)).toBeTruthy();
   expect(confirmTotpEnrollment).toHaveBeenLastCalledWith('123456', proof);
 });
+
+it.each([
+  [new ApiError(401, 'ERR_MFA_INVALID_CODE', 'x'), translate('security.enroll.invalid')],
+  [new ApiError(429, 'ERR_RATE_LIMITED', 'Too many attempts'), 'Too many attempts'],
+  [new Error('x'), translate('security.enroll.notSaved')],
+])('names the reason when an authenticator is not added: %s', async (failure, text) => {
+  const view = show(['passkey']);
+  await fireEvent.click(view.getByText(translate('security.panel.addTotp')));
+  expect(await view.findByText(translate('security.enroll.introExtra'))).toBeTruthy();
+  confirmTotpEnrollment.mockRejectedValueOnce(failure);
+  await fireEvent.input(await view.findByPlaceholderText('000000'), { target: { value: '123456' } });
+  await fireEvent.click(view.getByText(translate('security.enroll.confirm')));
+  expect(await view.findByText(text)).toBeTruthy();
+});

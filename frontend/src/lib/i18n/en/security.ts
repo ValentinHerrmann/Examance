@@ -129,6 +129,7 @@ export const security: Translations['security'] = {
     enroll: {
         title: 'Set up a second sign-in factor',
         intro: 'This account has only one sign-in factor. To make password guessing useless, Examance requires two — set up an authenticator app now.',
+        introExtra: 'The authenticator app becomes another sign-in factor: its code signs you in together with your password.',
         step1: '1. Scan this QR code with your authenticator app (Aegis, 2FAS, Google Authenticator, …).',
         step2: '2. Enter the six-digit code it shows.',
         manualHint: 'Cannot scan the QR code? Use this key instead:',
@@ -136,6 +137,7 @@ export const security: Translations['security'] = {
         confirm: 'Finish setup',
         working: 'Setting up…',
         invalid: 'That code does not match. Check that your device clock is correct.',
+        notSaved: 'The authenticator app could not be saved. Please try again.',
         failed: 'Setup could not be started.',
     },
     enrollPasskey: {

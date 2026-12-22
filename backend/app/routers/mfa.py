@@ -105,7 +105,7 @@ async def enroll_totp(
     "/totp/confirm",
     dependencies=[Depends(require_not_frozen)],
 )
-@limiter.limit("20/hour")
+@limiter.limit("40/hour")
 async def confirm_totp(
     body: TotpConfirmRequest,
     request: Request,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeSet } from '../src/lib/crypto/keyEnvelope';
 
 /** A passkey gets a copy of the data key only from a session that is still open with the current key after every prompt. */
@@ -136,4 +136,41 @@ it('creates nothing when the other factor is not confirmed', async () => {
   await expect(addPasskey(TEACHER_ID, null, () => Promise.reject(cancelled))).rejects.toBe(cancelled);
   expect(register).not.toHaveBeenCalled();
   expect(saved).toBeNull();
+});
+
+describe('after a prompt the browser refused', () => {
+  const asks = vi.fn();
+  const confirming: ConfirmFactor = (send) => {
+    asks();
+    return send();
+  };
+  const refuse = async () => {
+    prompt.register = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+    await expect(addPasskey(TEACHER_ID, null, confirming)).rejects.toThrow('no');
+    prompt.register = async () => {};
+  };
+
+  it('uses the confirmation for the next click, and only for one passkey', async () => {
+    await refuse();
+    await refuse();
+    expect((await addPasskey(TEACHER_ID, null, confirming)).wrap).toBe('opensData');
+    expect(asks).toHaveBeenCalledTimes(1);
+    await addPasskey(TEACHER_ID, null, confirming);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again in another session', async () => {
+    await refuse();
+    sessionStore.lock();
+    await openSession(dek, stored.keyId);
+    await addPasskey(TEACHER_ID, null, confirming);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again once the request is too old', async () => {
+    await refuse();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 241_000);
+    await addPasskey(TEACHER_ID, null, confirming);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
 });

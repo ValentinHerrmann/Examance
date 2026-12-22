@@ -126,6 +126,7 @@ export const security = {
     enroll: {
         title: 'Zweiten Anmeldefaktor einrichten',
         intro: 'Für dieses Konto ist bisher nur ein Anmeldefaktor hinterlegt. Zum Schutz vor dem Ausprobieren von Passwörtern verlangt Examance zwei — richten Sie jetzt eine Authenticator-App ein.',
+        introExtra: 'Die Authenticator-App wird ein weiterer Anmeldefaktor: Zusammen mit Ihrem Passwort meldet ihr Code Sie an.',
         step1: '1. Scannen Sie diesen QR-Code mit Ihrer Authenticator-App (z. B. Aegis, 2FAS, Google Authenticator).',
         step2: '2. Geben Sie den angezeigten sechsstelligen Code ein.',
         manualHint: 'QR-Code nicht scannbar? Verwenden Sie diesen Schlüssel:',
@@ -133,6 +134,7 @@ export const security = {
         confirm: 'Einrichtung abschließen',
         working: 'Wird eingerichtet …',
         invalid: 'Dieser Code passt nicht. Prüfen Sie, ob die Uhrzeit Ihres Geräts korrekt ist.',
+        notSaved: 'Die Authenticator-App konnte nicht gespeichert werden. Versuchen Sie es noch einmal.',
         failed: 'Die Einrichtung konnte nicht gestartet werden.',
     },
     enrollPasskey: {

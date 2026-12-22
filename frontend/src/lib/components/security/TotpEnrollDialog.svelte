@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { Button, Field, Modal, TextInput } from "#lib/components/ui";
   import { t } from "#lib/i18n";
+  import { ApiError, apiErrorMessage } from "#lib/api/client";
   import { confirmTotpEnrollment, startTotpEnrollment } from "#lib/api/mfa";
   import { ConfirmationCancelledError, type ConfirmFactor } from "#lib/services/keyEnvelopeService";
 
@@ -11,12 +12,12 @@
     onEnrolled: (backupCodes: string[]) => void;
     /** Offered when this browser can create a passkey instead (issue #72). */
     onUsePasskey?: () => void;
-    /** In an open session another factor is confirmed first; the first set-up has none. */
+    /** Set for an account that already has its factors: one of them is confirmed first. The first set-up has none. */
     confirmFactor?: ConfirmFactor;
     onCancel?: () => void;
   }
 
-  let { onEnrolled, onUsePasskey, confirmFactor = (send) => send(), onCancel }: Props = $props();
+  let { onEnrolled, onUsePasskey, confirmFactor, onCancel }: Props = $props();
 
   let otpauthUri = "";
   let qrDataUrl = $state("");
@@ -43,10 +44,11 @@
     errorMsg = "";
     try {
       const entered = code.trim();
-      onEnrolled(await confirmFactor((confirmation) => confirmTotpEnrollment(entered, confirmation)));
+      onEnrolled(await (confirmFactor ? confirmFactor((confirmation) => confirmTotpEnrollment(entered, confirmation)) : confirmTotpEnrollment(entered)));
     } catch (err) {
       if (err instanceof ConfirmationCancelledError) return;
-      errorMsg = $t("security.enroll.invalid");
+      const wrongCode = err instanceof ApiError && err.code === "ERR_MFA_INVALID_CODE";
+      errorMsg = wrongCode ? $t("security.enroll.invalid") : apiErrorMessage(err, $t("security.enroll.notSaved"));
     } finally {
       isWorking = false;
     }
@@ -56,14 +58,14 @@
 <Modal
   open={true}
   size="medium"
-  title={$t("security.enroll.title")}
+  title={$t(confirmFactor ? "security.panel.addTotp" : "security.enroll.title")}
   closeOnBackdrop={false}
   closeOnEscape={false}
   closing={isWorking}
   onClose={onCancel}
 >
   <form class="flex flex-col gap-4" onsubmit={(e) => { e.preventDefault(); confirm(); }}>
-    <p class="text-sm text-muted">{$t("security.enroll.intro")}</p>
+    <p class="text-sm text-muted">{$t(confirmFactor ? "security.enroll.introExtra" : "security.enroll.intro")}</p>
 
     <p class="text-sm text-content">{$t("security.enroll.step1")}</p>
 
