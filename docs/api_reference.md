@@ -91,7 +91,7 @@ Cookies are issued automatically upon successful login (`POST /api/v1/auth/login
   ```
 
 ### Aggregate Statistics
-- The server computes no aggregate score statistics. Class statistics are computed in the teacher's browser from their own results. The former `GET /api/v1/admin/stats/{exam_id}` was removed (issue #58): it gave every admin the score statistics of any teacher's exam.
+- The server derives counts and the mean total score per exam (`GET /api/v1/exams/summaries`, the teacher's own exams only). All other class statistics are computed in the teacher's browser from their own results. The former `GET /api/v1/admin/stats/{exam_id}` was removed (issue #58): it gave every admin the score statistics of any teacher's exam.
 
 ---
 
@@ -180,7 +180,7 @@ Self-registration is always available; it needs working mail delivery (`SMTP_HOS
 
 | Method | Endpoint | Summary | Auth Required | Description |
 |---|---|---|---|---|
-| `POST` | `/api/v1/exams` | Create Exam | Yes | Creates a new exam with title, template, retention date, and optional exercises. |
+| `POST` | `/api/v1/exams` | Create Exam | Yes | Creates a new exam with title, template, retention date, and optional exercises. `409 ERR_EXAM_EXISTS` when the client-chosen id is taken or kept free for a trash entry (the own trash never blocks; exercises, courses and criterion sheets answer their own 409 the same way). |
 | `GET` | `/api/v1/exams` | List Exams | Yes | Lists all active (non-deleted) exams owned by the authenticated teacher. |
 | `GET` | `/api/v1/exams/{exam_id}` | Get Exam Details | Yes | Retrieves full exam metadata and live-linked exercises. |
 | `PATCH` | `/api/v1/exams/{exam_id}` | Update Exam | Yes | Updates exam details and exercise links. Exercise links and MC groups that the update drops go to the trash. |
@@ -460,7 +460,7 @@ Teacher accounts only (`403 ERR_TEACHER_ROLE_REQUIRED` for admins). Every teache
 | Method | Endpoint | Summary | Auth Required | Description |
 |---|---|---|---|---|
 | `GET` | `/api/v1/trash` | List Trash | Yes | `{"grace_days", "groups": [{"group_id", "deleted_at", "purge_after", "entries": [{"id", "kind", "label", "deleted_at", "purge_after"}]}]}`, newest group first. `kind` is `exam`, `exam_links`, `submission`, `student`, `scores`, `grading`, `annotations`, `exercise`, `resource`, `teacher_logo`, `exam_logo` or `contribution`. `label` carries ids, the plaintext exam title or exercise name, row counts (`counts`) and, for results, the sealed student identity (`pii_ciphertext_b64`, `iv_b64`, `encryption_salt_b64`) that only the browser can decrypt. |
-| `POST` | `/api/v1/trash/{group_id}/restore` | Restore Group | Yes | Puts back what the group deleted and removes its entries from the trash. Returns `{"restored": {table: n}, "skipped": [{"table", "id", "reason"}]}`. Never overwrites live data. `reason`: `already_exists`, `parent_missing`, `detached`, `pseudonym_changed`, `older_version`, `changed_since`, `gone`. Restoring result rows (students, submissions, scores) needs the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`, §4.6). |
+| `POST` | `/api/v1/trash/{group_id}/restore` | Restore Group | Yes | Puts back what the group deleted and removes its entries from the trash. Returns `{"restored": {table: n}, "skipped": [{"table", "id", "reason"}]}`. Never overwrites live data. `reason`: `already_exists`, `parent_missing`, `detached`, `pseudonym_changed`, `older_version`, `changed_since`, `gone`, `waiting`; only the teacher's own rows are used, and what waits stays in the trash and is listed once, without the rows that belong to it. Restoring result rows (students, submissions, scores) needs the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`, §4.6). |
 | `DELETE` | `/api/v1/trash/{group_id}` | Erase Group | Yes | Erases the group at once, scan files included (unless a live submission or another entry still uses them). `204`. |
 
 A foreign or missing group answers the same `404 ERR_TRASH_NOT_FOUND`. Audit actions: `TRASH_CAPTURED`, `TRASH_RESTORED`, `TRASH_PURGED`.

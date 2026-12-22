@@ -5,7 +5,7 @@
   import { t, tOptional } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { awaitSessionReady } from "#lib/stores/session";
-  import type { RestoreResult } from "#lib/trash/api";
+  import { skipLines, type SkipLine } from "#lib/trash/api";
   import {
     canRestore,
     loadTrash,
@@ -22,7 +22,7 @@
   let pending: { group: TrashGroupView; action: "restore" | "purge" } | null = $state.raw(null);
   let busy = $state(false);
   let actionError = $state("");
-  let report: RestoreResult | null = $state.raw(null);
+  let report: (SkipLine & { examTitle?: string })[] | null = $state.raw(null);
 
   const DAY_MS = 86_400_000;
 
@@ -54,8 +54,12 @@
     return $tOptional(`trash.kind.${item.kind}`, params) ?? $t("trash.kind.other");
   }
 
+  /** Counts that say nothing to a teacher in the entry list; the restore report names them when they stay behind. */
+  const UNLISTED_COUNTS = new Set(["exam_versions", "omr_template_pins"]);
+
   function countsText(item: TrashItemView): string {
     return Object.entries(item.counts)
+      .filter(([table]) => !UNLISTED_COUNTS.has(table))
       .map(([table, n]) => $tOptional(`trash.table.${table}`, { count: n }))
       .filter(Boolean)
       .join(", ");
@@ -67,7 +71,12 @@
     actionError = "";
     try {
       if (pending.action === "restore") {
-        report = await restoreGroup(pending.group);
+        const { group } = pending;
+        const result = await restoreGroup(group);
+        report = skipLines(result.skipped).map((line) => ({
+          ...line,
+          examTitle: line.examId ? group.items.find((item) => item.examId === line.examId)?.examTitle : undefined,
+        }));
       } else {
         await purgeGroup(pending.group);
         report = null;
@@ -96,19 +105,21 @@
 
   {#if report}
     <Alert
-      severity={report.skipped.some((s) => !["detached", "older_version"].includes(s.reason)) ? "warning" : "success"}
+      severity={report.some((s) => !["detached", "older_version"].includes(s.reason)) ? "warning" : "success"}
       title={$t("trash.restoredTitle")}
       onDismiss={() => (report = null)}
       class="mb-4"
     >
-      {#if report.skipped.length === 0}
+      {#if report.length === 0}
         <p class="m-0">{$t("trash.restoredAll")}</p>
       {:else}
         <p class="mt-0 mb-1">{$t("trash.restoredPartly")}</p>
         <ul class="m-0 pl-5">
-          {#each report.skipped as skip, i (i)}
+          {#each report as skip, i (i)}
             <li>
-              {$tOptional(`trash.table.${skip.table}`, { count: 1 }) ?? skip.table}:
+              {skip.examTitle
+                ? $t("trash.examNamed", { exam: skip.examTitle })
+                : ($tOptional(`trash.table.${skip.table}`, { count: skip.count }) ?? skip.table)}:
               {$tOptional(`trash.reason.${skip.reason}`) ?? skip.reason}
             </li>
           {/each}
