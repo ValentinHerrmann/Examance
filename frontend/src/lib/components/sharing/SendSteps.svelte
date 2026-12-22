@@ -28,6 +28,8 @@
     partialHint?: string;
     updatingId?: string | null;
     onSelectGraded: () => void;
+    /** Loads the students again after the reload following a run failed. */
+    onReload: () => unknown;
     /** Sends with the form as it stands; *allowDowngrade* is the teacher's confirmation for dropping a key or code. */
     onSend: (allowDowngrade: boolean) => void;
     onRevoke: (shareId: string) => void;
@@ -37,7 +39,7 @@
     options: Snippet;
   }
 
-  let { form, listing, studentsHref, blocked = false, examId, keptNames = [], revokeNote = "", partialHint, updatingId = null, onSelectGraded, onSend, onRevoke, onRevokeAll, onUpdate, options }: Props = $props();
+  let { form, listing, studentsHref, blocked = false, examId, keptNames = [], revokeNote = "", partialHint, updatingId = null, onSelectGraded, onReload, onSend, onRevoke, onRevokeAll, onUpdate, options }: Props = $props();
 
   let previewing = $state(false);
   // The send confirmation for slips when students with an open objection get a new link (issue #226); e-mail and Artemis name them in their preview.
@@ -116,11 +118,31 @@
   </div>
 {/if}
 
-{#if form.undeliveredCount && !form.running && undeliveredDismissed !== form.undeliveredCount}
+{#if form.stale}
+  <Alert severity="warning" title={$t("sharing.delivery.stale")}>
+    <p>{$t("sharing.delivery.staleHint")}</p>
+    {#snippet actions()}
+      <Button size="sm" variant="outlined" severity="secondary" onClick={onReload}>{$t("sharing.delivery.reload")}</Button>
+    {/snippet}
+  </Alert>
+{/if}
+
+{#if form.undeliveredCount && !form.stale && !form.running && undeliveredDismissed !== form.undeliveredCount}
   <Alert severity="warning" title={$t("sharing.delivery.undelivered", { count: form.undeliveredCount })} onDismiss={() => (undeliveredDismissed = form.undeliveredCount)}>
-    <p>{$t(examId ? "sharing.delivery.undeliveredHint" : "sharing.delivery.undeliveredHintSheet")}</p>
+    {#if form.undeliveredHints.waiting}<p>{$t("sharing.delivery.waitingHint")}</p>{/if}
+    {#if form.undeliveredHints.link}<p>{$t("sharing.delivery.linkHint")}</p>{/if}
+    {#if form.undeliveredHints.address}<p>{$t(examId ? "sharing.delivery.undeliveredHint" : "sharing.delivery.undeliveredHintSheet")}</p>{/if}
     {#snippet actions()}
       <Button size="sm" variant="outlined" severity="secondary" disabled={!!form.waiting} onClick={() => form.selectUndelivered()}>{$t("sharing.delivery.selectUndelivered")}</Button>
+    {/snippet}
+  </Alert>
+{/if}
+
+{#if form.unclearCount && !form.stale && !form.running}
+  <Alert severity="warning" title={$t("sharing.delivery.unclear", { count: form.unclearCount })}>
+    <p>{$t("sharing.delivery.unclearHint")}</p>
+    {#snippet actions()}
+      <Button size="sm" variant="outlined" severity="secondary" disabled={!!form.waiting} onClick={() => form.selectUnclear()}>{$t("sharing.delivery.selectUnclear")}</Button>
     {/snippet}
   </Alert>
 {/if}

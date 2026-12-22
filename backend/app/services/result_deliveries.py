@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 
 from fastapi import status
@@ -20,6 +20,10 @@ from app.services.tokens import aware
 # How long the share dialog waits for bounces after an e-mail run; later bounces are forwarded to the teacher.
 BOUNCE_WATCH_SECONDS = 30
 _DETAIL_MAX = 200
+# `detail` of an e-mail that was not handed out: refused by the mail server, waiting for the next daily quota, or without a live link.
+DETAIL_SMTP = "SMTP"
+DETAIL_QUOTA = "QUOTA"
+DETAIL_LINK = "LINK"
 
 
 def new_token() -> str:
@@ -81,6 +85,59 @@ async def record(
     await db.flush()
 
 
+async def announce(
+    db: AsyncSession, teacher_id: uuid.UUID, owner: ShareOwner, student_keys: Iterable[str]
+) -> None:
+    """Mark the e-mail to each student as waiting before a run sends any, so a run that stops anywhere leaves who is still missing. A bounced student stays bounced: the reason is needed to correct the address. The earlier mail's token is kept, so its late bounce still finds the student."""
+    keys = set(student_keys)
+    rows = await db.scalars(
+        select(ResultDelivery).where(
+            *owner.where(ResultDelivery),
+            ResultDelivery.student_key.in_(keys),
+            ResultDelivery.channel == "email",
+        )
+    )
+    known = {row.student_key: row for row in rows}
+    for student_key in keys:
+        row = known.get(student_key)
+        if row is None or row.status != "bounced":
+            token = row.mail_token if row else None
+            await record(db, teacher_id, owner, student_key, "email", "waiting", mail_token=token)
+
+
+async def known_students(
+    db: AsyncSession, owner: ShareOwner, student_keys: Iterable[str]
+) -> set[str]:
+    """Those of *student_keys* that have a status already."""
+    rows = await db.scalars(
+        select(ResultDelivery.student_key).where(
+            *owner.where(ResultDelivery), ResultDelivery.student_key.in_(set(student_keys))
+        )
+    )
+    return set(rows)
+
+
+async def quota_reached(db: AsyncSession, owner: ShareOwner) -> None:
+    """Name the daily quota as the reason for every e-mail of *owner* that is still waiting."""
+    await db.execute(
+        update(ResultDelivery)
+        .where(*owner.where(ResultDelivery), ResultDelivery.status == "waiting")
+        .values(detail=DETAIL_QUOTA)
+    )
+
+
+async def record_unsent(
+    db: AsyncSession,
+    teacher_id: uuid.UUID,
+    owner: ShareOwner,
+    student_keys: Iterable[str],
+    detail: str,
+) -> None:
+    """Mark the e-mail to each student as failed for *detail*, so the teacher can pick exactly them for the next send."""
+    for student_key in student_keys:
+        await record(db, teacher_id, owner, student_key, "email", "failed", detail=detail)
+
+
 async def list_for(db: AsyncSession, owner: ShareOwner) -> Sequence[ResultDelivery]:
     return (
         await db.scalars(
@@ -115,8 +172,8 @@ def window_open(row: ResultDelivery) -> bool:
 
 
 def apply_bounce(row: ResultDelivery, action: str, smtp_status: str | None) -> None:
-    """Mark *row* bounced or delayed; a later "delayed" never hides a bounce."""
-    if action == "delayed" and row.status == "bounced":
+    """Mark *row* bounced or delayed; a later "delayed" never hides a bounce, and one about an earlier mail never ends the waiting for the next."""
+    if action == "delayed" and row.status in ("bounced", "waiting"):
         return
     row.status = "bounced" if action == "failed" else "delayed"
     row.detail = smtp_status
