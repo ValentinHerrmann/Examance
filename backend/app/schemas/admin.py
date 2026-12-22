@@ -13,8 +13,6 @@ class AuditLogResponse(BaseModel):
     teacher_id: uuid.UUID | None
     teacher_email: str
     action: str
-    target_hash: str | None
-    ip_hash: str | None
     created_at: datetime
 
 

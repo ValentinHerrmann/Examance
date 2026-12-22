@@ -126,6 +126,11 @@ services:
       - --proxy-headers
       - --forwarded-allow-ips
       - ${PROXY_ALLOWED_IPS:-127.0.0.1}
+      # Requests are not logged one by one (the privacy page says so); the error log stays.
+      # The API has no WebSocket route, so uvicorn does not handle upgrades either.
+      - --no-access-log
+      - --ws
+      - none
     healthcheck:
       # Started with an empty environment: a LaTeX compile can read /proc of same-user processes.
       test: ["CMD", "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status == 200 else 1)"]
@@ -142,7 +147,7 @@ services:
     environment:
       HOME: /tmp
       LATEX_MAX_CONCURRENT_COMPILES: ${LATEX_MAX_CONCURRENT_COMPILES:-2}
-    command: ["uvicorn", "app.latex_worker:app", "--host", "0.0.0.0", "--port", "8001"]
+    command: ["uvicorn", "app.latex_worker:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
     networks: [latex]
     read_only: true
     tmpfs:

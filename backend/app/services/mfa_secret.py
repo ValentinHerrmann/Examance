@@ -14,19 +14,19 @@ _BACKUP_INFO = b"examance-backup-code-v1"
 _IV_BYTES = 12
 
 
-def _derive(info: bytes) -> bytes:
-    """HKDF-Extract-then-Expand over SECRET_KEY, one output block."""
+def derive_key(info: bytes) -> bytes:
+    """HKDF-Extract-then-Expand over SECRET_KEY, one output block. Each use passes its own *info* label; salt and existing labels never change, or stored values stop verifying."""
     prk = hmac.new(b"examance-mfa", settings.SECRET_KEY.encode("utf-8"), hashlib.sha256).digest()
     return hmac.new(prk, info + b"\x01", hashlib.sha256).digest()
 
 
 def _wrapping_key() -> bytes:
-    return _derive(_INFO)
+    return derive_key(_INFO)
 
 
 def backup_code_digest(normalized_code: str) -> str:
     """Keyed digest of a backup code, for storage and lookup. Deliberately not a password hash: the code is ~50 bits of `secrets.choice`, so Argon2id has nothing to slow and only blocks the event loop. Keying from SECRET_KEY defeats a DB dump alone."""
-    mac = hmac.new(_derive(_BACKUP_INFO), normalized_code.encode("utf-8"), hashlib.sha256)
+    mac = hmac.new(derive_key(_BACKUP_INFO), normalized_code.encode("utf-8"), hashlib.sha256)
     return mac.hexdigest()
 
 
