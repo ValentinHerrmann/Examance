@@ -96,9 +96,13 @@ def _expected_iv(item: ExerciseScoreIn) -> bytes | None:
     return decode_b64(item.if_payload_iv_b64, "if_payload_iv_b64", expected_len=GCM_IV_BYTES)
 
 
-def _stored_iv(existing: dict[uuid.UUID, ExerciseScore], item: ExerciseScoreIn) -> bytes | None:
+def _is_changed(existing: dict[uuid.UUID, ExerciseScore], item: ExerciseScoreIn) -> bool:
+    """Whether the stored row is neither the one the writer read nor this very write (sent again after its answer was lost)."""
     row = existing.get(item.exercise_id)
-    return row.payload_iv if row is not None else None
+    stored = row.payload_iv if row is not None else None
+    if stored == _expected_iv(item):
+        return False
+    return stored is None or stored != decode_b64(item.payload_iv_b64 or "", "payload_iv_b64")
 
 
 def _scores_changed(exercise_ids: list[uuid.UUID]) -> HTTPException:
@@ -137,7 +141,7 @@ async def put_scores(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
     submission: Annotated[ScanSubmission, Depends(get_submission_for_teacher)],
 ) -> list[ExerciseScoreResponse]:
-    """Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises."""
+    """Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row with `if_payload_iv_b64: null` and no payload is only compared."""
     requested = {s.exercise_id for s in body.scores}
     if requested:
         linked = set(
@@ -157,7 +161,7 @@ async def put_scores(
 
     checked = [s for s in body.scores if "if_payload_iv_b64" in s.model_fields_set]
     existing = await _stored(db, submission.id, requested, lock=bool(checked))
-    changed = [s.exercise_id for s in checked if _stored_iv(existing, s) != _expected_iv(s)]
+    changed = [s.exercise_id for s in checked if _is_changed(existing, s)]
     if changed:
         raise _scores_changed(changed)
 
@@ -173,6 +177,8 @@ async def put_scores(
             else None
         )
         row = existing.get(item.exercise_id)
+        if row is None and payload is None and "if_payload_iv_b64" in item.model_fields_set:
+            continue  # only compared: the writer expects nothing stored here
         if row is None:
             row = await _insert(db, submission.id, item.exercise_id, item.id)
             if "if_payload_iv_b64" in item.model_fields_set and row.payload_iv is not None:

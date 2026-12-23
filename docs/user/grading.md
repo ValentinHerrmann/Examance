@@ -149,4 +149,6 @@ These results take part in statistics, analytics and export like scanned ones.
 
 Points and marks save themselves, encrypted, a few seconds after your last change. The icon next to **Next student** in the header shows whether it is saving or saved; if saving fails, the reason appears there. Switching to another student or leaving the page saves first. Only if that save fails does Examance ask whether to discard the changes.
 
+If you graded the same exam on another device or in another tab while it was open here, Examance asks at the next save which version counts: **Keep my changes** keeps the exercises you changed here and takes all other points from there (the marks on the scan stay as they are here); **Take the saved version** drops your changes here and shows what is saved.
+
 If the connection drops, changes that could not be sent are queued in the browser and sent automatically later.

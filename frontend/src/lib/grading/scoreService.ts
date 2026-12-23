@@ -8,6 +8,7 @@ import { sessionStore } from '#lib/stores/session';
 import { hasPartValues, type PartScores } from '#lib/grading/partScores';
 import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import { completeTotal } from '#lib/grading/examTotals';
+import { ivOf, knownVersion, type SheetRead } from '#lib/grading/scoreVersions';
 
 /** Live MC state of the grade page; other views carry the stored row's values forward. */
 export interface McCarry {
@@ -18,6 +19,8 @@ export interface McCarry {
 type SaveOpts = {
   mc?: Readonly<Record<string, McCarry | undefined>>;
   existing?: ReadonlyMap<string, ExerciseScoreRecord>;
+  /** The open sheet's read (grade page): nothing is saved over rows changed elsewhere since (`ERR_SCORES_CHANGED`). */
+  read?: SheetRead;
   clearAnnotations?: boolean;
   /** Live part scores of the grade page. Other views keep the stored parts while the total is unchanged and drop them when it was overridden. */
   parts?: Readonly<Record<string, PartScores | undefined>>;
@@ -88,11 +91,12 @@ export async function saveSubmissionScores(
       ? planRow(submission.id, exerciseId, row, values.get(exerciseId), opts)
       : { effective: row?.score ?? null };
     if (plan.row) toSave.push(plan.row);
-    if (plan.clear) toClear.push(exerciseId);
+    // A row this sheet never saw is not its to delete.
+    if (plan.clear && (opts.read ? ivOf(knownVersion(opts.read, submission.id, exerciseId)) !== null : row)) toClear.push(exerciseId);
     effective.set(exerciseId, plan.effective);
   }
 
-  await scoreRepository.saveMany(examId, submission.id, toSave, key);
+  await scoreRepository.saveMany(examId, submission.id, toSave, key, opts.read ? { sheet: { read: opts.read, exerciseIds } } : {});
   // Cleared scores and annotations of one save are one trash entry (issue #125).
   const group = newTrashGroup();
   await Promise.all(toClear.map((exerciseId) => scoreRepository.deleteOne(examId, submission.id, exerciseId, { group })));

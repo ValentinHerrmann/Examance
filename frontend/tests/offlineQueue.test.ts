@@ -33,6 +33,6 @@ describe('offline queue error classes', () => {
 describe('offline queue conflicts (#465)', () => {
   it('hands a stale write to the teacher instead of dropping it', () => {
     expect(replayOutcome({ method: 'PATCH' }, apiError(412, 'ERR_SEALED_ROW_STALE'))).toBe('conflict');
-    expect(replayOutcome({ method: 'PUT' }, apiError(412, 'ERR_SCORES_CHANGED'))).toBe('rejected');
+    expect(replayOutcome({ method: 'PUT' }, apiError(412, 'ERR_SCORES_CHANGED'))).toBe('conflict');
   });
 });

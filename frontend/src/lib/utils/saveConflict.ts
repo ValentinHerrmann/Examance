@@ -3,7 +3,7 @@
 import { askSaveConflict } from '#lib/stores/appDialogs';
 
 /** Error codes of a refused compare-and-set write. */
-const CONFLICT_CODES: ReadonlySet<string> = new Set(['ERR_SEALED_ROW_STALE']);
+const CONFLICT_CODES: ReadonlySet<string> = new Set(['ERR_SEALED_ROW_STALE', 'ERR_SCORES_CHANGED']);
 
 /** The server refused a write because the record changed since the writer read it. */
 export function isSaveConflict(err: unknown): boolean {

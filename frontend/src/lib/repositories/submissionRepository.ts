@@ -4,7 +4,8 @@ import { db } from '#lib/db/db';
 import { deleteSubmissionRows, getSubmissionRow, getSubmissionRows, putSubmissionRows, type BlobParts } from '#lib/db/submissionRows';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptSubmission, decryptSubmission } from '#lib/db/dbEncryption';
-import { enqueueOrThrow } from '#lib/services/offlineQueue';
+import { enqueueOrThrow, enqueueRequest } from '#lib/services/offlineQueue';
+import { mustQueueBehind } from '#lib/repositories/serverWrite';
 import type { SubmissionRecord } from '#lib/db/schema';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey, pseudonymBase } from '#lib/crypto/pseudonymKey';
@@ -157,6 +158,14 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
   const payload = await submissionServerPayload(submission, opts);
   // Cleared annotations go to the trash of this action's group (issue #125).
   const headers = trashHeaders({ group: opts.group });
+  const scoreUrl = `${url}/${submission.id}/score`;
+  const clearsTotal = opts.clearTotal && submission.totalScore === undefined;
+  // A grading save waits behind older ones of its sheet, so the total never belongs to other points than the stored ones.
+  if (opts.omitScan && !opts.noQueue && (await mustQueueBehind(submission.id))) {
+    enqueueRequest(url, 'POST', payload, headers);
+    if (clearsTotal) enqueueRequest(scoreUrl, 'PATCH', { total_score: null });
+    return;
+  }
   try {
     await api.post(url, payload, { silentError: true, headers });
   } catch (err) {
@@ -164,8 +173,7 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
     if (opts.noQueue) throw err;
     enqueueOrThrow(err, url, 'POST', payload, headers);
   }
-  if (!opts.clearTotal || submission.totalScore !== undefined) return;
-  const scoreUrl = `${url}/${submission.id}/score`;
+  if (!clearsTotal) return;
   try {
     await api.patch(scoreUrl, { total_score: null }, { silentError: true });
   } catch (err) {

@@ -8,6 +8,7 @@ import type { QueuedRequest } from '#lib/db/schema';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
+import { sameSheet, unconditionalBody } from '#lib/services/sheetWrites';
 
 export type { QueuedRequest };
 
@@ -189,28 +190,28 @@ const askingNow = new Set<string>();
 /** Without its compare-and-set precondition and the open question: sent again, it overwrites the version saved elsewhere. */
 export function withoutPrecondition(req: QueuedRequest): QueuedRequest {
   const { awaitingDecision: _asked, ...rest } = req;
-  if (!rest.body || typeof rest.body !== 'object' || !('expected_updated_at' in rest.body)) return rest;
-  const { expected_updated_at: _dropped, ...body } = rest.body as Record<string, unknown>;
-  return { ...rest, body };
+  return { ...rest, body: unconditionalBody(rest.body) };
 }
 
-/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it; deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
+/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it (for a graded sheet: all of its waiting saves, so the question comes once); deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
 export async function settleQueuedConflict(conflict: QueuedConflict | null): Promise<void> {
   if (!conflict) return;
   const { req, err } = conflict;
   let answered = false;
+  const concerned = (entry: QueuedRequest) => entry.id === req.id || sameSheet(req, entry);
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
     keepMine: () =>
       withQueueHeld(() => {
-        offlineQueue.update((q) => q.map((entry) => (entry.id === req.id ? withoutPrecondition(entry) : entry)));
+        offlineQueue.update((q) => q.map((entry) => (concerned(entry) ? withoutPrecondition(entry) : entry)));
         answered = true;
       }),
     takeTheirs: () =>
       withQueueHeld(async () => {
-        offlineQueue.update((q) => q.filter((entry) => entry.id !== req.id));
+        const dropped = get(offlineQueue).filter(concerned).map((entry) => entry.id);
+        offlineQueue.update((q) => q.filter((entry) => !concerned(entry)));
         // persist() deletes only ids this tab knows as stored.
-        if (hasIdb()) await db.offlineQueue.delete(req.id).catch(() => {});
+        if (hasIdb()) await db.offlineQueue.bulkDelete(dropped).catch(() => {});
         answered = true;
       }),
   }).finally(() => askingNow.delete(req.id));
