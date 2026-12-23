@@ -496,8 +496,8 @@ describe("page codes (issue #220)", () => {
   });
 
   it("keeps a page number beyond the printed codes apart, and lets a printed code on the page win", () => {
-    expect(classifyCodes([code(9999, "1")], TAG, new Map([["1", "Muster, Anna_1"]]))).toMatchObject({ student: { pseudonymId: "Muster, Anna_1" }, page: undefined, unprintedPage: 9999, foreign: false });
-    const both = classifyCodes([code(9999), code(2)], TAG);
+    expect(classifyCodes([code(41, "1")], TAG, new Map([["1", "Muster, Anna_1"]]))).toMatchObject({ student: { pseudonymId: "Muster, Anna_1" }, page: undefined, unprintedPage: 41, foreign: false });
+    const both = classifyCodes([code(41), code(2)], TAG);
     expect(both.page).toBe(2);
     expect(both.unprintedPage).toBeUndefined();
   });
@@ -636,7 +636,7 @@ describe("grouping one student's pages (personalised copies)", () => {
   /** One upload of *pages* (the QR texts each page reads), one PDF page per entry, each with its own width so the stored scans can be read back. */
   async function upload(pages: string[][], omrPool: IngestDeps["omrPool"] = null, templatePages: any[] = [blankPages, { ...blankPages, pageIndex: 1 }]) {
     // A page without a usable page code is looked at twice more (the code's two spots), which read nothing here.
-    const answers = pages.flatMap((texts) => (texts.some((t) => t.startsWith("EXM1:") && !t.startsWith(`EXM1:${TAG}:9999`)) ? [texts] : [texts, [], []]));
+    const answers = pages.flatMap((texts) => (texts.some((t) => t.startsWith("EXM1:") && !t.startsWith(`EXM1:${TAG}:41`)) ? [texts] : [texts, [], []]));
     let call = 0;
     const doc = await PDFDocument.create();
     pages.forEach((_, i) => doc.addPage([500 + i, 842]));
@@ -710,16 +710,16 @@ describe("grouping one student's pages (personalised copies)", () => {
 
   it("keeps a page whose code names a page beyond the printed codes as loose paper with a note", async () => {
     const [p1, , x1, x2] = copy(STUDENTS[0]);
-    const result = await upload([p1, [pc(9999, STUDENTS[0].id)], x1, x2]);
+    const result = await upload([p1, [pc(41, STUDENTS[0].id)], x1, x2]);
     expect(await scans()).toEqual({ "Adler, Ada": [0, -2, 1, 2, 3] });
     expect(result.warnings.map((w) => w.kind).sort((a, b) => a.localeCompare(b))).toEqual(["missingPages", "unprintedPages"]);
-    expect(result.warnings).toContainEqual(expect.objectContaining({ kind: "unprintedPages", student: "Adler, Ada", pages: [9999] }));
-    expect(result.report[1]).toMatchObject({ codes: { page: 9999 }, placement: "loose", position: 3 });
+    expect(result.warnings).toContainEqual(expect.objectContaining({ kind: "unprintedPages", student: "Adler, Ada", pages: [41] }));
+    expect(result.report[1]).toMatchObject({ codes: { page: 41 }, placement: "loose", position: 3 });
   });
 
   it("stores a scan of only such a page with that one page, its MC answers unread", async () => {
     const omrPool = { dispatch: vi.fn() };
-    const result = await upload([[pc(9999, STUDENTS[0].id)]], omrPool, [{ ...blankPages, bubbles: [{}] }]);
+    const result = await upload([[pc(41, STUDENTS[0].id)]], omrPool, [{ ...blankPages, bubbles: [{}] }]);
     expect(Object.values(await scans())).toEqual([[0]]);
     expect(omrPool.dispatch).not.toHaveBeenCalled();
     expect(result.pageCount).toBe(1);

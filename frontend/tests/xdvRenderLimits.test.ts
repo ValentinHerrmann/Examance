@@ -10,7 +10,7 @@ describe('PDF tokens of drawn pages', () => {
     expect(parseDict('<< /A <12> >>')).toEqual({ A: '<12>' });
   });
 
-  it('shows a page with an unclosed hex string from the PDF', () => {
+  it('shows such a page from the PDF (string without an end)', () => {
     expect(() => tokenize('q <ab')).toThrow(NotDrawable);
     expect(() => parseDict('<< /A <12')).toThrow(NotDrawable);
   });
@@ -25,7 +25,7 @@ describe('canvas size of drawn pages', () => {
     ['a long side', MAX_CANVAS_SIDE + 1, 10, 1],
     ['a large area', 9000, 9000, 1],
     ['a large scale', 595, 842, 20],
-  ])('shows a page with %s from the PDF without creating a canvas', async (_name, width, height, scale) => {
+  ])('shows such a page from the PDF (%s)', async (_name, width, height, scale) => {
     create.mockClear();
     expect(await renderer.render(prepared(width, height), 0, scale)).toMatchObject({ drawable: false, reason: expect.stringContaining('page size') });
     expect(create).not.toHaveBeenCalled();
