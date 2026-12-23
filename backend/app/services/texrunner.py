@@ -10,7 +10,7 @@ import os
 import re
 import shutil
 import signal
-import subprocess  # noqa: S404 - fixed arguments, never a shell
+import subprocess  # noqa: S404
 import sys
 import tempfile
 import time
@@ -134,7 +134,7 @@ def runs_confined() -> bool:
     try:
         (job / _JOB_HOME).mkdir()
         cmd = _box_command(["xelatex", "--version"], job, [f"--read={CONFIG_DIR}", "--self-test"])
-        done = subprocess.run(cmd, cwd=job, env=_child_env(job), capture_output=True, timeout=30, check=False)  # noqa: S603 - fixed arguments
+        done = subprocess.run(cmd, cwd=job, env=_child_env(job), capture_output=True, timeout=30, check=False)  # noqa: S603
     except subprocess.SubprocessError as exc:
         raise OSError("The TeX box did not answer") from exc
     finally:
