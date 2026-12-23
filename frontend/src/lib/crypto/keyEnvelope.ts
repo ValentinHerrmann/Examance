@@ -1,6 +1,6 @@
 /** Key envelope: wrapped copies of the random data-encryption key (DEK), independent of any password (a password-derived DEK orphaned every vault on reset, and decryptors swallow GCM failures, so teachers saw blank names). Each factor (password, recovery code, PRF passkey) wraps its own copy in-browser; the server holds ciphertext and public KDF params only. */
 
-import { base64ToUint8Array, toArrayBuffer, toBase64url } from './aesGcm';
+import { base64ToUint8Array, stripBase64Padding, toArrayBuffer, toBase64url } from './aesGcm';
 import { deriveArgon2Key, derivePbkdf2Key } from './keyDerivation';
 import { compareCodeUnits } from '#lib/utils/compare';
 
@@ -246,14 +246,44 @@ export async function unwrapBundle(
   return parseBundle(decoder.decode(plaintext));
 }
 
-/** Fingerprint of an envelope set, pinned locally after the first successful unwrap. A server serving a substituted set (one whose DEK it knows) could read everything written afterwards; AAD can't catch that (the server picks both sides), a pinned fingerprint can: the set changes only when this browser re-wraps. */
-export async function envelopeFingerprint(set: EnvelopeSet): Promise<string> {
+/** One spelling per credential id, the server's (standard base64, padded): the browser and the passkey list use base64url, with or without padding. */
+export function canonicalCredentialId(id: string): string {
+  const bare = stripBase64Padding(id).replaceAll('-', '+').replaceAll('_', '/');
+  return bare.padEnd(Math.ceil(bare.length / 4) * 4, '=');
+}
+
+async function fingerprintAsSpelled(set: EnvelopeSet): Promise<string> {
   const parts = set.envelopes
     .map((e) => `${e.kind}:${e.credentialIdB64 ?? ''}:${toBase64url(e.wrappedBundle)}`)
     .sort(compareCodeUnits);
   const material = encoder.encode(`${toBase64url(set.keyId)}|${parts.join('|')}`);
   const digest = await crypto.subtle.digest('SHA-256', toArrayBuffer(material));
   return toBase64url(new Uint8Array(digest));
+}
+
+/** `set` with canonical ids, except the envelope at `index`, whose id is written by `spell`. */
+function respell(set: EnvelopeSet, index = -1, spell = canonicalCredentialId): EnvelopeSet {
+  const envelopes = set.envelopes.map((e, i) => ({
+    ...e,
+    credentialIdB64: e.credentialIdB64 && (i === index ? spell : canonicalCredentialId)(e.credentialIdB64),
+  }));
+  return { ...set, envelopes };
+}
+
+/** Fingerprint of an envelope set, pinned locally after the first successful unwrap. A server serving a substituted set (one whose DEK it knows) could read everything written afterwards; AAD can't catch that (the server picks both sides), a pinned fingerprint can: the set changes only when this browser re-wraps. */
+export async function envelopeFingerprint(set: EnvelopeSet): Promise<string> {
+  return fingerprintAsSpelled(respell(set));
+}
+
+const base64urlPadded = (id: string) => canonicalCredentialId(id).replaceAll('+', '-').replaceAll('/', '_');
+const base64urlBare = (id: string) => stripBase64Padding(base64urlPadded(id));
+
+/** The same set's fingerprints from versions up to 0.10.7: the passkey added last kept its base64url id, the others had the server's spelling. */
+export async function earlierFingerprints(set: EnvelopeSet): Promise<string[]> {
+  const variants = set.envelopes.flatMap((e, i) =>
+    e.kind === 'passkey' ? [respell(set, i, base64urlPadded), respell(set, i, base64urlBare)] : [],
+  );
+  return Promise.all(variants.map(fingerprintAsSpelled));
 }
 
 /** Round-trip self-check used before anything is persisted. */
