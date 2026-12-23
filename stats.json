@@ -5,46 +5,46 @@
       "label": "Comments",
       "color": "#8B949E",
       "files": null,
-      "lines": 13436
+      "lines": 13496
     },
     {
       "key": "docs",
       "label": "Documentation",
       "color": "#3B82F6",
       "files": 131,
-      "lines": 11873
+      "lines": 11894
     },
     {
       "key": "backend_tests",
       "label": "Backend tests",
       "color": "#6DA13F",
-      "files": 91,
-      "lines": 16575
+      "files": 93,
+      "lines": 16943
     },
     {
       "key": "frontend_tests",
       "label": "Frontend tests",
       "color": "#F59E0B",
-      "files": 391,
-      "lines": 31345
+      "files": 397,
+      "lines": 31828
     },
     {
       "key": "backend",
       "label": "Backend",
       "color": "#009688",
       "files": 352,
-      "lines": 44093
+      "lines": 44192
     },
     {
       "key": "frontend",
       "label": "Frontend",
       "color": "#FF3E00",
-      "files": 1196,
-      "lines": 126997
+      "files": 1198,
+      "lines": 127241
     }
   ],
   "total": {
-    "files": 2161,
-    "lines": 244319
+    "files": 2171,
+    "lines": 245594
   }
 }
