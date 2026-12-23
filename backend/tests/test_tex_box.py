@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import subprocess  # noqa: S404 - fixed arguments, never a shell
+import subprocess  # noqa: S404
 import sys
 import time
 import tracemalloc
@@ -23,7 +23,7 @@ MARKER = "examance-marker-text"
 
 def _box(job: Path, *command: str, read: tuple[Path, ...] = ()) -> subprocess.CompletedProcess[str]:
     options = [f"--read={path}" for path in read]
-    return subprocess.run(  # noqa: S603 - fixed arguments
+    return subprocess.run(  # noqa: S603
         [sys.executable, "-I", "-S", tex_box.__file__, *options, str(job), *command],
         capture_output=True, text=True, timeout=30, check=False,
     )
@@ -72,8 +72,9 @@ async def test_a_tool_that_never_ran_is_a_service_problem(
 ) -> None:
     """503 for the teacher, not a LaTeX error about the document."""
     monkeypatch.setattr(texrunner, "_box_command", lambda *_args: ["sh", "-c", f"exit {code}"])
+    deadline = time.monotonic() + 10
     with pytest.raises(OSError, match="could not be started"):
-        await texrunner._run(["xelatex"], tmp_path, time.monotonic() + 10, "xelatex")
+        await texrunner._run(["xelatex"], tmp_path, deadline, "xelatex")
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux only")
@@ -110,8 +111,9 @@ async def test_the_worker_starts_before_the_box_answers(caplog: pytest.LogCaptur
 @pytest.mark.asyncio
 async def test_a_timeout_ends_everything_the_tool_started(tmp_path: Path) -> None:
     script = "sleep 60 & echo $! > child.pid; wait"
+    deadline = time.monotonic() + 1.5
     with pytest.raises(TimeoutError):
-        await texrunner._run(["sh", "-c", script], tmp_path, time.monotonic() + 1.5, "xelatex")
+        await texrunner._run(["sh", "-c", script], tmp_path, deadline, "xelatex")
     child = int((tmp_path / "child.pid").read_text())
     for _ in range(50):
         try:
@@ -154,7 +156,7 @@ async def test_without_the_box_only_one_job_exists_at_a_time(monkeypatch: pytest
 async def test_the_worker_logs_how_runs_are_limited(
     confined: bool, level: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with patch.object(latex_worker, "runs_confined", lambda: confined), caplog.at_level("INFO"):
+    with patch.object(latex_worker, "runs_confined", return_value=confined), caplog.at_level("INFO"):
         async with latex_worker.lifespan(latex_worker.app):
             pass
     assert [r.levelname for r in caplog.records if r.getMessage().startswith("TeX runs")] == [level]

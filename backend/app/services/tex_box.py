@@ -61,7 +61,7 @@ def _call(libc: ctypes.CDLL, name: str, *args: object) -> int:
 def _allow(libc: ctypes.CDLL, ruleset: int, path: str, rights: int) -> None:
     """Grant *rights* below *path*; a path this system does not have needs no rule."""
     try:
-        fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+        fd = os.open(path, os.O_PATH | os.O_CLOEXEC)  # NOSONAR(S8707) only the runner builds these arguments, from its own folders
     except FileNotFoundError:
         return
     try:
@@ -115,7 +115,9 @@ def confine(libc: ctypes.CDLL, job: str, read: list[str]) -> None:
     known = (1 << _RIGHTS_BY_VERSION.get(version, _ALL_RIGHTS)) - 1
     # TCP (version 4) and signals or abstract sockets outside the box (version 6) are handled without any grant.
     attr = _Ruleset(fs=known, net=3 if version >= 4 else 0, scoped=3 if version >= 6 else 0)
-    size = 24 if version >= 6 else 16 if version >= 4 else 8
+    # Each version reads only the fields it knows.
+    fields = 1 + (version >= 4) + (version >= 6)
+    size = fields * ctypes.sizeof(ctypes.c_uint64)
     ruleset = _call(libc, "syscall", create, ctypes.byref(attr), ctypes.c_size_t(size), 0)
     for path in (*_SYSTEM_PATHS, *read):
         _allow(libc, ruleset, path, _READ & known)
@@ -165,7 +167,8 @@ def main(argv: list[str]) -> int:
                 return code
         if tool is None:
             return TOOL_MISSING
-        os.execv(tool, command)  # noqa: S606 - the runner's fixed tool names, never a shell
+        # Starting a tool is this program's job; the runner passes fixed names, never a shell.
+        os.execv(tool, command)  # NOSONAR(S8701,S8705) # noqa: S606
     except (OSError, ValueError) as exc:
         print(f"TeX box: {exc}", file=sys.stderr)
     return BOX_FAILED
