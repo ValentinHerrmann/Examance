@@ -12,7 +12,7 @@ A server write that fails for want of a connection waits in the browser and is s
 
 ## Moving entries
 
-`withQueueHeld` moves entries that wait in a former place (`bg_offline_queue` in localStorage) and deletes the source row in the same transaction. Entries of another workspace stay untouched.
+`withQueueHeld` moves entries that wait in a former place (`bg_offline_queue` in localStorage) and deletes the source row in the same transaction.
 
 ## Rules
 
