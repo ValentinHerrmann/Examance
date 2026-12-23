@@ -18,7 +18,7 @@
 <circle cx="28" cy="121.0" r="5" fill="#3B82F6"/>
 <text class="tx" x="42" y="126.0">Documentation</text>
 <text class="mu" x="390" y="126.0" text-anchor="end">132</text>
-<text class="tx" x="520" y="126.0" text-anchor="end">11 956</text>
+<text class="tx" x="520" y="126.0" text-anchor="end">11 959</text>
 <rect class="tr" x="560" y="114.0" width="240" height="10" rx="5"/>
 <rect x="560" y="114.0" width="12" height="10" rx="5" fill="#3B82F6"/>
 <line class="ln" x1="20" x2="800" y1="140" y2="140"/>
@@ -52,5 +52,5 @@
 <line class="ln" x1="20" x2="800" y1="292" y2="292"/>
 <text class="tt" x="42" y="316.0">Total</text>
 <text class="tt" x="390" y="316.0" text-anchor="end">2 203</text>
-<text class="tt" x="520" y="316.0" text-anchor="end">249 333</text>
+<text class="tt" x="520" y="316.0" text-anchor="end">249 336</text>
 </svg>
