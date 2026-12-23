@@ -7,8 +7,10 @@ from datetime import datetime
 from typing import Any
 
 from httpx import AsyncClient
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.schemas import trash as trash_schemas
 from tests.conftest import ClientFactory
 from tests.test_agent_tokens import _bearer, _insert_token, _teacher
 from tests.test_courses import SEALED, _course, _student
@@ -73,7 +75,7 @@ async def test_scores_name_their_last_writer(client_factory: ClientFactory, db: 
     assert await _times(cookie, url) == {first: None, second: None}
 
 
-async def test_a_client_cannot_name_the_writer(client_factory: ClientFactory, db: AsyncSession) -> None:
+async def test_writer_fields_are_read_only(client_factory: ClientFactory, db: AsyncSession) -> None:
     cookie, bare = await client_factory(2)
     teacher = await _teacher(cookie, db, student_data=True)
     url, (exercise,) = await _paper(cookie, 1)
@@ -108,20 +110,37 @@ async def test_layer_and_scores_keep_their_writer_through_the_trash(
 
     listed = (await cookie.get(url.rsplit("/", 1)[0])).json()
     assert listed[0]["annotation_agent_at"] == layer_time
-    # The grade page's save makes the layer the teacher's again; a save without a layer leaves it alone.
+    # The time stays through every save until the teacher looked through the sheet.
     base = {"id": url.rsplit("/", 1)[1], "pseudonym_hmac": "a" * 64}
     collection = url.rsplit("/", 1)[0]
     assert (await cookie.post(collection, json={**base, "total_score": 3})).json()["annotation_agent_at"] == layer_time
-    same = {"annotation_ciphertext_b64": layer["annotation_ciphertext_b64"], "annotation_iv_b64": layer["annotation_iv_b64"], "total_score": 4}
-    for body in (same, {**same, "if_annotation_iv_b64": layer["annotation_iv_b64"]}):
+    own = {"annotation_ciphertext_b64": _b64(b"own"), "annotation_iv_b64": _b64(b"C" * 12)}
+    for body in (own, {**own, "if_annotation_iv_b64": _b64(b"C" * 12)}):
         sent = await cookie.post(collection, json={**base, **body})
-        assert sent.json()["annotation_agent_at"] == layer_time, "the same layer sent back is no new write"
-    saved = await cookie.post(
-        collection,
-        json={**base, "annotation_ciphertext_b64": _b64(b"own"), "annotation_iv_b64": _b64(b"C" * 12), "if_annotation_iv_b64": _b64(b"B" * 12)},
-    )
-    assert saved.status_code == 201, saved.text
-    assert saved.json()["annotation_agent_at"] is None
+        assert sent.status_code == 201, sent.text
+        assert sent.json()["annotation_agent_at"] == layer_time
+    checked = {**own, "if_annotation_iv_b64": _b64(b"C" * 12), "annotations_checked": True}
+    assert (await cookie.post(collection, json={**base, **checked})).json()["annotation_agent_at"] is None
+
+
+async def test_a_deleted_layer_has_no_writer(client_factory: ClientFactory, db: AsyncSession) -> None:
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    url, _ = await _paper(cookie, 1)
+    raw, _ = await _insert_token(db, teacher, SCOPES, envelope=True)
+    layer = {"annotation_ciphertext_b64": _b64(b"agent"), "annotation_iv_b64": _b64(b"B" * 12), "if_annotation_iv_b64": _b64(b"A" * 12)}
+    assert (await bare.put(f"{url}/annotations", json=layer, headers=_bearer(raw))).json()["annotation_agent_at"] is not None
+    collection, sub_id = url.rsplit("/", 1)
+    cleared = await cookie.post(collection, json={"id": sub_id, "pseudonym_hmac": "a" * 64, "clear_annotations": True})
+    assert cleared.status_code == 201, cleared.text
+    assert cleared.json()["annotation_agent_at"] is None
+
+
+def test_trash_rows_with_a_seal_carry_the_writer() -> None:
+    """Taking results over from the trash reads these rows, so each model of a sealed row names the last writer."""
+    for model in vars(trash_schemas).values():
+        if isinstance(model, type) and issubclass(model, BaseModel) and "payload_iv_b64" in model.model_fields:
+            assert "agent_token_at" in model.model_fields, model.__name__
 
 
 async def test_grades_name_their_last_writer(client_factory: ClientFactory, db: AsyncSession) -> None:

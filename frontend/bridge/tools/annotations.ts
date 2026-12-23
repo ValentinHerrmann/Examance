@@ -16,7 +16,7 @@ import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMa
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
-import { blockedBy, blockedPart, CHANGED_MEANWHILE, keepConfirmedParts, writeAgentRows } from './scores';
+import { blockedExercise, blockedPart, CHANGED_MEANWHILE, keepConfirmedParts, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 import { errorText } from '#lib/utils/errorText';
 
@@ -55,13 +55,13 @@ export function rowFromMarks(ex: ExerciseRecord, layer: readonly VectorStroke[],
   const stamped = auto.scoreInputs[ex.id] != null || hasPartValues(parts);
   const next = stamped ? { score: auto.scoreInputs[ex.id] ?? undefined, partScores: hasPartValues(parts) ? parts : undefined } : { score: existing?.score, partScores: existing?.partScores };
   // Parts the teacher confirmed alone keep their points and confirmation (issue #460).
-  const { partsReviewedAt, ...score } = keepConfirmedParts(ex, existing, next);
+  const { partsReviewedAt, earlierReview, ...score } = keepConfirmedParts(ex, existing, next);
   return {
     id: existing?.id ?? randomUUID(),
     submissionId,
     exerciseId: ex.id,
     ...score,
-    omrMeta: { source: 'agent', confidence: meta.sure ? 'high' : 'ambiguous', agentNote: meta.note, ...(partsReviewedAt ? { partsReviewedAt } : {}) },
+    omrMeta: { source: 'agent', confidence: meta.sure ? 'high' : 'ambiguous', agentNote: meta.note, partsReviewedAt, earlierReview },
   };
 }
 
@@ -73,7 +73,7 @@ function checkTarget(own: ExerciseRecord[], rows: ExerciseScoreRecord[], exercis
   const labels = exerciseParts(ex).map((p) => p.label);
   if (part && !labels.includes(part)) throw new Error(labels.length ? `no part "${part}"; parts: ${labels.join(', ')}` : 'this exercise has no parts');
   const row = rows.find((r) => r.exerciseId === exerciseId);
-  const reason = labels.length ? blockedPart(row, part ?? REST_KEY) : blockedBy(row);
+  const reason = blockedExercise(ex, row) ?? (labels.length ? blockedPart(row, part ?? REST_KEY) : null);
   if (reason) throw new Error(`${reason} (exercise ${exerciseId}); results_get shows locked_for_ai before any write`);
   return ex;
 }

@@ -42,7 +42,7 @@ export interface EntryApi extends SealedApi {
   item_id: string;
   student_id: string;
   updated_at?: string;
-  /** When an agent token last wrote the grade (server-recorded); null for a signed-in session or an unknown writer. */
+  /** When an agent token last wrote the grade (server-recorded); null when no agent write is recorded. */
   agent_token_at?: string | null;
 }
 

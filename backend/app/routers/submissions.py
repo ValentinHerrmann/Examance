@@ -298,8 +298,8 @@ async def _apply_annotations(
         return
     if ann_bytes is None:
         await _capture_annotations(db, trash_scope, exam, sub)
-    # The stored layer sent back unchanged (a save of something else carries it) is no new write and keeps its time.
-    agent_at = sub.annotation_agent_at if ann_iv is not None and ann_iv == sub.annotation_iv else None
+    # The agent's time stays with the marks until the teacher looked through the sheet or the layer is gone.
+    agent_at = None if ann_bytes is None or body.annotations_checked else sub.annotation_agent_at
     if "if_annotation_iv_b64" in body.model_fields_set:
         await db.flush()
         await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ann_bytes, ann_iv, agent_at)

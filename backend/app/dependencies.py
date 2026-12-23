@@ -84,7 +84,7 @@ class AgentContext:
 
 
 def agent_write_time(request: Request) -> datetime | None:
-    """What a write records as its agent time: now for an agent token, None for a signed-in session. Assigned on every write, so a row always names its last writer (docs/dev/agent_bridge.md)."""
+    """What a write records as its agent time: now for an agent token, None for a signed-in session. Assigned on every score and grade write, so a row names its last writer (docs/dev/agent_bridge.md)."""
     return datetime.now(UTC) if getattr(request.state, "agent_token", None) is not None else None
 
 

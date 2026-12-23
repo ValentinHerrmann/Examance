@@ -9859,6 +9859,11 @@ export interface components {
              */
             clear_annotations: boolean;
             /**
+             * Annotations Checked
+             * @default false
+             */
+            annotations_checked: boolean;
+            /**
              * Pseudonym Version
              * @default 1
              */

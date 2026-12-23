@@ -29947,6 +29947,11 @@
             "title": "Clear Annotations",
             "default": false
           },
+          "annotations_checked": {
+            "type": "boolean",
+            "title": "Annotations Checked",
+            "default": false
+          },
           "pseudonym_version": {
             "type": "integer",
             "maximum": 2.0,

@@ -1,6 +1,6 @@
 """Scores, grades and annotation layers store when an agent token last wrote them
 
-Existing rows stay null (unknown). Downgrade drops the columns.
+Existing rows stay null (no agent write recorded). Downgrade drops the columns.
 
 Revision ID: 0101_agent_write_times
 Revises: 0100_sessions_valid_from

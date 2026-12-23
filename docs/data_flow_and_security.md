@@ -346,11 +346,12 @@ a sharper disclosure than an exam total; statistics that need a number use
 
 Beside the ciphertext, `exercise_scores` and the gradebook's `grade_entries` carry
 `agent_token_at`, and `scan_submissions` carries `annotation_agent_at` for its mark
-layer: when an AI agent's token last wrote the row (migration `0101`), null once a
-signed-in session wrote it. The server sets them itself and learns nothing about the
-content, neither points nor who confirmed what. Rows from before the migration are
-null, which means unknown. The app shows a row with a time as an unconfirmed AI
-suggestion until the teacher confirms it (`docs/dev/agent_bridge.md`, "Who wrote last").
+layer: when an AI agent's token last wrote it (migration `0101`). A write by a
+signed-in session clears the first two; the third is cleared when the teacher says
+they looked through the sheet. The server sets them itself and learns nothing about
+the content, neither points nor who confirmed what. Null: no agent write recorded.
+The app shows a row with a time as an unconfirmed AI suggestion until the teacher
+confirms it (`docs/dev/agent_bridge.md`, "Who wrote last").
 
 The payload is sealed with the row's identity as GCM associated data
 (`score:v1:<submissionId>:<exerciseId>`, issue #85), so a ciphertext copied onto

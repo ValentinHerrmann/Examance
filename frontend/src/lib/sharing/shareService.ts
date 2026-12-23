@@ -2,6 +2,7 @@
 
 import { examOwner, listExamReviews, listResultDeliveries, listResultShares, openResultShare, revokeAllResultShares, revokeResultShare, updateResultShareContent, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
+import { isLayerUnchecked } from '#lib/db/agentWritten';
 import type { StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { forEachGradedPdf, loadResults } from '#lib/export/examExport';
 import { shareReviewOptions, type ReviewPrintOptions } from '#lib/export/reviewPrint';
@@ -31,6 +32,8 @@ export interface ShareOverview extends ShareListing {
   statsCount: number;
   /** Agent point suggestions not confirmed yet (issue #361): sending is greyed out while any are open. */
   unconfirmedAgentScores: number;
+  /** Students whose sheet an agent marked and the teacher has yet to look through: they get no graded PDF. */
+  uncheckedSheets: { submissionId: string; name: string }[];
 }
 
 export interface ShareRequest extends SendOptions {
@@ -82,6 +85,7 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     delivery: deliveryByKey.get(keys[i]),
   }));
   const known = new Set(keys);
+  const unchecked = new Set(results.submissions.filter(isLayerUnchecked).map((s) => s.id));
   return {
     examTitle: ctx.exam.title ?? '',
     students,
@@ -90,6 +94,7 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     solutionAvailable: !examHasWithheldCode(ctx.allExercises ?? ctx.exercises),
     statsCount: classStatsCount(results.computed),
     unconfirmedAgentScores: countUnconfirmedAgentScores(results.scoreRecords),
+    uncheckedSheets: students.flatMap(({ submissionId, name }) => (submissionId && unchecked.has(submissionId) ? [{ submissionId, name }] : [])),
   };
 }
 

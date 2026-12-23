@@ -18,7 +18,7 @@
   import { featuresStore } from "#lib/stores/capabilities";
   import { resultsAreLocal } from "#lib/stores/storagePolicy";
   import { awaitSessionReady } from "#lib/stores/session";
-  import { studentsHref } from "#lib/utils/links";
+  import { gradeHref, studentsHref } from "#lib/utils/links";
   import SendSteps from "#lib/components/sharing/SendSteps.svelte";
   import ShareOptions from "#lib/components/sharing/ShareOptions.svelte";
   import StickerSheetDialog from "#lib/components/sharing/StickerSheetDialog.svelte";
@@ -146,6 +146,14 @@
       <Alert severity="info">{$t("sharing.share.hybridNote")}</Alert>
     {/if}
     {#if agentOpen > 0}<Alert severity="warning">{$t("grading.agent.releaseBlocked", { count: agentOpen })}</Alert>{/if}
+    {#if overview?.uncheckedSheets.length}
+      <Alert severity="warning">
+        {$t("grading.agent.layersWaiting", { count: overview.uncheckedSheets.length })}
+        <span class="flex flex-wrap gap-x-3">
+          {#each overview.uncheckedSheets as sheet (sheet.submissionId)}<a class="link" href={gradeHref(examId, { submissionId: sheet.submissionId, view: "full" })}>{sheet.name}</a>{/each}
+        </span>
+      </Alert>
+    {/if}
     {#if error}<Alert severity="danger">{error}</Alert>{/if}
     {#if revokeWarnings.length}
       <Alert severity="warning" title={$t("review.warnings.revokeSkipped")} onDismiss={() => (revokeWarnings = [])}>

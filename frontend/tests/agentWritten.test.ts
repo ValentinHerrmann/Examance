@@ -10,9 +10,9 @@ import { db } from '#lib/db/db';
 import type { ExerciseScoreRecord, GradeEntryRecord, SubmissionRecord } from '#lib/db/schema';
 import { renderGradedPdf } from '#lib/export/gradedPdf';
 import { isUnconfirmedAgentEntry } from '#lib/gradebook/agentGrades';
-import { hasUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
-import { assertLayerChecked } from '#lib/grading/annotationLayer';
-import { mergeServerLayer } from '#lib/grading/annotationMerge';
+import { hasUnconfirmedAgentScores, mergeAgentStrokes } from '#lib/grading/agentSuggestions';
+import { annotationWrite, assertLayerChecked } from '#lib/grading/annotationLayer';
+import type { VectorStroke } from '#lib/grading/gradingStore';
 import { gradeEntryRepository } from '#lib/repositories/gradebookRepository';
 import { scoreToApi } from '#lib/repositories/resultMapping';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
@@ -36,10 +36,10 @@ const scoreRow = async (row: ExerciseScoreRecord, agent_token_at: string | null)
 
 describe('a row an agent token wrote last', () => {
   it.each([
-    ['without a source', {}],
-    ['as the teacher’s', { omrMeta: { source: 'manual', confidence: 'high' } }],
-    ['as confirmed', { omrMeta: { source: 'agent', confidence: 'high', reviewedAt: AT, partsReviewedAt: { a: AT } } }],
-  ] as [string, Partial<ExerciseScoreRecord>][])('sealed %s stays open until confirmed, also after the app saved it again', async (_name, fields) => {
+    ['variant 1', {}],
+    ['variant 2', { omrMeta: { source: 'manual', confidence: 'high' } }],
+    ['variant 3', { omrMeta: { source: 'agent', confidence: 'high', reviewedAt: AT, partsReviewedAt: { a: AT } } }],
+  ] as [string, Partial<ExerciseScoreRecord>][])('stays open until confirmed, also after the app saved it again (%s)', async (_name, fields) => {
     vi.mocked(api.get).mockResolvedValue([await scoreRow(score(fields), AT)]);
     const [opened] = await scoreRepository.getByExamId('exam', key);
     expect(opened.score).toBe(4);
@@ -92,7 +92,7 @@ describe('a layer an agent token wrote last', () => {
     await expect(renderGradedPdf({ ...sub, scanCt: scan.ct, scanIv: scan.iv }, [], key, { scoreBoxes: null, exercises: [] })).rejects.toThrow(/KI-Agent|AI agent/);
   });
 
-  it('keeps its time in this browser until the app saves or clears the layer', async () => {
+  it('keeps its time in this browser until the teacher looked through the sheet', async () => {
     mode('hybrid');
     const first = paper({ ...(await layer([])), annotationAgentAt: AT });
     await submissionRepository.save(first, key);
@@ -103,19 +103,27 @@ describe('a layer an agent token wrote last', () => {
     await submissionRepository.save({ ...same, totalScore: 4 }, key);
     expect((await submissionRepository.getById('exam', 'sub', key))?.annotationAgentAt).toBe(AT);
     await submissionRepository.save({ ...first, ...(await layer([])) }, key);
+    expect((await submissionRepository.getById('exam', 'sub', key))?.annotationAgentAt).toBe(AT);
+    await submissionRepository.save({ ...first, ...(await layer([])) }, key, { annotationsChecked: true });
     expect((await submissionRepository.getById('exam', 'sub', key))?.annotationAgentAt).toBeUndefined();
   });
 
-  it('brings AI marks into an open sheet as unconfirmed', async () => {
-    const mark = { tool: 'stamp', points: [{ x: 1, y: 1 }], pageNumber: 1, color: 'red', exerciseId: 'ex', source: 'agent', id: 'm1', confirmedAt: AT };
-    const { annotationCt, annotationIv } = await layer([mark]);
-    const b64 = (b: Uint8Array) => btoa(String.fromCodePoint(...b));
-    const row = (at: string | null) => ({ id: 'sub', exam_id: 'exam', pseudonym_hmac: 'a'.repeat(64), pseudonym_version: 2, has_scan: false, annotation_ciphertext_b64: b64(annotationCt), annotation_iv_b64: b64(annotationIv), annotation_agent_at: at });
-    for (const [at, confirmedAt] of [[AT, undefined], [null, AT]] as const) {
-      vi.spyOn(submissionRepository, 'getById').mockResolvedValueOnce((await import('#lib/repositories/resultMapping')).mapApiToSubmissionRecord(row(at), 'exam'));
-      vi.mocked(api.get).mockResolvedValueOnce([]);
-      const { merged } = await mergeServerLayer('exam', 'sub', [], [], { sessionKey: key, fallbackSessionKey: null });
-      expect(merged[0].confirmedAt).toBe(confirmedAt);
-    }
+  it('writes the time with the marks until the sheet is checked, and none once they are gone', async () => {
+    const sub = paper({ ...(await layer([])), annotationAgentAt: AT });
+    const mark = { tool: 'check_full', points: [{ x: 1, y: 1 }], color: 'red' } as VectorStroke;
+    expect((await annotationWrite(sub, [mark], true, key)).annotation?.annotationAgentAt).toBe(AT);
+    expect((await annotationWrite(sub, [mark], true, key, true)).annotation?.annotationAgentAt).toBeUndefined();
+    expect(await annotationWrite(sub, [], true, key)).toMatchObject({ clearAnnotations: true, annotation: { annotationAgentAt: undefined } });
+  });
+
+  it('keeps a confirmation of either side when two open sheets meet', () => {
+    const mark = (fields: Partial<VectorStroke>): VectorStroke => ({ tool: 'text', points: [{ x: 1, y: 1 }], color: 'red', source: 'agent', id: 'm1', ...fields });
+    const open = mark({});
+    const done = mark({ confirmedAt: AT });
+    const stamps = (list: VectorStroke[]) => list.map((s) => s.confirmedAt);
+    expect(stamps(mergeAgentStrokes([open], [open], [done]))).toEqual([AT]);
+    expect(stamps(mergeAgentStrokes([done], [open], [open]))).toEqual([AT]);
+    expect(stamps(mergeAgentStrokes([], [], [done]))).toEqual([AT]);
+    expect(stamps(mergeAgentStrokes([open], [open], [open]))).toEqual([undefined]);
   });
 });

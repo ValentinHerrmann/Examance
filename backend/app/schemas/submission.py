@@ -20,6 +20,8 @@ class SubmissionCreate(BaseModel):
     total_score: float | None = None
     #: Omitting the annotation ciphertext keeps the stored layer; this deletes it.
     clear_annotations: bool = False
+    #: The teacher looked through the marks an agent token wrote: ends `annotation_agent_at` of the layer sent along.
+    annotations_checked: bool = False
     #: How `pseudonym_hmac` was derived (issue #177); omitted by older clients, which mean 1.
     pseudonym_version: int = Field(default=1, ge=1, le=2)
     #: The exam version the page codes named (issues #339, #348); absent keeps the stored one.
@@ -58,7 +60,7 @@ class SubmissionResponse(BaseModel):
     scan_iv_b64: str | None = None
     annotation_ciphertext_b64: str | None = None
     annotation_iv_b64: str | None = None
-    #: When an agent token last wrote the annotation layer; null when a signed-in session did, or for layers from before this was recorded.
+    #: When an agent token last wrote the annotation layer; null once the teacher looked through it, or when no such write is recorded.
     annotation_agent_at: datetime | None = None
     created_at: datetime
     # : Cheap presence flags so a light list (scan bytes omitted) can still show : "has a scan" / "has annotations" without paying for the ciphertext.

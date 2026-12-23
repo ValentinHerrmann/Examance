@@ -58,7 +58,7 @@ class GradeEntry(Base):
     payload_ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     payload_iv: Mapped[bytes] = mapped_column(LargeBinary(12), nullable=False)
     key_id: Mapped[bytes] = mapped_column(LargeBinary(16), nullable=False)
-    # When an agent token last wrote the grade; null = a signed-in session did, or the row is older than this column.
+    # When an agent token last wrote the grade; null = no agent write recorded.
     agent_token_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now(), nullable=False

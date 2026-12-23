@@ -25,6 +25,8 @@ type SaveOpts = {
   ifAnnotationIv?: Uint8Array | null;
   /** The grade page's new annotation layer; like the total it reaches `submission` only once the save succeeded, so a retry still sees the stored layer. */
   annotation?: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'annotationAgentAt' | 'hasAnnotations'>;
+  /** The teacher looked through the sheet an agent marked (`AgentLayerNotice`). */
+  annotationsChecked?: boolean;
 };
 
 /** What a save does with one exercise: write `row`, delete the stored row, or keep it; `effective` is the score it ends up with. */
@@ -101,6 +103,7 @@ export async function saveSubmissionScores(
   // Grading never changes the scan: re-sending it would upload the whole PDF on every autosave, or write a stale copy over pages scanned since.
   await submissionRepository.save(saved, key, {
     clearAnnotations: opts.clearAnnotations,
+    annotationsChecked: opts.annotationsChecked,
     ifAnnotationIv: opts.ifAnnotationIv,
     clearTotal: saved.totalScore === undefined,
     group,

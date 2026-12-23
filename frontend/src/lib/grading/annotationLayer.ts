@@ -21,18 +21,18 @@ export async function loadSubmissionStrokes(
   return parseStrokeLayer(bytes);
 }
 
-/** What a save writes to the layer: the sealed marks, a clear of a stored layer, or nothing (strokes still from another student, or no marks and none stored). */
-export async function annotationWrite(sub: SubmissionRecord, strokes: VectorStroke[], ownsStrokes: boolean, key: CryptoKey): Promise<{ annotation?: LayerFields; clearAnnotations: boolean }> {
+/** What a save writes to the layer: the sealed marks, a clear of a stored layer, or nothing (strokes still from another student, or no marks and none stored). The agent's time stays with the marks until *checked*: the teacher looked through the sheet. */
+export async function annotationWrite(sub: SubmissionRecord, strokes: VectorStroke[], ownsStrokes: boolean, key: CryptoKey, checked = false): Promise<{ annotation?: LayerFields; clearAnnotations: boolean }> {
   if (ownsStrokes && strokes.length > 0) {
     const sealed = await sealAnnotation(sub.id, new TextEncoder().encode(JSON.stringify(strokes)), key);
-    return { annotation: { annotationCt: sealed.ct, annotationIv: sealed.iv, annotationAgentAt: undefined, hasAnnotations: true }, clearAnnotations: false };
+    return { annotation: { annotationCt: sealed.ct, annotationIv: sealed.iv, annotationAgentAt: checked ? undefined : sub.annotationAgentAt, hasAnnotations: true }, clearAnnotations: false };
   }
   // Only a stored layer is cleared: every autosave of a mark-free student would otherwise put an empty entry into the trash.
   if (ownsStrokes && (sub.annotationCt || sub.hasAnnotations)) return { annotation: { annotationCt: undefined, annotationIv: undefined, annotationAgentAt: undefined, hasAnnotations: false }, clearAnnotations: true };
   return { clearAnnotations: false };
 }
 
-/** The graded PDF's gate: marks an AI agent wrote last wait until the teacher has looked through the sheet (`AgentLayerNotice`). */
+/** The graded PDF's gate: marks an AI agent wrote wait until the teacher has looked through the sheet (`AgentLayerNotice`). */
 export function assertLayerChecked(sub: Pick<SubmissionRecord, 'annotationAgentAt'>, studentName?: string | null): void {
   if (isLayerUnchecked(sub)) throw new Error(translate('grading.agent.layerBlocked', { name: studentName ? ` (${studentName})` : '' }));
 }

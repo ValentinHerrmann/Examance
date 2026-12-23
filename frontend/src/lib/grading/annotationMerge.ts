@@ -1,7 +1,6 @@
 /** The grade page's answer to a 412 on its annotation save (issue #361): an AI agent marked the scan while the page was open. Reads the server's layer and score rows; the page then shows the merged marks and saves once more on top of the new layer. */
 import { parseStrokeLayer } from './strokeGeometry';
 import { openAnnotation } from '#lib/db/dbEncryption';
-import { isLayerUnchecked } from '#lib/db/agentWritten';
 import type { ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
@@ -17,12 +16,6 @@ export interface MergedLayer {
   merged: VectorStroke[];
   /** Unconfirmed AI score rows that came with the new marks, so the next save keeps them unconfirmed (never as the teacher's points). */
   agentRows: ExerciseScoreRecord[];
-}
-
-/** An AI mark that arrives with a layer an agent token wrote last waits for the teacher, whatever it says itself. */
-function withoutConfirmation(stroke: VectorStroke): VectorStroke {
-  const { confirmedAt: _confirmedAt, ...open } = stroke;
-  return open;
 }
 
 export async function mergeServerLayer(
@@ -45,7 +38,7 @@ export async function mergeServerLayer(
   return {
     fresh,
     serverStrokes,
-    merged: mergeAgentStrokes(local, base, isLayerUnchecked(fresh) ? serverStrokes.map(withoutConfirmation) : serverStrokes),
+    merged: mergeAgentStrokes(local, base, serverStrokes),
     agentRows: rows.filter((r) => r.submissionId === submissionId && isUnconfirmedAgentScore(r.omrMeta)),
   };
 }

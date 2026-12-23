@@ -6,7 +6,7 @@
   import { fmt } from "#lib/utils/format";
   import { Alert, Button } from "#lib/components/ui";
 
-  /** Shown while an AI agent was the last to write the sheet's marks: the teacher looks through them and confirms, which saves the layer as theirs; any other saved change does the same. */
+  /** Shown from an AI agent's write on the sheet's marks until the teacher says they looked through the sheet; no other change settles it. */
   interface Props {
     sub: SubmissionRecord | undefined;
     onConfirm: () => void;
