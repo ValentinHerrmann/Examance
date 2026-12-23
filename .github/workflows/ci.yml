@@ -195,6 +195,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Maintenance announce script
         run: .github/scripts/test-maintenance-announce.sh
+      - name: Local SonarCloud stand-in
+        run: python3 -m unittest discover -s scripts
 
   docs:
     name: Docs site — build (dead links fail)
