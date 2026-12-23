@@ -268,10 +268,10 @@ async def test_a_template_compile_uses_its_format(tmp_path: Path, monkeypatch: p
 async def test_a_tool_over_the_file_limit_gives_a_clear_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(texrunner, "MAX_RUN_FILE_BYTES", 1000)
     (tmp_path / "big.txt").write_bytes(b"x" * 5000)
+    command = ["sh", "-c", "exec head -c 5000 big.txt > big"]
+    deadline = time.monotonic() + 10
     with pytest.raises(CompilationError, match="writes larger files") as exc:
-        await texrunner._run(
-            ["sh", "-c", "exec head -c 5000 big.txt > big"], tmp_path, time.monotonic() + 10, "xelatex",
-        )
+        await texrunner._run(command, tmp_path, deadline, "xelatex")
     assert (tmp_path / "big").stat().st_size <= 1000
     # The app explains the error by this line (frontend lib/latex/errorHelp.ts).
     assert "\n! The document needs more memory or writes larger files" in (exc.value.log or "")
@@ -285,15 +285,16 @@ async def test_a_growing_job_folder_ends_the_run(tmp_path: Path, monkeypatch: py
     script = "cat big.txt > a; cat big.txt > b; sleep 30"
     started = time.monotonic()
     with pytest.raises(CompilationError, match="writes larger files"):
-        await texrunner._run(["sh", "-c", script], tmp_path, time.monotonic() + 30, "xelatex")
+        await texrunner._run(["sh", "-c", script], tmp_path, started + 30, "xelatex")
     assert time.monotonic() - started < 10
 
 
 @pytest.mark.asyncio
 async def test_running_out_of_memory_gives_a_clear_error(tmp_path: Path) -> None:
     script = "echo 'fatal: memory exhausted (xmalloc of 8 bytes).' >&2; exit 1"
+    deadline = time.monotonic() + 10
     with pytest.raises(CompilationError, match="needs more memory"):
-        await texrunner._run(["sh", "-c", script], tmp_path, time.monotonic() + 10, "xelatex")
+        await texrunner._run(["sh", "-c", script], tmp_path, deadline, "xelatex")
 
 
 def test_long_logs_are_read_from_the_end(tmp_path: Path) -> None:
@@ -331,5 +332,6 @@ def test_an_oversized_pdf_is_not_returned(tmp_path: Path, monkeypatch: pytest.Mo
 @pytest.mark.usefixtures("tex")
 async def test_a_document_that_never_stops_writing_ends_early(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(texrunner, "MAX_RUN_FILE_BYTES", 2 * 1024**2)
+    document = _document(r"\loop\immediate\write-1{more}\iftrue\repeat")
     with pytest.raises(CompilationError, match="writes larger files"):
-        await run_tex(_document(r"\loop\immediate\write-1{more}\iftrue\repeat"), {}, time_limit=60)
+        await run_tex(document, {}, time_limit=60)
