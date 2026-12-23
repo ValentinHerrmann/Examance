@@ -1,11 +1,11 @@
-/** Where the offline queue rests (docs/dev/offline_queue.md): bodies sealed under the data key in `db.sealedQueue`, everything the replay order needs in plain. Only `offlineQueue.ts` uses it, one call at a time. */
+/** Where the offline queue rests (docs/dev/offline_queue.md): bodies sealed under the data key in `db.sealedQueue`, everything the replay order needs beside them. Only `offlineQueue.ts` uses it, one call at a time. */
 import { openJson, sealJson, aadFor, type FallbackKeys } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
 import type { QueuedRequest, SealedQueueRow } from '#lib/db/schema';
 import { bytesEqual } from '#lib/utils/bytes';
 import { safeLocalStorage } from '#lib/utils/storage';
 
-/** Former homes of unsealed entries: localStorage, then `db.offlineQueue`; what older tabs still write there moves over as well. */
+/** Entries under this key and in `db.offlineQueue` move into `db.sealedQueue`. */
 const LEGACY_QUEUE_KEY = 'bg_offline_queue';
 
 interface Stored {
@@ -23,7 +23,7 @@ export interface StoreContext {
   /** Only ever encrypts, so an entry made right before a lock is still stored sealed. */
   sealKey: CryptoKey | null;
   workspaceId: string | null;
-  /** The session proved that it owns the workspace: only then are unsealed entries sealed under its key. */
+  /** The session proved that it owns the workspace: only then do entries from the other two places move in under its key. */
   ownerConfirmed: boolean;
 }
 
@@ -69,7 +69,7 @@ async function rowFor(req: QueuedRequest, key: CryptoKey | null): Promise<Sealed
   return { ...metaOf(req), ...(await sealJson(key, req.body, aadOf(req.id))) };
 }
 
-/** Never an entry of another workspace (this key would lock its owner out), never a body in plain. */
+/** Never an entry of another workspace (this key would lock its owner out), and a body only with a key. */
 function mayStore(req: QueuedRequest, ctx: StoreContext): boolean {
   if (!ctx.workspaceId || req.workspaceId !== ctx.workspaceId) return false;
   const old = known.get(req.id);
@@ -77,7 +77,7 @@ function mayStore(req: QueuedRequest, ctx: StoreContext): boolean {
   return req.closed ? !!old?.ct : req.body === undefined || !!ctx.sealKey;
 }
 
-/** Stores what changed since the last call and drops what left the queue. *sealOld*: also moves the workspace's unsealed entries over. Storage full: the writes stay queued in this tab, they just do not survive a reload. */
+/** Stores what changed since the last call and drops what left the queue. *sealOld*: also moves the workspace's entries from the other two places in. Storage full: the writes stay queued in this tab, they just do not survive a reload. */
 export async function storeQueue(queue: readonly QueuedRequest[], ctx: StoreContext, sealOld = false): Promise<void> {
   const ids = new Set(queue.map((req) => req.id));
   const removed = [...known.keys()].filter((id) => !ids.has(id));

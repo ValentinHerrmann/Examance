@@ -90,7 +90,7 @@ describe('queued writes at rest', () => {
     expect(sent()).toEqual([['/exams', EXAM]]);
   });
 
-  it('entries of older versions are sealed once the owner is confirmed, in their order', async () => {
+  it('entries from the other two places move in once the owner is confirmed, in their order', async () => {
     const first = await openTab();
     localStorage.setItem('bg_offline_queue', JSON.stringify([{ id: 'old-1', url: '/exams/a', method: 'PATCH', body: { title: 'Geheimer A' }, timestamp: 1 }]));
     await first.db.offlineQueue.put({ id: 'old-2', url: '/exams/b', method: 'PATCH', body: { title: 'Geheimer B' }, timestamp: 2, workspaceId: 'w' });
@@ -102,6 +102,8 @@ describe('queued writes at rest', () => {
     // Not proven yet whose they are: untouched.
     expect(await tab.db.offlineQueue.count()).toBe(1);
     tab.queue.stampUnboundQueueEntries('w');
+    // The account's mode still loads: the stamp alone is not stored yet.
+    await tab.queue.queueStored();
     await tab.own();
     expect(await tab.db.offlineQueue.count()).toBe(0);
     expect(await atRest(tab.db)).not.toContain('Geheimer');

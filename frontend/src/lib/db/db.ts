@@ -62,7 +62,7 @@ export class BlindGradeDB extends Dexie {
   auditLog!: Table<AuditEntry>;
   omrTemplates!: Table<OmrTemplateRecord>;
   workspace!: Table<WorkspaceManifestRecord>;
-  /** Unsealed queue entries of older versions; only read, and emptied into `sealedQueue`. */
+  /** Only read, and emptied into `sealedQueue` (docs/dev/offline_queue.md). */
   offlineQueue!: Table<QueuedRequest>;
   sealedQueue!: Table<SealedQueueRow>;
   trash!: Table<LocalTrashRecord>;
@@ -291,7 +291,7 @@ export class BlindGradeDB extends Dexie {
         await moveFrom(undefined);
       });
 
-    // v22: queued writes rest sealed. A new table: a tab of an older version would send a sealed row without its body, and here it never sees one. Not in `vaultTables()`: a lock must not clear unsent work.
+    // v22: queued writes rest sealed, in a table of their own, so a tab with another app version never meets a row it cannot open. Not in `vaultTables()`: a lock must not clear unsent work.
     this.version(22).stores({
       sealedQueue: 'id, timestamp, workspaceId',
     });

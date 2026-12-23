@@ -407,6 +407,9 @@ let lastTurn: Promise<unknown> = Promise.resolve();
 export async function withQueueHeld<T>(op: () => T | Promise<T>): Promise<T> {
   const run = async () => {
     await hydrate();
+    // The stamp of the owner check may not have been stored: the read above then brought the entry back without it.
+    const workspaceId = get(workspaceIdStore);
+    if (workspaceId && isFlushable(get(workspaceStatusStore).state)) stampUnboundQueueEntries(workspaceId);
     await nextStep(() => persist(true));
     const result = await op();
     await persisting;
