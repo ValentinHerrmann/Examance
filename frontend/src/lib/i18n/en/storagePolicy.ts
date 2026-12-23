@@ -72,6 +72,7 @@ export const storagePolicy: Translations['storagePolicy'] = {
         heading: 'Changes are waiting in this browser',
         body: 'The server did not take {count} change(s) to results because your account stores no results there. They stay stored in this browser until you discard them or the server takes them.',
         refused: 'Refused when last sent: {reason}',
+        unreadableBody: '{count} change(s) cannot be opened with your key and are therefore not sent, for example because your account has started over with a new key since. They stay stored in this browser until you discard them.',
         sendHint: 'Your account stores everything on the server: send the changes now or discard them.',
         notAllowedHint: 'Storing results on the server is not enabled for your account. You can send them only after your administrator enables it.',
         switchHint: 'First switch to "All Server" on the device that holds the results; then you can send them here. If you no longer need them, discard them.',

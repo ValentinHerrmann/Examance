@@ -5,12 +5,13 @@ import { api } from '#lib/api/client';
 import type { ExamApi } from '#lib/api/schemas';
 import { EXAM_CODEC, EXERCISE_CODEC, type RecordCodec } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
-import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord, QueuedRequest } from '#lib/db/schema';
+import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import { decryptExam, decryptExercise, encryptExam, encryptExercise, trackExamMirrorRefresh } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord, type ExamSummary } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { examRepository, mapExamStructure } from '#lib/repositories/examRepository';
 import { offlineQueue } from '#lib/services/offlineQueue';
+import { createdRow } from '#lib/services/queueStore';
 import { checkOrphanedResults, examIdsWithLocalResults } from '#lib/services/orphanedResults';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { examChanges } from '#lib/stores/examChanges';
@@ -20,15 +21,12 @@ import { isAuthenticated } from '#lib/stores/session';
 /** Another browser's edits reach the mirror at most this late; this tab's own writes mark it stale at once. */
 const MIRROR_MAX_AGE_MS = 10 * 60 * 1000;
 
-/** The id a queued create carries in its body. */
-const queuedId = (req: QueuedRequest) => (req.body as { id?: string } | null | undefined)?.id;
-
 /** Exam ids whose creation sits in the offline queue and has not reached the server yet. */
 function pendingExamIdsInQueue(): Set<string> {
   return new Set(
     get(offlineQueue)
-      .filter((req) => req.url === '/exams' && req.method === 'POST' && queuedId(req))
-      .map((req) => queuedId(req) as string)
+      .filter((req) => req.url === '/exams' && req.method === 'POST' && createdRow(req))
+      .map((req) => createdRow(req) as string)
   );
 }
 

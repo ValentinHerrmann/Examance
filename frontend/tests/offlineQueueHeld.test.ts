@@ -12,6 +12,8 @@ const { db } = await import('../src/lib/db/db');
 const queue = await import('../src/lib/services/offlineQueue');
 const { beginModeSwitch, finishModeSwitch } = await import('../src/lib/services/storageModeSwitch');
 const { hasQueuedWrites, dropWritesAbout, enqueueOrThrow, enqueueRequest, flushOfflineQueue, heldRefusal, heldWritesCount, offlineQueue, pendingWritesCount, dropHeldWrites, rejectedWritesStore, releaseHeldWrites, withQueueHeld } = queue;
+const { sessionStore } = await import('../src/lib/stores/session');
+const { hkdfMasterKey } = await import('./helpers/keys');
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 
 const inBrowser = () => new ApiError(503, 'ERR_RESULTS_IN_BROWSER', 'Results stay in the browser.');
@@ -25,11 +27,15 @@ const sent = () => [...api.post.mock.calls, ...api.put.mock.calls, ...api.patch.
 describe('writes the server refuses because results stay in the browser', () => {
   beforeEach(async () => {
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
+    const sessionKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(7), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey, sessionNonce: new Uint8Array(12) });
     offlineQueue.set([]);
-    await vi.waitFor(async () => expect(await db.offlineQueue.count()).toBe(0));
+    await vi.waitFor(async () => expect(await db.sealedQueue.count()).toBe(0));
     rejectedWritesStore.set({ count: 0, lastMessage: '' });
     workspaceIdStore.set('w');
     workspaceStatusStore.set({ state: 'ok' });
+    // The opened workspace replays by itself; that run must not meet the entries of the test.
+    await flushOfflineQueue();
     finishModeSwitch();
   });
 
@@ -45,7 +51,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(urls()).toEqual(['/exams/e/submissions', '/exams/e/submissions/s/scores']);
     expect(get(rejectedWritesStore).count).toBe(0);
     expect(get(heldWritesCount)).toBe(2);
-    await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.held)).toEqual([true, true]));
+    await vi.waitFor(async () => expect((await db.sealedQueue.toArray()).map((r) => r.held)).toEqual([true, true]));
 
     // Held writes are not sent again on their own.
     api.post.mockClear();
@@ -125,7 +131,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(get(heldWritesCount)).toBe(1);
     await dropHeldWrites();
     expect(urls()).toEqual(['/exams/e']);
-    await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.url)).toEqual(['/exams/e']));
+    await vi.waitFor(async () => expect((await db.sealedQueue.toArray()).map((r) => r.url)).toEqual(['/exams/e']));
   });
 
   it.each([
@@ -145,7 +151,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(get(heldWritesCount)).toBe(2);
     expect(get(heldRefusal)).toBe('refused here');
     expect(get(rejectedWritesStore).count).toBe(0);
-    await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.held)).toEqual([true, true]));
+    await vi.waitFor(async () => expect((await db.sealedQueue.toArray()).map((r) => r.held)).toEqual([true, true]));
 
     api.post.mockReset().mockResolvedValue(undefined);
     await releaseHeldWrites();
@@ -188,6 +194,6 @@ describe('writes the server refuses because results stay in the browser', () => 
     await withQueueHeld(() => dropWritesAbout(['hmac-a']));
     const left = ['/exams/e/submissions/sub-b/scores', '/exams/e/submissions/sub-a?permanent=true', '/exams/e'];
     expect(urls()).toEqual(left);
-    await vi.waitFor(async () => expect((await db.offlineQueue.orderBy('timestamp').toArray()).map((r) => r.url)).toEqual(left));
+    await vi.waitFor(async () => expect((await db.sealedQueue.orderBy('timestamp').toArray()).map((r) => r.url)).toEqual(left));
   });
 });

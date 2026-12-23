@@ -35,6 +35,8 @@ describe('erasing a student', () => {
     [anna, ben] = await Promise.all([keyFromRaw(EXAM, 'anna'), keyFromRaw(EXAM, 'ben')]);
     workspaceIdStore.set('w');
     workspaceStatusStore.set({ state: 'ok' });
+    // The opened workspace replays by itself; that run must not meet the entries of the test.
+    await flushOfflineQueue();
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
     fakeServer.state.exams.set(EXAM, { id: EXAM, title: 'T', created_at: '' });
   });

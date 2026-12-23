@@ -1,17 +1,19 @@
 <script lang="ts">
   import { Alert, Button, ConfirmDialog } from "#lib/components/ui";
   import { t } from "#lib/i18n";
-  import { dropHeldWrites, heldRefusal, heldWritesCount, releaseHeldWrites } from "#lib/services/offlineQueue";
+  import { dropHeldWrites, dropUnreadableWrites, heldRefusal, heldWritesCount, releaseHeldWrites, unreadableWritesCount } from "#lib/services/offlineQueue";
   import { requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { refreshCapabilities } from "#lib/db/workspace";
   import { allowedStorageModes } from "#lib/stores/capabilities";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
 
   /** Changes the server did not take because the account may not store them there; they stay stored here until the teacher decides. */
-  let question = $state<"send" | "discard" | null>(null);
+  let question = $state<"send" | "discard" | "discardUnreadable" | null>(null);
   let busy = $state(false);
   let mode = $derived($storagePolicyStore.storageMode);
   let canSwitch = $derived($allowedStorageModes.includes("all-server"));
+
+  const ACTIONS = { send: releaseHeldWrites, discard: dropHeldWrites, discardUnreadable: dropUnreadableWrites };
 
   $effect(() => {
     // A held write is the first sign of a mode changed on another device: this tab takes over the current one.
@@ -19,9 +21,10 @@
   });
 
   async function confirm() {
+    if (!question) return;
     busy = true;
     try {
-      await (question === "send" ? releaseHeldWrites() : dropHeldWrites());
+      await ACTIONS[question]();
     } finally {
       busy = false;
       question = null;
@@ -45,10 +48,19 @@
   </Alert>
 {/if}
 
+{#if $unreadableWritesCount > 0}
+  <Alert severity="warning" title={$t("storagePolicy.held.heading")} class="mx-3 mt-2 sm:mx-4">
+    {$t("storagePolicy.held.unreadableBody", { count: $unreadableWritesCount })}
+    {#snippet actions()}
+      <Button variant="text" severity="secondary" size="sm" onClick={() => (question = "discardUnreadable")}>{$t("storagePolicy.held.discard")}</Button>
+    {/snippet}
+  </Alert>
+{/if}
+
 <ConfirmDialog
   open={question !== null}
   title={$t(question === "send" ? "storagePolicy.held.sendTitle" : "storagePolicy.held.discardTitle")}
-  message={$t(question === "send" ? "storagePolicy.held.sendConfirm" : "storagePolicy.held.discardConfirm", { count: $heldWritesCount })}
+  message={$t(question === "send" ? "storagePolicy.held.sendConfirm" : "storagePolicy.held.discardConfirm", { count: question === "discardUnreadable" ? $unreadableWritesCount : $heldWritesCount })}
   confirmText={$t(question === "send" ? "storagePolicy.held.send" : "storagePolicy.held.discard")}
   cancelText={$t("storagePolicy.switch.cancel")}
   severity={question === "send" ? "primary" : "danger"}

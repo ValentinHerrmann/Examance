@@ -34,7 +34,7 @@ async function putLocalStudent(st: StudentRecord) {
 describe('runPseudonymRekey', () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
-    await Promise.all([db.examStudents.clear(), db.submissions.clear(), db.offlineQueue.clear()]);
+    await Promise.all([db.examStudents.clear(), db.submissions.clear(), db.offlineQueue.clear(), db.sealedQueue.clear()]);
     offlineQueue.set([]);
     fakeServer.reset();
     key = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(4), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
