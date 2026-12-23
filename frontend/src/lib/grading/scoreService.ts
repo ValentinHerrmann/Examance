@@ -72,6 +72,14 @@ function planRow(
   return { clear: true, effective: null };
 }
 
+/** Whether the planned row is written; an open sheet's unchanged row is only compared. */
+const isWritten = (planned: ExerciseScoreRecord, stored: ExerciseScoreRecord | undefined, read: SheetRead | undefined): boolean =>
+  !(read && stored && samePoints(planned, stored));
+
+/** Whether there is a stored row to delete; one an open sheet never saw is not its to delete. */
+const isStored = (submissionId: string, exerciseId: string, stored: ExerciseScoreRecord | undefined, read: SheetRead | undefined): boolean =>
+  read ? ivOf(knownVersion(read, submissionId, exerciseId)) !== null : stored !== undefined;
+
 /** Saves `values` (exercise id -> score; `null` clears, a missing id stays as it is) and the submission's total, which is set only when every exercise of `exerciseIds` has a score. Never deletes a row carrying OMR data (an AI suggestion is not), part scores of a partly graded exercise, or one that failed to decrypt: they only look ungraded (frontend `CLAUDE.md`). Returns the effective score per exercise. */
 export async function saveSubmissionScores(
   examId: string,
@@ -93,9 +101,8 @@ export async function saveSubmissionScores(
     const plan: RowPlan = values.has(exerciseId)
       ? planRow(submission.id, exerciseId, row, values.get(exerciseId), opts)
       : { effective: row?.score ?? null };
-    if (plan.row && !(opts.read && row && samePoints(plan.row, row))) toSave.push(plan.row);
-    // A row this sheet never saw is not its to delete.
-    if (plan.clear && (opts.read ? ivOf(knownVersion(opts.read, submission.id, exerciseId)) !== null : row)) toClear.push(exerciseId);
+    if (plan.row && isWritten(plan.row, row, opts.read)) toSave.push(plan.row);
+    if (plan.clear && isStored(submission.id, exerciseId, row, opts.read)) toClear.push(exerciseId);
     effective.set(exerciseId, plan.effective);
   }
 

@@ -49,7 +49,7 @@ export function gradingServer(key: () => CryptoKey) {
       down--;
       throw failure(503, 'ERR_UNAVAILABLE');
     }
-    const answer = work();
+    const answer = await work();
     if (loseAnswer > 0 && method !== 'GET') {
       loseAnswer--;
       throw failure(0, 'ERR_NETWORK');
