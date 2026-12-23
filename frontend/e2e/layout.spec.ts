@@ -336,8 +336,12 @@ test('[layout] the grade page keeps the score list roomy with an objection', asy
   if (desktop) {
     // From `md` the score card floats in the rail on the left (issue #330), and Fit places the page beside it, so a right hand never covers a control and the card covers no scan.
     const card = page.getByRole('region', { name: label('grading.workspace.scorePanel') });
+    const sheet = page.locator('[data-page="1"]');
+    // boundingBox() does not wait: the page is measured only once it is drawn.
+    await expect(card).toBeVisible();
+    await expect(sheet).toBeVisible();
     const cardBox = (await card.boundingBox())!;
-    const pageBox = (await page.locator('[data-page="1"]').boundingBox())!;
+    const pageBox = (await sheet.boundingBox())!;
     expect(cardBox.x + cardBox.width, 'the score card is left of the page').toBeLessThanOrEqual(pageBox.x);
     expect(cardBox.width, 'the score card stays slim').toBeLessThanOrEqual(220);
   } else {
