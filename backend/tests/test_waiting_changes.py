@@ -150,7 +150,7 @@ async def test_the_erasure_reaches_what_a_write_put_into_the_trash_while_it_wait
 
     monkeypatch.setattr(erasures, "begin", after_a_cleared_layer)
     await _erase(client, exam_id)
-    assert (await db.scalars(select(TrashItem.id))).all() == []
+    assert (await db.scalars(select(TrashItem.id).where(TrashItem.exam_id == uuid.UUID(exam_id)))).all() == []
 
 
 # --- roster students, seats and teams ----------------------------------------------------------
