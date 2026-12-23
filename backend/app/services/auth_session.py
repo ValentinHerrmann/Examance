@@ -17,14 +17,13 @@ from app.models.teacher import Teacher
 from app.schemas.auth import AuthResponse
 from app.services import agent_tokens, auth_policy, login_throttle, maintenance, pending_token
 from app.services import audit as audit_svc
-from app.services.account_lock import lock_account
+from app.services.account_lock import lock_account, lock_current
 from app.services.jwt import (
     access_token_ttl_seconds,
     create_access_token,
     create_refresh_token,
     decode_token,
 )
-from app.services.tokens import aware
 
 # Cookie names
 ACCESS_COOKIE = "access_token"
@@ -111,7 +110,14 @@ def auth_response(
 
 async def issue_pending(response: Response, teacher: Teacher, scope: str, amr: list[str]) -> None:
     """Hand out the single-use token of an unfinished sign-in (*scope*) as the access cookie."""
-    token = create_access_token(teacher.id, teacher.email, teacher.role, scope=scope, amr=amr)
+    token = create_access_token(
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        scope=scope,
+        amr=amr,
+        valid_from=teacher.sessions_valid_from,
+    )
     await pending_token.register(decode_token(token).get("jti"))
     _set_pending_cookie(response, token, scope)
 
@@ -134,10 +140,6 @@ def issue_session(
 ) -> datetime:
     """Start a full session: access + refresh token, the revocable refresh row, both cookies; returns when the access token expires. *auth_time* is the full sign-in the session descends from (None: now, a fresh sign-in or a token from before the cap)."""
     now = now_seconds()
-    changed_at = teacher.password_changed_at
-    if changed_at is not None and int(aware(changed_at).timestamp()) > now:
-        # The clock was set back since the change: this session is newer all the same (`predates_password_change`).
-        teacher.password_changed_at = datetime.fromtimestamp(now, tz=UTC)
     started = now if auth_time is None else auth_time
     # The refresh window slides, the cap does not: the last refresh token ends with the cap.
     refresh_ttl = max(
@@ -148,7 +150,13 @@ def issue_session(
         ),
     )
     access_token = create_access_token(
-        teacher.id, teacher.email, teacher.role, scope="full", amr=amr, auth_time=started
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        scope="full",
+        amr=amr,
+        auth_time=started,
+        valid_from=teacher.sessions_valid_from,
     )
     refresh_jwt, jti = create_refresh_token(
         teacher.id,
@@ -157,6 +165,7 @@ def issue_session(
         amr=amr,
         auth_time=started,
         ttl_seconds=refresh_ttl,
+        valid_from=teacher.sessions_valid_from,
     )
     db.add(
         RefreshToken(
@@ -176,8 +185,10 @@ async def end_all_access(
     *,
     actor: Teacher | None = None,
 ) -> None:
-    """End every session and AI-agent token of an account. The refresh rows are deleted, not marked revoked: a marked one counts as reuse when its device refreshes later, which would end the sessions started since. *actor* is the admin who did it for the account."""
+    """End every session and AI-agent token of an account at once. The refresh rows are deleted, not marked revoked: a marked one counts as reuse when its device refreshes later, which would end the sessions started since. *actor* is the admin who did it for the account."""
     await lock_account(db, teacher.id)
+    # Access cookies hold no row to delete: they stop counting because they carry the earlier mark.
+    teacher.sessions_valid_from = datetime.now(tz=UTC)
     await db.execute(delete(RefreshToken).where(RefreshToken.teacher_id == teacher.id))
     if await agent_tokens.revoke(db, teacher.id):
         await audit_svc.write(
@@ -220,7 +231,8 @@ async def advance_sign_in(
 ) -> AuthResponse:
     """Record that *factor* was proven and decide the session; the sign-in rule lives only here. Outcomes: `enroll` token (<2 factors enrolled); full session + refresh cookie + LOGIN audit (passkey or two distinct factors); else `auth_pending` plus the factors that may come next."""
     amr = sorted({*already_presented, factor})
-    await lock_account(db, teacher.id)
+    # The factor was checked against the account as it was then: not good any more if access was ended meanwhile.
+    await lock_current(db, teacher)
     # A new sign-in replaces the session this browser may still hold: every outcome below drops its cookie, so its row must not stay valid either.
     await revoke_presented_refresh(db, request.cookies.get(REFRESH_COOKIE))
 
@@ -307,6 +319,7 @@ async def reissue_pending_headers(session: PendingSession) -> dict[str, str]:
         session.teacher.role,
         scope=session.scope,
         amr=session.amr,
+        valid_from=session.teacher.sessions_valid_from,
     )
     await pending_token.register(decode_token(token).get("jti"))
 

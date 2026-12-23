@@ -18,7 +18,6 @@ from app.dependencies import (
 )
 from app.errors import api_error
 from app.middleware.rate_limit import limiter
-from app.models.teacher import Teacher
 from app.models.webauthn_credential import WebAuthnCredential
 from app.schemas.auth import AuthResponse
 from app.schemas.binary import decode_credential_id
@@ -33,13 +32,13 @@ from app.schemas.webauthn import (
 from app.services import audit as audit_svc
 from app.services import auth_policy, maintenance, pending_token
 from app.services import webauthn as webauthn_svc
-from app.services.account_lock import lock_account
+from app.services.account_lock import lock_current
 from app.services.auth_session import (
     advance_sign_in,
     reissue_pending_headers,
     restart_as_only_session,
 )
-from app.services.jwt import decode_token
+from app.services.jwt import decode_token, session_ended
 
 _NOT_AUTHENTICATED = "Not authenticated."
 
@@ -106,6 +105,7 @@ async def register_verify(
 ) -> CredentialSummary:
     if session.scope not in _REGISTER_SCOPES:
         raise api_error(status.HTTP_403_FORBIDDEN, _NOT_AUTHENTICATED, "ERR_STEP_NOT_ALLOWED")
+    await lock_current(db, session.teacher)
     try:
         credential = await webauthn_svc.verify_registration(
             db,
@@ -153,37 +153,28 @@ def _options_response(handle: str, options_json: str) -> CeremonyOptionsResponse
     return CeremonyOptionsResponse(handle=handle, challenge_b64=challenge, options_json=options_json)
 
 
-def _read_pending_cookie(
-    access_token: str | None,
-) -> tuple[list[str], str, str | None, str | None]:
-    """The sign-in in progress a cookie carries as (factors so far, flow, jti, subject); a stale or malformed cookie means none."""
-    already: list[str] = []
-    flow = "auth_pending"
-    pending_jti: str | None = None
-    pending_subject: str | None = None
-    if access_token:
-        try:
-            payload = decode_token(access_token)
-            scope = str(payload.get("scope", "full"))
-            if scope in {"auth_pending", "reset_pending"}:
-                amr = payload.get("amr") or []
-                already = [str(f) for f in amr] if isinstance(amr, list) else []
-                flow = scope
-                pending_jti = payload.get("jti")
-                pending_subject = str(payload.get("sub") or "")
-        except jwt.InvalidTokenError:
-            # A stale or malformed cookie simply means "no sign-in in progress".
-            already = []
-    return already, flow, pending_jti, pending_subject
-
-
-async def _pending_teacher(db: AsyncSession, subject: str | None) -> Teacher | None:
-    if not subject:
+async def _read_pending_cookie(db: AsyncSession, access_token: str | None) -> PendingSession | None:
+    """The sign-in in progress a cookie carries; a stale or malformed cookie, or one from before the account's access was ended, means none."""
+    if not access_token:
         return None
     try:
-        return await auth_policy.teacher_by_id(db, uuid.UUID(subject))
-    except ValueError:
+        payload = decode_token(access_token)
+        teacher_id = uuid.UUID(str(payload.get("sub") or ""))
+    except (jwt.InvalidTokenError, ValueError):
         return None
+    scope = str(payload.get("scope", "full"))
+    if scope not in {"auth_pending", "reset_pending"}:
+        return None
+    teacher = await auth_policy.teacher_by_id(db, teacher_id)
+    if teacher is None or session_ended(payload, teacher.sessions_valid_from):
+        return None
+    amr = payload.get("amr") or []
+    return PendingSession(
+        teacher=teacher,
+        scope=scope,
+        amr=[str(f) for f in amr] if isinstance(amr, list) else [],
+        jti=payload.get("jti"),
+    )
 
 
 @router.post("/login/verify")
@@ -196,21 +187,20 @@ async def login_verify(
     access_token: Annotated[str | None, Cookie()] = None,
 ) -> AuthResponse:
     """Present a passkey as a sign-in factor, first or second; on its own it satisfies the policy. The cookie is read directly, not via a dependency, because this must work with no session (passkey first) and with a sign-in part-way through (passkey second)."""
-    already, flow, pending_jti, pending_subject = _read_pending_cookie(access_token)
+    pending = await _read_pending_cookie(db, access_token)
 
-    if "passkey" in already:
+    if pending is not None and "passkey" in pending.amr:
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
             "That factor has already been used for this sign-in.",
             "ERR_FACTOR_ALREADY_PRESENTED",
         )
 
-    pending_teacher = await _pending_teacher(db, pending_subject)
-    if pending_teacher is not None and flow == "auth_pending":
+    if pending is not None and pending.scope == "auth_pending":
         # Before consuming, so a teacher refused for maintenance keeps the step (issue #130).
-        await maintenance.ensure_sign_in_allowed(db, pending_teacher.role)
+        await maintenance.ensure_sign_in_allowed(db, pending.teacher.role)
 
-    if pending_jti is not None and not await pending_token.consume(pending_jti):
+    if pending is not None and pending.jti and not await pending_token.consume(pending.jti):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             "This sign-in step has expired. Start again.",
@@ -224,10 +214,8 @@ async def login_verify(
     except Exception as exc:  # noqa: BLE001 - every ceremony failure reads alike
         # As a second factor, a failed ceremony costs the attempt, not the consumed sign-in step.
         retry_headers: dict[str, str] = {}
-        if pending_jti is not None and pending_teacher is not None:
-            retry_headers = await reissue_pending_headers(
-                PendingSession(teacher=pending_teacher, scope=flow, amr=already, jti=None)
-            )
+        if pending is not None:
+            retry_headers = await reissue_pending_headers(pending)
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             _ceremony_detail(exc, "The passkey could not be verified."),
@@ -240,7 +228,7 @@ async def login_verify(
         raise api_error(status.HTTP_401_UNAUTHORIZED, "Unknown account.", "ERR_PASSKEY_FAILED")
 
     # The passkey must belong to the account this sign-in is for: else your password plus another account's passkey would run `advance_sign_in` with their teacher and your factors. A mismatch is an attack or stale cookie; restart.
-    if pending_subject and pending_subject != str(teacher.id):
+    if pending is not None and pending.teacher.id != teacher.id:
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             "That passkey belongs to a different account. Start the sign-in again.",
@@ -248,7 +236,13 @@ async def login_verify(
         )
 
     return await advance_sign_in(
-        db, request, response, teacher, "passkey", already, flow=flow
+        db,
+        request,
+        response,
+        teacher,
+        "passkey",
+        pending.amr if pending else [],
+        flow=pending.scope if pending else "auth_pending",
     )
 
 
@@ -286,7 +280,7 @@ async def delete_credential(
         )
 
     teacher = session.teacher
-    await lock_account(db, teacher.id)
+    await lock_current(db, teacher)
     remaining = await webauthn_svc.list_credentials(db, teacher.id)
     reason: str | None = None
     if len(remaining) <= 1:

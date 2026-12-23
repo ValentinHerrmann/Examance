@@ -49,7 +49,25 @@ Both AI-agent switches are off for new accounts and domains until you turn them 
 
 **Visible features** hides parts of the app from an account, the same ones teachers can switch off themselves under [Settings › Features](./settings#features); for a domain they apply to future registrations. Hiding is for a simpler interface; where a feature loads the server or stores personal data, the server also refuses new data for it: course lists, grades, participation notes, scans, MC training donations, results sent to students and objection windows. Existing data stays readable and deletable.
 
-You can also delete accounts here (with the option to keep the exercises without a name).
+## Reset sign-in factors {#reset-factors}
+
+If a teacher lost their phone or security key and has no backup code and no other factor left, reset their sign-in factors with the key icon under **Accounts**. The authenticator app, backup codes and all passkeys are removed, and the account is signed out on every device at once. You choose what happened:
+
+| | **Device lost** | **Suspected misuse** |
+|---|---|---|
+| When | The device is gone or broken, nothing else | Someone else may know the password or be signed in |
+| Password | stays valid | is blocked at once; the person gets a link for a new one by e-mail |
+| Afterwards | The person signs in and sets up a new second factor | The person chooses a new, different password, enters the recovery code once and sets up a new second factor |
+
+If the person opened their data only with a passkey so far, they need their recovery code after "Device lost" too. A password that is already blocked stays blocked; the person then gets a new link.
+
+For suspected misuse, mind two things: if the **mailbox** could be affected too, have its password changed first. And ask whether the **recovery code** is at hand; without it, the existing student data and grading stay unreadable. If the e-mail did not arrive, send it once more with **Send link again**.
+
+The factors of an **admin account**, including your own, can only be reset on the server, see [Accounts and administration](../account_creation_and_management).
+
+## Delete accounts {#delete-accounts}
+
+Under **Accounts** you can also delete accounts (with the option to keep the exercises without a name).
 
 ![Account management](../screenshots/pitch/14-admin-accounts.jpg)
 
