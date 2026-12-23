@@ -31,8 +31,8 @@ from app.schemas.capabilities import (
     StorageModeUpdate,
 )
 from app.schemas.courses import RosterReminderUpdate
-from app.schemas.user import AccountDeletionRequestIn
-from app.services import account_mail, app_modules
+from app.schemas.user import AccountDeletionRequestIn, ServerCopyPurgeIn
+from app.services import account_mail, app_modules, trash_results
 from app.services import audit as audit_svc
 from app.services.account_deletion import create_deletion_request, ensure_not_last_admin
 from app.services.account_export import build_export
@@ -179,28 +179,17 @@ async def purge_server_student_data(
     request: Request,
     db: DB,
     teacher: TeachingTeacher,
+    body: ServerCopyPurgeIn | None = None,
 ) -> dict[str, Any]:
-    """Soft-delete the teacher's student identities and scan submissions (hard delete after 7 days). LaTeX exercises, exam structures and their resource files stay (teacher-authored content). A file with personal data (e.g. a pupil photo) must be deleted with the exercise or itself."""
+    """Soft-delete the teacher's student identities and scan submissions (hard delete after 7 days). LaTeX exercises, exam structures and their resource files stay (teacher-authored content). A file with personal data (e.g. a pupil photo) must be deleted with the exercise or itself. The trash keeps its entries until their days are over, except the results of `trash_entries`, which the browser has taken over."""
     now = datetime.now(UTC)
     retention_until = date.today() + timedelta(days=settings.RETENTION_GRACE_DAYS)
 
-    # Get all exam IDs belonging to this teacher
-    exam_ids_result = await db.execute(
-        select(Exam.id).where(Exam.teacher_id == teacher.id)
-    )
-    exam_ids = exam_ids_result.scalars().all()
+    exam_ids = select(Exam.id).where(Exam.teacher_id == teacher.id)
 
     # Persistent students, enrolments and sealed course details are pupil data too (issue #374).
     purged_roster = await purge_server_roster(db, teacher)
-
-    if not exam_ids:
-        return {
-            "status": "ok",
-            "purged_roster_students": purged_roster,
-            "purged_student_identities": 0,
-            "purged_submissions": 0,
-            "retention_until": retention_until.isoformat(),
-        }
+    purged_trash = await trash_results.erase_taken_over(db, teacher, body.trash_entries if body else ())
 
     students_update = (
         update(StudentIdentity)
@@ -231,6 +220,7 @@ async def purge_server_student_data(
         "purged_roster_students": purged_roster,
         "purged_student_identities": purged_students_count,
         "purged_submissions": purged_submissions_count,
+        "purged_trash_entries": purged_trash,
         "retention_until": retention_until.isoformat(),
     }
 

@@ -229,5 +229,7 @@ async def test_a_hybrid_restore_brings_the_course_without_its_details(client: As
 @pytest.mark.asyncio
 async def test_deleting_the_server_copy_also_erases_details_waiting_in_the_trash(client: AsyncClient, db: AsyncSession) -> None:
     await _trashed_course(client, db, unique_email("home-purge"))
-    assert (await client.post("/api/v1/user/purge-server-student-data")).status_code == 200
+    ids = (await client.get("/api/v1/trash/results")).json()
+    resp = await client.post("/api/v1/user/purge-server-student-data", json={"trash_entries": ids})
+    assert resp.status_code == 200, resp.text
     assert await _groups(client) == []

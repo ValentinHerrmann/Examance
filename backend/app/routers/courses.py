@@ -161,6 +161,8 @@ async def delete_course(
     course = await sealed_rows.own_course(db, teacher, course_id)
     snap = await trash_snapshots.snapshot_course(db, course)
     if permanent:
+        kinds = ("course", "enrolment", "grade_item", "grade_entry")
+        await trash.purge_copies(db, teacher, kinds, course_id=course.id)
         await audit_svc.log(db, request, teacher, "DELETE", course.id)
     else:
         await trash_scope.capture(
@@ -213,11 +215,16 @@ async def delete_roster_student(
     teacher: TeachingTeacher,
     permanent: _Permanent = False,
 ) -> None:
-    """Delete a persistent student with every enrolment; exam rows that copied them stay."""
+    """Delete a persistent student with every enrolment; exam rows that copied them stay. A permanent delete also succeeds when only trash copies are left (results kept in the browser)."""
+    if permanent:
+        # First, so a restore still running finishes before the live rows are read.
+        await trash.purge_roster_student(db, teacher, student_id)
+        if await db.scalar(select(RosterStudent.id).where(RosterStudent.id == student_id)) is None:
+            await audit_svc.log(db, request, teacher, "DELETE", student_id)
+            return
     row = await sealed_rows.own_student(db, teacher, student_id)
     snap = await trash_snapshots.snapshot_roster_student(db, row.id)
     if permanent:
-        await trash.purge_roster_student(db, teacher, row.id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         await trash_scope.capture(db, "roster_student", snap, label=sealed_rows.student_label(row))
@@ -276,6 +283,7 @@ async def delete_enrolment(
         raise sealed_rows.not_found("Enrolment", "ERR_ENROLMENT_NOT_FOUND")
     snap = await trash_snapshots.snapshot_enrolment(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("enrolment",), course_id=row.course_id, student_id=row.student_id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         course = await db.get(Course, row.course_id)
