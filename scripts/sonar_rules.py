@@ -2,7 +2,6 @@
 import ast
 import os
 import re
-import subprocess  # noqa: S404
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -10,7 +9,8 @@ from pathlib import Path
 MAX_COMPLEXITY = 15
 Finding = tuple[int, int, str]
 
-_FUNCTION = re.compile(r"^\s*(?:function\s+[\w:-]+\s*(?:\(\s*\))?|[\w:-]+\s*\(\s*\))\s*\{(?P<rest>.*)$")
+# `name() {` or `function name {`; the group is what follows on the same line.
+_FUNCTION = re.compile(r"(?:function )?[\w:-]+ ?(?:\(\) ?)?\{(.*)")
 _POSITIONAL = re.compile(r"(?<!\\)\$(?:[1-9]|\{[1-9]\})")
 # Kept in a variable already, or only printed: SonarCloud accepts both.
 _ASSIGNMENT = re.compile(r"^(?:(?:local|readonly|declare|export|typeset)\s|\w+\+?=)")
@@ -40,14 +40,11 @@ def complex_functions(tree: ast.AST, before: frozenset[str] = frozenset()) -> It
 
 
 def _complex_before(path: str) -> frozenset[str]:
-    """The names of the functions that were too complex at `SONAR_BASE` (set by `sonar-check.sh`)."""
-    base = os.environ.get("SONAR_BASE")
-    if not base:
-        return frozenset()
-    shown = subprocess.run(["git", "show", f"{base}:{path}"], capture_output=True, text=True, check=False)  # noqa: S603, S607
-    if shown.returncode != 0:
+    """The names of the functions that were too complex in the base (`SONAR_BASE_DIR`, filled by `sonar-check.sh`)."""
+    old = Path(os.environ.get("SONAR_BASE_DIR", "/nonexistent")) / path
+    if not old.is_file():
         return frozenset()  # a new file
-    return frozenset(message.split()[1].rstrip(":") for _, _, message in complex_functions(ast.parse(shown.stdout)))
+    return frozenset(message.split()[1].rstrip(":") for _, _, message in complex_functions(ast.parse(old.read_text(encoding="utf-8"))))
 
 
 def _uses_positional(code: str) -> bool:
@@ -65,9 +62,9 @@ def positional_parameters(text: str) -> Iterator[Finding]:
     end = ""
     for number, line in enumerate(_without_literals(text).splitlines(), 1):
         code = line
-        start = _FUNCTION.match(line) if not end else None
+        start = _FUNCTION.match(line.lstrip()) if not end else None
         if start:
-            code = start["rest"]
+            code = start[1]
             if not code.rstrip().endswith("}"):
                 end = line[: len(line) - len(line.lstrip())] + "}"
         elif not end:

@@ -4,7 +4,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 base="${BASE:-origin/main}"
 merge_base="$(git merge-base "$base" HEAD)"
-export SONAR_BASE="$merge_base"
+# The base version of every changed file, for findings that are not new.
+SONAR_BASE_DIR="$(mktemp -d)"
+export SONAR_BASE_DIR
+trap 'rm -rf "$SONAR_BASE_DIR"' EXIT
 changed() {
   git diff --name-only --diff-filter=d "$merge_base" -- "$@"
   git ls-files --others --exclude-standard -- "$@"
@@ -25,6 +28,9 @@ only_changed() {
 }
 status=0
 
+mapfile -t code < <(git diff --name-only --diff-filter=M "$merge_base" -- '*.py' '*.ts' '*.svelte')
+if ((${#code[@]})); then git archive "$merge_base" -- "${code[@]}" | tar -x -C "$SONAR_BASE_DIR"; fi
+
 mapfile -t py < <(changed 'backend/*.py' | sed 's#^backend/##' | sort -u)
 if ((${#py[@]})); then
   # S7503 async without await, S5778 one call in pytest.raises, S9073 composite asserts, S* security.
@@ -39,7 +45,7 @@ fi
 # S3776 and S3358 in Python (not its tests), S7679 in shell scripts.
 mapfile -t own < <(changed 'backend/app/*.py' 'scripts/*.py' '.github/scripts/*.py' '*.sh' | sort -u)
 if ((${#own[@]})); then
-  printf '%s\n' "${own[@]}" | uv run -q --no-project --with cognitive_complexity python scripts/sonar_rules.py | only_changed "" || status=1
+  printf '%s\n' "${own[@]}" | uv run -q --no-project --no-build --with cognitive_complexity python scripts/sonar_rules.py | only_changed "" || status=1
 fi
 
 # Only files the root TypeScript project covers (src, tests, e2e): the type-aware rules need it.

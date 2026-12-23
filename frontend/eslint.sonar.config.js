@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { Linter } from 'eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
 import base from './eslint.config.js';
@@ -21,20 +21,15 @@ function labelAt(sourceCode, start) {
   return token?.type === 'Identifier' ? token.value : sourceCode.lines[start.line - 1].trim();
 }
 
-/** The functions that were too complex before this change (`SONAR_BASE`, set by `scripts/sonar-check.sh`): SonarCloud does not count them as new. */
+/** The functions that were too complex in the base (`SONAR_BASE_DIR`, filled by `scripts/sonar-check.sh`): SonarCloud does not count them as new. */
 function complexBefore(context) {
-  const base = process.env.SONAR_BASE;
-  if (!base) return new Set();
-  let text;
-  try {
-    text = execFileSync('git', ['show', `${base}:./${relative(import.meta.dirname, context.filename)}`], { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return new Set(); // a new file
-  }
+  const filename = relative(import.meta.dirname, context.filename);
+  const old = join(process.env.SONAR_BASE_DIR ?? '', 'frontend', filename);
+  if (!process.env.SONAR_BASE_DIR || !existsSync(old)) return new Set();
   const linter = new Linter();
   const { parser, parserOptions } = context.languageOptions;
   const { projectService: _types, ...options } = parserOptions;
-  const messages = linter.verify(text, [{ files: ['**/*.{ts,svelte}'], languageOptions: { parser, parserOptions: options }, plugins: { sonarjs }, rules: { 'sonarjs/cognitive-complexity': 'error' } }], { filename: relative(import.meta.dirname, context.filename) });
+  const messages = linter.verify(readFileSync(old, 'utf8'), [{ files: ['**/*.{ts,svelte}'], languageOptions: { parser, parserOptions: options }, plugins: { sonarjs }, rules: { 'sonarjs/cognitive-complexity': 'error' } }], { filename });
   const source = linter.getSourceCode();
   return new Set(messages.filter((m) => m.ruleId === 'sonarjs/cognitive-complexity').map((m) => labelAt(source, { line: m.line, column: m.column - 1 })));
 }
