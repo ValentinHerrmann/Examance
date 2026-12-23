@@ -1,5 +1,6 @@
 <script lang="ts">
   import { errorText } from '#lib/utils/errorText';
+  import { maskEmail } from '#lib/utils/maskEmail';
   // Shown instead of the app while the signed-in account may not open this browser's workspace (lib/db/workspace.ts, owner binding). Nothing is read or written until the person decides. It names whose workspace this is and offers the way back in, plus a confirmed reset as the last resort.
   import { onMount } from 'svelte';
   import { t } from '#lib/i18n';
@@ -57,7 +58,8 @@
     return summary?.accountEmail ? 'accountOwned' : 'unknownOwner';
   });
   let copy = $derived(COPY[variant]);
-  let owner = $derived(summary?.accountEmail ?? '?');
+  // Shortened: enough for its owner to recognise.
+  let owner = $derived(summary?.accountEmail ? maskEmail(summary.accountEmail) : '?');
   // Results kept only in this browser are lost for good by a reset.
   let losesLocalResults = $derived((summary?.localResults ?? 0) > 0);
 

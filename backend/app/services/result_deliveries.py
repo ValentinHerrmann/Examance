@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import api_error
+from app.models.course import Course
 from app.models.result_delivery import ResultDelivery
 from app.schemas.result_share import ResultDeliveryOut
 from app.services.exam_queries import find_own_course, find_own_exam
@@ -178,6 +179,23 @@ def apply_bounce(row: ResultDelivery, action: str, smtp_status: str | None) -> N
     row.status = "bounced" if action == "failed" else "delayed"
     row.detail = smtp_status
     row.updated_at = datetime.now(UTC)
+
+
+async def drop_student(db: AsyncSession, owner: ShareOwner, student_key: str) -> None:
+    """A deleted student's status goes with their link."""
+    await db.execute(
+        delete(ResultDelivery).where(*owner.where(ResultDelivery), ResultDelivery.student_key == student_key)
+    )
+
+
+async def drop_roster_student(db: AsyncSession, teacher_id: uuid.UUID, student_key: str) -> None:
+    """The same for a persistent student, in every course of the teacher."""
+    courses = select(Course.id).where(Course.teacher_id == teacher_id)
+    await db.execute(
+        delete(ResultDelivery).where(
+            ResultDelivery.course_id.in_(courses), ResultDelivery.student_key == student_key
+        )
+    )
 
 
 async def drop_exams(db: AsyncSession, exam_ids: Sequence[uuid.UUID]) -> None:

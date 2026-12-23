@@ -648,6 +648,11 @@ async def test_gradebook_scopes_read_plan_and_suggest_and_delete_only_ungraded(
     ).status_code == 403
     spare_url = f"{V1}/gradebook/items/{uuid.uuid4()}"
     assert (await cookie.put(spare_url, json={**SEALED, "course_id": course_id})).status_code == 200
+    # Closing the use's team sign-up link belongs to deleting it; reading or opening one does not.
+    signup_url = f"{V1}/courses/{course_id}/sheet-shares/{'c' * 64}/signup"
+    assert (await bare.delete(signup_url, headers=_bearer(planner))).status_code == 204
+    assert (await bare.delete(signup_url, headers=_bearer(reader))).status_code == 403
+    assert (await bare.get(signup_url, headers=_bearer(planner))).status_code == 403
     assert (await bare.delete(spare_url, headers=_bearer(planner))).status_code == 204
 
     grader, _ = await _insert_token(

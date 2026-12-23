@@ -4,7 +4,7 @@ editLink: false
 
 # Backup and transfer
 
-A password-protected archive backs up your work, moves it to another account or installation, or shares results with a colleague. It is encrypted with your own password (Argon2id + AES-256-GCM), independently of your account.
+A password-protected archive backs up your work, moves it to another account or installation, or shares results with a colleague. It is encrypted with your own password (Argon2id + AES-256-GCM), independently of your account. The password needs at least 12 characters; older archives with a shorter one can still be imported.
 
 In **hybrid mode** this archive is the **main backup** of your results, because they exist only in one browser. Make one regularly.
 

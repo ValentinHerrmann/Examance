@@ -13,7 +13,6 @@
     markSessionReady,
   } from "#lib/stores/session";
   import { vaultIntegrityStore } from "#lib/stores/vaultIntegrity";
-  import { rejectedWritesStore } from "#lib/services/offlineQueue";
   import { ApiError, refreshSession } from "#lib/api/client";
   import { accessRefreshDue } from "#lib/api/accessExpiry";
   import {
@@ -40,6 +39,9 @@
   import ImportConflictModal from "#lib/components/storage/ImportConflictModal.svelte";
   import ArchiveReportModal from "#lib/components/storage/ArchiveReportModal.svelte";
   import ExportOptionsModal from "#lib/components/export/ExportOptionsModal.svelte";
+  import HeldWritesBanner from "#lib/components/storage/HeldWritesBanner.svelte";
+  import RejectedWritesNotice from "#lib/components/storage/RejectedWritesNotice.svelte";
+  import OrphanedResultsNotice from "#lib/components/storage/OrphanedResultsNotice.svelte";
   import StorageModeSwitchWizard from "#lib/components/storage/StorageModeSwitchWizard.svelte";
   import { pendingSwitchStore, switchOwnedHere, requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { loadWorkspace, localResultCount, openWorkspace, refreshCapabilities } from "#lib/db/workspace";
@@ -412,16 +414,9 @@
     </Alert>
   {/if}
 
-  {#if $rejectedWritesStore.count > 0}
-    <Alert
-      severity="danger"
-      title={$t("misc.rejectedWrites.heading")}
-      class="mx-3 mt-2 sm:mx-4"
-      onDismiss={() => rejectedWritesStore.set({ count: 0, lastMessage: "" })}
-    >
-      {$t("misc.rejectedWrites.body", { count: $rejectedWritesStore.count, message: $rejectedWritesStore.lastMessage })}
-    </Alert>
-  {/if}
+  {#if workspaceReady}<HeldWritesBanner /><OrphanedResultsNotice />{/if}
+
+  <RejectedWritesNotice />
 
   {#if $vaultIntegrityStore.count > 0}
     <!-- Not a toast: until unlocked with the right key, affected records render blank, so this stays. -->

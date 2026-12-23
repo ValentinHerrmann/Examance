@@ -18,7 +18,7 @@ from app.schemas.gradebook import (
     GradeItemResponse,
 )
 from app.services import audit as audit_svc
-from app.services import sealed_rows, trash, trash_snapshots
+from app.services import erasures, sealed_rows, trash, trash_snapshots
 from app.services.capabilities import require_module, require_server_results_writable
 
 # Grade rows serve the gradebook, criterion sheets and participation periods (sealed type): writable while any is allowed.
@@ -72,9 +72,10 @@ async def list_grade_items(
     dependencies=[Depends(require_server_results_writable), Depends(_grade_rows_module)],
 )
 async def put_grade_item(
-    item_id: uuid.UUID, body: GradeItemIn, db: DB, teacher: TeachingTeacher
+    item_id: uuid.UUID, body: GradeItemIn, request: Request, db: DB, teacher: TeachingTeacher
 ) -> GradeItemResponse:
     """Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row; a stale `expected_updated_at` answers 412."""
+    await erasures.require_seen(db, request, teacher)
     await sealed_rows.own_course(db, teacher, body.course_id)
     row = await sealed_rows.upsert_sealed(
         db,
@@ -117,6 +118,7 @@ async def delete_grade_item(
         await _refuse_agent_delete(db, row.id, permanent)
     snap = await trash_snapshots.snapshot_grade_item(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("grade_item", "grade_entry"), item_id=row.id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         label = await sealed_rows.course_label(db, row.course_id)
@@ -182,6 +184,7 @@ async def delete_grade_entry(
         raise sealed_rows.not_found(*_ENTRY_MISSING)
     snap = await trash_snapshots.snapshot_grade_entry(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("grade_entry",), item_id=row.item_id, student_id=row.student_id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         item = await db.get(GradeItem, row.item_id)

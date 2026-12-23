@@ -43,7 +43,7 @@ Unter **Einstellungen → Anmeldung & Sicherheit** können Sie Ihr Passwort dire
 Zwei verschiedene Arten von Codes:
 
 - **Backup-Codes** ersetzen die **Authenticator-App**, wenn Sie Ihr Telefon nicht zur Hand haben. Jeder funktioniert genau einmal. Erzeugen Sie neue, solange Sie noch angemeldet sind.
-- Der **Wiederherstellungscode** öffnet Ihre **verschlüsselten Daten**, wenn Sie Ihr Passwort vergessen. Er wird genau einmal angezeigt: wenn Ihr Schlüssel erstmals hinterlegt wird, und erneut nach jedem Zurücksetzen. Unter **Anmeldung & Sicherheit** können Sie ihn ersetzen; der bisherige wird dann ungültig.
+- Der **Wiederherstellungscode** öffnet Ihre **verschlüsselten Daten**, wenn Sie Ihr Passwort vergessen. Er wird genau einmal angezeigt: wenn Ihr Schlüssel erstmals hinterlegt wird, und erneut nach jedem Zurücksetzen. Unter **Anmeldung & Sicherheit** können Sie ihn ersetzen; der bisherige wird dann ungültig. Sie bestätigen das noch einmal mit Ihrem zweiten Faktor (Passkey, Authenticator-App oder Backup-Code).
 
 Bewahren Sie beide **außerhalb des Browsers** auf: auf Papier oder in einem Passwortmanager.
 
@@ -51,7 +51,17 @@ Bewahren Sie beide **außerhalb des Browsers** auf: auf Papier oder in einem Pas
 
 Ein Faktor lässt sich nur entfernen, solange danach noch **zwei übrig bleiben** und **mindestens einer davon Ihre Daten öffnen kann**. Wird das Entfernen abgelehnt, steht in der Meldung, welche der beiden Regeln greift.
 
-Das Entfernen meldet Ihre anderen Geräte ab und beendet alle [Agenten-Zugänge](./agents#revoke); erstellen Sie neue für die Agenten, die Sie weiter nutzen.
+Das Entfernen meldet Ihre anderen Geräte sofort ab und beendet alle [Agenten-Zugänge](./agents#revoke); erstellen Sie neue für die Agenten, die Sie weiter nutzen.
+
+## Zweiten Faktor verloren {#lost-factor}
+
+Ist Ihr Telefon oder Sicherheitsschlüssel weg, gehen Sie in dieser Reihenfolge vor:
+
+1. Verwenden Sie bei der Anmeldung statt der Authenticator-App einen **Backup-Code**.
+2. Oder melden Sie sich mit einem **anderen Faktor** an, den Sie eingerichtet haben, zum Beispiel einem Passkey auf einem anderen Gerät. Entfernen Sie danach den verlorenen und richten Sie einen neuen ein.
+3. Haben Sie nichts davon, wenden Sie sich an Ihre **Administration**. Sie kann Ihre Anmeldefaktoren zurücksetzen. Ihr Passwort gilt dann weiter, und bei der nächsten Anmeldung richten Sie einen neuen zweiten Faktor ein.
+
+**Vermuten Sie, dass jemand anderes Ihr Konto nutzt oder Ihr Passwort kennt**, sagen Sie das der Administration dazu. Sie sperrt dann auch Ihr bisheriges Passwort, und Sie erhalten per E-Mail einen Link für ein neues, anderes. Halten Sie Ihren **Wiederherstellungscode** bereit: Sie brauchen ihn danach einmal, um Ihre bisherigen Daten zu öffnen.
 
 ## Passwort vergessen {#reset-password}
 
@@ -59,7 +69,7 @@ Das Entfernen meldet Ihre anderen Geräte ab und beendet alle [Agenten-Zugänge]
 
 1. Bestätigen Sie mit einem zweiten Faktor (Passkey oder Authenticator-App).
 2. Wählen Sie ein neues Passwort.
-3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden.
+3. Geben Sie einmalig Ihren **Wiederherstellungscode** ein, damit Ihre vorhandenen verschlüsselten Daten wieder lesbar werden. Sie erhalten dabei einen neuen Wiederherstellungscode. Überspringen Sie diesen Schritt, fragt Examance bei der nächsten Anmeldung nach dem Code.
 
 Es wird nichts neu verschlüsselt. Alle Geräte werden abgemeldet, und verbundene [KI-Agenten](./agents#revoke) brauchen einen neuen Zugang.
 
@@ -96,7 +106,7 @@ Die technischen Einzelheiten stehen unter [Datenfluss und Sicherheit (Englisch)]
 
 Prüfungen tragen eine Aufbewahrungsfrist, nach deren Ablauf sie gelöscht werden können. Schülerbezogene Daten lassen sich einzeln löschen, ohne die Statistik der Prüfung zu verlieren, siehe [Daten löschen](./settings#deletion).
 
-Nach dem Aufbewahrungsdatum einer Prüfung löscht die Installation sie automatisch: Prüfung, Schülerliste, Scans und Ergebnisse werden beim nächsten nächtlichen Lauf entfernt und nach weiteren 7 Tagen endgültig gelöscht. Aufgaben in Ihrer Bibliothek bleiben erhalten. Die Aufbewahrungsfristen Ihrer Installation stehen in deren Datenschutzerklärung (**Datenschutz** in der Fußzeile).
+Nach dem Aufbewahrungsdatum einer Prüfung löscht die Installation sie automatisch: Prüfung, Schülerliste, Scans und Ergebnisse werden beim nächsten nächtlichen Lauf entfernt und nach weiteren 7 Tagen endgültig gelöscht. Im Hybrid-Modus liegen die Ergebnisse in Ihrem Browser: Sobald Sie dort die Startseite oder die Prüfungsliste öffnen, meldet Examance, dass es die Prüfung nicht mehr gibt, und fragt, ob die Ergebnisse gelöscht werden sollen. Aufgaben in Ihrer Bibliothek bleiben erhalten. Die Aufbewahrungsfristen Ihrer Installation stehen in deren Datenschutzerklärung (**Datenschutz** in der Fußzeile).
 
 ## Umzug auf eine neue Adresse {#domain-move}
 

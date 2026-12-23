@@ -4,7 +4,7 @@ import { db } from '#lib/db/db';
 import { decryptGradeEntry, decryptGradeItem, encryptGradeEntry, encryptGradeItem } from '#lib/db/dbEncryption';
 import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
+import { deleteUrl, RESULTS_ERASURE, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { withoutTeamMember } from '#lib/gradebook/teams';
 import { resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
@@ -133,11 +133,11 @@ export const gradeEntryRepository = {
 
 /** Server-side writers for sealed rows as stored (nothing re-encrypted): used by this repository and `services/resultsMover.ts`. */
 export const gradebookServerWriters = {
-  async item(row: GradeItemRecord): Promise<void> {
-    await api.put(itemPath(row.id), itemBody(row), { silentError: true });
+  async item(row: GradeItemRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(itemPath(row.id), itemBody(row), { silentError: true, headers });
   },
-  async entry(row: GradeEntryRecord): Promise<void> {
-    await api.put(entryPath(row.id), entryBody(row), { silentError: true });
+  async entry(row: GradeEntryRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(entryPath(row.id), entryBody(row), { silentError: true, headers });
   },
   /** A server grade that the moved one replaces (same item and student, another id), into the trash of *group*. */
   async replacedEntry(id: string, group: string): Promise<void> {
@@ -145,22 +145,29 @@ export const gradebookServerWriters = {
   },
 };
 
-/** GDPR erasure: drops a student from the teams of every grade item in this browser and on the server, whichever the mode, since an old copy can outlive a move. */
-export async function eraseTeamMember(studentId: string, key: CryptoKey): Promise<void> {
+/** GDPR erasure: drops a student from the teams of every grade item in this browser and on the server, whichever the mode, since an old copy can outlive a move. @returns how many items did not open, so nobody can say whether they name the student. */
+export async function eraseTeamMember(studentId: string, key: CryptoKey): Promise<number> {
+  let unreadable = 0;
+  const without = async (row: GradeItemRecord) => {
+    const item = await decryptGradeItem(row, key);
+    if (item.decryptFailed) unreadable += 1;
+    return withoutTeamMember(item, studentId);
+  };
   for (const row of await db.gradeItems.toArray()) {
-    const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: one item at a time
+    const next = await without(row); // NOSONAR: one item at a time
     if (next) await db.gradeItems.put(await encryptGradeItem(next, key)); // NOSONAR: as above
   }
   for (const row of await gradebookServerReads.items()) {
-    const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: as above
+    const next = await without(row); // NOSONAR: as above
     if (next) await eraseFromServerItem(next, key); // NOSONAR: as above
   }
+  return unreadable;
 }
 
 /** Rewrites a server item without the student; an account that may not write results there (a hybrid old copy) loses the item instead, since deletes are never gated. */
 async function eraseFromServerItem(next: GradeItemRecord, key: CryptoKey): Promise<void> {
   try {
-    await gradebookServerWriters.item(await encryptGradeItem(next, key));
+    await gradebookServerWriters.item(await encryptGradeItem(next, key), RESULTS_ERASURE);
   } catch (err) {
     if (!resultWriteRefused(err)) throw err;
     await api.delete(deleteUrl(itemPath(next.id), { permanent: true }), { silentError: true });
