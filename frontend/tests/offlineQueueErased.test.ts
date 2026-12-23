@@ -35,7 +35,7 @@ describe('changes that waited while a person was erased', () => {
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
     offlineQueue.set([]);
     await vi.waitFor(async () => expect(await db.sealedQueue.count()).toBe(0));
-    rejectedWritesStore.set({ count: 0, lastMessage: '' });
+    rejectedWritesStore.set({ count: 0, lastMessage: '', urls: [] });
     workspaceIdStore.set('w');
     const sessionKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(7), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
     await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey, sessionNonce: new Uint8Array(12) });
@@ -65,14 +65,27 @@ describe('changes that waited while a person was erased', () => {
     expect(waited(api.post.mock.calls[0])).toBe('0');
   });
 
-  it('are dropped with a message when they would create the person again; the rest goes out', async () => {
+  it('answered with ERR_PERSON_ERASED show a message; the rest goes out', async () => {
     api.post.mockRejectedValue(personErased());
     enqueueRequest('/exams/e/students', 'POST', { pseudonym_hmac: 'h' });
     enqueueRequest('/exams/e', 'PATCH', { title: 'Neu' });
     await flushOfflineQueue();
     expect(api.patch).toHaveBeenCalledTimes(1);
     expect(get(offlineQueue)).toEqual([]);
-    expect(get(rejectedWritesStore)).toEqual({ count: 1, lastMessage: translate('errors.code.ERR_PERSON_ERASED') });
+    expect(get(rejectedWritesStore)).toEqual({ count: 1, lastMessage: translate('errors.code.ERR_PERSON_ERASED'), urls: ['/exams/e/students'] });
+  });
+
+  it('name the deletion as the reason although papers and points answer 404 after it', async () => {
+    api.post.mockImplementation(async (path: string) => {
+      throw path.endsWith('/students') ? personErased() : new ApiError(404, 'ERR_SUBMISSION_NOT_FOUND', 'Submission not found.');
+    });
+    enqueueRequest('/exams/e/students', 'POST', { pseudonym_hmac: 'h' });
+    enqueueRequest('/exams/e/submissions', 'POST', { id: 's' });
+    await flushOfflineQueue();
+    enqueueRequest('/exams/e/submissions/s/scores', 'POST', { points: 1 });
+    await flushOfflineQueue();
+    const erased = translate('errors.code.ERR_PERSON_ERASED');
+    expect(get(rejectedWritesStore)).toEqual({ count: 3, lastMessage: erased, urls: ['/exams/e/students', '/exams/e/submissions', '/exams/e/submissions/s/scores'] });
   });
 
   it('wait for the teacher when they hold seats or teams, and go out once confirmed, later ones of the same course included', async () => {

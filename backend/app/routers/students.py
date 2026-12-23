@@ -117,6 +117,8 @@ async def erase_student_identity(
         # First: copies count too (Art. 17), and a restore still running must finish before the live rows are read.
         await trash.purge_student(db, teacher, exam.id, pseudonym_hmac)
         await erasures.begin(db, teacher)
+        # Again: a write that held the lock may have put a cleared layer into the trash meanwhile.
+        await trash.purge_student(db, teacher, exam.id, pseudonym_hmac)
     elif await _stored(db, (pseudonym_hmac, exam.id)) is None:
         raise api_error(
             status.HTTP_404_NOT_FOUND,
