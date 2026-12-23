@@ -10,6 +10,9 @@ import { offlineQueue } from '../src/lib/services/offlineQueue';
 import { sessionStore } from '../src/lib/stores/session';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import { hkdfMasterKey } from './helpers/keys';
+import { decryptGradeEntry, encryptGradeEntry } from '../src/lib/db/dbEncryption';
+import { mapApiToGradeEntry } from '../src/lib/repositories/sealedMapping';
+import { isUnconfirmedAgentEntry } from '../src/lib/gradebook/agentGrades';
 
 // Course rows skipped by the move (their course is gone on the server) exist nowhere else: deleting the old copy must keep them (#474).
 const mockStorage: Record<string, string> = {};
@@ -91,5 +94,22 @@ describe('the results move and course rows (#474)', () => {
     await expect(moveResults('all-server', 'hybrid')).rejects.toBeInstanceOf(MoveVerificationError);
     expect(fakeServer.state.storageMode).toBe('all-server');
     spy.mockRestore();
+  });
+
+  it('a grade an agent token wrote last stays an open suggestion when moved to the server', async () => {
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(9), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+    fakeServer.state.storageMode = 'hybrid';
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    fakeServer.state.courses.set('live', { id: 'live', title: 'Live', archived_at: null, details: null, created_at: '', updated_at: '' });
+    await db.rosterStudents.put({ id: 's', ...sealed() });
+    await db.gradeItems.put({ id: 'i', courseId: 'live', ...sealed() });
+    // As the move into this browser stored it: the server's record beside the sealed grade.
+    await db.gradeEntries.put({ ...(await encryptGradeEntry({ id: 'g', itemId: 'i', studentId: 's', value: 2 }, key)), agentTokenAt: '2026-12-23T10:00:00Z' });
+
+    await moveResults('hybrid', 'all-server');
+
+    const arrived = await decryptGradeEntry(mapApiToGradeEntry(fakeServer.state.gradeEntries.get('g') as never), key);
+    expect(arrived.value).toBe(2);
+    expect(isUnconfirmedAgentEntry(arrived)).toBe(true);
   });
 });

@@ -40,6 +40,7 @@ export function mapApiToSubmissionRecord(s: SubmissionWire, fallbackExamId: stri
     scanIv: s.scan_iv_b64 ? base64ToUint8Array(s.scan_iv_b64) : undefined,
     annotationCt: s.annotation_ciphertext_b64 ? base64ToUint8Array(s.annotation_ciphertext_b64) : undefined,
     annotationIv: s.annotation_iv_b64 ? base64ToUint8Array(s.annotation_iv_b64) : undefined,
+    ...(s.annotation_agent_at ? { annotationAgentAt: s.annotation_agent_at } : {}),
     // The scan never comes inside JSON (issue #414): `submissionRepository` fetches its raw bytes; the flag tells whether there is one.
     hasScan: Boolean(s.has_scan),
     hasAnnotations: s.has_annotations ?? Boolean(s.annotation_ciphertext_b64),
@@ -51,6 +52,7 @@ export function scoreFromApi(s: ApiSchemas['ExerciseScoreResponse']): ExerciseSc
     id: s.id,
     submissionId: s.submission_id,
     exerciseId: s.exercise_id,
+    ...(s.agent_token_at ? { agentTokenAt: s.agent_token_at } : {}),
     payloadCt: s.payload_ciphertext_b64 ? base64ToUint8Array(s.payload_ciphertext_b64) : undefined,
     payloadIv: s.payload_iv_b64 ? base64ToUint8Array(s.payload_iv_b64) : undefined,
   };
