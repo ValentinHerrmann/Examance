@@ -35,6 +35,16 @@ describe('the notice about changes waiting in this browser', () => {
     expect(get(requestedModeSwitch)).toBe('all-server');
   });
 
+  it('names the reason of a refusal, and offers no move the account may not make', () => {
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    capabilitiesStore.set({ storageMode: 'hybrid', allowedStorageModes: ['hybrid'] } as never);
+    offlineQueue.update((q) => q.map((req) => ({ ...req, refusal: 'not found' })));
+    render(HeldWritesBanner);
+    expect(screen.getByText(/not found/)).toBeTruthy();
+    expect(screen.queryByText(text('switch'))).toBeNull();
+    expect(screen.getByText(text('discard'))).toBeTruthy();
+  });
+
   it('discards only after a confirmation', async () => {
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
     render(HeldWritesBanner);

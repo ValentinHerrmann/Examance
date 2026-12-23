@@ -263,7 +263,7 @@ function registerDelete(ctx: StudentContext): void {
     'sheet_use_delete',
     {
       title: 'Delete a sheet use',
-      description: 'Moves every column of the use, with its plan, to the trash as one entry (restorable there for a while), and closes its team sign-up link for good. Only while nobody has a grade on the use. The library sheet stays.',
+      description: 'Moves every column of the use, with its plan, to the trash as one entry (restorable there for a while), and closes its team sign-up link for good; teams that signed up but are not in the plan yet are deleted too. Result links sent for the use stay until they expire: the teacher ends them in the app. Only while nobody has a grade on the use. The library sheet stays.',
       inputSchema: { course_id: z.string(), use_id: z.string() },
       annotations: { destructiveHint: true },
     },

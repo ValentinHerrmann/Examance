@@ -97,18 +97,22 @@ async function writeLink(use: SignupUse, scopeKey: string, link: ShareLink, cont
   });
 }
 
+const freeSet = (use: SignupUse) => new Set(freeStudentIds(planOf(use.items), idsOf(use), use.gradedIds));
+
+const stateOf = (use: SignupUse, o: Opened, settings: SignupSettings, info = o.info): SignupLinkState => ({ url: signupUrl(location.origin, o.link), settings, free: freeSet(use).size, codesLeft: info.codesLeft, expiresAt: info.expiresAt });
+
 /** Grouped students are claimed, the rest are free; the header is rewritten only when it changed. */
 async function publish(use: SignupUse, o: Opened, settings: SignupSettings): Promise<SignupLinkState> {
   const plan = planOf(use.items);
   const handleOf = await handles(o.link.shareId, use);
-  const free = new Set(freeStudentIds(plan, idsOf(use), use.gradedIds));
+  const free = freeSet(use);
   const grouped = idsOf(use).filter((id) => !free.has(id)).map((id) => handleOf.get(id) ?? '');
   const diff = claimDiff(o.info.claims, grouped);
   if (diff.add.length || diff.remove.length) await changeSignupClaims(use.courseId, o.scopeKey, diff);
   const header = headerFor(use, plan, handleOf, settings);
   const same = JSON.stringify(header) === JSON.stringify(o.header) && settings.expiresAt === o.info.expiresAt && settings.codesRequired === o.info.codesRequired;
   const info = same ? o.info : await writeLink(use, o.scopeKey, o.link, o.contentKey, header, settings);
-  return { url: signupUrl(location.origin, o.link), settings, free: header.students.length, codesLeft: info.codesLeft, expiresAt: info.expiresAt };
+  return stateOf(use, o, settings, info);
 }
 
 export interface SignupSync {
@@ -119,8 +123,8 @@ export interface SignupSync {
   skipped: number;
   /** Members left out because they got a grade meanwhile. */
   graded: number;
-  /** Null when the account may not run the link any more: it takes no more teams. Undefined with `error`: the link lives, its state is unknown. */
-  state: SignupLinkState | null | undefined;
+  /** Undefined with `error`: the link lives, its state is unknown. */
+  state: SignupLinkState | undefined;
   /** The link could not be updated after the teams were stored; the caller takes the items first, then reports this. */
   error?: unknown;
 }
@@ -166,15 +170,16 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
       const normal = { teams: applied.plan.teams, schedule: planRows(applied.plan, idsOf(use)).map((r) => r.slot) };
       items = await saveSheetPlan(items, normal, use.key);
     }
-    let state: SignupLinkState | null | undefined;
+    let state: SignupLinkState | undefined;
     let error: unknown;
+    const now = { ...use, items };
     try {
       // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
       for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
-      state = await publish({ ...use, items }, o, settingsOf(o));
+      state = await publish(now, o, settingsOf(o));
     } catch (err) {
-      // The added teams are stored: the caller must get them, or its next save would write the plan without them.
-      if (err instanceof ApiError && err.code === 'ERR_FEATURE_NOT_ALLOWED') state = null;
+      // The added teams are stored: the caller must get them, or its next save would write the plan without them. A link that takes no more teams can still be closed.
+      if (err instanceof ApiError && err.code === 'ERR_FEATURE_NOT_ALLOWED') state = stateOf(now, o, settingsOf(o));
       else error = err;
     }
     const nameById = new Map(use.members.map((m) => [m.student.id, formatStudentName(m.student.studentName) || '?']));
@@ -215,6 +220,11 @@ export function newSignupCodes(use: SignupUse, count: number): Promise<{ codes: 
     const codesLeft = await addSignupCodes(use.courseId, o.scopeKey, hashes);
     return { codes, codesLeft, url: signupUrl(location.origin, o.link) };
   });
+}
+
+/** How many signed-up teams wait on the use's link and are not in the plan yet; closing the link deletes them. */
+export async function waitingTeams(use: Pick<SignupUse, 'courseId' | 'group'>): Promise<number> {
+  return (await getSignupLink(use.courseId, await sheetScopeKey(use.group)))?.submissions.length ?? 0;
 }
 
 /** Closes the use's link; one that is not there counts as closed. */

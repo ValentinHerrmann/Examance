@@ -573,8 +573,12 @@ export interface QueuedRequest {
   workspaceId?: string;
   /** Refused as saved elsewhere meanwhile (#465): stays stored, holding back everything queued behind it, until the teacher chooses keep mine or take theirs. */
   awaitingDecision?: true;
-  /** Refused because the account keeps its results in the browser: stays stored without holding back later writes, until the teacher sends or discards it (`HeldWritesBanner.svelte`). */
+  /** The server takes no results of this account: stays stored without holding back later writes, until the teacher sends or discards it (`HeldWritesBanner.svelte`). */
   held?: true;
+  /** A held write the teacher sent again: any refusal holds it again, so it is never dropped without an answer. */
+  released?: true;
+  /** Why the server refused a held write when it was sent again. */
+  refusal?: string;
 }
 
 /** A delete held in this browser's trash (hybrid results, issue #125; `lib/trash/localTrash.ts`). Rows are kept exactly as stored, still sealed under their row-bound AAD, so a restore re-inserts them without re-encrypting. */

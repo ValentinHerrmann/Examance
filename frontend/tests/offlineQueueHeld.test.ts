@@ -11,7 +11,7 @@ const { ApiError } = await import('../src/lib/api/client');
 const { db } = await import('../src/lib/db/db');
 const queue = await import('../src/lib/services/offlineQueue');
 const { beginModeSwitch, finishModeSwitch } = await import('../src/lib/services/storageModeSwitch');
-const { hasQueuedWrites, dropHeldWritesAbout, enqueueOrThrow, enqueueRequest, flushOfflineQueue, heldWritesCount, offlineQueue, pendingWritesCount, dropHeldWrites, rejectedWritesStore, releaseHeldWrites } = queue;
+const { hasQueuedWrites, dropHeldWritesAbout, enqueueOrThrow, enqueueRequest, flushOfflineQueue, heldRefusal, heldWritesCount, offlineQueue, pendingWritesCount, dropHeldWrites, rejectedWritesStore, releaseHeldWrites } = queue;
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 
 const inBrowser = () => new ApiError(503, 'ERR_RESULTS_IN_BROWSER', 'Results stay in the browser.');
@@ -126,6 +126,53 @@ describe('writes the server refuses because results stay in the browser', () => 
     await dropHeldWrites();
     expect(urls()).toEqual(['/exams/e']);
     await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.url)).toEqual(['/exams/e']));
+  });
+
+  it.each([
+    [404, 'ERR_SUBMISSION_NOT_FOUND'],
+    [422, 'ERR_VALIDATION'],
+    [409, 'ERR_SUBMISSION_EXISTS'],
+  ])('stay with the reason when the server answers %i once the teacher sends them, and only the rest goes out', async (status, code) => {
+    enqueueOrThrow(inBrowser(), '/exams/e/submissions', 'POST', { id: 's' });
+    enqueueOrThrow(inBrowser(), '/exams/e/submissions/s/scores', 'PUT', { scores: [] });
+    enqueueOrThrow(inBrowser(), '/exams/f/submissions', 'POST', { id: 't' });
+    api.post.mockImplementation(async (path: string) => {
+      if (path.startsWith('/exams/e/')) throw new ApiError(status, code, 'refused here');
+    });
+    await releaseHeldWrites();
+    // The scores need the refused row, so they wait behind it unsent.
+    expect(urls()).toEqual(['/exams/e/submissions', '/exams/e/submissions/s/scores']);
+    expect(get(heldWritesCount)).toBe(2);
+    expect(get(heldRefusal)).toBe('refused here');
+    expect(get(rejectedWritesStore).count).toBe(0);
+    await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.held)).toEqual([true, true]));
+
+    api.post.mockReset().mockResolvedValue(undefined);
+    await releaseHeldWrites();
+    expect(get(offlineQueue)).toEqual([]);
+    expect(get(heldRefusal)).toBe('');
+  });
+
+  it('stay when the connection drops while they are sent and the server refuses them later', async () => {
+    enqueueOrThrow(inBrowser(), '/exams/e/submissions/s/scores', 'PUT', { scores: [] });
+    api.put.mockRejectedValueOnce(new ApiError(0, 'ERR_NETWORK', 'offline')).mockRejectedValueOnce(new ApiError(404, 'ERR_SUBMISSION_NOT_FOUND', 'gone'));
+    await releaseHeldWrites();
+    expect(get(heldWritesCount)).toBe(0);
+    await flushOfflineQueue();
+    expect(get(heldWritesCount)).toBe(1);
+    expect(get(heldRefusal)).toBe('gone');
+  });
+
+  it('wait as well when results on the server are switched off for the account', async () => {
+    const off = new ApiError(403, 'ERR_FEATURE_NOT_ALLOWED', 'off');
+    api.put.mockRejectedValue(off);
+    enqueueRequest('/exams/e/submissions/s/scores', 'PUT', { scores: [] });
+    enqueueRequest('/exams/e', 'PATCH', {});
+    await flushOfflineQueue();
+    enqueueOrThrow(off, '/exams/e/submissions/t/scores', 'PUT', { scores: [] });
+    expect(urls()).toEqual(['/exams/e/submissions/s/scores', '/exams/e/submissions/t/scores']);
+    expect(get(heldWritesCount)).toBe(2);
+    expect(get(rejectedWritesStore).count).toBe(0);
   });
 
   it('are dropped with an erased student, and only theirs', async () => {

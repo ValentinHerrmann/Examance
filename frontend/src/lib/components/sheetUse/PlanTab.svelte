@@ -79,6 +79,7 @@
 
   let projecting = $state(false);
   let signupOpen = $state(false);
+  let signupOn = $derived(!!$featuresStore.student_signup && $moduleOn("team_signup"));
 
   function project() {
     enterFullscreen();
@@ -134,13 +135,13 @@
 <PlanBoard {plan} {members} {seating} {seatNames} schedule={$moduleOn("sheet_planning")} {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change}>
   {#snippet toolbarEnd()}
     {#if !readonly && $moduleOn("sheet_planning")}<Button size="sm" variant="outlined" icon={faDisplay} title={$t("gradebook.plan.projectorHint")} onClick={project}>{$t("gradebook.plan.projector")}</Button>{/if}
-    {#if !readonly && $featuresStore.student_signup && $moduleOn("team_signup")}<Button size="sm" variant={signup ? "solid" : "outlined"} icon={faUsersLine} title={$t("gradebook.signup.buttonHint")} onClick={() => (signupOpen = true)}>{signup ? $t("gradebook.signup.buttonLive") : $t("gradebook.signup.button")}</Button>{/if}
+    {#if !readonly && (signupOn || signup)}<Button size="sm" variant={signup ? "solid" : "outlined"} icon={faUsersLine} title={$t("gradebook.signup.buttonHint")} onClick={() => (signupOpen = true)}>{signup ? $t("gradebook.signup.buttonLive") : $t("gradebook.signup.button")}</Button>{/if}
     <SaveStatus status={$autosave} />
   {/snippet}
 </PlanBoard>
 
 {#if signupOpen}
-  <SignupPanel open use={() => signupUse()} linkState={signup} loadError={signupError} onState={onSignup} onClose={() => (signupOpen = false)} />
+  <SignupPanel open canChange={signupOn} use={() => signupUse()} linkState={signup} loadError={signupError} onState={onSignup} onClose={() => (signupOpen = false)} />
 {/if}
 
 {#if projecting}
