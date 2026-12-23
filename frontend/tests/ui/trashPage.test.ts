@@ -24,7 +24,7 @@ vi.mock('../../src/lib/repositories/examRepository', () => ({ examRepository: { 
 
 const { default: TrashPage } = await import('../../src/routes/trash/+page.svelte');
 
-const button = (key: string) => screen.getByRole('button', { name: translate(key) });
+const button = (key: 'trash.restore' | 'trash.purge') => screen.getByRole('button', { name: translate(key) });
 
 describe('Trash page with one deleted exam in both trashes', () => {
   beforeEach(async () => {
@@ -47,7 +47,7 @@ describe('Trash page with one deleted exam in both trashes', () => {
   it.each([
     ['trash.restore', server.restoreServerGroup],
     ['trash.purge', server.purgeServerGroup],
-  ])('%s covers both parts', async (label, onServer) => {
+  ] as const)('%s covers both parts', async (label, onServer) => {
     await fireEvent.click(button(label));
     await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: translate(label) }));
     await waitFor(async () => expect(await db.trash.count()).toBe(0));
