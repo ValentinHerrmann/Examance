@@ -4,7 +4,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## Request plumbing
 
-- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
+- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set. A sealed row an agent token may write records it with `agent_write_time(request)`.
 - Every HTTP error (status, English detail, stable `ERR_*` code the frontend translates, optional extra headers) → `app/errors.py` `api_error`; never a bare `HTTPException(...)` (`tests/test_error_codes.py` checks); a new code needs `errors.code.*` texts in en and de (`frontend/src/lib/i18n/*/errors.ts`). Sealed-row 404/409/412 and per-feature `not_found()` wrappers sit on top of it.
 - Public maintenance status body → `services/maintenance_status.py` `status_of`; account LaTeX package list body → `services/account_latex_packages.py`; per-account feature switches (users and allowed domains) → `services/account_features.py`. Routers never import routers.
 - Sessions (issue a session after a completed sign-in) → `services/auth_session.py` `issue_session`; ending all of an account's sessions and agent tokens → `end_all_access` (take `services/account_lock.py` `lock_account` before other writes; `lock_current` in a signed-in request that changes factors, password or key copies). Clearing an account's factors for it → `services/factor_reset.py` `reset_factors`.

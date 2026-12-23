@@ -280,6 +280,8 @@ export interface OmrScoreMeta {
   reviewedAt?: string;
   /** Agent rows with parts: when each part (letter or `REST_KEY`) was confirmed on its own. */
   partsReviewedAt?: Record<string, string>;
+  /** Agent rows: when the teacher set the points of an open suggestion or confirmed them before the agent's last write (the whole row, single parts). The app still asks for confirmation; AI tools never change these points (`isHeldFromAgent`). */
+  earlierReview?: { row?: string; parts?: Record<string, string> };
     /** Detection batch that produced this row (when, params, algorithm version). Absent on rows detected before settings existed ("not recorded", don't assume current defaults). Carried through review actions (mcScore.ts spreads `omrMeta`) so a verified row keeps its detection provenance. */
   run?: OmrRunInfo;
   /** Registration diagnostics of the page this exercise sits on. */
@@ -317,6 +319,8 @@ export interface ExerciseScoreRecord extends MaybeUndecryptable {
   id: string;               // UUID
   submissionId: string;
   exerciseId: string;
+  /** When an agent token last wrote the row, as the server recorded it; only on rows as stored, opening turns it into an open suggestion (`openedAgentScore`). */
+  agentTokenAt?: string;
   score?: number;
   selectedOptions?: number[];
   omrMeta?: OmrScoreMeta;
@@ -504,6 +508,8 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   /** AES-256-GCM ciphertext of annotation JSON vector layer. */
   annotationCt?: Uint8Array;
   annotationIv?: Uint8Array;
+  /** When an agent token last wrote the annotation layer, as the server recorded it; gone once this app saves the layer. */
+  annotationAgentAt?: string;
   createdAt: string;
   /** Presence flags, set in both modes even when a list read left `scanCt`/`annotationCt` out (`submissionRepository.getByExamId` options); hybrid keeps them on the `submissions` row (issue #414). */
   hasScan?: boolean;

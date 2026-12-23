@@ -179,7 +179,7 @@ export const EXERCISE_CODEC: RecordCodec<ExerciseRecord> = {
 
 export const SCORE_CODEC: RecordCodec<ExerciseScoreRecord> = {
   kind: 'score',
-  plain: ['id', 'submissionId', 'exerciseId'],
+  plain: ['id', 'submissionId', 'exerciseId', 'agentTokenAt'],
   sealed: ['score', 'selectedOptions', 'omrMeta', 'partScores'],
   // Binds a result to its submission and question (issue #85): a moved row cannot pass as another pupil's.
   aad: (r) => aadFor('score', r.submissionId, r.exerciseId),
@@ -235,7 +235,7 @@ export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
 
 export const GRADE_ENTRY_CODEC: RecordCodec<GradeEntryRecord> = {
   kind: 'gradeEntry',
-  plain: ['id', 'itemId', 'studentId', 'updatedAt'],
+  plain: ['id', 'itemId', 'studentId', 'updatedAt', 'agentTokenAt'],
   sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo', 'criteria', 'override', 'takenFrom', 'agent', 'parts', 'absences', 'percent'],
   aad: (r) => aadFor('gradeEntry', r.id, r.itemId, r.studentId),
 };
@@ -252,7 +252,7 @@ export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {
   kind: 'submission',
   plain: [
     'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'tiltedPages', 'scanCt', 'scanIv', 'annotationCt',
-    'annotationIv', 'createdAt',
+    'annotationIv', 'annotationAgentAt', 'createdAt',
     // Presence flags (issue #414) travel with the record, so `putSubmissionRows` refuses a sealed list row that lacks its blobs.
     'hasScan', 'hasAnnotations',
   ],

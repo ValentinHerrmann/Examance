@@ -272,6 +272,8 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   takenFrom?: number;
   /** Written by an AI agent through the connector (issue #387, `lib/gradebook/agentGrades.ts`): counts nowhere until `confirmedAt`, and stays afterwards so the provenance shows. */
   agent?: GradeEntryAgent;
+  /** When an agent token last wrote the row, as the server recorded it; only on rows as stored, opening turns it into an open suggestion (`openedAgentEntry`). */
+  agentTokenAt?: string;
   /** Collected grade (issue #443): points per part id. */
   parts?: Record<string, CollectedCell>;
   /** Collected grade: ISO dates the student was absent (only part dates and their previous lessons). */
