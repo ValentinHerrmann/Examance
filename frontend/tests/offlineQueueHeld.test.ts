@@ -13,6 +13,8 @@ const { httpErrorStore } = await import('../src/lib/stores/httpErrorStore');
 const queue = await import('../src/lib/services/offlineQueue');
 const { beginModeSwitch, finishModeSwitch } = await import('../src/lib/services/storageModeSwitch');
 const { hasQueuedWrites, dropWritesAbout, enqueueOrThrow, enqueueRequest, flushOfflineQueue, heldReasons, heldWritesCount, offlineQueue, pendingWritesCount, dropHeldWrites, rejectedWritesStore, releaseHeldWrites, withQueueHeld } = queue;
+const { sessionStore } = await import('../src/lib/stores/session');
+const { hkdfMasterKey } = await import('./helpers/keys');
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 
 const inBrowser = () => new ApiError(503, 'ERR_RESULTS_IN_BROWSER', 'Results stay in the browser.');
@@ -26,11 +28,15 @@ const sent = () => [...api.post.mock.calls, ...api.put.mock.calls, ...api.patch.
 describe('writes the server refuses because results stay in the browser', () => {
   beforeEach(async () => {
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
+    const sessionKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(7), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey, sessionNonce: new Uint8Array(12) });
     offlineQueue.set([]);
     await vi.waitFor(async () => expect(await db.offlineQueue.count()).toBe(0));
     rejectedWritesStore.set({ count: 0, lastMessage: '', urls: [] });
     workspaceIdStore.set('w');
     workspaceStatusStore.set({ state: 'ok' });
+    // The opened workspace replays by itself; that run must not meet the entries of the test.
+    await flushOfflineQueue();
     finishModeSwitch();
   });
 
