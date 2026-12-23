@@ -346,12 +346,11 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
     if (missing.some(Boolean)) throw new MoveVerificationError('roster', 'grades');
     return {};
   }
-  const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray()]);
+  const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray().then((rows) => Promise.all(rows.map(gradeForServer)))]);
   const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
   const itemIds = new Set(keptItems.map((i) => i.id));
   // The server takes one grade per (item, student): a browser that stored two sends the newest.
-  const { kept: newestEntries, dropped: supersededEntries } = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId)));
-  const keptEntries = await Promise.all(newestEntries.map(gradeForServer));
+  const { kept: keptEntries, dropped: supersededEntries } = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId)));
   for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
   // An older server copy of the pair under another id (kept after an earlier move) would refuse the moved grade.
   const pairs = new Map(keptEntries.map((e) => [`${e.itemId}|${e.studentId}`, e.id]));
