@@ -58,6 +58,8 @@ class SubmissionResponse(BaseModel):
     scan_iv_b64: str | None = None
     annotation_ciphertext_b64: str | None = None
     annotation_iv_b64: str | None = None
+    #: When an agent token last wrote the annotation layer; null when a signed-in session did, or for layers from before this was recorded.
+    annotation_agent_at: datetime | None = None
     created_at: datetime
     # : Cheap presence flags so a light list (scan bytes omitted) can still show : "has a scan" / "has annotations" without paying for the ciphertext.
     has_scan: bool = False

@@ -7,7 +7,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 
-from app.dependencies import DB, TeachingTeacher, agent_scope_refused, get_teaching_teacher
+from app.dependencies import (
+    DB,
+    TeachingTeacher,
+    agent_scope_refused,
+    agent_write_time,
+    get_teaching_teacher,
+)
 from app.models.course import RosterStudent
 from app.models.gradebook import GradeEntry, GradeItem
 from app.models.teacher import Teacher
@@ -40,7 +46,8 @@ def _item_out(row: GradeItem) -> GradeItemResponse:
 
 def _entry_out(row: GradeEntry) -> GradeEntryResponse:
     return GradeEntryResponse(
-        **sealed_rows.sealed_fields(row), item_id=row.item_id, student_id=row.student_id
+        **sealed_rows.sealed_fields(row), item_id=row.item_id, student_id=row.student_id,
+        agent_token_at=row.agent_token_at,
     )
 
 
@@ -147,7 +154,7 @@ async def list_grade_entries(
     dependencies=[Depends(require_server_results_writable), Depends(_grade_rows_module)],
 )
 async def put_grade_entry(
-    entry_id: uuid.UUID, body: GradeEntryIn, db: DB, teacher: TeachingTeacher
+    entry_id: uuid.UUID, body: GradeEntryIn, request: Request, db: DB, teacher: TeachingTeacher
 ) -> GradeEntryResponse:
     """Upsert by id; item and student must both be the teacher's and never change on an existing row; a stale `expected_updated_at` answers 412."""
     await _own_item(db, teacher, body.item_id)
@@ -163,6 +170,7 @@ async def put_grade_entry(
         ("The student already has a grade on this item.", "ERR_GRADE_ENTRY_EXISTS"),
         expected_updated_at=body.expected_updated_at,
     )
+    row.agent_token_at = agent_write_time(request)
     return _entry_out(row)
 
 

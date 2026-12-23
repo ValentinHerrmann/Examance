@@ -59,6 +59,8 @@ class ScanSubmission(Base):
     scan_iv: Mapped[bytes] = mapped_column(LargeBinary(12), nullable=False)
     annotation_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     annotation_iv: Mapped[bytes | None] = mapped_column(LargeBinary(12), nullable=True)
+    # When an agent token last wrote the layer; null = a signed-in session did, or the layer is older than this column.
+    annotation_agent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

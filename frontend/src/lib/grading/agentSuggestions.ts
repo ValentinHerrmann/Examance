@@ -1,4 +1,4 @@
-/** Point suggestions of AI agents (issue #361, docs/dev/agent_bridge.md): a score row with `omrMeta.source === 'agent'` counts like an unchecked reading until the teacher confirms it, and results leave the app (result links, e-mail/Artemis delivery, grade export) only once every suggestion is confirmed. The server cannot see the source inside the sealed payload, so this is the only enforcement. */
+/** Point suggestions of AI agents (issue #361, docs/dev/agent_bridge.md): a score row with `omrMeta.source === 'agent'` counts like an unchecked reading until the teacher confirms it, and results leave the app (result links, e-mail/Artemis delivery, grade export) only once every suggestion is confirmed. The source lives inside the sealed payload; the server adds only when an agent token last wrote the row (`openedAgentScore`, `db/agentWritten.ts`), so the app enforces the rest. */
 import type { ExerciseScoreRecord, OmrScoreMeta } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
 import { isMcQuestion } from './mcScore';

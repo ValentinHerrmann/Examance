@@ -116,7 +116,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Pointer input, strokes, palm guard, scratch-out, undo: see "Grading input and saving" in `docs/dev/grading_by_exercise.md`.
 - Strokes → only `grading/strokeRenderer.ts` (any `StrokeContext`: a canvas, or the connector's pdf-lib writer `bridge/pdfStrokes.ts`); mark fonts, extents and text wrapping only `grading/strokeGeometry.ts`.
 - Closing remark → only `grading/closingRemark.ts` (placement below the score table, flush right, the PDF gate).
-- AI marks: unconfirmed ones orange and dropped from every PDF; told apart, confirmed (per part through `partsReviewedAt`, `confirmAgentPart`, #237) and merged only through `grading/agentSuggestions.ts`; a 412 on the layer through `grading/annotationMerge.ts` (#361).
+- AI marks: unconfirmed ones orange and dropped from every PDF; told apart, confirmed (per part through `partsReviewedAt`, `confirmAgentPart`, #237) and merged only through `grading/agentSuggestions.ts`; a 412 on the layer through `grading/annotationMerge.ts` (#361). What the server recorded about the last writer → `db/agentWritten.ts`, applied by `decryptScore`/`decryptGradeEntry`.
 - Connector start commands → `agents/connectorSnippets.ts` + `settings/ConnectorSnippets`.
 - Strokes glowing before they vanish → `drawGlow` (`grading/strokeRenderer.ts`).
 - Annotation undo/redo → `grading/strokeHistory.ts` + `grading/annotationUndo.ts`.

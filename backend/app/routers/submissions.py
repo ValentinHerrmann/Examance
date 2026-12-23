@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -15,6 +16,7 @@ from app.dependencies import (
     TeachingTeacher,
     agent_lacks,
     agent_scope_refused,
+    agent_write_time,
     get_exam_for_teacher,
     get_submission_for_teacher,
     get_teaching_teacher,
@@ -75,6 +77,7 @@ async def _swap_annotations(
     expected: bytes | None,
     ciphertext: bytes | None,
     iv: bytes | None,
+    agent_at: datetime | None = None,
 ) -> None:
     """Compare-and-set of the annotation layer in one UPDATE, so two writers can never both pass the check; 412 when the stored IV is not *expected*."""
     stored = ScanSubmission.annotation_iv
@@ -82,12 +85,12 @@ async def _swap_annotations(
     result = await db.execute(
         update(ScanSubmission)
         .where(ScanSubmission.id == sub.id, match)
-        .values(annotation_ciphertext=ciphertext, annotation_iv=iv)
+        .values(annotation_ciphertext=ciphertext, annotation_iv=iv, annotation_agent_at=agent_at)
         .execution_options(synchronize_session=False)
     )
     if rowcount(result) != 1:
         raise _annotations_changed()
-    await db.refresh(sub, ["annotation_ciphertext", "annotation_iv"])
+    await db.refresh(sub, ["annotation_ciphertext", "annotation_iv", "annotation_agent_at"])
 
 
 router = APIRouter(
@@ -130,6 +133,7 @@ def _to_response(
         scan_iv_b64=encode_b64_or_none(sub.scan_iv),
         annotation_ciphertext_b64=encode_b64_or_none(layer),
         annotation_iv_b64=encode_b64_or_none(sub.annotation_iv),
+        annotation_agent_at=sub.annotation_agent_at,
         created_at=sub.created_at,
         has_scan=has_scan(sub) if scan_present is None else scan_present,
         has_annotations=bool(layer) if annotations_present is None else annotations_present,
@@ -300,6 +304,8 @@ async def _apply_annotations(
         return
     sub.annotation_ciphertext = ann_bytes
     sub.annotation_iv = ann_iv if ann_bytes is not None else None
+    # Only signed-in sessions reach the upsert; agents write layers through PUT …/annotations.
+    sub.annotation_agent_at = None
 
 
 async def _upsert_existing(
@@ -466,12 +472,12 @@ async def update_score(body: SubmissionScoreUpdate, sub: LiveSubmission, db: DB)
     dependencies=[Depends(require_server_results_writable)],
 )
 async def replace_annotations(
-    body: SubmissionAnnotationsUpdate, sub: LiveSubmission, db: DB
+    body: SubmissionAnnotationsUpdate, request: Request, sub: LiveSubmission, db: DB
 ) -> SubmissionResponse:
     """Replace the sealed annotation layer if it is still the one the writer read (issue #361); 412 `ERR_ANNOTATIONS_CHANGED` otherwise. Scan and pseudonym stay untouched."""
     ciphertext = decode_b64(body.annotation_ciphertext_b64, "annotation_ciphertext_b64")
     iv = decode_b64(body.annotation_iv_b64, "annotation_iv_b64", expected_len=GCM_IV_BYTES)
-    await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ciphertext, iv)
+    await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ciphertext, iv, agent_write_time(request))
     return _to_response(sub, pseudonym_version=await _exam_pseudonym_version(db, sub))
 
 
@@ -493,6 +499,7 @@ async def clear_grading(
     sub.total_score = None
     sub.annotation_ciphertext = None
     sub.annotation_iv = None
+    sub.annotation_agent_at = None
     # Per-exercise scores are grading data too.
     await db.execute(delete(ExerciseScore).where(ExerciseScore.submission_id == sub.id))
     await db.flush()

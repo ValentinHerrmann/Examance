@@ -111,13 +111,15 @@ function mergeStoredRow(
   opts: { clearAnnotations?: boolean; clearTotal?: boolean; omitScan?: boolean }
 ): SubmissionRecord {
   if (!stored) return encrypted;
-  const merged = { ...encrypted };
+  // Like the server: a layer this app writes or clears is no longer the agent's; a kept one keeps its time.
+  const keepsLayer = !plain.annotationCt && !opts.clearAnnotations;
+  const merged = { ...encrypted, annotationAgentAt: keepsLayer ? stored.annotationAgentAt : undefined };
   // A grading save carries the scan it loaded, which a later scan may have extended; `omitScan` keeps the stored one.
   if (!plain.scanCt || opts.omitScan) {
     merged.scanCt = stored.scanCt;
     merged.scanIv = stored.scanIv;
   }
-  if (!plain.annotationCt && !opts.clearAnnotations) {
+  if (keepsLayer) {
     merged.annotationCt = stored.annotationCt;
     merged.annotationIv = stored.annotationIv;
   }
@@ -306,6 +308,7 @@ export const submissionRepository = {
       sub.totalScore = undefined;
       sub.annotationCt = undefined;
       sub.annotationIv = undefined;
+      sub.annotationAgentAt = undefined;
       sub.hasAnnotations = false;
       const encrypted = await encryptSubmission(sub, key);
       await putSubmissionRows([encrypted]);

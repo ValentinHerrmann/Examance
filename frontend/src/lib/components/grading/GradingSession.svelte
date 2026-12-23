@@ -45,6 +45,7 @@
   import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
   import { AnnotationsChangedError } from "#lib/repositories/submissionRepository";
+  import AgentLayerNotice from "#lib/components/grading/AgentLayerNotice.svelte";
   import GradingWorkspace from "#lib/components/grading/GradingWorkspace.svelte";
   import { loadScoreBoxContext, type ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { t, translate } from "#lib/i18n";
@@ -555,6 +556,7 @@
         {/snippet}
       </Alert>
     {/if}
+    <AgentLayerNotice sub={currentSub} onConfirm={() => gradingStore.markDirty()} />
     <GradingWorkspace
       bind:this={workspace}
       {examId}

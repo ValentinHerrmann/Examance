@@ -42,3 +42,5 @@ class ExerciseScoreResponse(BaseModel):
     payload_ciphertext_b64: str | None = None
     payload_iv_b64: str | None = None
     updated_at: datetime
+    #: When an agent token last wrote the row; null when a signed-in session did, or for rows from before this was recorded.
+    agent_token_at: datetime | None = None

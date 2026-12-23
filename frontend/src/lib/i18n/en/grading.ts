@@ -218,6 +218,9 @@ export const grading: Translations['grading'] = {
         note: 'The agent\'s reason: {note}',
         confirm: 'Confirm',
         confirmed: 'Confirmed by you',
+        layerNotice: 'An AI agent was the last to write the marks on this sheet ({date}). Look through the whole sheet, the red marks too. "Looked through" or your next saved change takes them over; you still confirm orange marks per exercise.',
+        layerConfirm: 'Looked through',
+        layerBlocked: 'An AI agent was the last to write the marks on a sheet{name}. Look through it in grading and confirm it before creating PDFs.',
         releaseBlocked: '{count} point suggestions of an AI agent are not confirmed yet. Results can be shared, sent or exported only once all of them are confirmed.',
     },
     scoreEntry: {

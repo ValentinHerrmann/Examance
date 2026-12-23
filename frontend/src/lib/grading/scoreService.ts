@@ -24,7 +24,7 @@ type SaveOpts = {
   /** IV of the annotation layer the grade page loaded (null = none): the save then never writes over AI marks added meanwhile (`AnnotationsChangedError`, issue #361). */
   ifAnnotationIv?: Uint8Array | null;
   /** The grade page's new annotation layer; like the total it reaches `submission` only once the save succeeded, so a retry still sees the stored layer. */
-  annotation?: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'hasAnnotations'>;
+  annotation?: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'annotationAgentAt' | 'hasAnnotations'>;
 };
 
 /** What a save does with one exercise: write `row`, delete the stored row, or keep it; `effective` is the score it ends up with. */

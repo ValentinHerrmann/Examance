@@ -8,16 +8,18 @@ import { courseResultTables, db, examResultTables } from '#lib/db/db';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { ALL_BLOB_PARTS, deleteSubmissionRows, getSubmissionRows, putSubmissionRows, submissionTables } from '#lib/db/submissionRows';
 import {
+  decryptGradeEntry,
   decryptReview,
   decryptScore,
   decryptStudent,
   decryptSubmission,
+  encryptGradeEntry,
   encryptReview,
   encryptScore,
   encryptStudent,
   encryptSubmission,
 } from '#lib/db/dbEncryption';
-import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
+import type { ExerciseScoreRecord, GradeEntryRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
 import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
 import { asKeyed, studentServerPayload } from '#lib/repositories/studentRepository';
@@ -325,6 +327,13 @@ async function moveRoster(direction: MoveDirection): Promise<{ students: number;
   return { students: students.length, moved };
 }
 
+/** A stored grade ready for the server, which records this app as its writer: one an agent token wrote last is sealed again as the open suggestion it is. */
+async function gradeForServer(row: GradeEntryRecord): Promise<GradeEntryRecord> {
+  if (!row.agentTokenAt) return row;
+  const opened = await decryptGradeEntry(row, key());
+  return opened.decryptFailed ? row : encryptGradeEntry(opened, key());
+}
+
 /** Grade items and grades (issue #375) as stored rows, after the students they point at; items of a course gone from the server stay behind. */
 async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>): Promise<MovedCourseRows> {
   if (direction === 'to-browser') {
@@ -341,7 +350,8 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
   const itemIds = new Set(keptItems.map((i) => i.id));
   // The server takes one grade per (item, student): a browser that stored two sends the newest.
-  const { kept: keptEntries, dropped: supersededEntries } = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId)));
+  const { kept: newestEntries, dropped: supersededEntries } = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId)));
+  const keptEntries = await Promise.all(newestEntries.map(gradeForServer));
   for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
   // An older server copy of the pair under another id (kept after an earlier move) would refuse the moved grade.
   const pairs = new Map(keptEntries.map((e) => [`${e.itemId}|${e.studentId}`, e.id]));

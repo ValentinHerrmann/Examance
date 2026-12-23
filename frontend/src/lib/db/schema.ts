@@ -316,6 +316,8 @@ export interface ExerciseScoreRecord extends MaybeUndecryptable {
   id: string;               // UUID
   submissionId: string;
   exerciseId: string;
+  /** When an agent token last wrote the row, as the server recorded it; only on rows as stored, opening turns it into an open suggestion (`openedAgentScore`). */
+  agentTokenAt?: string;
   score?: number;
   selectedOptions?: number[];
   omrMeta?: OmrScoreMeta;
@@ -498,6 +500,8 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   /** AES-256-GCM ciphertext of annotation JSON vector layer. */
   annotationCt?: Uint8Array;
   annotationIv?: Uint8Array;
+  /** When an agent token last wrote the annotation layer, as the server recorded it; gone once this app saves the layer. */
+  annotationAgentAt?: string;
   createdAt: string;
   /** Presence flags, set in both modes even when a list read left `scanCt`/`annotationCt` out (`submissionRepository.getByExamId` options); hybrid keeps them on the `submissions` row (issue #414). */
   hasScan?: boolean;

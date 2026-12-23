@@ -23745,6 +23745,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -24161,6 +24173,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -30071,6 +30095,18 @@
               }
             ],
             "title": "Annotation Iv B64"
+          },
+          "annotation_agent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Agent At"
           },
           "created_at": {
             "type": "string",

@@ -201,7 +201,7 @@ async function refill(row: SubmissionRecord, key: CryptoKey | null, result: Rest
     return;
   }
   // Only what the clear removed comes back; the annotation bytes keep their submission-bound AAD (same id).
-  const annotations = { annotationCt: row.annotationCt, annotationIv: row.annotationIv, hasAnnotations: Boolean(row.annotationCt) };
+  const annotations = { annotationCt: row.annotationCt, annotationIv: row.annotationIv, annotationAgentAt: row.annotationAgentAt, hasAnnotations: Boolean(row.annotationCt) };
   await putSubmissionRows([await encryptSubmission({ ...current, totalScore: before.totalScore, ...annotations }, key)]);
   tally(result, 'scan_submissions');
 }

@@ -7520,6 +7520,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** ExerciseSharingUpdate */
         ExerciseSharingUpdate: {
@@ -7668,6 +7670,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** GradeItemIn */
         GradeItemIn: {
@@ -9899,6 +9903,8 @@ export interface components {
             annotation_ciphertext_b64?: string | null;
             /** Annotation Iv B64 */
             annotation_iv_b64?: string | null;
+            /** Annotation Agent At */
+            annotation_agent_at?: string | null;
             /**
              * Created At
              * Format: date-time

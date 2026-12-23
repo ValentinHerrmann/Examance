@@ -216,6 +216,9 @@ export const grading = {
         note: 'Begründung des Agenten: {note}',
         confirm: 'Bestätigen',
         confirmed: 'Von Ihnen bestätigt',
+        layerNotice: 'Zuletzt hat ein KI-Agent die Markierungen auf diesem Blatt geschrieben ({date}). Sehen Sie das ganze Blatt durch, auch die roten Markierungen. „Durchgesehen“ oder Ihre nächste gespeicherte Änderung übernimmt sie; orange Markierungen bestätigen Sie weiterhin je Aufgabe.',
+        layerConfirm: 'Durchgesehen',
+        layerBlocked: 'Zuletzt hat ein KI-Agent die Markierungen auf einem Blatt geschrieben{name}. Sehen Sie es in der Korrektur durch und bestätigen Sie es, bevor Sie PDFs erstellen.',
         releaseBlocked: 'Noch {count} Punktvorschläge eines KI-Agenten sind nicht bestätigt. Ergebnisse lassen sich erst teilen, verschicken oder exportieren, wenn alle bestätigt sind.',
     },
     scoreEntry: {

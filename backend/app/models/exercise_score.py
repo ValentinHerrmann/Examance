@@ -27,6 +27,8 @@ class ExerciseScore(Base):
     )
     payload_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     payload_iv: Mapped[bytes | None] = mapped_column(LargeBinary(12), nullable=True)
+    # When an agent token last wrote the row; null = a signed-in session did, or the row is older than this column.
+    agent_token_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

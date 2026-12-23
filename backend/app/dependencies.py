@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
@@ -80,6 +81,11 @@ class AgentContext:
     token: AgentToken
     teacher: Teacher
     scopes: tuple[str, ...]
+
+
+def agent_write_time(request: Request) -> datetime | None:
+    """What a write records as its agent time: now for an agent token, None for a signed-in session. Assigned on every write, so a row always names its last writer (docs/dev/agent_bridge.md)."""
+    return datetime.now(UTC) if getattr(request.state, "agent_token", None) is not None else None
 
 
 def agent_lacks(request: Request, scope: str) -> bool:
