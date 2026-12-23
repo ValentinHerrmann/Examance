@@ -29,7 +29,7 @@ from .test_trash import _groups, _score
 
 pytestmark = pytest.mark.asyncio
 
-ANNA, BEN = "a7" * 32, "b7" * 32
+ANNA, BEN = "a" * 64, "b7" * 32
 PURGE = "/api/v1/user/purge-server-student-data"
 PERMANENT = {"permanent": "true"}
 
