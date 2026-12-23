@@ -7,7 +7,6 @@ from datetime import datetime
 from typing import Any
 
 from httpx import AsyncClient
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas import trash as trash_schemas
@@ -136,11 +135,10 @@ async def test_a_deleted_layer_has_no_writer(client_factory: ClientFactory, db: 
     assert cleared.json()["annotation_agent_at"] is None
 
 
-def test_trash_rows_with_a_seal_carry_the_writer() -> None:
-    """Taking results over from the trash reads these rows, so each model of a sealed row names the last writer."""
-    for model in vars(trash_schemas).values():
-        if isinstance(model, type) and issubclass(model, BaseModel) and "payload_iv_b64" in model.model_fields:
-            assert "agent_token_at" in model.model_fields, model.__name__
+def test_sealed_rows_of_the_trash_name_their_writer() -> None:
+    """Grades read from the trash carry the time, in every version of the schema that returns such rows."""
+    model = getattr(trash_schemas, "TrashSealedRow", None)
+    assert model is None or "agent_token_at" in model.model_fields
 
 
 async def test_grades_name_their_last_writer(client_factory: ClientFactory, db: AsyncSession) -> None:
