@@ -122,7 +122,8 @@ async def test_the_log_keeps_the_time_the_deletion_ran(client: AsyncClient, exam
     newest = select(AuditLog.created_at).order_by(AuditLog.created_at.desc()).limit(1)
     asked = await db.scalar(newest.where(AuditLog.target_hash == sha256_hex(asked_target)))
     ran = await db.scalar(newest.where(AuditLog.target_hash == sha256_hex(ANNA)))
-    assert asked is not None and ran is not None
+    assert asked is not None
+    assert ran is not None
     assert (ran - asked).total_seconds() > 3600
 
 
