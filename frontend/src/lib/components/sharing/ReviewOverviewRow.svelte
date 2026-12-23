@@ -34,7 +34,7 @@
   {#snippet actions()}
     <Button size="sm" variant="text" severity="secondary" iconOnly icon={showName ? faEyeSlash : faEye} ariaLabel={showName ? $t("review.overview.hideName") : $t("review.overview.showName")} title={showName ? $t("review.overview.hideName") : $t("review.overview.showName")} disabled={namesShown} onClick={() => (revealed = !revealed)} />
     {#if row.submissionId}
-      <Button size="sm" variant="outlined" severity="secondary" href={gradeHref(examId, { submissionId: row.submissionId })}>{$t("review.students.openGrade")}</Button>
+      <Button size="sm" variant="outlined" severity="secondary" href={gradeHref(examId, { submissionId: row.submissionId, objections: true })}>{$t("review.students.openGrade")}</Button>
     {/if}
   {/snippet}
   {#snippet preview()}

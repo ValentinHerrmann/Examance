@@ -37,7 +37,7 @@ For each entry you can:
 - **A grading you have changed since.** If you cleared a sheet's grading and then graded it again, restoring does not overwrite the new grading.
 - **An exercise version that is no longer the newest.** If another version of the exercise has become current since, the restored version comes back as an older version.
 - **Results from before a pseudonym update.** After Examance re-keys the pseudonyms of an exam, older entries of its students no longer match anyone and are skipped.
-- **Results when your account may not store them on the server.** Restoring students, sheets and scores needs the "results on the server" permission of your account, the same as saving results.
+- **Results from the server while your account is in hybrid mode.** Students, sheets and scores that were still on the server stay in the trash; everything else, such as the exam itself, comes back. After switching to "All on the server" the same entry restores them too.
 - **Anything older than 7 days.** It is erased for good.
 
 ## Hybrid mode {#hybrid}

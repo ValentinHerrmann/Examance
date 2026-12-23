@@ -398,3 +398,35 @@ async def test_share_keeps_the_language_of_its_last_message(client: AsyncClient,
 
     other = await client.post(f"/api/v1/exams/{exam_id}/shares", json=_share(os.urandom(32), student="b" * 64))
     assert other.json()["language"] is None
+
+
+@pytest.mark.asyncio
+async def test_objections_stay_open_until_the_promised_deadline_after_the_module_is_blocked(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Students keep the time they were given, a link sent again keeps it too, and the teacher can still answer."""
+    teacher = await sign_in(client, db, f"share-kept-{uuid.uuid4().hex[:8]}@example.com")
+    exam_id = await _create_exam(client)
+    lookup = os.urandom(32)
+    body = _reviewable(lookup)
+    shares = f"/api/v1/exams/{exam_id}/shares"
+    assert (await client.post(shares, json=body)).status_code == 201
+    promised = (await _open(client, body["id"], lookup))["review_until"]
+    teacher.blocked_modules = ["objections"]
+    await db.commit()
+
+    # Sending the same link again without a deadline keeps the promised one; a new link promises none.
+    again = {**body, "review_until": None}
+    assert (await client.post(shares, json=again)).status_code == 201
+    assert (await _open(client, body["id"], lookup))["review_until"] == promised
+    fresh_lookup = os.urandom(32)
+    fresh = _share(fresh_lookup, student="d" * 64)
+    assert (await client.post(shares, json=fresh)).status_code == 201
+    assert (await _open(client, fresh["id"], fresh_lookup))["review_until"] is None
+
+    assert (await client.post(f"/api/v1/shares/{body['id']}/review", json=_objection(lookup))).status_code == 204
+    (review,) = (await client.get(f"/api/v1/exams/{exam_id}/reviews")).json()
+    assert review["share_id"] == body["id"]
+    assert (await client.post(f"{shares}/{body['id']}/review/open")).status_code == 204
+    reply = {"iv_b64": _b64(os.urandom(12)), "ciphertext_b64": _b64(b"sealed-reply")}
+    assert (await client.put(f"{shares}/{body['id']}/review/reply", json=reply)).status_code == 204

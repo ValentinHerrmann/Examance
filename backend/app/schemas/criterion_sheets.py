@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.schemas.fork_network import NetworkInfo
@@ -26,12 +26,12 @@ class RubricRow(_Content):
     title: str = _TITLE
     description: str | None = _TEXT
     level_texts: list[str] | None = Field(default=None, max_length=12)
-    factor: float | None = Field(default=None, ge=-100, le=100)
-    weight: float | None = Field(default=None, ge=0, le=100)
+    factor: float | None = Field(default=None, ge=-100, le=100, allow_inf_nan=False)
+    weight: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     scored: bool | None = None
     team_mode: TeamMode | None = None
     # Points mode: the level that counts as full marks; absent or not a level = the highest level with a text.
-    max_level: float | None = None
+    max_level: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class RubricSection(_Content):
@@ -49,7 +49,7 @@ class RubricGrade(_Content):
 
 class RubricContent(_Content):
     mode: Literal["points", "grades"]
-    levels: list[float] | None = Field(default=None, max_length=12)
+    levels: list[FiniteFloat] | None = Field(default=None, max_length=12)
     intro: str | None = _TEXT
     # Absent = on: print a group/individual tag on criteria that are not the default mode.
     show_team_modes: bool | None = None
