@@ -274,6 +274,8 @@
     // A running save re-runs after it ends, when the store below is already reset: it saves this snapshot instead.
     if (hasUnsaved() && currentSub) final = { sub: currentSub, state: get(gradingStore) };
     if (final) void autosave.flush();
+    // A question left open is given up with the page, or closing the tab would warn forever.
+    autosave.dispose();
     disposed = true;
     // A score load still running must not fill the reset store.
     loadSeq++;
@@ -478,7 +480,12 @@
   async function settleBeforeSwitch(confirmKey: "grading.page.unsavedNext" | "grading.page.unsavedPrev"): Promise<boolean> {
     if (!hasUnsaved()) return true;
     await autosave.flush();
-    return get(autosave).state !== "error" || askConfirm(translate(confirmKey), { severity: "danger" });
+    if (get(autosave).state !== "error") return true;
+    if (!(await askConfirm(translate(confirmKey), { severity: "danger" }))) return false;
+    // The next student must not inherit the question about this one.
+    gradingStore.markClean();
+    autosave.discard();
+    return true;
   }
 
   async function nextStudent() {

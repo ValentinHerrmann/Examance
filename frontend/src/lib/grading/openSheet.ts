@@ -4,17 +4,15 @@ import { gradingStore, type GradingState, type VectorStroke } from '#lib/grading
 import { isUnconfirmedAgentScore } from '#lib/grading/agentSuggestions';
 import { buildGradingSheet, type GradingSheet } from '#lib/grading/gradingSheet';
 import { partOverrideKey, type PartExercise } from '#lib/grading/partScores';
-import { changedElsewhere, sheetRead, type SheetRead } from '#lib/grading/scoreVersions';
+import { changedElsewhere, samePoints, sheetRead, type SheetRead } from '#lib/grading/scoreVersions';
 
 /** The part of the grading state a sheet is. */
 export type SheetInputs = Pick<GradingState, 'scoreInputs' | 'partInputs' | 'mcState' | 'manualOverride'>;
 
-const setValues = (map: object = {}) => Object.entries(map).filter(([, v]) => v !== null && v !== undefined).sort(([a], [b]) => a.localeCompare(b));
-
 /** Whether the teacher changed this exercise since the sheet was loaded or last saved. */
 export function editedHere(id: string, saved: SheetInputs, current: SheetInputs): boolean {
-  const view = (s: SheetInputs) => JSON.stringify([s.scoreInputs[id] ?? null, setValues(s.partInputs[id]), s.mcState[id] ?? null]);
-  return view(saved) !== view(current);
+  const row = (s: SheetInputs) => ({ score: s.scoreInputs[id], partScores: s.partInputs[id], ...s.mcState[id] });
+  return !samePoints(row(saved), row(current));
 }
 
 /** The stored sheet with the exercises changed here on top; points entered elsewhere on any other exercise stay. */
@@ -50,7 +48,7 @@ function onlyNewSuggestions(rows: readonly ExerciseScoreRecord[], read: SheetRea
 export class OpenSheet {
   /** Submission the sheet belongs to; a save under any other id is refused (issue #85). */
   loadedFor: string | null = null;
-  /** Score rows as loaded: lets a save keep an MC row it would otherwise have deleted. */
+  /** Score rows as loaded or last saved (`saveSubmissionScores` keeps them current): lets a save keep an MC row it would otherwise have deleted. */
   loadedScores = new Map<string, ExerciseScoreRecord>();
   /** Versions of the rows the sheet builds on: a save never writes over rows changed elsewhere since. */
   read: SheetRead = sheetRead([], 0);

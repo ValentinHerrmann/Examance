@@ -14,10 +14,16 @@ export function isSheetWrite(req: Write, submissionId: string): boolean {
   return req.method === 'POST' && req.url.endsWith('/submissions') && body.id === submissionId && !body.scan_ciphertext_b64;
 }
 
+/** The sheet whose scores *req* writes; null for any other write. */
+export function sheetOf(req: Write): { examId: string; submissionId: string } | null {
+  const [, examId, submissionId] = SCORES.exec(req.url) ?? [];
+  return submissionId ? { examId, submissionId } : null;
+}
+
 /** Whether both belong to one sheet whose scores *asked* writes; a refused write of anything else stands alone. */
 export function sameSheet(asked: Write, req: Write): boolean {
-  const submissionId = SCORES.exec(asked.url)?.[2];
-  return submissionId !== undefined && isSheetWrite(req, submissionId);
+  const sheet = sheetOf(asked);
+  return sheet !== null && isSheetWrite(req, sheet.submissionId);
 }
 
 /** A write's body without its compare-and-set preconditions. Score rows sent only to be compared (nothing sealed, or the version already stored) are left out, so they never replace what another device stored. */
@@ -37,6 +43,20 @@ export interface QueuedScoreRow {
   id?: string;
   payload_ciphertext_b64?: string | null;
   payload_iv_b64?: string | null;
+}
+
+type Layer = { id: string; annotation_ciphertext_b64?: string | null; annotation_iv_b64?: string | null; has_annotations?: boolean | null };
+
+/** A submission's row with the marks still waiting in the queue; the next save must name that layer, not the older stored one. */
+export function withQueuedLayer<T extends Layer>(row: T, queue: readonly Write[]): T {
+  let latest = row;
+  for (const req of queue) {
+    if (req.method !== 'POST' || !isSheetWrite(req, row.id)) continue;
+    const { annotation_ciphertext_b64: ct, annotation_iv_b64: iv, clear_annotations: cleared } = bodyOf(req) as Partial<Layer> & Body;
+    if (iv) latest = { ...latest, annotation_ciphertext_b64: ct, annotation_iv_b64: iv, has_annotations: true };
+    else if (cleared) latest = { ...latest, annotation_ciphertext_b64: null, annotation_iv_b64: null, has_annotations: false };
+  }
+  return latest;
 }
 
 type Rows<T> = Map<string, T | QueuedScoreRow>;

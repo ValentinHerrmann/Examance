@@ -8,7 +8,7 @@ import type { QueuedRequest } from '#lib/db/schema';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
-import { sameSheet, unconditionalBody } from '#lib/services/sheetWrites';
+import { sameSheet, sheetOf, unconditionalBody } from '#lib/services/sheetWrites';
 
 export type { QueuedRequest };
 
@@ -198,13 +198,14 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
   if (!conflict) return;
   const { req, err } = conflict;
   let answered = false;
+  let kept = false;
   const concerned = (entry: QueuedRequest) => entry.id === req.id || sameSheet(req, entry);
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
     keepMine: () =>
       withQueueHeld(() => {
         offlineQueue.update((q) => q.map((entry) => (concerned(entry) ? withoutPrecondition(entry) : entry)));
-        answered = true;
+        answered = kept = true;
       }),
     takeTheirs: () =>
       withQueueHeld(async () => {
@@ -216,7 +217,13 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
       }),
   }).finally(() => askingNow.delete(req.id));
   // Outside the held lock (the replay waits for it); also releases the writes held behind the answered one.
-  if (answered) void flushOfflineQueue();
+  if (!answered) return;
+  await flushOfflineQueue();
+  const sheet = kept ? sheetOf(req) : null;
+  if (!sheet) return;
+  // The waiting total belongs to the older sheet; the points are now a mix of both. Imported here: grading sits on top of this queue.
+  const { refreshTotal } = await import('#lib/grading/scoreService');
+  await refreshTotal(sheet.examId, sheet.submissionId).catch((err) => console.warn('[offlineQueue] Could not refresh a total:', err));
 }
 
 /** Sends one entry; null when it went through. */

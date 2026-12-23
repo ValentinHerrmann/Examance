@@ -141,7 +141,7 @@ async def put_scores(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
     submission: Annotated[ScanSubmission, Depends(get_submission_for_teacher)],
 ) -> list[ExerciseScoreResponse]:
-    """Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row with `if_payload_iv_b64: null` and no payload is only compared."""
+    """Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row sent with `if_payload_iv_b64` as it is stored (or without a payload where nothing is stored) is only compared."""
     requested = {s.exercise_id for s in body.scores}
     if requested:
         linked = set(
@@ -177,8 +177,9 @@ async def put_scores(
             else None
         )
         row = existing.get(item.exercise_id)
-        if row is None and payload is None and "if_payload_iv_b64" in item.model_fields_set:
-            continue  # only compared: the writer expects nothing stored here
+        stored = (row.payload_ciphertext, row.payload_iv) if row is not None else (None, None)
+        if "if_payload_iv_b64" in item.model_fields_set and stored == (payload, iv):
+            continue  # only compared: sent as stored, or as "nothing stored here"
         if row is None:
             row = await _insert(db, submission.id, item.exercise_id, item.id)
             if "if_payload_iv_b64" in item.model_fields_set and row.payload_iv is not None:

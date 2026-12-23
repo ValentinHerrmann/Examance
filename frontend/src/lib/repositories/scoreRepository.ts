@@ -1,21 +1,18 @@
 /** Per-exercise grading results: IndexedDB in `hybrid`, server-side in `all-server` (`/exams/{id}/submissions/{id}/scores`). The payload (score, selected options, OMR metadata) is sealed client-side either way; the server only stores ciphertext. */
 
-import { get } from 'svelte/store';
 import { api, ApiError } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptScore, decryptScore } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord } from '#lib/db/schema';
 import type { DeleteOptions } from '#lib/trash/group';
-import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
+import { serverDelete, serverWrite, waitingWrites } from '#lib/repositories/serverWrite';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { emitExamChanged } from '#lib/stores/examChanges';
-import { offlineQueue } from '#lib/services/offlineQueue';
 import { withQueuedScores } from '#lib/services/sheetWrites';
-import { workspaceIdStore } from '#lib/stores/workspaceState';
 import { changedElsewhere, ivOf, knownVersion, noteOwnWrite, type SheetRead } from '#lib/grading/scoreVersions';
 import type { ApiSchemas } from '#lib/api/schemas';
 
@@ -28,8 +25,7 @@ async function openAll(rows: ExerciseScoreRecord[], key: CryptoKey | null) {
 
 /** A failed GET throws, never reads as "no scores": grading views delete rows they think are ungraded. */
 async function fetchScores(path: string, key: CryptoKey | null, examId: string, submissionId?: string) {
-  // Taken before the read: a write replayed meanwhile is then in both, never in neither.
-  const waiting = get(offlineQueue).filter((req) => req.workspaceId === (get(workspaceIdStore) ?? undefined));
+  const waiting = waitingWrites();
   const rows = await api.get<ApiSchemas['ExerciseScoreResponse'][]>(path, { silentError: true });
   return openAll((waiting.length ? withQueuedScores(rows, waiting, examId, submissionId) : rows).map((row) => scoreFromApi(row as (typeof rows)[number])), key);
 }

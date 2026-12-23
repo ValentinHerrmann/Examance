@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExerciseRecord } from '../../src/lib/db/schema';
 import type { SaveConflictChoice } from '../../src/lib/stores/appDialogs';
 import type { VectorStroke } from '../../src/lib/grading/gradingStore';
+import { base64ToUint8Array } from '../../src/lib/crypto/aesGcm';
 import { gradingServer } from '../helpers/gradingServer';
 
 let key: CryptoKey;
@@ -46,9 +47,9 @@ const total = () => server.current.submissions.get('s1')?.total_score;
 const asked = () => get(dialogQueue).filter((d) => d.kind === 'saveConflict').length;
 const inputs = () => gradingStore.getState().scoreInputs;
 
-async function open(scope = false) {
+async function open(pass?: string[]) {
   const unit = { exerciseId: 'a', partKey: null };
-  const view = render(GradingSession, { examId: 'exam', ...(scope ? { scope: { order: ['s1'], open: ['s1'], startId: null, unit, onDone: vi.fn() } } : {}) });
+  const view = render(GradingSession, { examId: 'exam', ...(pass ? { scope: { order: pass, open: pass, startId: null, unit, onDone: vi.fn() } } : {}) });
   await waitFor(() => expect(gradingStore.getState().scoresSubmissionId).toBe('s1'));
   gradingStore.setCurrentStrokes([]);
   gradingStore.setStrokesSubmissionId('s1');
@@ -154,6 +155,24 @@ describe('points entered on another device while the sheet is open', () => {
     expect(total()).toBeUndefined();
   });
 
+  it('leave the next student alone when the teacher decides later and moves on', async () => {
+    server.current.submissions.set('s2', { id: 's2', pseudonym_hmac: 'b', pseudonym_version: 2 });
+    const { component } = await open(['s1', 's2']);
+    await server.current.store({ submissionId: 's1', exerciseId: 'a', score: 5 });
+    await type({ b: 2 });
+    await answer(null);
+    const next = component.confirmAndNext();
+    await waitFor(() => expect(get(dialogQueue)[0]?.kind).toBe('confirm'));
+    const [drop] = get(dialogQueue);
+    dialogQueue.set([]);
+    if (drop.kind === 'confirm') drop.settle(true);
+    await next;
+    await waitFor(() => expect(gradingStore.getState().scoresSubmissionId).toBe('s2'));
+    const { hasUnsavedAutosave } = await import('../../src/lib/utils/autosave');
+    expect(hasUnsavedAutosave()).toBe(false);
+    expect(await server.current.points('s1')).toEqual({ a: 5 });
+  });
+
   it('stay when cleared points were changed there meanwhile', async () => {
     await server.current.store({ submissionId: 's1', exerciseId: 'a', score: 1 });
     await open();
@@ -165,7 +184,7 @@ describe('points entered on another device while the sheet is open', () => {
   });
 
   it('stay in an exercise pass too', async () => {
-    await open(true);
+    await open(['s1']);
     await server.current.store({ submissionId: 's1', exerciseId: 'b', score: 5 });
     await type({ a: 2 });
     await answer('mine');
@@ -201,7 +220,23 @@ describe('waiting changes and another device', () => {
     await answer('mine');
     await waitFor(() => expect(get(offlineQueue)).toEqual([]));
     expect(await server.current.points('s1')).toEqual({ a: 2, b: 3, c: 4 });
+    await waitFor(() => expect(total()).toBe(9));
     expect(asked()).toBe(0);
+  });
+
+  it('keep mine keeps points changed there on an exercise not changed here, with the right total', async () => {
+    await server.current.store({ submissionId: 's1', exerciseId: 'a', score: 1 });
+    await server.current.store({ submissionId: 's1', exerciseId: 'c', score: 1 });
+    await open();
+    server.current.fail(99);
+    await type({ a: 2 });
+    await type({ b: 3 });
+    server.current.fail(0);
+    await server.current.store({ submissionId: 's1', exerciseId: 'c', score: 4 });
+    void flushOfflineQueue();
+    await answer('mine');
+    await waitFor(() => expect(total()).toBe(9));
+    expect(await server.current.points('s1')).toEqual({ a: 2, b: 3, c: 4 });
   });
 
   it('take theirs drops every waiting save of the sheet, its total included', async () => {
@@ -227,6 +262,38 @@ describe('one device alone is never asked', () => {
     expect(total()).toBeNull();
     await type({ a: 4 });
     expect(await server.current.points('s1')).toEqual({ a: 4, b: 1, c: 1 });
+  });
+
+  it('changing points and back again', async () => {
+    await server.current.store({ submissionId: 's1', exerciseId: 'a', score: 1 });
+    await open();
+    await type({ a: 2 });
+    await type({ a: 1 });
+    expect(await server.current.points('s1')).toEqual({ a: 1 });
+  });
+
+  it('marks of a sheet opened again while its last save still waits', async () => {
+    const pen = (x: number) => ({ tool: 'pen', points: [{ x, y: 1 }], color: 'red' }) as VectorStroke;
+    const draw = async (strokes: VectorStroke[]) => {
+      gradingStore.setCurrentStrokes(strokes);
+      gradingStore.markDirty();
+      saveNow();
+      await waitFor(() => expect(gradingStore.getState().isDirty).toBe(false));
+    };
+    await open();
+    server.current.fail(99);
+    await draw([pen(1)]);
+    cleanup();
+    gradingStore.reset();
+    await open();
+    await draw([pen(1), pen(2)]);
+    server.current.fail(0);
+    await flushOfflineQueue();
+    await waitFor(() => expect(get(offlineQueue)).toEqual([]));
+    const { annotation_ciphertext_b64: ct, annotation_iv_b64: iv } = server.current.submissions.get('s1') as Record<string, string>;
+    const { openAnnotation } = await import('../../src/lib/db/dbEncryption');
+    const bytes = await openAnnotation('s1', base64ToUint8Array(ct), base64ToUint8Array(iv), key, null);
+    expect(JSON.parse(new TextDecoder().decode(bytes))).toHaveLength(2);
   });
 
   it('a save whose answer was lost', async () => {

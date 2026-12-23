@@ -2432,7 +2432,7 @@ export interface paths {
         get: operations["list_scores_api_v1_exams__exam_id__submissions__submission_id__scores_get"];
         /**
          * Put Scores
-         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row with `if_payload_iv_b64: null` and no payload is only compared.
+         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row sent with `if_payload_iv_b64` as it is stored (or without a payload where nothing is stored) is only compared.
          */
         put: operations["put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put"];
         post?: never;

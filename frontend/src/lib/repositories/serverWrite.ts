@@ -2,6 +2,7 @@
 import { api } from '#lib/api/client';
 import { get } from 'svelte/store';
 import { enqueueOrThrow, enqueueRequest, flushOfflineQueue, offlineQueue } from '#lib/services/offlineQueue';
+import type { QueuedRequest } from '#lib/db/schema';
 import { isSheetWrite } from '#lib/services/sheetWrites';
 import { workspaceIdStore } from '#lib/stores/workspaceState';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
@@ -12,10 +13,13 @@ const handledCode = (err: unknown, codes: readonly string[] | undefined) => !!co
 /** True when the server refused a results write because the account may not store results there (`server_results` off); deletes stay allowed. */
 export const resultWriteRefused = (err: unknown): boolean => handledCode(err, ['ERR_FEATURE_NOT_ALLOWED']);
 
-const sheetIsQueued = (submissionId: string): boolean => {
+/** This workspace's queued writes, in order. Take them before a read: a write replayed meanwhile is then in both, never in neither. */
+export function waitingWrites(): QueuedRequest[] {
   const workspaceId = get(workspaceIdStore) ?? undefined;
-  return get(offlineQueue).some((req) => req.workspaceId === workspaceId && isSheetWrite(req, submissionId));
-};
+  return get(offlineQueue).filter((req) => req.workspaceId === workspaceId);
+}
+
+const sheetIsQueued = (submissionId: string): boolean => waitingWrites().some((req) => isSheetWrite(req, submissionId));
 
 /** True when older saves of this sheet still wait in the queue after trying to send them: the next one must wait behind them, or the replay would write the older points last. */
 export async function mustQueueBehind(submissionId: string): Promise<boolean> {

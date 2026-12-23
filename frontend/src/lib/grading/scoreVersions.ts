@@ -37,6 +37,16 @@ export function knownVersion(read: SheetRead, submissionId: string, exerciseId: 
   return own && own.at > seen.at ? own : seen;
 }
 
+const setValues = (map: object = {}) => Object.entries(map).filter(([, v]) => v !== null && v !== undefined).sort(([a], [b]) => a.localeCompare(b));
+
+type Points = Pick<ExerciseScoreRecord, 'partScores' | 'selectedOptions' | 'omrMeta'> & { score?: number | null };
+
+/** Whether two rows say the same: points, parts, ticked options and their origin. */
+export function samePoints(a: Points | undefined, b: Points | undefined): boolean {
+  const view = (row: Points | undefined) => JSON.stringify([row?.score ?? null, setValues(row?.partScores), row?.selectedOptions ?? [], row?.omrMeta ?? null]);
+  return view(a) === view(b);
+}
+
 export const ivOf = (row: Sealed | undefined): string | null => (row?.payloadIv ? uint8ArrayToBase64(row.payloadIv) : null);
 
 /** Whether the stored row is another one than the sheet builds on. */
