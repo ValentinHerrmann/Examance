@@ -17,6 +17,7 @@ on:
       - backend/tests/conftest.py
       - backend/tests/test_latex*.py
       - backend/tests/test_tex_box.py
+      - docker-compose.yml
       - deploy/docker-compose.deploy.yml
       - .github/workflows/latex-server.yml
   workflow_dispatch:
@@ -62,3 +63,24 @@ jobs:
             --network none -e HOME=/tmp -e REQUIRE_TEX=1 -v "$PWD/backend/tests:/app/tests:ro" examance-backend:test \
             python -m pytest -p no:cacheprovider -q -rs \
             tests/test_tex_box.py tests/test_latex.py tests/test_latex_isolation.py tests/test_latex_worker.py
+      # The deploy compose file as it ships: migrate, start, warm up, and which program each service starts with.
+      - name: First process of the services
+        env:
+          BACKEND_IMAGE: examance-backend:ci
+        run: |
+          set -euo pipefail
+          sed "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=$BACKEND_IMAGE|" deploy/env.preview.example > "$RUNNER_TEMP/stack.env"
+          for name in SECRET_KEY POSTGRES_PASSWORD; do
+            sed -i "/^$name=/d" "$RUNNER_TEMP/stack.env"
+            echo "$name=$(openssl rand -hex 32)" >> "$RUNNER_TEMP/stack.env"
+          done
+          stack() { docker compose -p ci -f deploy/docker-compose.deploy.yml --env-file "$RUNNER_TEMP/stack.env" "$@"; }
+          trap '[ $? = 0 ] || stack logs --tail 50 backend latex; stack down -v >/dev/null 2>&1' EXIT
+          stack --profile tools run --rm -T migrate
+          stack up -d --wait backend latex
+          test "$(stack exec -T backend cat /proc/1/comm)" = uvicorn
+          test "$(stack exec -T latex cat /proc/1/comm)" = tini
+          stack exec -T latex sh /app/latex-warmup/warmup.sh
+          stack exec -T backend python -m app.cli --help >/dev/null
+          # The development stack starts the API the same way.
+          SECRET_KEY=x POSTGRES_PASSWORD=x docker compose -f docker-compose.yml config --format json | jq -e '.services.backend.entrypoint == []'

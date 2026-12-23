@@ -113,6 +113,8 @@ services:
         condition: service_healthy
       latex:
         condition: service_started
+    # Without the image's init (tini): the API is PID 1 itself; only the LaTeX service needs the init.
+    entrypoint: []
     # --forwarded-allow-ips names the reverse proxy (the docker bridge gateway behind Caddy, not
     # 127.0.0.1). Set PROXY_ALLOWED_IPS to that gateway/CIDR, never "*": any client could then
     # spoof its rate-limit bucket and poison the audit log's IP hashes.
