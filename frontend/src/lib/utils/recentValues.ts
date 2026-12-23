@@ -1,6 +1,9 @@
-import { safeLocalStorage } from './storage';
+import { removeLocalByPrefix, safeLocalStorage } from './storage';
 
 const PREFIX = 'bg_recent:';
+
+/** Forgets all suggestions of this browser: on sign-out (never on the idle lock), and when the workspace changes hands. */
+export const clearRecentValues = (): void => removeLocalByPrefix(PREFIX);
 
 /**
  * Retrieves the stored list of recent values for a given field key.

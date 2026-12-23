@@ -75,7 +75,7 @@ Model, versions, groups, `PATCH /exams` wholesale replace, junction-row group me
 - **Grading never clears an OMR-read MC score row** (it drops the question from the MC check queue); MC answers change only in the MC check. The unsaved-changes prompt keys on `gradingStore.isDirty`. The grade page writes annotations only for the submission they were loaded for (`gradingStore.strokesSubmissionId`).
 - **Map exercise API payloads only through `mapApiToExerciseRecord`** (`lib/exercise-library/exerciseMapping.ts`); hand-rolled field lists drop fields.
 - **Import never writes before it has decrypted and resolved conflicts** (`decryptArchive()` then `applyArchive()` under the live session key); never call `sessionStore.unlock()` with the archive key.
-- **Offline queue** (`services/offlineQueue.ts`) takes only transient failures via `enqueueOrThrow()` (network, 5xx, 408, 429); any other 4xx is rethrown.
+- **Offline queue** (`services/offlineQueue.ts`) takes only transient failures via `enqueueOrThrow()` (network, 5xx, 408, 429); any other 4xx is rethrown. Storage only through `services/queueStore.ts` (`docs/dev/offline_queue.md`).
 - **Shared exercises never enter the own library, Dexie or an exam** (copy via `POST /exercises/{id}/copy`; `docs/dev/exercise_sharing.md`).
 - **A send never replaces a student's result link;** only a revoke ends one (`docs/dev/result_sharing.md`).
 - **Deletes go to the trash:** one UI action = one `newTrashGroup()` (`docs/dev/trash.md`).

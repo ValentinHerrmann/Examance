@@ -4,10 +4,10 @@ import { db } from '#lib/db/db';
 import { decryptGradeEntry, decryptGradeItem, encryptGradeEntry, encryptGradeItem } from '#lib/db/dbEncryption';
 import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
+import { deleteUrl, RESULTS_ERASURE, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { withoutTeamMember } from '#lib/gradebook/teams';
-import { RESULTS_ERASURE, resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
+import { resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { sealedApi } from '#lib/repositories/rosterRepository';
 import { mapApiToGradeEntry, mapApiToGradeItem, type EntryApi, type ItemApi } from '#lib/repositories/sealedMapping';
 
@@ -145,16 +145,23 @@ export const gradebookServerWriters = {
   },
 };
 
-/** GDPR erasure: drops a student from the teams of every grade item in this browser and on the server, whichever the mode, since an old copy can outlive a move. */
-export async function eraseTeamMember(studentId: string, key: CryptoKey): Promise<void> {
+/** GDPR erasure: drops a student from the teams of every grade item in this browser and on the server, whichever the mode, since an old copy can outlive a move. @returns how many items did not open, so nobody can say whether they name the student. */
+export async function eraseTeamMember(studentId: string, key: CryptoKey): Promise<number> {
+  let unreadable = 0;
+  const without = async (row: GradeItemRecord) => {
+    const item = await decryptGradeItem(row, key);
+    if (item.decryptFailed) unreadable += 1;
+    return withoutTeamMember(item, studentId);
+  };
   for (const row of await db.gradeItems.toArray()) {
-    const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: one item at a time
+    const next = await without(row); // NOSONAR: one item at a time
     if (next) await db.gradeItems.put(await encryptGradeItem(next, key)); // NOSONAR: as above
   }
   for (const row of await gradebookServerReads.items()) {
-    const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: as above
+    const next = await without(row); // NOSONAR: as above
     if (next) await eraseFromServerItem(next, key); // NOSONAR: as above
   }
+  return unreadable;
 }
 
 /** Rewrites a server item without the student; an account that may not write results there (a hybrid old copy) loses the item instead, since deletes are never gated. */

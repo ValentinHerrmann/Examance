@@ -16,7 +16,14 @@ from app.models.student_identity import StudentIdentity
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, encode_b64
 from app.schemas.student import StudentIdentityCreate, StudentIdentityResponse
 from app.services import audit as audit_svc
-from app.services import result_shares, scan_storage, trash, trash_snapshots
+from app.services import (
+    erasures,
+    result_deliveries,
+    result_shares,
+    scan_storage,
+    trash,
+    trash_snapshots,
+)
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
 from app.services.sealed_rows import insert_or_winner
@@ -40,11 +47,14 @@ async def _stored(db: AsyncSession, key: tuple[str, uuid.UUID]) -> StudentIdenti
 )
 async def upload_student_identity(
     body: StudentIdentityCreate,
+    request: Request,
     db: DB,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
+    teacher: TeachingTeacher,
 ) -> StudentIdentityResponse:
     """Upload encrypted student identity ciphertext. Handles upsert for duplicate pseudonym_hmac."""
     await require_pseudonym_version(db, exam.id, body.pseudonym_version)
+    await erasures.require_not_erased(db, request, teacher, erasures.exam_student(exam.id, body.pseudonym_hmac))
     pii_bytes = decode_b64(body.pii_ciphertext_b64, "pii_ciphertext_b64")
     iv_bytes = decode_b64(body.iv_b64, "iv_b64", expected_len=GCM_IV_BYTES)
     salt_bytes = decode_b64(
@@ -101,15 +111,15 @@ async def erase_student_identity(
         bool, Query(description="GDPR Art. 17 erasure: skip the trash, drop the scan files.")
     ] = False,
 ) -> None:
-    """Delete a student identity with their submissions and scores. Unless *permanent*, the trash keeps a copy (and the scan files) for RETENTION_GRACE_DAYS (issue #125); *permanent* is the GDPR erasure and is audited."""
-    result = await db.execute(
-        select(StudentIdentity).where(
-            StudentIdentity.pseudonym_hmac == pseudonym_hmac,
-            StudentIdentity.exam_id == exam.id,
-        )
-    )
-    identity = result.scalar_one_or_none()
-    if identity is None:
+    """Delete a student identity with their submissions and scores. Unless *permanent*, the trash keeps a copy (and the scan files) for RETENTION_GRACE_DAYS (issue #125); *permanent* is the GDPR erasure, is audited, and also succeeds when only copies, links or delivery statuses are left (results kept in the browser)."""
+    owner = ShareOwner.exam(exam.id)
+    if permanent:
+        # First: copies count too (Art. 17), and a restore still running must finish before the live rows are read.
+        await trash.purge_student(db, teacher, exam.id, pseudonym_hmac)
+        await erasures.begin(db, teacher)
+        # Again: a write that held the lock may have put a cleared layer into the trash meanwhile.
+        await trash.purge_student(db, teacher, exam.id, pseudonym_hmac)
+    elif await _stored(db, (pseudonym_hmac, exam.id)) is None:
         raise api_error(
             status.HTTP_404_NOT_FOUND,
             "Student identity not found.",
@@ -118,7 +128,8 @@ async def erase_student_identity(
 
     snap = await trash_snapshots.snapshot_student(db, exam, pseudonym_hmac)
     # Their result link goes now, trash or not (shares are keyed on the version-2 pseudonym).
-    await result_shares.revoke_student(db, ShareOwner.exam(exam.id), pseudonym_hmac)
+    await result_shares.revoke_student(db, owner, pseudonym_hmac)
+    await result_deliveries.drop_student(db, owner, pseudonym_hmac)
     if permanent:
         # Every submission of this pseudonym, soft-deleted ones included: their scan files go too.
         submissions = (
@@ -130,9 +141,8 @@ async def erase_student_identity(
             )
         ).scalars().all()
         scan_storage.forget_scans(db, submissions)
-        # Art. 17 covers copies too: earlier trash entries of this student go now.
-        await trash.purge_student(db, teacher, exam.id, pseudonym_hmac)
         await audit_svc.log(db, request, teacher, "DELETE", pseudonym_hmac)
+        await erasures.record(db, request, teacher, erasures.exam_student(exam.id, pseudonym_hmac))
     else:
         await trash_scope.capture(
             db,

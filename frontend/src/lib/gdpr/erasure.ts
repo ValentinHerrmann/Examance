@@ -10,8 +10,9 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { api } from '#lib/api/client';
+import { RESULTS_ERASURE } from '#lib/trash/group';
 import { purgeLocalStudent } from '#lib/trash/localTrash';
-import { dropHeldWritesAbout, pendingWritesCount } from '#lib/services/offlineQueue';
+import { dropWritesAbout, isErasureQueued, withQueueHeld } from '#lib/services/offlineQueue';
 import { get } from 'svelte/store';
 import type { StudentRecord } from '#lib/db/schema';
 
@@ -26,12 +27,17 @@ export interface ErasureResult {
 
 type ErasedStudent = Pick<StudentRecord, 'examId' | 'pseudonymHmac' | 'pseudonymVersion' | 'pseudonymBase'>;
 
-/** Hybrid: a server copy can outlive a switch from all-server (the move may keep it), keyed or not yet. Deleted first, so a failure (reported by the caller) leaves everything in place for a retry; 404 means none exists. */
-async function deleteServerCopy(student: ErasedStudent, target: string): Promise<void> {
+/** Every value the server may know the student by: keyed, and the version-1 hash of a row not keyed yet. */
+async function serverValuesOf(student: ErasedStudent, target: string): Promise<string[]> {
   const base = student.pseudonymBase ?? (student.pseudonymVersion === 2 ? null : await pseudonymBase(student.pseudonymHmac));
-  for (const serverValue of new Set([target, ...(base ? [base] : [])])) {
+  return [...new Set([target, ...(base ? [base] : [])])];
+}
+
+/** Hybrid: a server copy can outlive a switch from all-server (the move may keep it), and result links and their delivery status live there in every mode. Erased first, so a failure (reported by the caller) leaves everything in place for a retry. */
+async function deleteServerCopy(examId: string, serverValues: readonly string[]): Promise<void> {
+  for (const serverValue of serverValues) {
     try {
-      await api.delete(`/exams/${student.examId}/students/${serverValue}?permanent=true`, { silentError: true }); // NOSONAR: at most two values; the first refusal must stop the erasure
+      await api.delete(`/exams/${examId}/students/${serverValue}?permanent=true`, { silentError: true, headers: RESULTS_ERASURE }); // NOSONAR: at most two values; the first refusal must stop the erasure
     } catch (err) {
       if (errorStatus(err) !== 404) throw err;
     }
@@ -46,28 +52,34 @@ async function submissionsOf(examId: string, target: string, key: CryptoKey | nu
 }
 
 /** Permanently erase a student's identity and submissions (the stored record, within its exam) in both storage modes. */
-export async function eraseStudent(student: ErasedStudent): Promise<ErasureResult> {
+export function eraseStudent(student: ErasedStudent): Promise<ErasureResult> {
+  // No replay meanwhile, in no tab: a write queued before the erasure must not bring the student back.
+  return withQueueHeld(() => eraseHoldingQueue(student));
+}
+
+async function eraseHoldingQueue(student: ErasedStudent): Promise<ErasureResult> {
   const { examId } = student;
   const auditId = crypto.randomUUID();
   // One value for every version a row of this student may be stored at.
   const target = await joinKey(student);
 
   const key = get(sessionStore).sessionKey;
-  const queuedBefore = get(pendingWritesCount);
+  const serverValues = await serverValuesOf(student, target);
   const encryptedAudit = await sealAuditEntry('DELETE', target, 'GDPR Art. 17 student erasure', key, auditId);
 
-  if (resultsAreLocal()) await deleteServerCopy(student, target);
+  if (resultsAreLocal()) await deleteServerCopy(examId, serverValues);
   const matchingSubs = await submissionsOf(examId, target, key);
 
   // Through the repositories, so each mode's copy goes (scores included); a refused server delete throws. A failed list above throws before anything is deleted, so the caller reports it and a retry is safe.
   // Permanent: an erasure never goes to the trash, and earlier trash entries of this student go too (issue #125).
   await Promise.all(matchingSubs.map((sub) => submissionRepository.delete(examId, sub.id, { permanent: true })));
-  await studentRepository.delete(student, { permanent: true });
-  await purgeLocalStudent(examId, target);
-  await dropHeldWritesAbout([target, student.pseudonymHmac, ...(student.pseudonymBase ? [student.pseudonymBase] : []), ...matchingSubs.map((sub) => sub.id)]);
+  await studentRepository.delete(student, { permanent: 'erasure' });
+  const papers = matchingSubs.map((sub) => sub.id);
+  await purgeLocalStudent(examId, target, papers);
+  await dropWritesAbout([...serverValues, ...papers]);
 
   await db.transaction('rw', [...submissionTables(), db.auditLog], async () => {
-    await deleteSubmissionRows(matchingSubs.map((sub) => sub.id));
+    await deleteSubmissionRows(papers);
     await db.auditLog.add(encryptedAudit);
   });
 
@@ -77,6 +89,6 @@ export async function eraseStudent(student: ErasedStudent): Promise<ErasureResul
     pseudonymHmac: target,
     submissionsErased: matchingSubs.length,
     auditEntryId: auditId,
-    status: get(pendingWritesCount) > queuedBefore ? 'pending' : 'erased',
+    status: isErasureQueued([...serverValues, ...papers]) ? 'pending' : 'erased',
   };
 }

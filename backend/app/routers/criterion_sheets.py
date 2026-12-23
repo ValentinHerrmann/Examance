@@ -162,6 +162,7 @@ async def delete_criterion_sheet(
     row = await sheets.own_sheet(db, teacher, sheet_id)
     snap = await trash_snapshots.snapshot_criterion_sheet(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("criterion_sheet",), sheet_id=row.id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         await trash_scope.capture(

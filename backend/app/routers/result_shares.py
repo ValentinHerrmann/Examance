@@ -130,12 +130,13 @@ async def revoke_all_result_shares(
     teacher: TeachingTeacher,
     student_key: Annotated[
         str | None,
-        Query(pattern=r"^[0-9a-f]{64}$", description="Only this student's link (a deleted student)."),
+        Query(pattern=r"^[0-9a-f]{64}$", description="Only this student's link and delivery status (a deleted student)."),
     ] = None,
 ) -> None:
     """Revoke every link of the exam, or only one student's."""
     if student_key is not None:
         revoked = await result_shares.revoke_student(db, ShareOwner.exam(exam.id), student_key)
+        await result_deliveries.drop_student(db, ShareOwner.exam(exam.id), student_key)
     else:
         revoked = await result_shares.revoke(db, ShareOwner.exam(exam.id), None)
     if revoked:

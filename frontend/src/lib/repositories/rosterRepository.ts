@@ -144,8 +144,10 @@ export const rosterStudentRepository = {
 
   /** Deletes a persistent student with every enrolment, grade and participation note; exam rows copied from them stay. */
   async delete(studentId: string, opts: DeleteOptions = {}): Promise<void> {
-    // In every mode, best effort: a hybrid delete never reaches the server and an unrevoked link still expires.
-    await rosterShareKey(studentId).then(revokeRosterStudentSheetShares).catch((err) => console.warn('Could not revoke the student\'s sheet links:', err));
+    // In every mode: a hybrid delete never reaches the server. A GDPR erasure stops here when the links cannot be revoked; an ordinary delete goes on, since they still expire.
+    const revoked = rosterShareKey(studentId).then(revokeRosterStudentSheetShares);
+    if (opts.permanent) await revoked;
+    else await revoked.catch((err) => console.warn('Could not revoke the student\'s sheet links:', err));
     if (resultsAreLocal()) {
       const rows = await db.rosterStudents.where('id').equals(studentId).toArray();
       const enrolments = await db.courseEnrolments.where('studentId').equals(studentId).toArray();

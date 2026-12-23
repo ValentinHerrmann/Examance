@@ -14,6 +14,7 @@ import { toArrayBuffer } from '#lib/crypto/aesGcm';
 import {
   saveStudentEncrypted,
   saveSubmissionEncrypted,
+  decryptAuditEntry,
   encryptAuditEntry,
   encryptExam,
   encryptExercise,
@@ -493,16 +494,28 @@ async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
   }
 }
 
-/** Current archives carry the entries decrypted; re-seal them under this account's key. Entries of older archives are still sealed under the exporter's key and only open for that account. */
+const AUDIT_ACTIONS: ReadonlySet<unknown> = new Set<AuditEntry['action']>(['LOGIN', 'EXPORT', 'DELETE', 'VIEW', 'EXTEND_RETENTION']);
+/** Starts the note of an entry that came from an archive; not repeated when it travels on. */
+const IMPORTED_NOTE = 'Imported: ';
+
+/** An archive's audit entry as this browser keeps it (re-sealed, marked as imported), or null: not one of the app's entries, dated in the future, or not readable with this key. */
+async function importedAuditEntry(entry: AuditEntry, key: CryptoKey): Promise<AuditEntry | null> {
+  const at = Date.parse(entry.timestamp);
+  if (typeof entry.id !== 'string' || !AUDIT_ACTIONS.has(entry.action) || Number.isNaN(at) || at > Date.now()) return null;
+  // Current archives carry the entries decrypted, older ones as sealed under the exporter's key.
+  const open = entry.payloadCt ? await decryptAuditEntry(entry, key) : entry;
+  if (open.decryptFailed) return null;
+  const { id, action, targetId, timestamp, note = '' } = open;
+  return encryptAuditEntry({ id, action, targetId, timestamp, note: note.startsWith(IMPORTED_NOTE) ? note : IMPORTED_NOTE + note }, key);
+}
+
+/** Adds the archive's audit entries; an entry this browser already holds is never replaced. */
 async function importAuditLogs(ctx: ApplyContext): Promise<void> {
   const { payload, activeKey, report } = ctx;
   if (!Array.isArray(payload.auditLogs) || payload.auditLogs.length === 0) return;
-  const entries = await Promise.all(
-    payload.auditLogs
-      // An entry the exporter could not open carries no note worth sealing again.
-      .filter((a: AuditEntry) => !a.decryptFailed)
-      .map(async (a: AuditEntry) => (a.payloadCt ? a : encryptAuditEntry(a, activeKey)))
-  );
+  const known = new Set(await db.auditLog.toCollection().primaryKeys());
+  const fresh = (payload.auditLogs as AuditEntry[]).filter((a) => a && !known.has(a.id));
+  const entries = (await Promise.all(fresh.map((a) => importedAuditEntry(a, activeKey)))).filter((a) => a !== null);
   await db.auditLog.bulkPut(entries);
   bump(report, 'auditLogs', 'created', entries.length);
 }

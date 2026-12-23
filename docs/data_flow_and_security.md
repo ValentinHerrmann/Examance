@@ -287,6 +287,8 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 **Addresses in the audit log.** For a request made for an account (signed in, registering, requesting a password reset, or a failed sign-in, `LOGIN_FAILED`), the audit log writes the client's IP address as a keyed hash (HMAC-SHA-256, key derived from `SECRET_KEY`, `services/crypto.hash_ip`), so equal addresses can be matched; after a rotation of `SECRET_KEY` new hashes no longer match earlier ones. No endpoint returns the hash. The retention job deletes every entry, hash included, after `AUDIT_LOG_RETENTION_DAYS` (default 365). The backend's own log holds operating and error messages without IP addresses; requests are not logged one by one.
 
+**GDPR erasures in the audit log.** Next to the `DELETE` entry, an erasure notes the hash of exam and pseudonym (or of the roster id), dated when the teacher asked for it. The server compares it with changes that waited on another device (`docs/dev/trash.md`).
+
 ---
 
 ## 3. Data Storage Topology & Encryption-at-Rest
@@ -304,7 +306,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 | `omrTemplates` | `id, examId` | Detected bubble/fiducial page rects (`OmrTemplatePayload.pages`), used for MC auto-grading | Opaque Binary Ciphertext / Purged |
 | `exerciseResources` | `id, exerciseId, [exerciseId+filename]` | Raw file bytes (`dataCt`) of a teacher-uploaded LaTeX resource (image, PDF, data file). `filename`, `mimeType` and `byteSize` stay plaintext — they are index/display fields, not content | Opaque Binary Ciphertext / Purged |
 | `auditLog` | `id, action, timestamp` | Action note details | Opaque Binary Ciphertext / Purged |
-| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted | Opaque Binary Ciphertext / Purged |
+| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted. Entries taken over from the server's trash are sealed for this browser with the same key and bindings | Opaque Binary Ciphertext / Purged |
 
 **Pseudonyms are keyed per exam (S3, issue #177).** `pseudonymHmac` is `HMAC(K_exam, SHA-256(raw))`, with `K_exam = HKDF-SHA-256(data key, "examance-pseudonym-v1", examId)` derived in the browser and never sent. The server and the plain IndexedDB columns therefore hold no value that can be tested against a guessed name or school id, and the same pupil gets unrelated values in different exams. Rows of older builds (version 1: the raw value in IndexedDB, its unkeyed SHA-256 on the server) are re-keyed after unlock by `services/pseudonymRekey.ts`; on the server that is a rename the client sends as old/new pairs, so the server learns which old value became which new one, nothing more. Details and limits: [dev/pseudonym_hmac_and_aad.md](dev/pseudonym_hmac_and_aad.md).
 
@@ -822,7 +824,9 @@ every result has arrived, so an interrupted move leaves the old mode and its
 data intact and can be repeated. Afterwards the user decides each time whether to
 keep or delete the old copy; the server copy is soft-deleted with the existing
 7-day temporary retention and is not placed in the trash (the move is a deliberate
-decision, not a delete to undo). The retention run stamps the live exam when it
+decision, not a delete to undo). Results the teacher deleted shortly before and that
+still wait in the server's trash move into this browser's trash, sealed, for their
+remaining days; the server erases exactly the entries the browser read back. The retention run stamps the live exam when it
 erases such rows (`exams.results_purged_at`, a timestamp only, no content), which the
 account export reports. Deletes the teacher makes afterwards are restorable from the
 Trash page (issues #125 and #196; the old Settings card "Restore results deleted from
