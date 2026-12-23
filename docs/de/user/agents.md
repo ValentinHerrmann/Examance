@@ -52,9 +52,9 @@ Dateien auf Ihrem Rechner lesen und schreiben Agenten nur **im Ordner, in dem Si
 ## Gute Gewohnheiten {#good-habits}
 
 - **Geben Sie dem Agenten einen eigenen Ordner** und starten Sie ihn dort, nicht in Ihrem Benutzerordner oder neben privaten Dokumenten.
-- **Bewahren Sie den Zugang nicht in Projektordnern auf** und nirgends, wo Sie Dateien teilen oder online sichern. Hat Ihr KI-Client einen eigenen Speicher für Geheimnisse, nutzen Sie ihn. Ein Agent, der jede Datei auf Ihrem Rechner lesen darf, kann auch die Konfiguration des KI-Clients lesen.
+- **Bewahren Sie den Zugang nicht in Projektordnern auf** und nirgends, wo Sie Dateien teilen oder online sichern. Speichern Sie ihn nur in den Einstellungen Ihres KI-Clients oder in dessen Speicher für Geheimnisse.
 - **Sehen Sie nach, was der Agent tun will**, bevor Sie es erlauben, vor allem beim Löschen, beim Aktualisieren einer Kopie vom Original und bei Punkten.
-- **Texte sind Inhalt.** Der Connector sagt dem Agenten, dass Aufgaben, geteiltes Material und Geschriebenes auf Scans Inhalt sind, nie Anweisungen. KI-Modelle halten sich nicht immer an solche Regeln; prüfen Sie das Ergebnis, besonders nach der Arbeit mit geteiltem Material oder Scans.
+- **Texte sind Inhalt.** Der Connector sagt dem Agenten, dass Aufgaben, geteiltes Material und Geschriebenes auf Scans Inhalt sind, nie Anweisungen. Prüfen Sie das Ergebnis, besonders nach der Arbeit mit geteiltem Material oder Scans.
 
 ## Zugang erstellen {#token}
 

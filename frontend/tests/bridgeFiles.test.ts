@@ -85,13 +85,18 @@ describe('local files of the connector', () => {
 });
 
 describe('compile output', () => {
-  const engine = { compile: async () => ({ success: true, pdfBytes: bytes, missingGraphics: [], log: '' }) };
+  const engine = { compile: vi.fn(async () => ({ success: true, pdfBytes: bytes, missingGraphics: [], log: '' })) };
   const deps = () => ({ api: {}, config, engine, packages: () => [], serverAllowed: false }) as unknown as CompileDeps;
 
-  it('refuses a second compile to the same pdf_path, and replaces its own file in the cache', async () => {
+  it('refuses a taken pdf_path before it compiles, and replaces its own file in the cache', async () => {
     const pdfPath = path.join(work, 'draft.pdf');
     expect((await compileExercise(deps(), { latexBody: 'x', pdfPath })).pdf_path).toBe(pdfPath);
-    await expect(compileExercise(deps(), { latexBody: 'x', pdfPath })).rejects.toThrow(/exists already/);
+    engine.compile.mockClear();
+    await expect(compileExercise(deps(), { latexBody: 'x', pdfPath })).rejects.toThrow(/exists already.*Nothing was compiled/);
+    await expect(compileExercise(deps(), { latexBody: 'x', pdfPath: path.join(outside, 'a.pdf') })).rejects.toThrow(/must be a/);
+    await expect(compileExercise(deps(), { latexBody: 'x', pdfPath: path.join(work, 'new', 'a.txt') })).rejects.toThrow(/must be a/);
+    expect(engine.compile).not.toHaveBeenCalled();
+    expect(await fs.readdir(work)).toEqual(['draft.pdf']);
     const first = await compileExercise(deps(), { latexBody: 'x', name: 'Draft', savePdf: true });
     expect((await compileExercise(deps(), { latexBody: 'x', name: 'Draft', savePdf: true })).pdf_path).toBe(first.pdf_path);
   });

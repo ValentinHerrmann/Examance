@@ -11,7 +11,7 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import type { Api } from './api';
 import type { BridgeConfig } from './config';
 import type { EngineFile, LocalEngine } from './engine';
-import { writeLocalFile } from './files';
+import { checkNewFile, writeLocalFile } from './files';
 import { sleep } from '#lib/utils/sleep';
 import { errorText } from '#lib/utils/errorText';
 
@@ -81,7 +81,17 @@ async function savePdf(config: BridgeConfig, pdf: Uint8Array, name: string, targ
   return writeLocalFile(config, file, ['.pdf'], 'pdf_path', pdf, { overwrite: true });
 }
 
+/** Refuses a taken or unusable `pdf_path` before the compile starts. */
+async function checkPdfPath(config: BridgeConfig, target: string): Promise<void> {
+  try {
+    await checkNewFile(config, target, ['.pdf'], 'pdf_path');
+  } catch (err: unknown) {
+    throw new Error(`${errorText(err)} Nothing was compiled; save_pdf without pdf_path replaces its own file each time.`);
+  }
+}
+
 async function run(deps: CompileDeps, latex: string, resources: EngineFile[], opts: { session: string; name: string; examId: string | null; savePdf?: boolean; pdfPath?: string }): Promise<CompileOutcome> {
+  if (opts.pdfPath) await checkPdfPath(deps.config, opts.pdfPath);
   let pdf: Uint8Array;
   let engine: CompileOutcome['engine'] = 'local';
   let note: string | undefined;

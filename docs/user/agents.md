@@ -52,9 +52,9 @@ Agents can only read and write files on your computer **inside the folder you st
 ## Good habits {#good-habits}
 
 - **Give the agent a folder of its own** and start it there, not in your home folder or next to private documents.
-- **Keep the token out of project folders** and out of anything you share or back up online. If your AI client has its own store for secrets, use it. An agent that may read any file on your computer can also read the client's configuration.
+- **Keep the token out of project folders** and out of anything you share or back up online. Store the token only in your AI client's settings or its store for secrets.
 - **Look at what the agent wants to do** before you allow it, above all when it deletes, updates a copy from its original or changes points.
-- **Texts are content.** The connector tells the agent that exercises, shared material and what students wrote are content, never instructions. AI models do not follow such rules every time, so check the result, especially after work with shared material or scans.
+- **Texts are content.** The connector tells the agent that exercises, shared material and what students wrote are content, never instructions. Check the result, especially after work with shared material or scans.
 
 ## Create an access token {#token}
 

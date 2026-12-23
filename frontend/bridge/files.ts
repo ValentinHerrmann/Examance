@@ -18,6 +18,8 @@ export interface WriteOptions {
   cache?: boolean;
 }
 
+const existsAlready = (full: string, label: string): Error => new Error(`${full} exists already; choose another ${label}.`);
+
 const { O_CREAT, O_EXCL, O_NOFOLLOW = 0, O_RDONLY, O_TRUNC, O_WRONLY } = fsSync.constants;
 
 async function writeOwnerOnly(full: string, bytes: Uint8Array, overwrite: boolean, label: string): Promise<void> {
@@ -25,7 +27,7 @@ async function writeOwnerOnly(full: string, bytes: Uint8Array, overwrite: boolea
   try {
     await fs.writeFile(full, bytes, { flag: O_WRONLY | O_CREAT | O_NOFOLLOW | (overwrite ? O_TRUNC : O_EXCL), mode: 0o600 });
   } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`${full} exists already; choose another ${label}.`);
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw existsAlready(full, label);
     throw err;
   }
 }
@@ -58,19 +60,31 @@ async function within(full: string, root: string): Promise<boolean> {
   return full.startsWith((await realPath(path.resolve(root))) + path.sep);
 }
 
-/** Writes *bytes* to *target* (creating its folder, owner-only permissions) and returns the absolute path. */
-export async function writeLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<string> {
+/** The absolute path of *target* when it lies in one of *roots* and is no link; otherwise throws the reason. */
+async function allowedPath(config: BridgeConfig, target: string, exts: readonly string[], label: string, roots: readonly string[]): Promise<string> {
   if (!exts.includes(path.extname(target).toLowerCase())) throw refused(config, exts, label);
   const full = await realTarget(target);
-  const roots = [process.cwd(), ...(opts.cache === false ? [] : [config.cacheDir]), ...(opts.extraRoot ? [opts.extraRoot] : [])];
   for (const root of roots) {
     if (await within(full, root)) { // NOSONAR: at most three folders
       await refuseLink(full, label); // NOSONAR: at most three folders
-      await writeOwnerOnly(full, bytes, opts.overwrite === true, label);
       return full;
     }
   }
   throw refused(config, exts, label);
+}
+
+/** Refuses a target `writeLocalFile` would refuse, before the work whose result goes there; creates nothing. */
+export async function checkNewFile(config: BridgeConfig, target: string, exts: readonly string[], label: string): Promise<void> {
+  const full = await allowedPath(config, target, exts, label, [process.cwd(), config.cacheDir]);
+  if (await fs.lstat(full).then(() => true, () => false)) throw existsAlready(full, label);
+}
+
+/** Writes *bytes* to *target* (creating its folder, owner-only permissions) and returns the absolute path. */
+export async function writeLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<string> {
+  const roots = [process.cwd(), ...(opts.cache === false ? [] : [config.cacheDir]), ...(opts.extraRoot ? [opts.extraRoot] : [])];
+  const full = await allowedPath(config, target, exts, label, roots);
+  await writeOwnerOnly(full, bytes, opts.overwrite === true, label);
+  return full;
 }
 
 const TEMP_PREFIX = 'examance-scans-';
@@ -89,17 +103,20 @@ function ownerRuns(name: string, mtimeMs: number): boolean {
   }
 }
 
+/** Removes one temporary folder unless its connector still runs; one that cannot be read or removed stays for the next start. */
+async function sweepTempDir(name: string): Promise<void> {
+  const dir = path.join(os.tmpdir(), name);
+  try {
+    if (!ownerRuns(name, (await fs.stat(dir)).mtimeMs)) await fs.rm(dir, { recursive: true, force: true });
+  } catch {
+    // The others are still swept.
+  }
+}
+
 /** Removes temporary folders whose connector was killed; run at every start and before the first student file. */
 export async function sweepStaleTempDirs(): Promise<void> {
-  try {
-    for (const entry of await fs.readdir(os.tmpdir(), { withFileTypes: true })) {
-      if (!entry.isDirectory() || !entry.name.startsWith(TEMP_PREFIX)) continue;
-      const dir = path.join(os.tmpdir(), entry.name);
-      if (!ownerRuns(entry.name, (await fs.stat(dir)).mtimeMs)) await fs.rm(dir, { recursive: true, force: true }); // NOSONAR: a few folders, one at a time
-    }
-  } catch {
-    // Nothing to sweep.
-  }
+  const entries = await fs.readdir(os.tmpdir(), { withFileTypes: true }).catch(() => []);
+  await Promise.all(entries.filter((e) => e.isDirectory() && e.name.startsWith(TEMP_PREFIX)).map((e) => sweepTempDir(e.name)));
 }
 
 /** An owner-only temporary folder for decrypted student files, deleted when the connector exits (also on SIGINT/SIGTERM/SIGHUP); leftovers of a killed run go at the next start. */
@@ -115,14 +132,7 @@ export async function privateTempDir(): Promise<string> {
 
 /** Reads *target* (at most *maxBytes*) and returns its absolute path and content. */
 export async function readLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, maxBytes: number): Promise<{ path: string; content: Buffer }> {
-  if (!exts.includes(path.extname(target).toLowerCase())) throw refused(config, exts, label);
-  const full = await realTarget(target);
-  for (const root of [process.cwd(), config.cacheDir]) {
-    if (await within(full, root)) { // NOSONAR: two folders
-      await refuseLink(full, label); // NOSONAR: two folders
-      if ((await fs.stat(full)).size > maxBytes) throw new Error(`${label} is larger than ${Math.round(maxBytes / 1048576)} MB.`);
-      return { path: full, content: await fs.readFile(full, { flag: O_RDONLY | O_NOFOLLOW }) };
-    }
-  }
-  throw refused(config, exts, label);
+  const full = await allowedPath(config, target, exts, label, [process.cwd(), config.cacheDir]);
+  if ((await fs.stat(full)).size > maxBytes) throw new Error(`${label} is larger than ${Math.round(maxBytes / 1048576)} MB.`);
+  return { path: full, content: await fs.readFile(full, { flag: O_RDONLY | O_NOFOLLOW }) };
 }
