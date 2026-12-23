@@ -20,7 +20,7 @@ import type {
   LocalTrashRecord,
   OmrTemplateRecord,
   ParticipationNoteRecord,
-  QueuedRequest,
+  QueuedRequest, SealedQueueRow,
   StudentRecord,
   SubmissionBlobRecord,
   SubmissionRecord,
@@ -62,7 +62,9 @@ export class BlindGradeDB extends Dexie {
   auditLog!: Table<AuditEntry>;
   omrTemplates!: Table<OmrTemplateRecord>;
   workspace!: Table<WorkspaceManifestRecord>;
+  /** Read together with `sealedQueue`, only by `services/queueStore.ts` (docs/dev/offline_queue.md). */
   offlineQueue!: Table<QueuedRequest>;
+  sealedQueue!: Table<SealedQueueRow>;
   trash!: Table<LocalTrashRecord>;
   /** Hybrid mode only (issue #374): sealed course details, persistent students and enrolments. */
   courseDetails!: Table<CourseRecord>;
@@ -288,6 +290,11 @@ export class BlindGradeDB extends Dexie {
         };
         await moveFrom(undefined);
       });
+
+    // v22: queued writes with a sealed body; not in `vaultTables()`, a lock must not clear unsent work.
+    this.version(22).stores({
+      sealedQueue: 'id, timestamp, workspaceId',
+    });
   }
 }
 

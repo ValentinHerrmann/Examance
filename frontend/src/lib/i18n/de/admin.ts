@@ -29,7 +29,7 @@ export const admin = {
     },
     reports: {
         title: 'Layout-Meldungen',
-        intro: 'Von Lehrkräften gemeldete Layout-Probleme. Der Text unter „Für GitHub“ enthält keine personenbezogenen Daten und kann direkt in ein neues GitHub-Issue kopiert werden; ziehen Sie die PDFs anschließend dort hinein.',
+        intro: 'Von Lehrkräften gemeldete Layout-Probleme. Hinweise zum Veröffentlichen stehen bei jeder Meldung.',
     },
     maintenance: {
         title: 'Wartungsmodus',
@@ -39,6 +39,7 @@ export const admin = {
         heading: 'Funktionen',
         server_results: 'Schülerdaten und Ergebnisse auf dem Server',
         server_latex: 'LaTeX auf dem Server kompilieren',
+        serverLatexMissing: 'LaTeX auf dem Server kompilieren (ohne Wirkung: Auf diesem Server ist der LaTeX-Dienst nicht eingerichtet)',
         exercise_sharing: 'Aufgaben teilen und übernehmen',
         result_delivery: 'Korrigierte Arbeiten per E-Mail und Artemis verschicken (Lesen aus Artemis geht immer)',
         student_signup: 'Schüler:innen bilden Gruppen selbst über einen Link',
@@ -76,6 +77,7 @@ export const admin = {
         columnStatus: 'Status',
         columnResults: 'Ergebnisse auf Server',
         columnLatex: 'LaTeX auf Server',
+        columnLatexMissing: 'LaTeX auf Server (nicht eingerichtet)',
         columnSharing: 'Aufgaben teilen',
         columnDelivery: 'E-Mail & Artemis',
         columnSignup: 'Gruppen-Link',

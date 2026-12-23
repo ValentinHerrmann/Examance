@@ -6,6 +6,7 @@ export const misc = {
         prepare: 'Wird entpackt…',
         prepareStep: 'Paket {step} von {steps} wird entpackt…',
         engineUnavailable: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und für Ihr Konto ist die Kompilierung auf dem Server nicht freigeschaltet. Schließen Sie andere Tabs oder fragen Sie Ihre Administration nach der Server-Kompilierung.',
+        engineUnavailableNoServer: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und auf diesem Server ist die Server-Kompilierung nicht eingerichtet. Schließen Sie andere Tabs oder verwenden Sie ein Gerät mit mehr Arbeitsspeicher.',
         locationExercise: 'Aufgabe „{label}“, Zeile {line}',
         locationGenerated: 'Vom Programm erzeugter Rahmen (Kopf, Präambel), Zeile {line}',
         showLog: 'Vollständiges LaTeX-Log',
@@ -38,6 +39,7 @@ export const misc = {
             missingItem: String.raw`In einer Aufzählung (itemize/enumerate) fehlt \item, oder \item (auch \multi, \Lmulti) steht außerhalb einer Aufzählung.`,
             tooDeeplyNested: 'Zu viele ineinander verschachtelte Aufzählungen oder Umgebungen: Verschachtelung verringern.',
             dimensionTooLarge: 'Eine Größe ist zu groß (z. B. Grafik- oder TikZ-Koordinaten): Werte oder Skalierung prüfen.',
+            serverLimit: 'Das Dokument braucht mehr Speicher oder schreibt größere Dateien, als der Server für ein PDF erlaubt. Häufige Ursachen: eine Schleife ohne Ende, sehr große Bilder (verkleinern) oder sehr feine TikZ-Zeichnungen.',
             packageError: 'Ein Paket meldet einen Fehler: die Meldung nennt meist die falsche Option oder Verwendung.',
             emergencyStop: 'LaTeX hat ohne genauere Meldung abgebrochen: meist eine fehlende Datei oder ein Fehler weiter oben im Log.',
         },
@@ -56,7 +58,11 @@ export const misc = {
     rejectedWrites: {
         heading: 'Änderungen vom Server abgelehnt',
         body: '{count} offline gespeicherte Änderung(en) hat der Server beim Nachsenden abgelehnt; sie wurden verworfen. ' +
-            'Bitte prüfen Sie die betroffenen Daten und geben Sie sie bei Bedarf erneut ein. Letzter Fehler: {message}',
+            'Bitte prüfen Sie die betroffenen Daten und geben Sie sie bei Bedarf erneut ein.',
+        affected: 'Betroffen: {affected}.',
+        exam: '„{title}“ ({names})',
+        reason: 'Grund: {message}',
+        kinds: { students: 'Schüler:innen', papers: 'Abgaben', points: 'Punkte', exam: 'Prüfungsdaten', courses: 'Kurse und Noten', other: 'Sonstiges' },
     },
     vaultIntegrity: {
         heading: 'Achtung: Daten konnten nicht entschlüsselt werden',

@@ -11,10 +11,18 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, EmailStr, Field
 
+from app.config import settings
 from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
 from app.errors import api_error
-from app.middleware.rate_limit import limiter
-from app.services import account_mail, artemis, bounces, result_deliveries
+from app.middleware.rate_limit import account_key, limiter
+from app.services import (
+    account_mail,
+    artemis,
+    bounces,
+    ephemeral_store,
+    result_deliveries,
+    result_shares,
+)
 from app.services import email as email_svc
 from app.services.blob_validation import check_upload, payload_too_large
 from app.services.capabilities import mail_configured, require_result_delivery
@@ -34,6 +42,7 @@ read_router = APIRouter(
 
 _MAX_PDF_BYTES = 10 * 1024 * 1024
 _MAX_LINK = 500
+_MAIL_QUOTA_PREFIX = "result-mail:q:"
 _FILENAME_UNSAFE = re.compile(r"[^\w.\- ]")
 
 JWT = Annotated[str, Field(min_length=1, max_length=8192)]
@@ -95,9 +104,21 @@ class ResultMails(BaseModel):
     recipients: Annotated[list[ResultRecipient], Field(min_length=1, max_length=100)]
 
 
+class ResultMailRun(BaseModel):
+    # One owner, as in `ResultMails`.
+    exam_id: uuid.UUID | None = None
+    sheet_course_id: uuid.UUID | None = None
+    sheet_scope_key: StudentKey | None = None
+    student_keys: Annotated[list[StudentKey], Field(min_length=1, max_length=2000)]
+
+
 class ResultMailsSent(BaseModel):
     sent: int
+    # Indexes of the recipients not mailed; `unlinked` are those of them without a live link.
     failed: list[int]
+    unlinked: list[int]
+    # Indexes of the mails handed over without an answer: they may have been delivered.
+    unclear: list[int]
 
 
 @read_router.post("/artemis/students")
@@ -265,17 +286,10 @@ def _link_invalid() -> HTTPException:
     )
 
 
-@router.post("/mail/results")
-@limiter.limit("20/hour")
-async def mail_results(
-    request: Request, body: ResultMails, teacher: TeachingTeacher, db: DB
-) -> ResultMailsSent:
-    """Mail each student the link to their sealed result. The key or code is never part of the mail."""
-    owner = _owner(body.exam_id, body.sheet_course_id, body.sheet_scope_key)
-    if owner is None or (body.kind == "sheet") != (owner.exam_id is None):
-        raise _bad_request("Result mails name their exam; sheet mails their course and sheet.")
+def _check_links(recipients: list[ResultRecipient]) -> None:
+    """422 unless every link is a result link of this installation."""
     prefix = account_mail.frontend_link("/result#")
-    for recipient in body.recipients:
+    for recipient in recipients:
         url = recipient.url
         if (
             not url.startswith(prefix)
@@ -284,46 +298,158 @@ async def mail_results(
             or any(c.isspace() for c in url)
         ):
             raise _link_invalid()
+
+
+async def _send_mails(
+    db: DB,
+    teacher: TeachingTeacher,
+    owner: ShareOwner,
+    body: ResultMails,
+    indexes: list[int],
+) -> tuple[list[int], list[int]]:
+    """Send the mails at *indexes* one by one; returns those the mail server refused and those without an answer. For a tracked kind every mail is unclear until its outcome is known, each step committed, so an interrupted request never leaves a wrong status."""
+    tokens = {index: result_deliveries.new_token() for index in indexes}
+
+    async def keep(index: int, outcome: str, detail: str | None = None) -> None:
+        if body.kind != "review_reply":
+            await result_deliveries.record(
+                db,
+                teacher.id,
+                owner,
+                body.recipients[index].student_key,
+                "email",
+                outcome,
+                detail=detail,
+                mail_token=None if outcome == "failed" else tokens[index],
+            )
+
+    for index in indexes:
+        await keep(index, "unclear")
+    await db.commit()
+    refused: list[int] = []
+    unclear: list[int] = []
+    for index in indexes:
+        token = None if body.kind == "review_reply" else tokens[index]
+        sent = await account_mail.send(_result_mail(body, body.recipients[index], token))
+        if sent is None:
+            unclear.append(index)
+        elif sent:
+            await keep(index, "sent")
+        else:
+            refused.append(index)
+            # The refusal's text can contain the address, so only that it failed is kept.
+            await keep(index, "failed", result_deliveries.DETAIL_SMTP)
+        await db.commit()
+    return refused, unclear
+
+
+def _mail_owner(body: ResultMails | ResultMailRun) -> ShareOwner:
+    owner = _owner(body.exam_id, body.sheet_course_id, body.sheet_scope_key)
+    if owner is None:
+        raise _bad_request("Result mails name their exam; sheet mails their course and sheet.")
+    return owner
+
+
+def _require_mail() -> None:
     if not mail_configured():
         raise api_error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "E-mail delivery is not configured on this server.",
             "ERR_MAIL_UNAVAILABLE",
         )
+
+
+def _mail_requests_per_hour() -> str:
+    """Room for the whole daily quota in one run (20 mails per request) and for single reply mails next to it."""
+    return f"{20 + settings.RESULT_MAILS_PER_TEACHER_PER_DAY // 5}/hour"
+
+
+def _result_mail(
+    body: ResultMails, recipient: ResultRecipient, token: str | None
+) -> account_mail.Mail:
+    """One student's mail; *token* names its delivery status, and a reply to an objection has none."""
+    return account_mail.result_link_mail(
+        recipient.email,
+        body.exam_title,
+        recipient.url,
+        recipient.expires_at,
+        None,
+        body.locale,
+        code=recipient.code,
+        kind=body.kind,
+        envelope=email_svc.Envelope(
+            message_id=bounces.result_message_id(token) if token else None,
+            sender=email_svc.result_sender(),
+        ),
+    )
+
+
+@router.post("/mail/runs", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(_mail_requests_per_hour, key_func=account_key)
+async def announce_result_mails(
+    request: Request, body: ResultMailRun, teacher: TeachingTeacher, db: DB
+) -> None:
+    """Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored."""
+    owner = _mail_owner(body)
+    _require_mail()
     await result_deliveries.require_own(db, teacher.id, owner)
-    failed: list[int] = []
+    keys = set(body.student_keys)
+    live = await result_shares.linked_students(db, owner, keys)
+    ended = await result_deliveries.known_students(db, owner, keys - live)
+    ended |= await result_shares.linked_students(db, owner, keys - live, ended=True)
+    await result_deliveries.announce(db, teacher.id, owner, live)
+    await result_deliveries.record_unsent(
+        db, teacher.id, owner, ended, result_deliveries.DETAIL_LINK
+    )
+
+
+@router.post("/mail/results")
+@limiter.limit(_mail_requests_per_hour, key_func=account_key)
+async def mail_results(
+    request: Request, body: ResultMails, teacher: TeachingTeacher, db: DB
+) -> ResultMailsSent:
+    """Mail each student the link to their sealed result; the key or code only when the teacher put it in. Only a student with a live link is mailed, and each mail handed out counts towards the account's daily quota."""
+    owner = _mail_owner(body)
+    if (body.kind == "sheet") != (owner.exam_id is None):
+        raise _bad_request("Result mails name their exam; sheet mails their course and sheet.")
+    _check_links(body.recipients)
+    _require_mail()
+    await result_deliveries.require_own(db, teacher.id, owner)
     tracked = body.kind != "review_reply"
-    for index, recipient in enumerate(body.recipients):
-        token = result_deliveries.new_token()
-        mail = account_mail.result_link_mail(
-            recipient.email,
-            body.exam_title,
-            recipient.url,
-            recipient.expires_at,
-            None,
-            body.locale,
-            code=recipient.code,
-            kind=body.kind,
-            envelope=email_svc.Envelope(
-                # A reply to an objection is no result delivery: no bounce token, no status row.
-                message_id=bounces.result_message_id(token) if tracked else None,
-                sender=email_svc.result_sender(),
-            ),
+    keys = [r.student_key for r in body.recipients]
+    live = await result_shares.linked_students(db, owner, keys)
+    unlinked = [index for index, key in enumerate(keys) if key not in live]
+    if unlinked and not tracked:
+        raise result_shares.not_found()
+    # Reserved last, so a refused request never spends quota.
+    reservation = await ephemeral_store.reserve_daily_quota(
+        _MAIL_QUOTA_PREFIX,
+        teacher.id,
+        settings.RESULT_MAILS_PER_TEACHER_PER_DAY,
+        len(keys) - len(unlinked),
+    )
+    if tracked:
+        await result_deliveries.record_unsent(
+            db, teacher.id, owner, (keys[i] for i in unlinked), result_deliveries.DETAIL_LINK
         )
-        sent = await account_mail.send(mail)
-        if not sent:
-            failed.append(index)
-        if not tracked:
-            continue
-        await result_deliveries.record(
-            db,
-            teacher.id,
-            owner,
-            recipient.student_key,
-            "email",
-            "sent" if sent else "failed",
-            # The refusal's text can contain the address, so only that it failed is kept.
-            detail=None if sent else "SMTP",
-            mail_token=token if sent else None,
+    if reservation is None:
+        if tracked:
+            await result_deliveries.quota_reached(db, owner)
+            # get_db rolls back on errors, so the statuses are committed before the refusal is raised.
+            await db.commit()
+        raise api_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Daily quota for result mails reached.",
+            "ERR_MAIL_QUOTA",
         )
-    return ResultMailsSent(sent=len(body.recipients) - len(failed), failed=failed)
+    linked = [index for index, key in enumerate(keys) if key in live]
+    refused, unclear = await _send_mails(db, teacher, owner, body, linked)
+    # A mail the mail server did not take gives its share of the quota back.
+    await reservation.release(len(refused))
+    failed = sorted([*unlinked, *refused])
+    return ResultMailsSent(
+        sent=len(keys) - len(failed) - len(unclear),
+        failed=failed,
+        unlinked=unlinked,
+        unclear=unclear,
+    )

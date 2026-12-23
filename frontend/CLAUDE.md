@@ -58,7 +58,7 @@ Model, versions, groups, `PATCH /exams` wholesale replace, junction-row group me
 
 ## Gotchas
 
-- **API origin only from `apiOrigin()` / `apiUrl()`** (`lib/api/origin.ts`, #198): `https://api.<frontend host>` by default, `PUBLIC_API_URL` when set (same site: cookies are `SameSite=Strict`), this page's origin on loopback (Vite proxies `/api`). Never build an API URL elsewhere or add a server-address setting.
+- **API origin only from `apiOrigin()` / `apiUrl()`** (`lib/api/origin.ts`, #198): the build's `PUBLIC_API_URL` (`npm run build` stops without it), `https://api.<frontend host>` as fallback (same site: cookies are `SameSite=Strict`), this page's origin on loopback (Vite proxies `/api`). Never build an API URL elsewhere or add a server-address setting.
 - **pdf.js only through `loadPdfjs()`** (`lib/pdf/pdfjs.ts`, legacy build; supplies `wasmUrl` or JBIG2/JPX layers render blank); never import `pdfjs-dist` directly.
 - **iPads have no `deviceMemory` and a hard per-tab canvas cap.** Ask `lowMemoryDevice()` (`lib/hardware/detect.ts`); free dropped canvases with `releaseCanvas()` (`utils/canvas.ts`).
 - **QR decoding loads ZXing's WASM from our origin** (`setZXingModuleOverrides`, `lib/workers/qrWorker.ts`); the default jsDelivr fetch is blocked by the CSP and the scanner then silently finds no QR code.
@@ -75,7 +75,7 @@ Model, versions, groups, `PATCH /exams` wholesale replace, junction-row group me
 - **Grading never clears an OMR-read MC score row** (it drops the question from the MC check queue); MC answers change only in the MC check. The unsaved-changes prompt keys on `gradingStore.isDirty`. The grade page writes annotations only for the submission they were loaded for (`gradingStore.strokesSubmissionId`).
 - **Map exercise API payloads only through `mapApiToExerciseRecord`** (`lib/exercise-library/exerciseMapping.ts`); hand-rolled field lists drop fields.
 - **Import never writes before it has decrypted and resolved conflicts** (`decryptArchive()` then `applyArchive()` under the live session key); never call `sessionStore.unlock()` with the archive key.
-- **Offline queue** (`services/offlineQueue.ts`) takes only transient failures via `enqueueOrThrow()` (network, 5xx, 408, 429); any other 4xx is rethrown.
+- **Offline queue** (`services/offlineQueue.ts`) takes only transient failures via `enqueueOrThrow()` (network, 5xx, 408, 429); any other 4xx is rethrown. Storage only through `services/queueStore.ts` (`docs/dev/offline_queue.md`).
 - **Shared exercises never enter the own library, Dexie or an exam** (copy via `POST /exercises/{id}/copy`; `docs/dev/exercise_sharing.md`).
 - **A send never replaces a student's result link;** only a revoke ends one (`docs/dev/result_sharing.md`).
 - **Deletes go to the trash:** one UI action = one `newTrashGroup()` (`docs/dev/trash.md`).

@@ -1,4 +1,4 @@
-/** AI agent suggestions on gradebook grades (issue #387, docs/dev/criterion_sheets.md "Agent suggestions"): an unconfirmed one counts nowhere (averages, open sets, home tasks, printed sheets) until the teacher confirms that student's grade. Pure; the server cannot see the flag inside the sealed row, so these checks are the only gate. */
+/** AI agent suggestions on gradebook grades (issue #387, docs/dev/criterion_sheets.md "Agent suggestions"): an unconfirmed one counts nowhere (averages, open sets, home tasks, printed sheets) until the teacher confirms that student's grade. Pure; the flag lives inside the sealed row, and the server adds only when an agent token last wrote it (`openedAgentEntry`, `db/agentWritten.ts`), so these checks are the gate. */
 import type { GradeEntryAgent, GradeEntryRecord } from '#lib/db/schema';
 
 /** A grade an AI agent wrote that the teacher has not confirmed yet. */

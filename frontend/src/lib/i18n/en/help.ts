@@ -70,7 +70,7 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'Back up your workspace and share results',
-                p1: '“Back up or share workspace” in the workspace menu creates a password-protected .examance archive with all exams, exercises and results; “Export” on an exam backs up just that exam. In hybrid mode this is your main backup. “Without exercise texts (to share results)” passes results on without handing over your exercises.',
+                p1: '“Back up or share workspace” in the workspace menu creates a password-protected .examance archive with all exams, exercises and results; “Export” on an exam backs up just that exam. The password needs at least 12 characters. In hybrid mode this is your main backup. “Without exercise texts (to share results)” passes results on without handing over your exercises.',
             },
             s5: {
                 h: 'Several exams at once',
@@ -80,9 +80,9 @@ export const help: Translations['help'] = {
         agents: {
             title: 'AI agents (MCP)',
             summary: 'Let an AI agent such as Claude Code work with exercises and exams through a connector.',
-            s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command the dialog shows with your token; for student data --allow-student-data goes after the file path. The connector updates itself every time it starts. The agent runs on your computer; Examance never talks to the AI provider.' },
+            s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command the dialog shows with your token; for student data --allow-student-data goes after the file path. The connector updates itself every time it starts. The agent runs on your computer; Examance never talks to the AI provider. Start it in a folder of its own and keep the token outside it; the connector never replaces an existing file.' },
             s2: { h: 'Permissions', p1: 'Every token has its own permissions and expires after 1 to 90 days. Changes to exercises are saved as a new version, deleted ones go to the trash, and an agent cannot delete exams.' },
-            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them, for an exercise with parts each part on its own; the step "Check automatic results" (tab AI suggestions) lists them for checking and confirming. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; it places them beside the answers, never on what the student wrote. The agent writes a closing remark only for very good work (one word of praise) or a clear general weakness (what goes well and a general hint); it blocks the student\'s PDFs until you confirm or change it.' },
+            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them, for an exercise with parts each part on its own; the step "Check automatic results" (tab AI suggestions) lists them for checking and confirming. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; a note above the sheet asks you to look through it ("Looked through"), which PDFs wait for; it places them beside the answers, never on what the student wrote. The agent writes a closing remark only for very good work (one word of praise) or a clear general weakness (what goes well and a general hint); it blocks the student\'s PDFs until you confirm or change it.' },
             s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
         },
         storageModes: {
@@ -108,7 +108,7 @@ export const help: Translations['help'] = {
             },
             s5: {
                 h: 'Getting deleted data back',
-                p1: 'Whatever you delete spends 7 days in the trash (account menu), where you can restore it. The server copy left behind by a switch to “Hybrid” is removed after 7 days and cannot be brought back from the app.',
+                p1: 'Whatever you delete spends 7 days in the trash (account menu), where you can restore it. The server copy left behind by a switch to “Hybrid” is removed after 7 days and cannot be brought back from the app. What is still in the trash there moves to this browser’s trash when you delete that copy.',
             },
         },
         exercises: {
@@ -438,11 +438,11 @@ export const help: Translations['help'] = {
             },
             s3: {
                 h: 'Hybrid mode',
-                p1: 'In hybrid mode your results live only in this browser, and so does their trash. It appears on the same page, but you can restore it only in this browser and only while your account stays in hybrid mode. It is no replacement for a .examance backup.',
+                p1: 'In hybrid mode your results live only in this browser, and so does their trash. It appears on the same page, but you can restore it only in this browser and only while your account stays in hybrid mode. It is no replacement for a .examance backup. When an exam is no longer on the server, Examance asks on the start page whether to delete its results in this browser.',
             },
             s4: {
                 h: 'What is deleted immediately',
-                p1: 'Erasing a student under the GDPR in the settings takes effect at once and does not go through the trash, and neither do deleting your account and clearing the local workspace. Results whose retention period expires are removed directly as well.',
+                p1: 'Erasing a student under the GDPR in the settings takes effect at once and does not go through the trash; it also removes the student from entries already in it. Deleting your account and clearing the local workspace take effect at once as well. Results whose retention period expires are removed directly as well.',
                 p2: 'For older entries, ask your administrator: they can copy entries from the nightly backup back into your trash as long as a backup from that time still exists. You then restore them from there as usual.',
             },
         },

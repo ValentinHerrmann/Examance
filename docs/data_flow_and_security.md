@@ -243,7 +243,7 @@ The **idle lock** (60 minutes, `db/hygiene.ts`) drops the tab's keys but keeps t
 
 ### API on the frontend's site (issue #198)
 
-The browser reaches the API at `https://api.<frontend host>`, or at the build's `PUBLIC_API_URL` (`frontend/src/lib/api/origin.ts`); either must share the frontend's registrable domain. There is no user-configurable server address any more. Because the API is same-site, the session cookies are `SameSite=Strict`, so no other site can make the browser send them. CORS admits only `FRONTEND_ORIGINS` (default: the origin of `FRONTEND_URL`, no pattern), the origin guard refuses state-changing requests from any other `Origin`, and the page's CSP `connect-src` names the exact API origin when the build knows it (`PUBLIC_API_URL`), otherwise `https:`. The client address comes from the reverse proxy as before (`PROXY_ALLOWED_IPS`).
+The browser reaches the API at the build's `PUBLIC_API_URL` (`frontend/src/lib/api/origin.ts`), which every production build needs; it must share the frontend's registrable domain. There is no user-configurable server address any more. Because the API is same-site, the session cookies are `SameSite=Strict`, so no other site can make the browser send them. CORS admits only `FRONTEND_ORIGINS` (default: the origin of `FRONTEND_URL`, no pattern), the origin guard refuses state-changing requests from any other `Origin`, and the page's CSP `connect-src` names exactly this origin (during a domain move also the old API). The client address comes from the reverse proxy as before (`PROXY_ALLOWED_IPS`).
 
 A domain move keeps passkeys of the old domain usable on the new one through WebAuthn related origins: the old domain serves `/.well-known/webauthn` listing the new origin, the backend accepts the old RP ID only for ceremonies that ask for it (`WEBAUTHN_LEGACY_RP_IDS`), and the client then insists on a new passkey. Procedure: [Move to another domain](domain_move.md).
 
@@ -288,6 +288,8 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 **Addresses in the audit log.** For a request made for an account (signed in, registering, requesting a password reset, or a failed sign-in, `LOGIN_FAILED`), the audit log writes the client's IP address as a keyed hash (HMAC-SHA-256, key derived from `SECRET_KEY`, `services/crypto.hash_ip`), so equal addresses can be matched; after a rotation of `SECRET_KEY` new hashes no longer match earlier ones. No endpoint returns the hash. The retention job deletes every entry, hash included, after `AUDIT_LOG_RETENTION_DAYS` (default 365). The backend's own log holds operating and error messages without IP addresses; requests are not logged one by one.
 
+**GDPR erasures in the audit log.** Next to the `DELETE` entry, an erasure notes the hash of exam and pseudonym (or of the roster id), dated when the teacher asked for it. The server compares it with changes that waited on another device (`docs/dev/trash.md`).
+
 ---
 
 ## 3. Data Storage Topology & Encryption-at-Rest
@@ -305,7 +307,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 | `omrTemplates` | `id, examId` | Detected bubble/fiducial page rects (`OmrTemplatePayload.pages`), used for MC auto-grading | Opaque Binary Ciphertext / Purged |
 | `exerciseResources` | `id, exerciseId, [exerciseId+filename]` | Raw file bytes (`dataCt`) of a teacher-uploaded LaTeX resource (image, PDF, data file). `filename`, `mimeType` and `byteSize` stay plaintext — they are index/display fields, not content | Opaque Binary Ciphertext / Purged |
 | `auditLog` | `id, action, timestamp` | Action note details | Opaque Binary Ciphertext / Purged |
-| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted | Opaque Binary Ciphertext / Purged |
+| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted. Entries taken over from the server's trash are sealed for this browser with the same key and bindings | Opaque Binary Ciphertext / Purged |
 
 **Pseudonyms are keyed per exam (S3, issue #177).** `pseudonymHmac` is `HMAC(K_exam, SHA-256(raw))`, with `K_exam = HKDF-SHA-256(data key, "examance-pseudonym-v1", examId)` derived in the browser and never sent. The server and the plain IndexedDB columns therefore hold no value that can be tested against a guessed name or school id, and the same pupil gets unrelated values in different exams. Rows of older builds (version 1: the raw value in IndexedDB, its unkeyed SHA-256 on the server) are re-keyed after unlock by `services/pseudonymRekey.ts`; on the server that is a rename the client sends as old/new pairs, so the server learns which old value became which new one, nothing more. Details and limits: [dev/pseudonym_hmac_and_aad.md](dev/pseudonym_hmac_and_aad.md).
 
@@ -344,6 +346,15 @@ stores only that blob plus the two foreign keys. A per-question plaintext record
 of how a named pupil answered each item reconstructs the answer sheet, which is
 a sharper disclosure than an exam total; statistics that need a number use
 `total_score`.
+
+Beside the ciphertext, `exercise_scores` and the gradebook's `grade_entries` carry
+`agent_token_at`, and `scan_submissions` carries `annotation_agent_at` for its mark
+layer: when an AI agent's token last wrote it (migration `0101`). A write by a
+signed-in session clears the first two; the third is cleared when the teacher says
+they looked through the sheet. The server sets them itself and learns nothing about
+the content, neither points nor who confirmed what. Null: no agent write recorded.
+The app shows a row with a time as an unconfirmed AI suggestion until the teacher
+confirms it (`docs/dev/agent_bridge.md`, "Who wrote last").
 
 The payload is sealed with the row's identity as GCM associated data
 (`score:v1:<submissionId>:<exerciseId>`, issue #85), so a ciphertext copied onto
@@ -441,7 +452,7 @@ replaced by `./`, capped at 256 KB) to the requesting teacher only, so it can be
 In both remaining modes (`all-server` and `hybrid`) an exercise's resource files are stored in the
 `exercise_resources` table as **plaintext bytes**, exactly as `exercises.latex_body`
 is plaintext there: an exercise kept on the server is server-readable by design,
-and the server's XeLaTeX (TeX Live) cannot read ciphertext. The compiler runs in a separate `latex` container without secrets, database or scans, with a read-only file system and an internal Docker network (no internet). Its `texmf.cnf` disables shell escape and restricts file access to relative paths without `..` and dotfiles (`openin_any = p`, `openout_any = p`), and the child process gets an allowlisted environment (no proxy variables). Resource files of exercises that are
+and the server's XeLaTeX (TeX Live) cannot read ciphertext. The compiler runs in a separate `latex` container without secrets, database or scans, with a read-only file system and an internal Docker network (no internet). Each TeX run starts in its own box (`services/tex_box.py`, Linux Landlock): it can read and write its own job folder, read the TeX installation, system libraries and fonts, and open nothing else, in particular no other job's files. On a kernel without Landlock the container compiles one job at a time, and a job's folder exists only while it runs. `texmf.cnf` disables shell escape, and the child process gets an allowlisted environment (no proxy variables). Resource files of exercises that are
 not on the server never leave the browser except inline in
 a server *compile* request, which writes them to a temp directory that is deleted
 with the process — and except the opt-in, anonymised MC training-data donation
@@ -630,7 +641,7 @@ A teacher can hand each pupil their graded exam PDF through a personal link (`/r
 
 Pupils can object to the grading of each (sub)exercise through their result link, and the teacher answers under the same link. Full design: [dev/grading_review.md](dev/grading_review.md).
 
-* **Sealed objections and replies on the server** (`result_share_reviews`): AES-256-GCM ciphertext under `K_review = HKDF(content key, salt = share id)`, plus timestamps (submitted, opened, replied). Max. 500 characters per item. The server cannot read them; with factor `sticker` or `code` a third party that only carried the link cannot read or forge an objection. With factor `none` whoever holds the link can, the same trust as reading the result. They die with the share (expiry, revocation, re-share, exam or account deletion).
+* **Sealed objections and replies on the server** (`result_share_reviews`): AES-256-GCM ciphertext under `K_review = HKDF(content key, salt = share id)`, plus timestamps (submitted, opened, replied). Max. 500 characters per item. The server cannot read them; with factor `sticker` or `code` a third party that only carried the link cannot read or forge an objection. With factor `none` whoever holds the link can, the same trust as reading the result. They die with the share (expiry, revocation, re-share, exam or account deletion). A promised deadline holds: after an admin blocks the `objections` module, links already sent keep accepting objections until then, and the teacher can still read and answer them; new links get no deadline.
 * **Wrapped share keys.** New shares store `wrapped_key`: token and content key sealed under `K_wrap`, derived from the account's data key, so only the owning teacher can update the share in place (`PUT …/content`) or put the link into the reply mail. The server cannot unwrap it. Shares made earlier have none and stay readable but cannot be updated.
 * **Public write endpoints.** `POST /api/v1/shares/{id}/review` and `…/review/withdraw` need no session, are limited to 30 per minute and IP, require the lookup secret and answer every failure with the same `404 ERR_SHARE_NOT_FOUND`. The pupil's IP is processed only for the rate limit: the audit entry (`REVIEW_SUBMITTED`, in the teacher's name) carries no address hash.
 * **Results record.** "Send reply" also saves a `GradingReviewRecord` (`grading_reviews` on the server, IndexedDB in `hybrid`), sealed client-side like a score and gated by `server_results` on the server. It outlives the link and is part of the personal exam data: it goes through the storage mover, trash, archives, the subject access export and the submission and exam cascades.
@@ -639,7 +650,7 @@ Pupils can object to the grading of each (sub)exercise through their result link
 
 ### Team sign-up links (issue #434)
 
-Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off answers `403 ERR_FEATURE_NOT_ALLOWED` for the teacher and the uniform 404 for the link). Full design: [dev/team_signup.md](dev/team_signup.md).
+Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher's app still takes over the waiting teams and can close it). Full design: [dev/team_signup.md](dev/team_signup.md).
 
 * **What the server stores** (`team_signup_*`): the sealed header (names of the pupils not yet in a group, size limits, the teacher's question), the token wrapped under `K_wrap`, the SHA-256 of the lookup secret, opaque per-link handles of the pupils already in a team (`HMAC(K_sticker, …)`), SHA-256 hashes of one-time codes and the sealed teams waiting to be added. No name in plaintext, no key.
 * **Graded pupils** are never on the link: their names stay out of the header and their handles are claimed.
@@ -657,17 +668,17 @@ When the result page or the team sign-up page fails in a way it cannot recover f
 Two more ways to hand a pupil their result, behind the per-account switch `result_delivery` (on by default like the other switches; off answers `403 ERR_FEATURE_NOT_ALLOWED`). Full design: [dev/result_sharing.md](dev/result_sharing.md#delivery-channels).
 
 * **The link goes through the server, so it never opens alone.** E-mail and Artemis carry only the `sticker` and `code` factors: the server (and Artemis) see the link token, never the second secret, so they still cannot derive the content key. **Exception, by the teacher's explicit choice:** with "Put the key or code into the message" (off by default, warned in the dialog and the preview) the second secret travels in the same message, so the server, the mail provider and Artemis could open the exam; it exists for students who lost their key.
-* **E-mail** (`POST /api/v1/integrations/mail/results`): the browser sends address, link, expiry and, only when the teacher opted in, the key (`^[A-Z0-9-]{1,16}$`); the server builds a fixed mail (no free text) and hands it to `SMTP_HOST`. Only this installation's `/result#…` links are accepted; at most 100 recipients per request, 20 requests per hour. Addresses and links are neither stored nor logged; only each pupil's delivery status is kept (below).
+* **E-mail** (`POST /api/v1/integrations/mail/results`): the browser sends address, link, expiry and, only when the teacher opted in, the key (`^[A-Z0-9-]{1,16}$`); the server builds the mail from a fixed text (the exam or sheet title is the only text the teacher writes) and hands it to `SMTP_HOST`. Only this installation's `/result#…` links are accepted; only pupils with a live link of that exam or sheet are mailed; at most 100 recipients per request, a number of requests per hour and account that follows the daily limit (70 by default), and `RESULT_MAILS_PER_TEACHER_PER_DAY` (default 250) mails per account and day (those the mail server refuses do not count), both counted under a SHA-256 of the account id, for one hour and 24 hours. Addresses and links are neither stored nor logged; only each pupil's delivery status is kept (below).
 * **Artemis** (`/api/v1/integrations/artemis/*`): a relay to the hosts in `ARTEMIS_ALLOWED_HOSTS`, calling four fixed endpoints (course students, with the older path as fallback for older Artemis versions; direct chat; file upload; message) with the teacher's Artemis token as bearer. Token, ids, messages and files are passed through in memory and never stored or logged; upstream 401/403 become `400 ERR_ARTEMIS_AUTH`, so the app never mistakes them for its own session. In **PDF mode**, which the teacher chooses explicitly, the graded PDF crosses the server in plaintext and stays stored in Artemis; it is the one path on which a readable result passes the server, and the preview says so.
-* **Delivery status and bounces (issue #221).** The server keeps, per exam, pupil (only the version-2 pseudonym `student_key`) and channel, whether the message was sent, failed, delayed or bounced, with an address-free reason (an SMTP status such as `5.1.1`, or the relay's error text) and, for mails, a random token that is also the mail's Message-ID (`result_deliveries`). It holds no address, name or link and follows no storage mode, like `result_shares`. Retention deletes rows `DELIVERY_STATUS_RETENTION_DAYS` (30) after their last change (`delivery_status_days` on the privacy page). Result mails are sent from a **dedicated result mailbox** (`RESULT_MAIL_*`, its own SMTP login), and bounces are read only from it, never from the sender's inbox. They contain pupils' addresses: they are parsed in memory, never stored or logged, and deleted from the mailbox once handled. A bounce that arrives after the teacher's share dialog closed is forwarded to that teacher, who sent the mail and knows the address; a message that matches no result mail is forwarded to `SMTP_FROM_EMAIL`, the operator's mailbox that received such bounces before. The mailbox password (`RESULT_MAIL_PASSWORD`, for SMTP and IMAP) is a secret of the same class as `SMTP_PASSWORD`.
+* **Delivery status and bounces (issue #221).** The server keeps, per exam, pupil (only the version-2 pseudonym `student_key`) and channel, whether the message is waiting, was sent, failed, delayed or bounced, or whether that is unclear, with an address-free reason (an SMTP status such as `5.1.1`, a code such as `QUOTA`, or the relay's error text) and, for mails, a random token that is also the mail's Message-ID (`result_deliveries`). It holds no address, name or link and follows no storage mode, like `result_shares`. Retention deletes rows `DELIVERY_STATUS_RETENTION_DAYS` (30) after their last change (`delivery_status_days` on the privacy page). Result mails are sent from a **dedicated result mailbox** (`RESULT_MAIL_*`, its own SMTP login), and bounces are read only from it, never from the sender's inbox. They contain pupils' addresses: they are parsed in memory, never stored or logged, and deleted from the mailbox once handled. A bounce that arrives after the teacher's share dialog closed is forwarded to that teacher, who sent the mail and knows the address; only delivery reports count as bounces. Every other message (a pupil's reply, an out-of-office answer, a report on no known result mail) changes no status, is forwarded to `SMTP_FROM_EMAIL`, the operator's mailbox, and deleted from the result mailbox. The mailbox password (`RESULT_MAIL_PASSWORD`, for SMTP and IMAP) is a secret of the same class as `SMTP_PASSWORD`.
 * **Pupil e-mail addresses** are a sealed field of the student payload (`email`), encrypted like the name and following the account's storage mode.
 * **Mebis** has no network path: class lists are read from an exported CSV in the browser, and graded PDFs go back as a feedback ZIP in the readable export.
 
 ### Layout reports (issue #134)
 
 "Report layout problem" (exam preview, exercise editor) is a deliberate plaintext disclosure to the
-admins, with a mandatory consent tick per report (never remembered). Publication as an anonymized
-public GitHub issue is a separate, optional tick (pre-checked, stored as `allow_publication`); without
+admins, with a mandatory consent tick per report (never remembered). Publication as a
+public GitHub issue is a separate, optional tick (off by default, stored as `allow_publication`); without
 it the admin page shows a warning instead of the GitHub text. `POST /layout-reports` stores in
 `layout_reports` / `layout_report_files`: both LaTeX documents, the previewed PDFs, the resource and
 logo bytes, the compile error, the teacher's description, engine and app version, the exam/exercise
@@ -678,9 +689,14 @@ title (admin-only) and the reporter's account id. No student data is collected. 
   drops every report `LAYOUT_REPORT_RETENTION_DAYS` (90) after submission; admins can delete earlier.
 - Admin mail carries only a count and a link; the reporter's "resolved" mail carries only the date,
   the kind and the admin's optional note, never content or title.
-- The admin page builds a GitHub Markdown text (`lib/layout-report/markdown.ts`) that excludes the
-  reporter, the title and resource file names; the LaTeX itself is not scrubbed, so the publication
-  consent names it.
+- The admin page builds a GitHub Markdown text (`lib/layout-report/markdown.ts`) from an allow-list
+  (`publicText.ts`): the description as typed, engine, app version and date, the kind of each TeX error
+  and the LaTeX of the exercises with their titles, ids and included file names. The exam's public LaTeX
+  is generated a second time from placeholders for all header fields and writing space texts
+  (`exam-public.tex`, `exam-solution-public.tex`, sent only with the publication tick). An error
+  position is published only as a line of that public file. The reporter's e-mail address is replaced
+  where it occurs. Everything else reads "left out"; the stored report is complete, and the page asks
+  the admin to check the text and not to attach the PDFs.
 - Files are served through `resource_response` (only PDF/PNG/JPEG inline, `nosniff`, sandbox CSP).
   Quota: `LAYOUT_REPORTS_PER_TEACHER_PER_DAY` via a hashed key in `ephemeral_store`, 429 without
   `Retry-After`; body limit `BODY_LIMIT_LAYOUT_REPORT` (30 MB).
@@ -765,10 +781,13 @@ may use comes from `GET /user/capabilities` (`backend/app/services/capabilities.
 An admin sets three switches per account (issues #53, #65), and all are enforced:
 
 * `server_results`: the `all-server` mode is allowed (`hybrid` always is). The
-  server refuses result *writes* (students, submissions, scores, restore) with
+  server refuses result *writes* (students, submissions, scores) with
   `403 ERR_FEATURE_NOT_ALLOWED` for an account that has the switch off and is not
   currently in `all-server`; reads and deletes are never refused, because the
-  move and erasure need them.
+  move and erasure need them. For a `hybrid` account with the switch on it
+  answers `503 ERR_RESULTS_IN_BROWSER`. This is a safeguard for the app's own
+  saves: the app announces a move or an erasure on each request, and the server
+  turns away results sent without it (dev/storage_modes.md "The server follows the mode").
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and
@@ -815,7 +834,9 @@ every result has arrived, so an interrupted move leaves the old mode and its
 data intact and can be repeated. Afterwards the user decides each time whether to
 keep or delete the old copy; the server copy is soft-deleted with the existing
 7-day temporary retention and is not placed in the trash (the move is a deliberate
-decision, not a delete to undo). The retention run stamps the live exam when it
+decision, not a delete to undo). Results the teacher deleted shortly before and that
+still wait in the server's trash move into this browser's trash, sealed, for their
+remaining days; the server erases exactly the entries the browser read back. The retention run stamps the live exam when it
 erases such rows (`exams.results_purged_at`, a timestamp only, no content), which the
 account export reports. Deletes the teacher makes afterwards are restorable from the
 Trash page (issues #125 and #196; the old Settings card "Restore results deleted from

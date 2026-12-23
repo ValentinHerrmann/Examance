@@ -61,7 +61,7 @@ export const agents = {
     reasons: {
         agent_access: 'KI-Agenten sind für Ihr Konto nicht freigegeben.',
         exercise_sharing: 'Das Teilen von Aufgaben ist für Ihr Konto nicht freigegeben.',
-        server_latex: 'Kompilieren auf dem Server ist für Ihr Konto nicht freigegeben.',
+        server_latex: 'Kompilieren auf dem Server ist für Ihr Konto nicht freigegeben oder auf diesem Server nicht eingerichtet.',
         agent_student_data: 'Ihre Administration hat Schülerdaten für KI-Agenten nicht freigegeben.',
         storage_mode: 'Ihre Ergebnisse liegen nur in diesem Browser; ein Agent kann sie nicht erreichen.',
         unknown_scope: 'Unbekannte Berechtigung.',

@@ -6655,7 +6655,7 @@
           "students"
         ],
         "summary": "Erase Student Identity",
-        "description": "Delete a student identity with their submissions and scores. Unless *permanent*, the trash keeps a copy (and the scan files) for RETENTION_GRACE_DAYS (issue #125); *permanent* is the GDPR erasure and is audited.",
+        "description": "Delete a student identity with their submissions and scores. Unless *permanent*, the trash keeps a copy (and the scan files) for RETENTION_GRACE_DAYS (issue #125); *permanent* is the GDPR erasure, is audited, and also succeeds when only copies, links or delivery statuses are left (results kept in the browser).",
         "operationId": "erase_student_identity_api_v1_exams__exam_id__students__pseudonym_hmac__delete",
         "parameters": [
           {
@@ -7095,7 +7095,7 @@
           "courses"
         ],
         "summary": "Delete Roster Student",
-        "description": "Delete a persistent student with every enrolment; exam rows that copied them stay.",
+        "description": "Delete a persistent student with every enrolment; exam rows that copied them stay. A permanent delete also succeeds when only trash copies are left (results kept in the browser).",
         "operationId": "delete_roster_student_api_v1_roster_students__student_id__delete",
         "parameters": [
           {
@@ -9259,7 +9259,7 @@
           "exercise-scores"
         ],
         "summary": "Put Scores",
-        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.",
+        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row sent with `if_payload_iv_b64` as it is stored (or without a payload where nothing is stored) is only compared.",
         "operationId": "put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put",
         "parameters": [
           {
@@ -11800,7 +11800,7 @@
           "user"
         ],
         "summary": "Purge Server Student Data",
-        "description": "Soft-delete the teacher's student identities and scan submissions (hard delete after 7 days). LaTeX exercises, exam structures and their resource files stay (teacher-authored content). A file with personal data (e.g. a pupil photo) must be deleted with the exercise or itself.",
+        "description": "Soft-delete the teacher's student identities and scan submissions (hard delete after 7 days). LaTeX exercises, exam structures and their resource files stay (teacher-authored content). A file with personal data (e.g. a pupil photo) must be deleted with the exercise or itself. The trash keeps its entries until their days are over, except the results of `trash_entries`, which the browser has taken over.",
         "operationId": "purge_server_student_data_api_v1_user_purge_server_student_data_post",
         "parameters": [
           {
@@ -11820,6 +11820,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ServerCopyPurgeIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12271,13 +12288,197 @@
         }
       }
     },
+    "/api/v1/trash/results": {
+      "get": {
+        "tags": [
+          "trash"
+        ],
+        "summary": "List Trash With Results",
+        "description": "Entries that hold grading results or course data, for an account that moves them into its browser's trash.",
+        "operationId": "list_trash_with_results_api_v1_trash_results_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": "Response List Trash With Results Api V1 Trash Results Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trash/results/{entry_id}": {
+      "get": {
+        "tags": [
+          "trash"
+        ],
+        "summary": "Get Trash Results",
+        "description": "One entry's results, sealed as stored; scans come from `/scans/{submission_id}`.",
+        "operationId": "get_trash_results_api_v1_trash_results__entry_id__get",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashResultsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trash/results/{entry_id}/scans/{submission_id}": {
+      "get": {
+        "tags": [
+          "trash"
+        ],
+        "summary": "Get Trash Scan",
+        "description": "The sealed scan of one paper in the trash.",
+        "operationId": "get_trash_scan_api_v1_trash_results__entry_id__scans__submission_id__get",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Submission Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sealed scan as raw bytes; its AES-GCM IV (base64) is in `X-Scan-Iv`.",
+            "content": {
+              "application/vnd.examance.sealed": {}
+            }
+          },
+          "404": {
+            "description": "No such own entry, or no scan of this submission in it."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trash/{group_id}/restore": {
       "post": {
         "tags": [
           "trash"
         ],
         "summary": "Restore Trash Group",
-        "description": "Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows need the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`).",
+        "description": "Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows of an account whose results live in the browser stay in the trash (`results_in_browser`).",
         "operationId": "restore_trash_group_api_v1_trash__group_id__restore_post",
         "parameters": [
           {
@@ -13358,10 +13559,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only this student's link (a deleted student).",
+              "description": "Only this student's link and delivery status (a deleted student).",
               "title": "Student Key"
             },
-            "description": "Only this student's link (a deleted student)."
+            "description": "Only this student's link and delivery status (a deleted student)."
           },
           {
             "name": "access_token",
@@ -15331,13 +15532,66 @@
         }
       }
     },
+    "/api/v1/integrations/mail/runs": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Announce Result Mails",
+        "description": "Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored.",
+        "operationId": "announce_result_mails_api_v1_integrations_mail_runs_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultMailRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations/mail/results": {
       "post": {
         "tags": [
           "integrations"
         ],
         "summary": "Mail Results",
-        "description": "Mail each student the link to their sealed result. The key or code is never part of the mail.",
+        "description": "Mail each student the link to their sealed result; the key or code only when the teacher put it in. Only a student with a live link is mailed, and each mail handed out counts towards the account's daily quota.",
         "operationId": "mail_results_api_v1_integrations_mail_results_post",
         "parameters": [
           {
@@ -23779,6 +24033,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -24212,6 +24478,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -24896,7 +25174,7 @@
               "$ref": "#/components/schemas/LayoutReportFileIn"
             },
             "type": "array",
-            "maxItems": 40,
+            "maxItems": 42,
             "title": "Files"
           }
         },
@@ -25038,8 +25316,13 @@
           },
           "mime_type": {
             "type": "string",
-            "maxLength": 150,
-            "minLength": 1,
+            "enum": [
+              "text/x-tex",
+              "application/pdf",
+              "image/png",
+              "image/jpeg",
+              "application/octet-stream"
+            ],
             "title": "Mime Type"
           },
           "content_b64": {
@@ -26728,6 +27011,8 @@
           "status": {
             "type": "string",
             "enum": [
+              "waiting",
+              "unclear",
               "sent",
               "failed",
               "bounced",
@@ -26768,6 +27053,61 @@
         ],
         "title": "ResultDeliveryOut",
         "description": "One student's delivery status (issue #221); no address, only the pseudonym."
+      },
+      "ResultMailRun": {
+        "properties": {
+          "exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Id"
+          },
+          "sheet_course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Course Id"
+          },
+          "sheet_scope_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Scope Key"
+          },
+          "student_keys": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Student Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "student_keys"
+        ],
+        "title": "ResultMailRun"
       },
       "ResultMails": {
         "properties": {
@@ -26861,12 +27201,28 @@
             },
             "type": "array",
             "title": "Failed"
+          },
+          "unlinked": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unlinked"
+          },
+          "unclear": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unclear"
           }
         },
         "type": "object",
         "required": [
           "sent",
-          "failed"
+          "failed",
+          "unlinked",
+          "unclear"
         ],
         "title": "ResultMailsSent"
       },
@@ -28328,6 +28684,22 @@
         "title": "SealedPayload",
         "description": "A re-sealed PDF or a sealed reply: the server only stores it."
       },
+      "ServerCopyPurgeIn": {
+        "properties": {
+          "trash_entries": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "title": "Trash Entries"
+          }
+        },
+        "type": "object",
+        "title": "ServerCopyPurgeIn",
+        "description": "Trash entries (`GET /trash/results`) whose results the browser has stored in its own trash; only these leave the server's trash, any other waits out its days."
+      },
       "ShareDefaultUpdate": {
         "properties": {
           "share_new_exercises": {
@@ -29632,6 +30004,7 @@
         "properties": {
           "lookup_b64": {
             "type": "string",
+            "maxLength": 128,
             "title": "Lookup B64"
           },
           "code": {
@@ -29705,6 +30078,7 @@
         "properties": {
           "lookup_b64": {
             "type": "string",
+            "maxLength": 128,
             "title": "Lookup B64"
           },
           "id": {
@@ -29974,6 +30348,11 @@
             "title": "Clear Annotations",
             "default": false
           },
+          "annotations_checked": {
+            "type": "boolean",
+            "title": "Annotations Checked",
+            "default": false
+          },
           "pseudonym_version": {
             "type": "integer",
             "maximum": 2.0,
@@ -30122,6 +30501,18 @@
               }
             ],
             "title": "Annotation Iv B64"
+          },
+          "annotation_agent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Agent At"
           },
           "created_at": {
             "type": "string",
@@ -30475,6 +30866,288 @@
         ],
         "title": "TrashRestoreOut"
       },
+      "TrashResultsOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Group Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Id"
+          },
+          "pseudonym_hmac": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pseudonym Hmac"
+          },
+          "pseudonym_version": {
+            "type": "integer",
+            "title": "Pseudonym Version"
+          },
+          "course_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Title"
+          },
+          "exercise_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Name"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At"
+          },
+          "purge_after": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Purge After"
+          },
+          "students": {
+            "items": {
+              "$ref": "#/components/schemas/StudentIdentityResponse"
+            },
+            "type": "array",
+            "title": "Students"
+          },
+          "submissions": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionResponse"
+            },
+            "type": "array",
+            "title": "Submissions"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseScoreResponse"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/GradingReviewResponse"
+            },
+            "type": "array",
+            "title": "Reviews"
+          },
+          "cleared": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionResponse"
+            },
+            "type": "array",
+            "title": "Cleared"
+          },
+          "course_details": {
+            "items": {
+              "$ref": "#/components/schemas/TrashSealedRow"
+            },
+            "type": "array",
+            "title": "Course Details"
+          },
+          "roster_students": {
+            "items": {
+              "$ref": "#/components/schemas/TrashSealedRow"
+            },
+            "type": "array",
+            "title": "Roster Students"
+          },
+          "enrolments": {
+            "items": {
+              "$ref": "#/components/schemas/TrashSealedRow"
+            },
+            "type": "array",
+            "title": "Enrolments"
+          },
+          "grade_items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashSealedRow"
+            },
+            "type": "array",
+            "title": "Grade Items"
+          },
+          "grade_entries": {
+            "items": {
+              "$ref": "#/components/schemas/TrashSealedRow"
+            },
+            "type": "array",
+            "title": "Grade Entries"
+          },
+          "participation_notes": {
+            "items": {
+              "$ref": "#/components/schemas/TrashSealedRow"
+            },
+            "type": "array",
+            "title": "Participation Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "group_id",
+          "kind",
+          "exam_id",
+          "pseudonym_hmac",
+          "pseudonym_version",
+          "course_title",
+          "exercise_name",
+          "deleted_at",
+          "purge_after",
+          "students",
+          "submissions",
+          "scores",
+          "reviews",
+          "cleared",
+          "course_details",
+          "roster_students",
+          "enrolments",
+          "grade_items",
+          "grade_entries",
+          "participation_notes"
+        ],
+        "title": "TrashResultsOut",
+        "description": "The results one entry holds, sealed as they were stored. `cleared` are papers whose grading was cleared in place: only what the clear removed is set."
+      },
+      "TrashSealedRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64",
+            "default": ""
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "payload_ciphertext_b64",
+          "payload_iv_b64"
+        ],
+        "title": "TrashSealedRow",
+        "description": "A sealed roster or gradebook row as its live endpoint returns it; the links depend on the table."
+      },
       "TrashSkippedOut": {
         "properties": {
           "table": {
@@ -30504,7 +31177,7 @@
           "reason"
         ],
         "title": "TrashSkippedOut",
-        "description": "A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `pseudonym_changed`) or came back changed (`detached`, `older_version`)."
+        "description": "A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `results_in_browser`, `pseudonym_changed`) or came back changed (`detached`, `older_version`)."
       },
       "ValidationError": {
         "properties": {

@@ -126,7 +126,7 @@ For single and multiple choice questions the detected ticks are applied automati
 
 ## Suggestions and marks of an AI agent {#ai-suggestions}
 
-When an [AI agent](./agents#suggestions) suggested points, the exercise's row carries an **AI** badge with its reason. Its marks on the scan are **orange** (pen and line dashed). Check the suggestion and the marks on the sheet, change what does not fit and click **Confirm**: the suggestion then counts like your own grading, and every AI mark of the exercise turns red. Until then they stay out of every graded PDF, and results cannot be shared, sent or exported. A closing remark the agent wrote is orange too, with **AI · Confirm** above the field: confirm it or change its text (it then counts as yours). Until then no graded PDF of that student can be created. If the agent marks while you grade the same submission, Examance merges both, see [AI marks on the scan](./agents#marks).
+When an [AI agent](./agents#suggestions) suggested points, the exercise's row carries an **AI** badge with its reason. Its marks on the scan are **orange** (pen and line dashed). Check the suggestion and the marks on the sheet, change what does not fit and click **Confirm**: the suggestion then counts like your own grading, and every AI mark of the exercise turns red. Until then they stay out of every graded PDF, and results cannot be shared, sent or exported. A closing remark the agent wrote is orange too, with **AI · Confirm** above the field: confirm it or change its text (it then counts as yours). Until then no graded PDF of that student can be created. A note above the sheet says when an agent wrote marks: look through the whole sheet and click **Looked through**. If the agent marks while you grade the same submission, Examance merges both, see [AI marks on the scan](./agents#marks).
 
 ![An AI agent's marks and point suggestion, waiting for confirmation](../screenshots/pitch/06d-ai-review.jpg)
 
@@ -148,5 +148,7 @@ These results take part in statistics, analytics and export like scanned ones.
 ## Saving {#saving}
 
 Points and marks save themselves, encrypted, a few seconds after your last change. The icon next to **Next student** in the header shows whether it is saving or saved; if saving fails, the reason appears there. Switching to another student or leaving the page saves first. Only if that save fails does Examance ask whether to discard the changes.
+
+If you graded the same exam on another device or in another tab while it was open here, Examance asks at the next save which version counts: **Keep my changes** keeps the exercises you changed here and takes all other points from there (the marks on the scan stay as they are here); **Take the saved version** drops your changes here and shows what is saved.
 
 If the connection drops, changes that could not be sent are queued in the browser and sent automatically later.

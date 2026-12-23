@@ -70,7 +70,9 @@
     if (!confirm) return;
     const { kind, members: list } = confirm;
     await run(async () => {
-      if (!(await runRosterAction(kind, list, key()))) error = $t("courses.roster.seatsLeft");
+      const left = await runRosterAction(kind, list, key());
+      if (left.seatsLeft) error = $t("courses.roster.seatsLeft");
+      else if (left.unreadable) error = $t("courses.roster.eraseUnreadable", { count: left.unreadable });
       selection.clear();
     });
     confirm = null;

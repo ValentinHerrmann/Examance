@@ -1,13 +1,22 @@
 /** The grading panel's score edits (type, reset) on `gradingStore`, shared by the score list and the objection dialog. */
 
 import type { ExerciseRecord } from '#lib/db/schema';
-import { gradingStore, type GradingState } from './gradingStore';
-import { agentPartKeys, isAgentPartConfirmed, isAgentSuggestion } from './agentSuggestions';
-import { partOverrideKey } from './partScores';
+import { gradingStore, type GradingState, type VectorStroke } from './gradingStore';
+import { recalculateAutoScores } from './autoScore';
+import { agentPartKeys, heldFromAgent, isAgentPartConfirmed, isAgentSuggestion } from './agentSuggestions';
+import { partOverrideKey, type PartExercise } from './partScores';
 
 /** Whether the current student's stored scores are in the store: an edit before that would be overwritten by the load (#461). */
 export function scoresLoaded(state: GradingState = gradingStore.getState()): boolean {
   return state.scoresSubmissionId !== null;
+}
+
+/** Points the teacher set over an open AI suggestion are kept by AI tools; a cleared value is not. */
+function hold(id: string, value: number | null, key?: string): void {
+  if (value === null) return;
+  const { mcState } = gradingStore.getState();
+  const mc = mcState[id];
+  if (mc?.omrMeta) gradingStore.setMcState({ ...mcState, [id]: { ...mc, omrMeta: heldFromAgent(mc.omrMeta, key) } });
 }
 
 /** Types the exercise total (a manual override of the parts). */
@@ -15,12 +24,32 @@ export function setTotal(ex: ExerciseRecord, value: number | null): void {
   if (!scoresLoaded()) return;
   gradingStore.setManualOverrideFlag(ex.id, true);
   gradingStore.setScoreInput(ex.id, value);
+  hold(ex.id, value);
 }
 
 export function setPart(ex: ExerciseRecord, key: string, value: number | null): void {
   if (!scoresLoaded()) return;
   gradingStore.setManualOverrideFlag(partOverrideKey(ex.id, key), true);
   gradingStore.setPartInput(ex, key, value);
+  hold(ex.id, value, key);
+}
+
+/** Recalculates the stamped points; *byTeacher*: a mark was drawn or erased here (not loaded, not merged in from the server), so the points it changes are the teacher's. */
+export function applyStampScores(exercises: PartExercise[], strokes: VectorStroke[], byTeacher: boolean): void {
+  const { scoreInputs, manualOverride, partInputs } = gradingStore.getState();
+  const next = recalculateAutoScores(exercises, strokes, scoreInputs, manualOverride, partInputs);
+  gradingStore.setPartInputs(next.partInputs);
+  gradingStore.setScoreInputs(next.scoreInputs);
+  if (!byTeacher) return;
+  for (const ex of exercises) {
+    const parts = next.partInputs[ex.id];
+    if (!parts) {
+      const value = next.scoreInputs[ex.id] ?? null;
+      if (value !== (scoreInputs[ex.id] ?? null)) hold(ex.id, value);
+      continue;
+    }
+    for (const [key, value] of Object.entries(parts)) if (value !== (partInputs[ex.id]?.[key] ?? null)) hold(ex.id, value, key);
+  }
 }
 
 export function resetPart(ex: ExerciseRecord, key: string): void {

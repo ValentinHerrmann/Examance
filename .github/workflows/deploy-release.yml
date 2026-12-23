@@ -54,7 +54,8 @@ jobs:
 
   frontend:
     name: Publish frontend to release branch
-    needs: version
+    # Starts together with the backend deploy, so it waits for the image too.
+    needs: [version, backend-image]
     runs-on: ubuntu-latest
     # Covers the Cloudflare Pages build this job waits for, not just the push.
     timeout-minutes: 20
@@ -68,43 +69,36 @@ jobs:
       # the site itself if the wait step never got that far.
       url: ${{ steps.pages.outputs.url || 'https://examance.de/' }}
     steps:
-      - name: Checkout default branch
+      # The commit this run was started for, as for the image: the default branch may have moved on while the image was built.
+      - name: Checkout released commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Write VERSION and publish to the release branch
+      # The in-app "what's new" notice inlines the notes at build time (frontend/vite.config.ts).
+      - name: Read the release notes
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           # Via env, never interpolated into the script: the body is free text.
           RELEASE_BODY: ${{ github.event.release.body }}
+          EVENT_NAME: ${{ github.event_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # A manual dispatch has no event body, so read it from the published release (may not exist yet).
+          if [ -z "$RELEASE_BODY" ] && [ "$EVENT_NAME" != "release" ]; then
+            RELEASE_BODY="$(gh release view "v$VERSION" --json body --jq .body 2>/dev/null || gh release view "$VERSION" --json body --jq .body 2>/dev/null || true)"
+          fi
+          printf '%s' "$RELEASE_BODY" > "$RUNNER_TEMP/release-notes.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          printf '%s\n' "$VERSION" > VERSION
-
-          # The in-app "what's new" notice inlines these at build time (frontend/vite.config.ts).
-          # A manual dispatch has no event body, so read it from the published release (may not exist yet).
-          if [ -z "$RELEASE_BODY" ] && [ "${{ github.event_name }}" != "release" ]; then
-            RELEASE_BODY="$(gh release view "v$VERSION" --json body --jq .body 2>/dev/null || gh release view "$VERSION" --json body --jq .body 2>/dev/null || true)"
-          fi
-          printf '%s\n' "$RELEASE_BODY" > RELEASE_NOTES.md
-          git add VERSION RELEASE_NOTES.md
-
-          # The commit that lands on the default branch carries [skip ci] so it
-          # does not re-trigger the CI workflow...
-          git commit -m "chore: release $VERSION [skip ci]" --allow-empty
-          .github/scripts/retry.sh 4 git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
-
-          # ...but the copy pushed to `release` must NOT, or Cloudflare Pages
-          # skips the production build.
-          git commit --allow-empty --amend -m "chore: release $VERSION"
-          .github/scripts/retry.sh 5 git push origin HEAD:refs/heads/release --force
+      - name: Publish to the release branch
+        id: publish
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: RELEASE_NOTES="$(cat "$RUNNER_TEMP/release-notes.md")" .github/scripts/publish-release.sh release
 
       # Cloudflare Pages builds `release` on its own; without this the run
       # would report success while the frontend is still building (or failed).
@@ -113,6 +107,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .github/scripts/wait-for-cloudflare-pages.sh "$(git rev-parse HEAD)"
+
+      # Last, on its own: neither a moved default branch nor a failed Pages build gets in the other's way.
+      - name: Record the version on the default branch
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: RELEASE_NOTES="$(cat "$RUNNER_TEMP/release-notes.md")" .github/scripts/publish-release.sh default "$DEFAULT_BRANCH"
 
   # Publishes docs/ from the `release` branch the frontend job just pushed (issue #174).
   docs:
@@ -128,16 +130,19 @@ jobs:
     name: Build backend image
     needs: version
     runs-on: ubuntu-latest
+    # A first build installs TeX Live, which can take over 20 minutes.
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
-      - name: Checkout release tag
+      - name: Checkout released commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          # Not the branch or tag name: a re-run must build the same code again.
+          ref: ${{ github.sha }}
 
       - name: Compute image reference
         id: meta
@@ -175,21 +180,18 @@ jobs:
             ${{ steps.meta.outputs.image }}
             ${{ steps.meta.outputs.latest }}
 
-  # Starts with `version`, not after the image build: the maintenance warning (issue #130) runs
-  # while the image builds, so only the restart itself is downtime. See docs/deployment.md.
+  # Starts once the image exists, so a slow or failed build never opens a maintenance window. See docs/deployment.md.
   backend-deploy:
     name: Deploy backend (production)
-    needs: version
+    needs: [version, backend-image]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
       # Lets this job's own GITHUB_TOKEN pull from GHCR — each job mints its
       # own token, valid for that job's duration, so no long-lived PAT is
       # needed just to let the server authenticate during this run.
       packages: read
-      # Waits for the "Build backend image" job of this run.
-      actions: read
     environment:
       name: production
       url: ${{ vars.BACKEND_PUBLIC_URL || 'https://api.examance.de/' }}
@@ -211,6 +213,27 @@ jobs:
       - name: Prefetch drone-ssh
         continue-on-error: true
         run: .github/scripts/prefetch-drone-ssh.sh
+
+      # Before the announcement, so the download does not use up the warning or the window; the compose pull below then finds it there.
+      - name: Pull the image
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          BACKEND_IMAGE: ${{ steps.meta.outputs.image }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          # Host key pin (issue #296): without it the action accepts any host key. Empty secret = unpinned, as before.
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
+          port: ${{ secrets.DEPLOY_PORT || '22' }}
+          command_timeout: 30m
+          envs: BACKEND_IMAGE,REGISTRY_USER,REGISTRY_TOKEN
+          script: |
+            set -eu
+            echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${REGISTRY_USER}" --password-stdin
+            docker pull -q "${BACKEND_IMAGE}"
 
       - name: Encode announce script
         id: announce_script
@@ -248,26 +271,6 @@ jobs:
           REV=$(printf '%s\n' "$STDOUT" | sed -n 's/^MAINTENANCE_REVISION=\([0-9][0-9]*\)$/\1/p' | tail -n1)
           echo "revision=${REV}" >> "$GITHUB_OUTPUT"
           echo "Maintenance window: ${REV:-none}"
-
-      - name: Wait for the backend image build
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          # filter=all: a "Re-run failed jobs" attempt still sees the earlier successful build.
-          for i in $(seq 1 90); do
-            STATE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=all&per_page=100" \
-              --jq '[.jobs[] | select(.name == "Build backend image")] | sort_by([.run_attempt, (.started_at // "")]) | last
-                | "\(.status) \(.conclusion)"' 2>/dev/null) || STATE=""
-            case "$STATE" in
-              "completed success") echo "Image built."; exit 0 ;;
-              "completed "*) echo "ERROR: image build ended as '${STATE}'." >&2; exit 1 ;;
-              *) ;; # still queued or in progress: keep polling
-            esac
-            sleep 10
-          done
-          echo "ERROR: image build did not finish within 15 minutes." >&2
-          exit 1
 
       # The compose file travels inside the SSH step (base64 in an env var)
       # instead of a separate scp-action step: one connection instead of two,
@@ -398,6 +401,9 @@ jobs:
             set -eu
             cd "${DEPLOY_APP_DIR:?}/prod"
             COMPOSE="docker compose -p examance-prod -f docker-compose.deploy.yml --env-file .env"
+            # Fallback: a fresh container, when the API container does not answer.
             $COMPOSE exec -T backend python -m app.cli maintenance stop \
               --revision "$MAINTENANCE_REVISION" \
-              || echo "WARNING: could not end maintenance; it ends by itself 15 minutes after the freeze." >&2
+              || $COMPOSE --profile tools run --rm --no-deps -T migrate python -m app.cli maintenance stop \
+                --revision "$MAINTENANCE_REVISION" \
+              || echo "WARNING: could not end maintenance; it ends by itself 45 minutes after the freeze." >&2

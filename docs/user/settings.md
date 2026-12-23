@@ -60,20 +60,21 @@ If an administrator turns off "student data on the server" for your account, the
 ### Notices about local data {#notices}
 
 - A browser in "All on the server" mode that still holds local results (for example from earlier hybrid use) offers to **upload** them.
+- **Changes are waiting in this browser**: if you changed the storage location to hybrid on another device, or your administrator switched off storing results on the server, the server no longer takes results this browser still wanted to send. They stay stored here; you can discard them, or send them after switching to "All on the server". Switch first on the device that holds the results. If your administrator turned a feature off, the notice names it. Changes to seats or teams wait too when a student was permanently deleted on another device after you made them; when you send them, only students who still exist in your account stay in them. Whatever the server refuses when you send it stays here with the reason until you discard it.
 - In hybrid mode, a browser without results says so: the results live only in the browser where they were recorded.
 - A browser's local storage belongs to exactly **one account on one server**. Data of another account is not opened; the notice explains how to sign in with the matching account or reset the storage.
 - Data from the former purely local mode (without an account) can no longer be opened. You can delete it and carry on; it is not migrated.
 
 ### Getting deleted data back {#restore}
 
-Whatever you delete in the app (exams, exercises, files, logos, students, scans, points and grading) stays in the [Trash](./trash) for 7 days, where you can restore it. The **server copy left behind by a switch to Hybrid** is different: it is kept for the same 7 days as a safety net, but it is not in the trash and cannot be restored from the app. Your results are in this browser after the switch, so nothing is lost.
+Whatever you delete in the app (exams, exercises, files, logos, students, scans, points and grading) stays in the [Trash](./trash) for 7 days, where you can restore it. The **server copy left behind by a switch to Hybrid** is different: it is kept for the same 7 days as a safety net, but it is not in the trash and cannot be restored from the app. Your results are in this browser after the switch, so nothing is lost. What you had deleted shortly before moves to this browser's trash for its remaining days, and the server's copy of it is erased. Entries that cannot be moved (for example for lack of storage space) stay on the server until their 7 days are over, and Examance says how many.
 
 ## LaTeX compilation {#latex}
 
 *Stored in this browser.* Decides where exams and exercises are typeset, independently of the storage location:
 
 - **In the browser** (recommended, the default): fastest, with a live preview while you type; the LaTeX source does not leave your device to compile. It uses the same TeX Live as the server, so a document looks the same either way. The engine and the files the exam template needs (about 30 MB) download once in the background after sign-in (or when you switch to this option); until then the first run takes longer. A package your documents use for the first time is fetched from your Examance server when needed, then kept in the browser. If the engine cannot run on your device (not enough memory, or it fails to load), Examance compiles on the server instead, where your account allows it, and asks whether this browser should compile on the server from now on. A LaTeX error in your document is shown as usual; it would fail on the server too.
-- **Server**: slower and without a live preview; the LaTeX source is sent to the server. Available only if your account allows it.
+- **Server**: slower and without a live preview; the LaTeX source is sent to the server. Available only if your account allows it and your server offers it.
 
 Browsers that compiled on the server were switched to the browser once, with a short note after sign-in; **Keep compiling on the server** in that note, or this setting, switches back.
 
@@ -154,18 +155,18 @@ Connect an AI agent such as Claude Code to your account: download the connector,
 
 ## Session lock {#session}
 
-The session **locks itself** after a period of inactivity; afterwards the content is reachable only with your password (or passkey) again. As long as your sign-in is still valid (at most 7 days after you last signed in with both factors), the sign-in page greets you with **Welcome back** and needs only your password or passkey; on a phone that has opened Examance with a passkey before, the passkey prompt appears by itself. **Lock Session** in the menu signs you out completely: use it when you leave a shared computer, and no decrypted data stays in memory afterwards.
+The session **locks itself** after a period of inactivity; afterwards the content is reachable only with your password (or passkey) again. As long as your sign-in is still valid (at most 7 days after you last signed in with both factors), the sign-in page greets you with **Welcome back** and needs only your password or passkey; on a phone that has opened Examance with a passkey before, the passkey prompt appears by itself. **Lock Session** in the menu signs you out completely: use it when you leave a shared computer, and no decrypted data stays in memory afterwards. It also deletes the suggestions in input fields (class, topic, subject and so on).
 
 ## Deleting data {#deletion}
 
-- **Single students**: erase a student record, for example for a GDPR access or erasure request. A subject access export is available before you erase. The exam's statistics stay intact.
+- **Single students**: erase a student record, for example for a GDPR access or erasure request. A subject access export is available before you erase; it also contains the time extension, ids, ticked answers, result links and delivery status. Erasing also ends the student's result links and drops changes to their data that still wait to be sent. If the server cannot be reached, either everything stays in place and you repeat it, or Examance tells you that the deletion runs once the connection is back. Changes another device made before the deletion are compared with it when they arrive; changes to seats or teams wait on that device until you decide. The exam's statistics stay intact.
 - **Session data hygiene**: clears everything cached in this browser and signs you out.
 
 These deletions are final and do not go through the [Trash](./trash).
 
 ### Your account data {#account-data}
 
-**Download my account data** saves everything the server stores about your account as a JSON file: your account details, your exams (without student data) and the log of your actions. Use it to see what is stored, or to take your data along. Student data is not part of it: only you can read it, after unlocking, and the server cannot. Export it per student under [Deleting data](#deletion).
+**Download my account data** saves a JSON file with your account details, your exams with the exercises each one contains (without student data), your own exercises with their full LaTeX, the layout problems you reported, names and dates of your sign-in factors, sessions and AI access (never keys) and the log of your actions. Use it to look through this data or to take it along. Student data is not part of it: only you can read it, after unlocking, and the server cannot. Export it per student under [Deleting data](#deletion).
 
 ### Delete your account {#delete-account}
 

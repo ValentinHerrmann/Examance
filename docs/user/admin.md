@@ -38,7 +38,7 @@ Under **Accounts** you decide for every account what it may use:
 | Feature | When off |
 |---|---|
 | **Student data and results on the server** | results stay in the teacher's browser (hybrid mode only) |
-| **Compile LaTeX on the server** | the browser compiles |
+| **Compile LaTeX on the server** | the browser compiles; the switch has no effect and is greyed out when the LaTeX service is not set up on this installation |
 | **Share and copy exercises** | no sharing, no copying of shared exercises |
 | **Send graded exams by e-mail and Artemis** | only slips; with it on, e-mail addresses and Artemis tokens pass through the server, see [Send by e-mail](./students#email); e-mail also needs a mail server configured on this installation (teachers see it greyed out otherwise) |
 | **Students form their own teams through a link** | the Plan tab offers no team link and open links stop working; names of pupils without a team are readable by anyone holding a link, see [Students form their own teams](./criterion-sheets#team-signup) |
@@ -75,7 +75,7 @@ Under **Accounts** you can also delete accounts (with the option to keep the exe
 
 When a teacher reports a LaTeX layout problem, administrators receive an e-mail without content, and the **Layout reports** tab shows the description, the attached LaTeX code, the PDFs and who reported it.
 
-- If the teacher agreed to publication, the text under **For GitHub** contains no personal data and can be pasted into a new GitHub issue; then drag the PDFs into it. Otherwise the report must not be published.
+- If the teacher agreed to publication, the text under **For GitHub** can be pasted into a new GitHub issue. It holds the teacher's description, the kind and position of the error and the LaTeX code of the exercises; the exam header consists of placeholders, and anything that cannot be published is marked "left out". Read it for names and other personal details before publishing. **Do not attach the PDFs or files**: the PDFs show the full exam header. Otherwise the report must not be published.
 - **Mark as resolved** notifies the teacher by e-mail, optionally with a note.
 
 ## Maintenance mode {#maintenance}

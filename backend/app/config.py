@@ -85,7 +85,7 @@ class Settings(BaseSettings):
 
     # Body size limits (bytes). Compile requests carry the document plus its resource files (base64, ~4/3 of raw); the compile route's 10/min rate limit bounds the volume.
     BODY_LIMIT_COMPILE: int = 28 * 1024 * 1024      # 28 MB
-    # LaTeX worker container (app/latex_worker.py), e.g. http://latex:8001. Empty = TeX runs in this process (dev, tests). LATEX_MAX_CONCURRENT_COMPILES is read by services/texrunner.
+    # LaTeX worker container (app/latex_worker.py), e.g. http://latex:8001. Empty = no server compiles (`server_latex_available`), except in development, where TeX runs in this process. LATEX_MAX_CONCURRENT_COMPILES is read by services/texrunner.
     LATEX_WORKER_URL: str = ""
     # Single resource-file upload: 5 MB raw, base64-inflated, plus JSON slack.
     BODY_LIMIT_RESOURCE: int = 7 * 1024 * 1024      # 7 MB
@@ -168,6 +168,8 @@ class Settings(BaseSettings):
     # Result sharing (issue #207): lifetimes a teacher may pick for a student's link; the ciphertext is deleted when it expires.
     RESULT_SHARE_EXPIRY_DAYS: list[int] = [7, 14, 30, 90]
     RESULT_SHARE_MAX_BYTES: int = 25 * 1024 * 1024
+    # Result, reply and criterion-sheet mails one account may send to students per UTC day (429 above).
+    RESULT_MAILS_PER_TEACHER_PER_DAY: int = 250
     # Artemis servers teachers may relay results to (issue #209); the server only ever talks to these hosts, so it cannot be turned into a request proxy.
     ARTEMIS_ALLOWED_HOSTS: list[str] = ["artemis.tum.de"]
 
@@ -315,6 +317,11 @@ class Settings(BaseSettings):
                 .replace("sqlite+aiosqlite://", "sqlite://")
             )
         return self
+
+    @property
+    def server_latex_available(self) -> bool:
+        """Whether this server compiles LaTeX: outside development only through the separate worker container."""
+        return bool(self.LATEX_WORKER_URL) or self.is_dev
 
     @property
     def is_dev(self) -> bool:

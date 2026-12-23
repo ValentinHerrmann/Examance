@@ -1,10 +1,11 @@
 <script lang="ts" generics="T extends { id: string; features: AccountFeatures }">
   // Admin list with one set of feature switches per row (issue #53): cards below `xl`, a table from `xl` (six switch columns do not fit a 1024 px iPad). Callers fill the name, extra columns and actions; the switch columns, headers and row-busy rule live here.
   import type { Snippet } from "svelte";
-  import { ACCOUNT_FEATURES, FEATURE_COLUMNS, type AccountFeatures } from "#lib/api/admin";
+  import { ACCOUNT_FEATURES, FEATURE_COLUMNS, type AccountFeature, type AccountFeatures } from "#lib/api/admin";
   import ModuleBlocks from "./ModuleBlocks.svelte";
   import { t } from "#lib/i18n";
   import { Switch, TableScroller } from "#lib/components/ui";
+  import { serverLatexInstalled } from "#lib/stores/capabilities";
   import FeatureSwitches from "./FeatureSwitches.svelte";
 
   interface Props {
@@ -30,6 +31,9 @@
     rows, tableLabel, headers, rowLabel, disabled, onToggle, identity, meta, actions,
     hover = false, actionsBesideName = false,
   }: Props = $props();
+
+  /** The LaTeX switch does nothing on a server without the LaTeX container, and its column says so. */
+  const columnKey = (key: AccountFeature) => (key === "server_latex" && !$serverLatexInstalled ? "admin.accounts.columnLatexMissing" : FEATURE_COLUMNS[key]);
 </script>
 
 <!-- Phones and tablets: one row per entry. -->
@@ -59,7 +63,7 @@
       <thead>
         <tr>
           {#each headers as header (header)}<th>{header}</th>{/each}
-          {#each ACCOUNT_FEATURES as key (key)}<th>{$t(FEATURE_COLUMNS[key])}</th>{/each}
+          {#each ACCOUNT_FEATURES as key (key)}<th>{$t(columnKey(key))}</th>{/each}
           <th>{$t("modules.admin.heading")}</th>
           <th><span class="sr-only">{$t("admin.accounts.columnActions")}</span></th>
         </tr>
@@ -73,8 +77,8 @@
               <td>
                 <Switch
                   checked={row.features[key]}
-                  disabled={disabled(row)}
-                  ariaLabel={`${$t(FEATURE_COLUMNS[key])}: ${rowLabel(row)}`}
+                  disabled={disabled(row) || (key === "server_latex" && !$serverLatexInstalled)}
+                  ariaLabel={`${$t(columnKey(key))}: ${rowLabel(row)}`}
                   onChange={(value) => onToggle(row, { [key]: value })}
                 />
               </td>

@@ -122,6 +122,8 @@ export const sharing = {
     delivery: {
         col: 'Zustellung',
         status: {
+            waiting: 'Noch nicht gesendet',
+            unclear: 'Unklar',
             sent: 'Gesendet',
             delayed: 'Verzögert',
             bounced: 'Nicht zugestellt',
@@ -136,7 +138,20 @@ export const sharing = {
         stopWaiting: 'Nicht mehr warten',
         undelivered: 'Nicht erreicht: {count}',
         undeliveredHint: 'Die Nachricht kam bei ihnen nicht an. Korrigieren Sie die Adresse oder Artemis-ID auf der Schülerseite und senden Sie ihnen erneut.',
-        undeliveredHintSheet: 'Die Nachricht kam bei ihnen nicht an. Korrigiere die Adresse oder Artemis-ID in der Schülerliste des Kurses und sende ihnen erneut.',
+        undeliveredHintSheet: 'Die Nachricht kam bei ihnen nicht an. Korrigieren Sie die Adresse oder Artemis-ID in der Schülerliste des Kurses und senden Sie ihnen erneut.',
+        waitingHint: 'Ein Teil der E-Mails ist noch nicht gesendet. Die Links bleiben gültig: Senden Sie diesen Schüler:innen erneut, bei erreichtem Tageskontingent am nächsten Tag. Mit Codes auf eigenem Zettel teilen Sie dann die Zettel des neuen Versands aus.',
+        linkHint: 'Einzelne Links waren beim Versand schon abgelaufen oder widerrufen. Beim erneuten Senden bekommen diese Schüler:innen einen gültigen Link.',
+        reason: {
+            SMTP: 'Der Mailserver hat die E-Mail nicht angenommen.',
+            QUOTA: 'Das Tageskontingent für E-Mails war aufgebraucht.',
+            LINK: 'Der Link war abgelaufen oder widerrufen.',
+        },
+        unclear: 'Versand unklar: {count}',
+        unclearHint: 'Bei diesen E-Mails kam keine eindeutige Antwort; sie können angekommen sein. Fragen Sie nach oder senden Sie erneut. Beim erneuten Senden bekommt die Person die E-Mail unter Umständen doppelt.',
+        stale: 'Die Liste ist nicht aktuell',
+        staleHint: 'Nach dem Versand konnte der Stand nicht geladen werden. Laden Sie die Seite neu, bevor Sie weiter senden: Danach sind genau die Schüler:innen ausgewählt, die noch eine Nachricht brauchen.',
+        reload: 'Neu laden',
+        selectUnclear: 'Unklare auswählen',
         selectUndelivered: 'Nicht erreichte auswählen',
         notMonitored: 'Dieser Server überwacht keine zurückkommenden E-Mails. „Gesendet“ heißt nur, dass der Mailserver die Nachricht angenommen hat.',
         badge: '{count} nicht erreicht',
@@ -151,6 +166,7 @@ export const sharing = {
             description: 'Jede:r Schüler:in bekommt den eigenen Link per E-Mail. Zum Öffnen ist zusätzlich der Schlüssel vom QR-Aufkleber oder ein Code nötig, den Sie getrennt austeilen.',
             missing: 'keine E-Mail-Adresse hinterlegt',
             failed: '{name}: E-Mail konnte nicht zugestellt werden.',
+            unclear: '{name}: Es ist unklar, ob die E-Mail gesendet wurde. Den Stand zeigt die Spalte „Zustellung“.',
             done: '{count} Link(s) per E-Mail verschickt.',
         },
         artemis: {

@@ -1,11 +1,11 @@
-/** Point suggestions of AI agents (issue #361, docs/dev/agent_bridge.md): a score row with `omrMeta.source === 'agent'` counts like an unchecked reading until the teacher confirms it, and results leave the app (result links, e-mail/Artemis delivery, grade export) only once every suggestion is confirmed. The server cannot see the source inside the sealed payload, so this is the only enforcement. */
+/** Point suggestions of AI agents (issue #361, docs/dev/agent_bridge.md): a score row with `omrMeta.source === 'agent'` counts like an unchecked reading until the teacher confirms it, and results leave the app (result links, e-mail/Artemis delivery, grade export) only once every suggestion is confirmed. The source lives inside the sealed payload; the server adds only when an agent token last wrote the row (`openedAgentScore`, `db/agentWritten.ts`), so the app enforces the rest. */
 import type { ExerciseScoreRecord, OmrScoreMeta } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
 import { isMcQuestion } from './mcScore';
 import { exerciseParts, REST_KEY, restMax, type PartExercise } from './partScores';
 import type { VectorStroke } from './gradingStore';
 
-type Meta = Pick<OmrScoreMeta, 'source' | 'reviewedAt' | 'partsReviewedAt'> | undefined;
+type Meta = Pick<OmrScoreMeta, 'source' | 'reviewedAt' | 'partsReviewedAt' | 'earlierReview'> | undefined;
 
 /** The one definition of "a teacher has verified this score row" (an OMR reading or an agent suggestion). A re-run must never touch a row for which this is true (issue #32), and the dashboard/queues count by it. */
 export function isScoreReviewed(omrMeta: Meta): boolean {
@@ -25,6 +25,13 @@ export function agentPartKeys(ex: PartExercise & { questionType?: string }): str
 
 /** Whether one part of an agent row is confirmed (the whole row, or that part alone). */
 export const isAgentPartConfirmed = (meta: Meta, key: string): boolean => !!meta?.reviewedAt || !!meta?.partsReviewedAt?.[key];
+
+/** Whether AI tools must keep the points of an agent row, or of its part *key*: the teacher set or confirmed them, also before the agent's last write (`earlierReview`). */
+export const isHeldFromAgent = (meta: Meta, key?: string): boolean =>
+  !!meta?.reviewedAt || !!meta?.earlierReview?.row || (key !== undefined && !!(meta?.partsReviewedAt?.[key] ?? meta?.earlierReview?.parts?.[key]));
+
+/** The parts of an agent row AI tools must keep, set or confirmed now or before. */
+export const partsHeldFromAgent = (meta: Meta): string[] => Object.keys({ ...meta?.earlierReview?.parts, ...meta?.partsReviewedAt });
 
 /** An agent suggestion whose part *key* the teacher has not confirmed yet. */
 export const isUnconfirmedAgentPart = (meta: Meta, key: string): boolean => isAgentSuggestion(meta) && !isAgentPartConfirmed(meta, key);
@@ -91,15 +98,17 @@ export function confirmAgentStrokes<T extends VectorStroke>(strokes: T[], exerci
   return strokes.map((s) => (hit(s) ? { ...s, confirmedAt: at } : s));
 }
 
-/** The layer after a save found it changed (412): the local marks, minus unconfirmed AI marks the agent removed since `base` was read, plus AI marks it added since. Teacher marks on the server are never taken over: this tab's are the teacher's latest. */
+/** The layer after a save found it changed (412): the local marks, minus unconfirmed AI marks the agent removed since `base` was read, plus AI marks it added since; a mark confirmed on either side is confirmed. Teacher marks on the server are never taken over: this tab's are the teacher's latest. */
 export function mergeAgentStrokes<T extends VectorStroke>(local: T[], base: readonly VectorStroke[], server: T[]): T[] {
   const idsOf = (list: readonly VectorStroke[]) => new Set(list.filter((s) => isAgentStroke(s) && s.id).map((s) => s.id));
   const baseIds = idsOf(base);
   const serverIds = idsOf(server);
   const localIds = idsOf(local);
   const kept = local.filter((s) => !(s.id && isUnconfirmedAgentStroke(s) && baseIds.has(s.id) && !serverIds.has(s.id)));
+  const confirmed = new Map(server.flatMap((s) => (s.id && isAgentStroke(s) && s.confirmedAt ? [[s.id, s.confirmedAt] as const] : [])));
   const added = server.filter((s) => s.id && isAgentStroke(s) && !baseIds.has(s.id) && !localIds.has(s.id));
-  return [...kept, ...added];
+  const withConfirmation = (s: T): T => (s.id && isUnconfirmedAgentStroke(s) && confirmed.has(s.id) ? { ...s, confirmedAt: confirmed.get(s.id) } : s);
+  return [...kept.map(withConfirmation), ...added];
 }
 
 /** Defensive: storage doesn't enforce one score row per (submission, exercise) and a re-ingest can leave stale duplicates that would inflate totals. Keeps the last per exercise, preferring a manual correction over a raw OMR read. */
@@ -155,4 +164,11 @@ export function collectAgentSuggestions(
     }
   });
   return [...items.filter((it) => !it.reviewedAt), ...items.filter((it) => it.reviewedAt)];
+}
+
+/** The teacher set these points of an open suggestion (the whole row, or part *key*): AI tools keep them, the suggestion stays open. */
+export function heldFromAgent<T extends NonNullable<Meta>>(meta: T, key?: string, at = new Date().toISOString()): T {
+  if (!isAgentSuggestion(meta) || isHeldFromAgent(meta, key)) return meta;
+  const held = meta.earlierReview;
+  return { ...meta, earlierReview: key === undefined ? { ...held, row: at } : { ...held, parts: { ...held?.parts, [key]: at } } };
 }

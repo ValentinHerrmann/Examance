@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, TeachingTeacher, get_exam_for_teacher, get_teaching_teacher
 from app.errors import api_error
-from app.middleware.rate_limit import limiter
+from app.middleware.rate_limit import account_key, limiter
 from app.models.exam import Exam
 from app.models.exercise_group import ExerciseGroup
 from app.models.teacher import Teacher
@@ -113,7 +113,9 @@ def _matches(exam: Exam, search: str | None) -> bool:
 
 
 @router.get("/shared")
+@limiter.limit("60/minute", key_func=account_key)
 async def list_shared_exams(
+    request: Request,  # Required by slowapi for rate limiting
     db: DB,
     teacher: SharingTeacher,
     search: Annotated[str | None, Query(max_length=200)] = None,

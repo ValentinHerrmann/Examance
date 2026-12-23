@@ -89,3 +89,39 @@ def test_a_configured_ca_file_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
 
     _assert_verifying(email_svc.mail_tls_context())
     assert seen["cafile"] == "/etc/examance/mail-ca.pem"
+
+
+@pytest.mark.parametrize(
+    ("at_send", "at_close", "expected"),
+    [
+        (None, None, True),
+        (None, smtplib.SMTPResponseException(451, b"closing"), True),
+        (smtplib.SMTPServerDisconnected("no answer"), None, None),
+        (TimeoutError("no answer"), None, None),
+        (smtplib.SMTPDataError(554, b"refused"), None, False),
+        (smtplib.SMTPRecipientsRefused({}), None, False),
+    ],
+)
+def test_a_mail_counts_as_sent_once_the_server_took_it(
+    monkeypatch: pytest.MonkeyPatch, at_send: Exception | None, at_close: Exception | None, expected: bool | None
+) -> None:
+    class FakeSMTP:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def __enter__(self) -> FakeSMTP:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            if at_close:
+                raise at_close
+
+        def send_message(self, _msg: Any) -> None:
+            if at_send:
+                raise at_send
+
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(settings, "SMTP_USE_TLS", False)
+    monkeypatch.setattr(settings, "SMTP_USERNAME", None)
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    assert email_svc._send_sync("a@school.example", "Subject", "Body") is expected

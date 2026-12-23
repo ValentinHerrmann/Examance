@@ -20,7 +20,7 @@ The move has three phases: both addresses run (about two weeks), the old one for
 | Old frontend | `old.example.org` | |
 | Old API | `api.old.example.org` | |
 | New frontend | `new.example.org` | |
-| New API | `api.new.example.org` (default), or `PUBLIC_API_URL` | |
+| New API | `api.new.example.org` | |
 
 The API must share the frontend's registrable domain (`SameSite=Strict` cookies), so `api.<new frontend>` is the simplest choice.
 
@@ -46,7 +46,7 @@ Any static host for the frontend and any reverse proxy for the backend ([Host Ex
   - `PUBLIC_DOMAIN_MOVE_FROM_API_URL=https://api.old.example.org`
   - `PUBLIC_DOMAIN_MOVE_TO=https://new.example.org`
   - `PUBLIC_DOMAIN_MOVE_REDIRECT_DATE=<redirect date>`
-  - `PUBLIC_API_URL` only if the new API is not `api.new.example.org`
+  - `PUBLIC_API_URL=https://api.new.example.org`
 - [ ] Check: `curl -s https://old.example.org/.well-known/webauthn` lists `https://new.example.org`.
 - [ ] Check in Chrome: the old address shows the move notice; the new address offers "Use your previous passkey" at sign-in and then asks for a new passkey; the new passkey opens your data after signing out and in again.
 

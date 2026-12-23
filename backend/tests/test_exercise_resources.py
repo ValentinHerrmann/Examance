@@ -57,6 +57,9 @@ async def test_resource_crud_roundtrip(client: AsyncClient, db: AsyncSession) ->
     assert download.content == PNG
     assert download.headers["content-type"].startswith("image/png")
     assert download.headers["x-content-type-options"] == "nosniff"
+    # The file's own policy stays; every other response gets the app's.
+    assert download.headers["content-security-policy"] == "sandbox; default-src 'none'"
+    assert "connect-src" in listed.headers["content-security-policy"]
 
     renamed = await client.patch(
         f"/api/v1/exercises/{exercise_id}/resources/{resource_id}",

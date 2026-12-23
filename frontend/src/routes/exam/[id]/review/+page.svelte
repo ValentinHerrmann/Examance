@@ -18,7 +18,7 @@
   import { featuresStore } from "#lib/stores/capabilities";
   import { resultsAreLocal } from "#lib/stores/storagePolicy";
   import { awaitSessionReady } from "#lib/stores/session";
-  import { studentsHref } from "#lib/utils/links";
+  import { gradeHref, studentsHref } from "#lib/utils/links";
   import SendSteps from "#lib/components/sharing/SendSteps.svelte";
   import ShareOptions from "#lib/components/sharing/ShareOptions.svelte";
   import StickerSheetDialog from "#lib/components/sharing/StickerSheetDialog.svelte";
@@ -52,15 +52,18 @@
 
   const gradedKeys = (o: ShareOverview) => new Set(o.students.filter((s) => s.hasSubmission && s.state !== "ungraded").map((s) => s.key));
 
-  async function reload() {
+  /** Loads the students again; false when that failed and the old list stays. */
+  async function reload(): Promise<boolean> {
     loading = true;
     try {
       await awaitSessionReady();
       overview = await loadShareOverview(examId);
       hasReviews = await examHasReviews(examId);
-      if (!form.selected.size) form.selected = gradedKeys(overview);
+      form.preselect(gradedKeys(overview));
+      return true;
     } catch (err) {
       error = failureText($t("sharing.errors.load"), err);
+      return false;
     } finally {
       loading = false;
     }
@@ -86,8 +89,8 @@
           progress
         )
       );
-      await reload();
-      if (outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
+      const current = await form.settle(outcome, reload);
+      if (current && outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);
     }
@@ -146,6 +149,14 @@
       <Alert severity="info">{$t("sharing.share.hybridNote")}</Alert>
     {/if}
     {#if agentOpen > 0}<Alert severity="warning">{$t("grading.agent.releaseBlocked", { count: agentOpen })}</Alert>{/if}
+    {#if overview?.uncheckedSheets.length}
+      <Alert severity="warning">
+        {$t("grading.agent.layersWaiting", { count: overview.uncheckedSheets.length })}
+        <span class="flex flex-wrap gap-x-3">
+          {#each overview.uncheckedSheets as sheet (sheet.submissionId)}<a class="link" href={gradeHref(examId, { submissionId: sheet.submissionId, view: "full" })}>{sheet.name}</a>{/each}
+        </span>
+      </Alert>
+    {/if}
     {#if error}<Alert severity="danger">{error}</Alert>{/if}
     {#if revokeWarnings.length}
       <Alert severity="warning" title={$t("review.warnings.revokeSkipped")} onDismiss={() => (revokeWarnings = [])}>
@@ -167,6 +178,7 @@
         {keptNames}
         revokeNote={revokeKeptNames.length ? $t("review.replace.revokeNote", { names: revokeKeptNames.join(", ") }) : ""}
         {updatingId}
+        onReload={reload}
         onSelectGraded={() => overview && (form.selected = gradedKeys(overview))}
         onSend={send}
         onRevoke={revoke}

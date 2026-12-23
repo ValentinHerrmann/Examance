@@ -8,7 +8,7 @@ import type { FeatureName } from '#lib/stores/capabilities';
 import { downloadBlob } from '#lib/utils/download';
 import { channelUnavailable, incompatibleStudents, sendsMessage as channelSendsMessage, sendsPdf as channelSendsPdf, SHARE_CHANNELS, type ArtemisMode, type ShareChannelId } from './channels';
 import { watchBounces } from './delivery';
-import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, undelivered, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
+import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, mailNeed, undelivered, unsentReason, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
 import type { ShareFactor } from './shareCrypto';
 
 export type RunProgress = { phase: SharePhase; done: number; total: number };
@@ -31,6 +31,8 @@ export class SendForm {
   running = $state(false);
   /** Sending a class can take minutes: phase and count drive a filling bar and an "x of y" label. */
   progress = $state<RunProgress | null>(null);
+  /** The listing is older than the last run, because loading it again failed: nothing can be sent until it loads. */
+  stale = $state(false);
   outcome = $state.raw<ShareOutcome | null>(null);
   /** After an e-mail run the page waits for returned mails (issue #221); later ones are mailed to the teacher. */
   waiting = $state<{ secondsLeft: number } | null>(null);
@@ -64,6 +66,16 @@ export class SendForm {
   /** Chosen students whose kept link has a key or code that a send with protection `none` would drop. */
   downgradeNames = $derived(this.sendsPdf ? [] : this.chosen.filter((s) => s.hasSubmission && downgrades(s.share, this.factor)).map((s) => s.name));
   undeliveredCount = $derived.by(() => this.#listing()?.students.filter((s) => undelivered(s.delivery)).length ?? 0);
+  unclearCount = $derived.by(() => this.#listing()?.students.filter((s) => mailNeed(s.delivery) === 'unclear').length ?? 0);
+  /** What to do about the students not reached: one hint per reason among them. */
+  undeliveredHints = $derived.by(() => {
+    const missed = (this.#listing()?.students ?? []).flatMap((s) => (s.delivery && undelivered(s.delivery) ? [s.delivery] : []));
+    return {
+      waiting: missed.some((d) => d.status === 'waiting'),
+      link: missed.some((d) => unsentReason(d) === 'LINK'),
+      address: missed.some((d) => d.status !== 'waiting' && unsentReason(d) !== 'LINK'),
+    };
+  });
   activeShares = $derived.by(() => (this.#listing()?.students.filter((s) => s.share).length ?? 0) + (this.#listing()?.orphans.length ?? 0));
   /** The send button's label key. */
   runLabelKey = $derived(RUN_LABELS[this.currentChannel.id]);
@@ -73,7 +85,7 @@ export class SendForm {
   blockedCount = (f: ShareFactor): number => incompatibleStudents(f, this.currentChannel, this.chosen.map((s) => s.student)).length;
   factorMuted = (f: ShareFactor): boolean => !this.currentChannel.factors.includes(f) || (this.chosen.length > 0 && this.blockedCount(f) === this.chosen.length);
   /** Whether everything a send needs is set, apart from what the page adds (an open AI suggestion, an objection deadline). */
-  ready = $derived(!this.running && !this.waiting && this.selected.size > 0 && !this.setupMissing && (this.sendsPdf || !this.factorMuted(this.factor)));
+  ready = $derived(!this.running && !this.stale && !this.waiting && this.selected.size > 0 && !this.setupMissing && (this.sendsPdf || !this.factorMuted(this.factor)));
 
   chooseChannel(id: ShareChannelId): void {
     this.channel = id;
@@ -94,6 +106,34 @@ export class SendForm {
       language: this.language,
       includeCode: this.sendsMessage && !this.sendsPdf && this.factor !== 'none' && this.includeCode,
     };
+  }
+
+  /** The keys of *students* by whether they still need a message (`mailNeed`). */
+  #keysOf(need: ReturnType<typeof mailNeed>, students = this.#listing()?.students ?? []): string[] {
+    return students.filter((s) => s.hasSubmission && mailNeed(s.delivery) === need).map((s) => s.key);
+  }
+
+  /** The first selection of a page: who still needs a message among the *graded* students and those one was meant for already; a selection already made stays. */
+  preselect(graded: ReadonlySet<string>): void {
+    this.stale = false;
+    if (this.selected.size) return;
+    const candidates = this.#listing()?.students.filter((s) => graded.has(s.key) || s.delivery);
+    this.selected = new Set(this.#keysOf('needed', candidates));
+  }
+
+  /** After a run *reload* loads the listing again. Then, for an e-mail run, only those of the chosen students stay ticked whose mail did not go out, so the next send continues with them. When it fails, nobody is known to need a mail: the selection is cleared and sending waits for a fresh listing. Returns whether the listing is current. */
+  async settle(outcome: ShareOutcome, reload: () => Promise<boolean>): Promise<boolean> {
+    if (!(await reload())) {
+      this.selected = new Set();
+      this.stale = true;
+      return false;
+    }
+    if (outcome.channel === 'email') this.selected = new Set(this.#keysOf('needed', this.chosen));
+    return true;
+  }
+
+  selectUnclear(): void {
+    this.selected = new Set(this.#keysOf('unclear'));
   }
 
   selectUndelivered(): void {

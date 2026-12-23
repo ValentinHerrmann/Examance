@@ -31,6 +31,14 @@
 
   let { onOpenCount = undefined }: Props = $props();
 
+  /** Types that open in a tab, with the type the tab gets; every other file is only downloaded. */
+  const OPEN_AS = new Map([
+    ["application/pdf", "application/pdf"],
+    ["text/x-tex", "text/plain;charset=utf-8"],
+    ["image/png", "image/png"],
+    ["image/jpeg", "image/jpeg"],
+  ]);
+
   let filter: "open" | "done" = $state("open");
   let items: LayoutReportSummary[] = $state.raw([]);
   let loading = $state(true);
@@ -121,9 +129,10 @@
 
   async function openFile(file: LayoutReportFileInfo, download: boolean) {
     if (!detail) return;
+    const type = OPEN_AS.get(file.mime_type);
     try {
-      const url = pdfUrls[file.id] ?? URL.createObjectURL(new Blob([await fileBytes(detail, file)], { type: file.mime_type }));
-      if (download) {
+      const url = pdfUrls[file.id] ?? URL.createObjectURL(new Blob([await fileBytes(detail, file)], { type: type ?? "application/octet-stream" }));
+      if (download || !type) {
         downloadUrl(url, file.filename);
       } else {
         window.open(url, "_blank", "noopener");
@@ -232,7 +241,9 @@
                     {$t("layoutReport.admin.pdfPreview")}
                   </Button>
                 {/if}
-                <Button size="sm" variant="text" icon={faUpRightFromSquare} onClick={() => openFile(file, false)}>{$t("layoutReport.admin.openFile")}</Button>
+                {#if OPEN_AS.has(file.mime_type)}
+                  <Button size="sm" variant="text" icon={faUpRightFromSquare} onClick={() => openFile(file, false)}>{$t("layoutReport.admin.openFile")}</Button>
+                {/if}
                 <Button size="sm" variant="text" icon={faDownload} onClick={() => openFile(file, true)}>{$t("layoutReport.admin.downloadFile")}</Button>
               </li>
             {/each}
@@ -259,6 +270,7 @@
             </Button>
           </div>
         </div>
+        <p class="m-0 text-sm text-muted">{$t("layoutReport.admin.publishHint")}</p>
         <Textarea value={markdown} rows={14} readonly class="font-mono text-xs" />
       </div>
     {:else}

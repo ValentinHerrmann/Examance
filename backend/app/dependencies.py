@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
@@ -82,6 +83,11 @@ class AgentContext:
     scopes: tuple[str, ...]
 
 
+def agent_write_time(request: Request) -> datetime | None:
+    """What a write records as its agent time: now for an agent token, None for a signed-in session. Assigned on every score and grade write, so a row names its last writer (docs/dev/agent_bridge.md)."""
+    return datetime.now(UTC) if getattr(request.state, "agent_token", None) is not None else None
+
+
 def agent_lacks(request: Request, scope: str) -> bool:
     """True when the request carries an agent token whose effective scopes miss *scope*; a cookie session never lacks one."""
     if getattr(request.state, "agent_token", None) is None:
@@ -145,7 +151,9 @@ async def get_current_teacher(
 
     raw_agent = bearer_agent_token(authorization)
     if raw_agent is not None:
-        return await _agent_teacher(request, db, raw_agent, access_token)
+        agent_teacher = await _agent_teacher(request, db, raw_agent, access_token)
+        request.state.account_id = agent_teacher.id
+        return agent_teacher
     teacher, payload = await _decode_session(access_token, x_expected_account, db)
     # Everything outside the login and enrollment endpoints needs a session that two distinct factors earned. A token minted halfway through a sign-in, or for an account that has not finished enrolling, reaches nothing else.
     scope = payload.get("scope", "full")
@@ -157,6 +165,8 @@ async def get_current_teacher(
                 else "Another sign-in factor is required.",
             "ERR_MFA_ENROLLMENT_REQUIRED" if scope == "enroll" else "ERR_MFA_REQUIRED",
         )
+    # Read by the per-account rate limits (`account_key`).
+    request.state.account_id = teacher.id
     return teacher
 
 

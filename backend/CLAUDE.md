@@ -43,7 +43,7 @@ Any change here touches auth/crypto: read `docs/data_flow_and_security.md` and `
 - `POST /exams` and `POST /exercises` are create-only (409 on a known id); re-queuing can never succeed, clients use `PATCH`.
 - Absent `annotation_ciphertext_b64` means "don't touch"; deleting needs `clear_annotations: true`.
 - Per-exercise scores live in `exercise_scores`, no plaintext `score` column by design (the client seals the payload).
-- **TeX documents are untrusted**: never loosen `latex-texlive/texmf.cnf` or the `latex.py` regex tripwire; the runner `services/texrunner.py` never imports `app.config`; never put a secret in a file the LaTeX worker can read (`docs/dev/latex.md`). The backend stays one uvicorn process (compile jobs live in memory).
+- **TeX documents are untrusted**: start every TeX tool through `texrunner._run` (its box, `services/tex_box.py`), and never loosen the box, `latex-texlive/texmf.cnf` or the `latex.py` regex tripwire; the runner `services/texrunner.py` never imports `app.config`; never put a secret in a file the LaTeX worker can read (`docs/dev/latex.md`). The backend stays one uvicorn process (compile jobs live in memory).
 - **Maintenance**: phase decided only by `services/maintenance.py`; teaching writes answer 503 in `get_teaching_teacher` (never a 4xx: the client queues 503); keep `python -m app.cli maintenance` stable (`docs/dev/maintenance_mode.md`).
 - **Scans** only through `services/scan_storage.py`, moved only through `services/blob_migration.py`; a DB cascade that bypasses the trash calls `forget_scans_of_exams` (`docs/dev/storage_partitions.md`).
 - **Pseudonym version mismatch** answers 422 `ERR_PSEUDONYM_VERSION`, never 409 (`docs/dev/pseudonym_hmac_and_aad.md`).

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inlineScriptHashes, PLACEHOLDER } from '../scripts/generate-csp-headers.mjs';
-import { API_PLACEHOLDER, apiConnectSources } from '../scripts/api-origins.mjs';
+import { API_PLACEHOLDER, apiConnectSources, requireApiOrigin } from '../scripts/api-origins.mjs';
 
 const headersTemplate = readFileSync(
   fileURLToPath(new URL('../static/_headers', import.meta.url)),
@@ -57,12 +57,16 @@ describe('CSP header generation', () => {
 
   it('lets the build fill in the API origins for connect-src (issue #198)', () => {
     expect(headersTemplate).toMatch(new RegExp(`connect-src 'self' blob: ${API_PLACEHOLDER};`));
-    // Exact when the build knows the API; `https:` only for the browser-side default api.<host>.
-    expect(apiConnectSources({}, undefined)).toBe('https:');
     expect(apiConnectSources({ PUBLIC_API_URL: 'https://api.example.org/' }, undefined)).toBe('https://api.example.org');
     expect(
       apiConnectSources({ PUBLIC_API_URL: 'https://api.examance.de', PUBLIC_DOMAIN_MOVE_FROM: 'old.example.org', PUBLIC_DOMAIN_MOVE_FROM_API_URL: 'https://api.old.example.org', PUBLIC_DOMAIN_MOVE_TO: 'https://examance.de' }, undefined),
     ).toBe('https://api.examance.de https://api.old.example.org');
+  });
+
+  it('stops a build without a usable API address and says what to set', () => {
+    for (const env of [{}, { PUBLIC_API_URL: ' ' }]) expect(() => apiConnectSources(env, 'release')).toThrow(/PUBLIC_API_URL is not set[\s\S]*PUBLIC_API_URL=https:/);
+    for (const value of ['api.example.org', 'localhost:8000', 'ftp://api.example.org']) expect(() => requireApiOrigin({ PUBLIC_API_URL: value })).toThrow(/not an http\(s\) address/);
+    expect(requireApiOrigin({ PUBLIC_API_URL: 'http://localhost:8000' })).toBe('http://localhost:8000');
   });
 
   it('keeps the placeholder in static/_headers so the build can fill it in', () => {

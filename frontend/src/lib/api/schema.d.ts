@@ -1880,7 +1880,7 @@ export interface paths {
         post?: never;
         /**
          * Erase Student Identity
-         * @description Delete a student identity with their submissions and scores. Unless *permanent*, the trash keeps a copy (and the scan files) for RETENTION_GRACE_DAYS (issue #125); *permanent* is the GDPR erasure and is audited.
+         * @description Delete a student identity with their submissions and scores. Unless *permanent*, the trash keeps a copy (and the scan files) for RETENTION_GRACE_DAYS (issue #125); *permanent* is the GDPR erasure, is audited, and also succeeds when only copies, links or delivery statuses are left (results kept in the browser).
          */
         delete: operations["erase_student_identity_api_v1_exams__exam_id__students__pseudonym_hmac__delete"];
         options?: never;
@@ -1969,7 +1969,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Roster Student
-         * @description Delete a persistent student with every enrolment; exam rows that copied them stay.
+         * @description Delete a persistent student with every enrolment; exam rows that copied them stay. A permanent delete also succeeds when only trash copies are left (results kept in the browser).
          */
         delete: operations["delete_roster_student_api_v1_roster_students__student_id__delete"];
         options?: never;
@@ -2432,7 +2432,7 @@ export interface paths {
         get: operations["list_scores_api_v1_exams__exam_id__submissions__submission_id__scores_get"];
         /**
          * Put Scores
-         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.
+         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row sent with `if_payload_iv_b64` as it is stored (or without a payload where nothing is stored) is only compared.
          */
         put: operations["put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put"];
         post?: never;
@@ -3071,7 +3071,7 @@ export interface paths {
         put?: never;
         /**
          * Purge Server Student Data
-         * @description Soft-delete the teacher's student identities and scan submissions (hard delete after 7 days). LaTeX exercises, exam structures and their resource files stay (teacher-authored content). A file with personal data (e.g. a pupil photo) must be deleted with the exercise or itself.
+         * @description Soft-delete the teacher's student identities and scan submissions (hard delete after 7 days). LaTeX exercises, exam structures and their resource files stay (teacher-authored content). A file with personal data (e.g. a pupil photo) must be deleted with the exercise or itself. The trash keeps its entries until their days are over, except the results of `trash_entries`, which the browser has taken over.
          */
         post: operations["purge_server_student_data_api_v1_user_purge_server_student_data_post"];
         delete?: never;
@@ -3224,6 +3224,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trash/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Trash With Results
+         * @description Entries that hold grading results or course data, for an account that moves them into its browser's trash.
+         */
+        get: operations["list_trash_with_results_api_v1_trash_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trash/results/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash Results
+         * @description One entry's results, sealed as stored; scans come from `/scans/{submission_id}`.
+         */
+        get: operations["get_trash_results_api_v1_trash_results__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trash/results/{entry_id}/scans/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash Scan
+         * @description The sealed scan of one paper in the trash.
+         */
+        get: operations["get_trash_scan_api_v1_trash_results__entry_id__scans__submission_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trash/{group_id}/restore": {
         parameters: {
             query?: never;
@@ -3235,7 +3295,7 @@ export interface paths {
         put?: never;
         /**
          * Restore Trash Group
-         * @description Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows need the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`).
+         * @description Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows of an account whose results live in the browser stay in the trash (`results_in_browser`).
          */
         post: operations["restore_trash_group_api_v1_trash__group_id__restore_post"];
         delete?: never;
@@ -4126,6 +4186,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/mail/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Announce Result Mails
+         * @description Announce the students a run is about to mail: each is listed as waiting until their mail goes out, or as failed when their link has ended. A key without a link or a status is ignored.
+         */
+        post: operations["announce_result_mails_api_v1_integrations_mail_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/mail/results": {
         parameters: {
             query?: never;
@@ -4137,7 +4217,7 @@ export interface paths {
         put?: never;
         /**
          * Mail Results
-         * @description Mail each student the link to their sealed result. The key or code is never part of the mail.
+         * @description Mail each student the link to their sealed result; the key or code only when the teacher put it in. Only a student with a live link is mailed, and each mail handed out counts towards the account's daily quota.
          */
         post: operations["mail_results_api_v1_integrations_mail_results_post"];
         delete?: never;
@@ -7520,6 +7600,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** ExerciseSharingUpdate */
         ExerciseSharingUpdate: {
@@ -7675,6 +7757,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** GradeItemIn */
         GradeItemIn: {
@@ -8022,8 +8106,11 @@ export interface components {
         LayoutReportFileIn: {
             /** Filename */
             filename: string;
-            /** Mime Type */
-            mime_type: string;
+            /**
+             * Mime Type
+             * @enum {string}
+             */
+            mime_type: "text/x-tex" | "application/pdf" | "image/png" | "image/jpeg" | "application/octet-stream";
             /** Content B64 */
             content_b64: string;
         };
@@ -8662,7 +8749,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "sent" | "failed" | "bounced" | "delayed";
+            status: "waiting" | "unclear" | "sent" | "failed" | "bounced" | "delayed";
             /** Detail */
             detail: string | null;
             /**
@@ -8675,6 +8762,17 @@ export interface components {
              * Format: date-time
              */
             watch_until: string;
+        };
+        /** ResultMailRun */
+        ResultMailRun: {
+            /** Exam Id */
+            exam_id?: string | null;
+            /** Sheet Course Id */
+            sheet_course_id?: string | null;
+            /** Sheet Scope Key */
+            sheet_scope_key?: string | null;
+            /** Student Keys */
+            student_keys: string[];
         };
         /** ResultMails */
         ResultMails: {
@@ -8706,6 +8804,10 @@ export interface components {
             sent: number;
             /** Failed */
             failed: number[];
+            /** Unlinked */
+            unlinked: number[];
+            /** Unclear */
+            unclear: number[];
         };
         /** ResultRecipient */
         ResultRecipient: {
@@ -9166,6 +9268,14 @@ export interface components {
             iv_b64: string;
             /** Ciphertext B64 */
             ciphertext_b64: string;
+        };
+        /**
+         * ServerCopyPurgeIn
+         * @description Trash entries (`GET /trash/results`) whose results the browser has stored in its own trash; only these leave the server's trash, any other waits out its days.
+         */
+        ServerCopyPurgeIn: {
+            /** Trash Entries */
+            trash_entries?: string[];
         };
         /** ShareDefaultUpdate */
         ShareDefaultUpdate: {
@@ -9862,6 +9972,11 @@ export interface components {
              */
             clear_annotations: boolean;
             /**
+             * Annotations Checked
+             * @default false
+             */
+            annotations_checked: boolean;
+            /**
              * Pseudonym Version
              * @default 1
              */
@@ -9906,6 +10021,8 @@ export interface components {
             annotation_ciphertext_b64?: string | null;
             /** Annotation Iv B64 */
             annotation_iv_b64?: string | null;
+            /** Annotation Agent At */
+            annotation_agent_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -10074,8 +10191,100 @@ export interface components {
             skipped: components["schemas"]["TrashSkippedOut"][];
         };
         /**
+         * TrashResultsOut
+         * @description The results one entry holds, sealed as they were stored. `cleared` are papers whose grading was cleared in place: only what the clear removed is set.
+         */
+        TrashResultsOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Kind */
+            kind: string;
+            /** Exam Id */
+            exam_id: string | null;
+            /** Pseudonym Hmac */
+            pseudonym_hmac: string | null;
+            /** Pseudonym Version */
+            pseudonym_version: number;
+            /** Course Title */
+            course_title: string | null;
+            /** Exercise Name */
+            exercise_name: string | null;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /**
+             * Purge After
+             * Format: date-time
+             */
+            purge_after: string;
+            /** Students */
+            students: components["schemas"]["StudentIdentityResponse"][];
+            /** Submissions */
+            submissions: components["schemas"]["SubmissionResponse"][];
+            /** Scores */
+            scores: components["schemas"]["ExerciseScoreResponse"][];
+            /** Reviews */
+            reviews: components["schemas"]["GradingReviewResponse"][];
+            /** Cleared */
+            cleared: components["schemas"]["SubmissionResponse"][];
+            /** Course Details */
+            course_details: components["schemas"]["TrashSealedRow"][];
+            /** Roster Students */
+            roster_students: components["schemas"]["TrashSealedRow"][];
+            /** Enrolments */
+            enrolments: components["schemas"]["TrashSealedRow"][];
+            /** Grade Items */
+            grade_items: components["schemas"]["TrashSealedRow"][];
+            /** Grade Entries */
+            grade_entries: components["schemas"]["TrashSealedRow"][];
+            /** Participation Notes */
+            participation_notes: components["schemas"]["TrashSealedRow"][];
+        };
+        /**
+         * TrashSealedRow
+         * @description A sealed roster or gradebook row as its live endpoint returns it; the links depend on the table.
+         */
+        TrashSealedRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Course Id */
+            course_id?: string | null;
+            /** Student Id */
+            student_id?: string | null;
+            /** Item Id */
+            item_id?: string | null;
+            /** Payload Ciphertext B64 */
+            payload_ciphertext_b64: string;
+            /** Payload Iv B64 */
+            payload_iv_b64: string;
+            /**
+             * Key Id B64
+             * @default
+             */
+            key_id_b64: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Agent Token At */
+            agent_token_at?: string | null;
+        };
+        /**
          * TrashSkippedOut
-         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
+         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `results_in_browser`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
          */
         TrashSkippedOut: {
             /** Table */
@@ -16470,7 +16679,11 @@ export interface operations {
                 access_token?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ServerCopyPurgeIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -16742,6 +16955,111 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TrashListOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trash_with_results_api_v1_trash_results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trash_results_api_v1_trash_results__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashResultsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trash_scan_api_v1_trash_results__entry_id__scans__submission_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                submission_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sealed scan as raw bytes; its AES-GCM IV (base64) is in `X-Scan-Iv`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.examance.sealed": unknown;
+                };
+            };
+            /** @description No such own entry, or no scan of this submission in it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -17391,7 +17709,7 @@ export interface operations {
     revoke_all_result_shares_api_v1_exams__exam_id__shares_delete: {
         parameters: {
             query?: {
-                /** @description Only this student's link (a deleted student). */
+                /** @description Only this student's link and delivery status (a deleted student). */
                 student_key?: string | null;
             };
             header?: never;
@@ -18428,6 +18746,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Ok"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    announce_result_mails_api_v1_integrations_mail_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultMailRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

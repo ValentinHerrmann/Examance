@@ -62,6 +62,7 @@ export const settings: Translations['settings'] = {
         recommended: 'Recommended',
         serverTitle: 'Server',
         serverText: 'Compiles on the server: slower and without a live preview. For devices where compiling in the browser does not work.',
+        notInstalled: 'Compiling on the server is not set up on this installation.',
         previewHeading: 'Preview in the exercise editor',
         previewDrawn: 'Drawn pages (fast)',
         previewExact: 'Exact PDF',
@@ -257,8 +258,8 @@ export const settings: Translations['settings'] = {
     },
     accountData: {
         heading: 'Your account data',
-        description: 'Downloads everything the server stores about your account as a JSON file: account details, your exams (without student data) and the log of your actions. Only you can read student data, after unlocking; the server cannot. Export it per student in the GDPR section.',
-        descriptionAdmin: 'Downloads everything the server stores about your account as a JSON file: account details and the log of your actions.',
+        description: 'Downloads a JSON file with your account details, your exams and which exercises they contain (without student data), your own exercises with their LaTeX and the log of your actions. Only you can read student data, after unlocking; the server cannot. Export it per student in the GDPR section.',
+        descriptionAdmin: 'Downloads a JSON file with your account details and the log of your actions.',
         button: 'Download my account data',
         failed: 'The account data could not be loaded.',
     },

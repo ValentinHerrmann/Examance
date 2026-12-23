@@ -40,7 +40,8 @@ async def test_admin_has_no_storage_mode_or_features(
     caps = await client.get("/api/v1/user/capabilities")
     assert caps.status_code == 200
     assert caps.json()["allowed_storage_modes"] == []
-    assert not any(caps.json()["features"].values())
+    # `server_latex_installed` tells about the server; every permission is off.
+    assert [name for name, on in caps.json()["features"].items() if on] == ["server_latex_installed"]
 
     mode = await client.put("/api/v1/user/storage-mode", json={"mode": "hybrid", "expected": None})
     assert mode.status_code == 403

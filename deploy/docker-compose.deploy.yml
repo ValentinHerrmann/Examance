@@ -38,6 +38,7 @@ x-backend-env: &backend-env
   RESULT_MAIL_IMAP_PORT: ${RESULT_MAIL_IMAP_PORT:-993}
   RESULT_MAIL_IMAP_FOLDER: ${RESULT_MAIL_IMAP_FOLDER:-INBOX}
   DELIVERY_STATUS_RETENTION_DAYS: ${DELIVERY_STATUS_RETENTION_DAYS:-30}
+  RESULT_MAILS_PER_TEACHER_PER_DAY: ${RESULT_MAILS_PER_TEACHER_PER_DAY:-250}
   PASSWORD_RESET_TOKEN_TTL_HOURS: ${PASSWORD_RESET_TOKEN_TTL_HOURS:-24}
   REGISTRATION_TOKEN_TTL_HOURS: ${REGISTRATION_TOKEN_TTL_HOURS:-24}
   REGISTRATION_RESEND_COOLDOWN_SECONDS: ${REGISTRATION_RESEND_COOLDOWN_SECONDS:-300}
@@ -112,6 +113,8 @@ services:
         condition: service_healthy
       latex:
         condition: service_started
+    # Without the image's init (tini): the API is PID 1 itself; only the LaTeX service needs the init.
+    entrypoint: []
     # --forwarded-allow-ips names the reverse proxy (the docker bridge gateway behind Caddy, not
     # 127.0.0.1). Set PROXY_ALLOWED_IPS to that gateway/CIDR, never "*": any client could then
     # spoof its rate-limit bucket and poison the audit log's IP hashes.
@@ -131,7 +134,7 @@ services:
       - --ws
       - none
     healthcheck:
-      # Started with an empty environment: a LaTeX compile can read /proc of same-user processes.
+      # Started with an empty environment: only the server process itself holds the settings.
       test: ["CMD", "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status == 200 else 1)"]
       interval: 30s
       timeout: 5s
@@ -140,6 +143,7 @@ services:
 
   # TeX in its own container: documents are untrusted, so it gets no secrets, no database or Redis
   # network, no scan files and no internet (TeX Live is in the image). Reached only by the backend.
+  # Each run is limited to its own job folder (services/tex_box.py).
   latex:
     image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set}
     restart: unless-stopped
@@ -151,10 +155,14 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=512m
+    # A runaway document ends its own compile, not the other services: two runs at ~200 MB, their files in /tmp and the worker fit.
+    mem_limit: ${LATEX_MEMORY_LIMIT:-1g}
+    memswap_limit: ${LATEX_MEMORY_LIMIT:-1g}
+    pids_limit: 256
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # Formats built from template preambles (issue #341): each saves about 1 s per TeX pass, and a
-    # new volume starts with the warm-up's. Compiled from template code only, never exam content.
+    # new volume starts with the warm-up's.
     volumes:
       - latex_formats:/var/cache/latex-formats
     healthcheck:

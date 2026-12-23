@@ -24,7 +24,7 @@ export interface ModuleState {
   enabled: boolean;
 }
 
-export type FeatureName = 'server_results' | 'server_latex' | 'exercise_sharing' | 'result_delivery' | 'student_signup' | 'result_mail' | 'result_bounces' | 'training_donation' | 'agent_access' | 'agent_student_data';
+export type FeatureName = 'server_results' | 'server_latex' | 'server_latex_installed' | 'exercise_sharing' | 'result_delivery' | 'student_signup' | 'result_mail' | 'result_bounces' | 'training_donation' | 'agent_access' | 'agent_student_data';
 
 /** Side of the grading view that holds the score panel, stamps and zoom controls (issue #328). */
 export type ControlsSide = 'left' | 'right';
@@ -248,6 +248,9 @@ export const allowedStorageModes = derived(capabilitiesStore, ($c) => allowedMod
 export function featureEnabled(name: FeatureName): boolean {
   return featuresFrom(get(capabilitiesStore))[name] === true;
 }
+
+/** Whether this server has the LaTeX container; an older cache does not say, which counts as yes. Not a permission: that is `server_latex`. */
+export const serverLatexInstalled = derived(capabilitiesStore, ($c) => featuresFrom($c).server_latex_installed !== false);
 
 export const featuresStore = derived(capabilitiesStore, ($c) => featuresFrom($c));
 

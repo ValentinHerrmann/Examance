@@ -60,6 +60,7 @@ export const settings = {
         recommended: 'Empfohlen',
         serverTitle: 'Server',
         serverText: 'Kompiliert auf dem Server: langsamer und ohne Live-Vorschau. Für Geräte, auf denen die Kompilierung im Browser nicht läuft.',
+        notInstalled: 'Die Kompilierung auf dem Server ist auf dieser Installation nicht eingerichtet.',
         previewHeading: 'Vorschau im Aufgabeneditor',
         previewDrawn: 'Gezeichnete Seiten (schnell)',
         previewExact: 'Exaktes PDF',
@@ -253,8 +254,8 @@ export const settings = {
     },
     accountData: {
         heading: 'Ihre Kontodaten',
-        description: 'Lädt alles herunter, was der Server über Ihr Konto speichert, als JSON-Datei: Kontoangaben, Ihre Prüfungen (ohne Schülerdaten) und das Protokoll Ihrer Aktionen. Schülerdaten können nur Sie nach dem Entsperren lesen, der Server nicht; exportieren Sie sie pro Schüler:in im Abschnitt DSGVO.',
-        descriptionAdmin: 'Lädt alles herunter, was der Server über Ihr Konto speichert, als JSON-Datei: Kontoangaben und das Protokoll Ihrer Aktionen.',
+        description: 'Lädt eine JSON-Datei mit Ihren Kontoangaben, Ihren Prüfungen und den darin enthaltenen Aufgaben (ohne Schülerdaten), Ihren eigenen Aufgaben mit LaTeX-Text und dem Protokoll Ihrer Aktionen. Schülerdaten können nur Sie nach dem Entsperren lesen, der Server nicht; exportieren Sie sie pro Schüler:in im Abschnitt DSGVO.',
+        descriptionAdmin: 'Lädt eine JSON-Datei mit Ihren Kontoangaben und dem Protokoll Ihrer Aktionen.',
         button: 'Meine Kontodaten herunterladen',
         failed: 'Die Kontodaten konnten nicht geladen werden.',
     },

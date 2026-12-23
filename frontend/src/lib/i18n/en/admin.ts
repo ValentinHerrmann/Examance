@@ -31,7 +31,7 @@ export const admin: Translations['admin'] = {
     },
     reports: {
         title: 'Layout reports',
-        intro: 'Layout problems reported by teachers. The text under "For GitHub" contains no personal data and can be pasted directly into a new GitHub issue; then drag the PDFs into it.',
+        intro: 'Layout problems reported by teachers. Each report says how it may be published.',
     },
     maintenance: {
         title: 'Maintenance mode',
@@ -41,6 +41,7 @@ export const admin: Translations['admin'] = {
         heading: 'Features',
         server_results: 'Student data and results on the server',
         server_latex: 'Compile LaTeX on the server',
+        serverLatexMissing: 'Compile LaTeX on the server (no effect: the LaTeX service is not set up on this server)',
         exercise_sharing: 'Share and copy exercises',
         result_delivery: 'Send graded exams by e-mail and Artemis (reading from Artemis always works)',
         student_signup: 'Students form their own teams through a link',
@@ -78,6 +79,7 @@ export const admin: Translations['admin'] = {
         columnStatus: 'Status',
         columnResults: 'Results on server',
         columnLatex: 'LaTeX on server',
+        columnLatexMissing: 'LaTeX on server (not set up)',
         columnSharing: 'Exercise sharing',
         columnDelivery: 'E-mail & Artemis',
         columnSignup: 'Team link',

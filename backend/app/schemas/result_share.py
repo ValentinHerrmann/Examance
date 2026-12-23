@@ -123,7 +123,8 @@ class ResultShareContent(BaseModel):
 
 
 DeliveryChannel = Literal["email", "artemis"]
-DeliveryStatus = Literal["sent", "failed", "bounced", "delayed"]
+# "waiting": announced by a run but not handed out yet; "unclear": handed over without a known outcome.
+DeliveryStatus = Literal["waiting", "unclear", "sent", "failed", "bounced", "delayed"]
 
 
 class ResultDeliveryOut(BaseModel):

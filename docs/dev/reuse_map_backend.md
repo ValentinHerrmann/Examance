@@ -4,11 +4,12 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## Request plumbing
 
-- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
+- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set. A sealed row an agent token may write records it with `agent_write_time(request)`.
 - Every HTTP error (status, English detail, stable `ERR_*` code the frontend translates, optional extra headers) → `app/errors.py` `api_error`; never a bare `HTTPException(...)` (`tests/test_error_codes.py` checks); a new code needs `errors.code.*` texts in en and de (`frontend/src/lib/i18n/*/errors.ts`). Sealed-row 404/409/412 and per-feature `not_found()` wrappers sit on top of it.
 - Public maintenance status body → `services/maintenance_status.py` `status_of`; account LaTeX package list body → `services/account_latex_packages.py`; per-account feature switches (users and allowed domains) → `services/account_features.py`. Routers never import routers.
 - Sessions (issue a session after a completed sign-in) → `services/auth_session.py` `issue_session`; ending all of an account's sessions and agent tokens → `end_all_access` (take `services/account_lock.py` `lock_account` before other writes; `lock_current` in a signed-in request that changes factors, password or key copies). Clearing an account's factors for it → `services/factor_reset.py` `reset_factors`.
 - Counters, daily quotas, single-use markers → `services/ephemeral_store.py` (`incr`, `reserve_daily_quota`, `take`); never get-then-delete for a single-use marker.
+- A route limit per account instead of per address → `@limiter.limit(..., key_func=account_key)` (`middleware/rate_limit.py`).
 - Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`); a sealed `payload_ciphertext_b64`/`payload_iv_b64` pair with its 422/413 size rules → `decode_sealed_payload`.
 - SHA-256 hex of a token, key or content (`sha256_hex`), naive SQLite timestamps as UTC (`aware`, None stays None), affected rows of a DML result (`rowcount`) → `services/tokens.py` (issue #489); never `hashlib.sha256(...).hexdigest()` or `getattr(res, "rowcount", 0)` inline.
 - Notice mails without extra state (registrations, layout reports, proposals): the quiet-period throttle `announced_recently` and the approved admins' `admin_addresses` → `services/notice_throttle.py`.
@@ -24,7 +25,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - A cached value that is expensive to build and read from threads (manifests walked on first use) → `services/locked_cache.py` `locked_cache` (`lru_cache` plus a lock, so a cold burst builds it once); blocking file work in async code whose cleanup must not race it on cancellation → `services/texrunner.py` `_to_thread_settled`.
 - Artemis calls → only `services/artemis.py` (allow-listed hosts, `_get_json` for reads: `list_students`, `list_quizzes`, `exercise_scores`); reads go on `routers/integrations.py` `read_router` (no `result_delivery` switch), sends on `router` (`docs/dev/result_sharing.md`).
 - Code shared by Alembic migrations (e.g. stripping a dropped table's rows from trash payloads: `strip_trash`, `without_tables`) → `app/migration_helpers.py`; frozen, released migrations depend on it, so add functions, never change one (issue #481).
-- Feature gates (per-account switches) → `services/capabilities.py`; admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
+- Feature gates (per-account switches) → `services/capabilities.py`; a results write → `require_server_results_writable` there (`docs/dev/storage_modes.md`); admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
 
 ## Ownership and responses
 
@@ -35,7 +36,8 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 ## Storage, trash, statistics
 
 - Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`); raw bytes to the client through `GET .../submissions/{sub_id}/scan` (`SEALED_MEDIA_TYPE`, which GZip skips, IV in `SCAN_IV_HEADER`).
-- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`, `id_reserved` for creates with a client-chosen id) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
+- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`, `rewrite_entry` to change a kept entry, `purge_copies` for a permanent delete, `id_reserved` for creates with a client-chosen id) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
+- A write that may have waited while a person was erased → `services/erasures.py` (`require_not_erased`, `require_seen`; the erasure calls `begin` and `record`).
 - Exam statistics (issue #238) → erased only through `services/exam_statistics.forget_exams` when an exam goes for good; never on a results purge or a trash restore.
 
 ## Courses, gradebook, criterion sheets, participation
@@ -65,5 +67,5 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## LaTeX
 
-- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`; the `latex-assets` directory → `texrunner.ASSETS_DIR`.
+- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`; the `latex-assets` directory → `texrunner.ASSETS_DIR`; starting any tool on a document from outside → `texrunner._run`, which puts it into `services/tex_box.py`.
 - TeX `%` comments (masked keeping offsets, or one line's comment start) → `services/latex_comments.py` `mask_comments` / `comment_start`; the frontend keeper is `mapComments`.

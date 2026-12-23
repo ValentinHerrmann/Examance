@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "npm run bridge:build && node scripts/build.mjs && node scripts/preview-branding.mjs && node scripts/related-origins.mjs && npm run csp:headers && npm run csp:verify",
+    "build": "node scripts/api-origins.mjs && npm run bridge:build && node scripts/build.mjs && node scripts/preview-branding.mjs && node scripts/related-origins.mjs && npm run csp:headers && npm run csp:verify",
     "bridge:build": "node scripts/build-bridge.mjs",
     "bridge:keygen": "node scripts/build-bridge.mjs --keygen",
     "csp:headers": "node scripts/generate-csp-headers.mjs build",
@@ -22,6 +22,7 @@
     "test:unit": "vitest",
     "latex:click-accuracy": "vite-node scripts/latex-engine/accuracy-run.mts",
     "latex:render-compare": "vite-node scripts/latex-engine/render-compare.mts",
+    "latex:examples": "vite-node scripts/latex-engine/compile-examples.mts",
     "latex:record-tree": "vite-node scripts/latex-engine/record-template-files.mts",
     "test:e2e": "playwright test",
     "sri:verify": "node scripts/verify-sri.mjs"

@@ -79,7 +79,7 @@ A personal key is only needed if you later protect result links with it, see [Li
 
 After grading, **Review → Send to students** gives each student their graded PDF, with your annotations and score, and their name printed in red at the top of every page. It is a page with four numbered steps and a send button that stays visible at the bottom:
 
-1. **Choose students.** Students with a grading are preselected.
+1. **Choose students.** Students with a grading who have not been sent a message yet, or whom it did not reach, are preselected. **All graded** picks everyone, for example to share a new version.
 2. **Choose the way**:
    - **Slips to hand out**: a PDF with one slip per student, showing a QR code and the link.
    - **By e-mail**, see [Send by e-mail](#email).
@@ -126,6 +126,10 @@ Each student gets an e-mail with their link. For that, the students of the exam 
 
 Because the mail goes through the Examance server, a link sent by e-mail must never open the exam on its own: only **key from the QR sticker** and **code on a separate slip** are offered (unless you put the key into the message yourself, see [Link protection](#link-protection)). With codes, the code slips are downloaded at the end; hand them out in class.
 
+You can send **250 result e-mails per day** (your installation may set another limit); answers to objections and [criterion sheets](./criterion-sheets) count too. Examance sends e-mails in groups of up to 20; when a group no longer fits into the day's limit, sending stops there. The students from that group on show **Not sent yet** under **Delivery**; their links stay valid. The page then selects exactly these students, also when you open it again the next day: send again, and nobody gets the e-mail twice. The same applies when sending stops for another reason, for example a lost connection. E-mails the mail server did not accept do not count.
+
+If you use **code on a separate slip**, give these students the slips of the second send: it downloads new slips, and a student without a QR sticker gets a new code with it, which replaces the earlier one.
+
 ## Mebis and Artemis {#lms}
 
 Examance works with Mebis and Artemis in the same way as DiRueLei. A student is reachable through Mebis or Artemis only with an ID from that platform: from its imported list or entered on the Students page. The number on a QR sticker alone is not used, because it does not say which platform it belongs to.
@@ -163,7 +167,9 @@ After sending by e-mail or Artemis, the share page shows a **Delivery** column p
 | **Sent** | The mail server or Artemis accepted the message. Nothing came back, which is no proof that the student read it. |
 | **Delayed** | The receiving mail server is still trying. |
 | **Not delivered** | The e-mail came back, for example because the address does not exist or the mailbox is full. Hover the badge for the mail server's code. |
-| **Failed** | The message could not be sent at all; the page listed the reason when you sent it. |
+| **Not sent yet** | The e-mail belongs to a send that stopped before it, for example at the daily limit. Send again to continue. |
+| **Unclear** | There was no clear answer when the e-mail was handed over; it may have arrived. The page never selects these students by itself: ask them, or choose **Select unclear** and send again. |
+| **Failed** | The message was not sent. Hover the badge for the reason, for example an expired link. |
 | **Link revoked** | The message was sent, but the link in it no longer works: you revoked it or it has expired. Send again to give the student a new link. |
 
 If your installation has its own mailbox for result mails, they are sent from it, and they ask students not to reply but to contact you another way: replies do not reach you.
@@ -196,8 +202,9 @@ Students can object to the grading of single exercises through their result link
 - **Switch it on.** In step 3 of **Send to students**, tick **Allow objections until** and pick a deadline (14 days are preset; never later than the link's validity). It is off by default.
 - **What students see.** Under the graded exam one field per exercise and sub-exercise (500 characters each). They can edit or withdraw an objection until you open it or the deadline passes; after that it is locked.
 - **Notification.** You get an e-mail per objection with the exam title and a link, never the student's name or text, and a badge on **Results** in the exam's sidebar. You can switch the e-mail off in **Settings**.
-- **Answer.** Open the submission on the grading page: the score row of each objected exercise shows an **Objection** badge. Opening the submission locks the objection for the student. The badge, or the **Edit** button in the footer, opens a dialog with the objection, the points and your reply; change the points if needed, write your reply and press **Send reply**. This saves the scores, updates the graded exam under the **same link** and shows the student your reply and the new points ("Grading updated on ..."). If the student has an e-mail address, they get a short notice by e-mail (optional in the dialog). A link handed out without a key or code is never sent by e-mail: the option is then greyed out.
+- **Answer.** Open the submission on the grading page: the score row of each objected exercise shows an **Objection** badge. Opening the submission locks the objection for the student. The badge, or the **Edit** button in the footer, opens a dialog with the objection, the points and your reply; change the points if needed, write your reply and press **Send reply**. This saves the scores, updates the graded exam under the **same link** and shows the student your reply and the new points ("Grading updated on ..."). If the student has an e-mail address, they get a short notice by e-mail (optional in the dialog). If that e-mail cannot be sent, for example because the [daily limit](#email) is used up, the footer says so and offers **Send e-mail again**, also when you open the submission again the next day. A link handed out without a key or code is never sent by e-mail: the option is then greyed out.
 - **Overview.** The **Objections** tab of the **Review** step lists every objection of the exam, filtered by **Open** (not answered yet, including ones from replaced links) and **Answered**, with the whole conversation per exercise and the points before and after. An objection counts as answered only once every objected exercise has a reply or changed points; until then it shows as **Partly answered** and stays under **Open** (also in the badge and on **Send to students**). The list shows pseudonyms; **Show names** (or the eye on one row) reveals names until you leave the page. Reading there locks nothing: only **Open grading** opens the objection and locks it for the student.
+- **Feature blocked later?** If your administrator switches objections off, deadlines already sent stay valid: students can still object until then, and you see and answer the objections as usual.
 - **Other changes.** Score changes without a reply are not published by themselves: use **Update shared result** in the row of the Send to students page.
 - **Older links.** Links created before this feature cannot carry objections or be updated; share the result again (the old link then stops working).
 - **Sharing again or revoking.** An objection you have not answered yet is not lost: before you share again (or revoke the link), the objection is saved in the grading, and when you share again it also stays on the student's link, and the dialog names the students concerned. On the grading page it is marked "from a replaced link" and you can still answer it; the reply is saved and put into the student's current link. If an objection cannot be read, that link is left unchanged and a warning says so.

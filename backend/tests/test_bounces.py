@@ -62,8 +62,62 @@ def test_delayed_report_is_parsed() -> None:
 
 
 def test_non_standard_bounce_is_matched_by_message_id() -> None:
-    raw = f"Subject: failure\n\n550 5.2.2 mailbox full\nMessage-ID: <examance-r.{TOKEN}@x>\n"
-    assert bounces.parse_bounce(raw.encode()) == bounces.Bounce(TOKEN, "failed", "5.2.2")
+    body = f"550 5.2.2 mailbox full\nMessage-ID: <examance-r.{TOKEN}@x>\n"
+    for sign in ("From: Mail Delivery System <MAILER-DAEMON@mx.example>", "X-Failed-Recipients: student@example.org"):
+        raw = f"{sign}\nSubject: failure\n\n{body}"
+        assert bounces.parse_bounce(raw.encode()) == bounces.Bounce(TOKEN, "failed", "5.2.2")
+        assert bounces.parse_bounce(raw.replace("\n", "\r\n").encode()) == bounces.Bounce(TOKEN, "failed", "5.2.2")
+
+
+def test_status_comes_from_the_smtp_answer_only() -> None:
+    """The status code is read from the SMTP answer."""
+    head = "Received: from mx (10.4.2.1)\nReceived: from [4.4.7.9]\nFrom: MAILER-DAEMON@mx.example\n"
+    quoted = f"Received: from relay ([4.3.2.1])\nMessage-ID: <examance-r.{TOKEN}@x>\n"
+    for answer, action, status in (
+        ("The mail could not be delivered.", "failed", None),
+        ("host 4.5.6.7 said: 550-5.1.1 unknown user", "failed", "5.1.1"),
+        ("451 4.7.1 try again later", "delayed", "4.7.1"),
+        ("port 550 5.6.7.8", "failed", None),
+    ):
+        raw = f"{head}\n{answer}\n{quoted}"
+        assert bounces.parse_bounce(raw.encode()) == bounces.Bounce(TOKEN, action, status)  # type: ignore[arg-type]
+
+
+def test_report_with_an_auto_submitted_header_is_a_bounce() -> None:
+    assert bounces.parse_bounce(b"Auto-Submitted: auto-replied\nReturn-Path: <>\n" + _dsn()) == bounces.Bounce(
+        TOKEN, "failed", "5.1.1"
+    )
+
+
+def test_report_names_the_mail_through_the_returned_original_or_its_own_reference() -> None:
+    whole = _dsn().replace(b"text/rfc822-headers", b"message/rfc822")
+    assert bounces.parse_bounce(whole) == bounces.Bounce(TOKEN, "failed", "5.1.1")
+    without = _dsn("b" * 32).replace(b"Message-ID: <examance-r.", b"X-Other: <examance-r.")
+    assert bounces.parse_bounce(without) is None
+    referenced = f"In-Reply-To: <examance-r.{TOKEN}@example.com>\n".encode() + without
+    assert bounces.parse_bounce(referenced) == bounces.Bounce(TOKEN, "failed", "5.1.1")
+
+
+def _out_of_office(token: str = TOKEN) -> bytes:
+    return f"""Return-Path: <>
+From: student@example.org
+Auto-Submitted: auto-replied
+In-Reply-To: <examance-r.{token}@example.com>
+References: <examance-r.{token}@example.com>
+Subject: Automatic reply
+
+I am away until 5.1.2027. You wrote <examance-r.{token}@example.com>.
+""".encode()
+
+
+def test_replies_and_receipts_are_no_bounces() -> None:
+    assert bounces.parse_bounce(_out_of_office()) is None
+    reply = f"From: student@example.org\nIn-Reply-To: <examance-r.{TOKEN}@example.com>\n\nThanks!"
+    assert bounces.parse_bounce(reply.encode()) is None
+    receipt = _dsn().replace(b"message/delivery-status", b"message/disposition-notification").replace(b"MAILER-DAEMON@", b"student@")
+    assert bounces.parse_bounce(receipt) is None
+    attached = b'From: a@example.org\nContent-Type: multipart/mixed; boundary="M"\n\n--M\nContent-Type: message/rfc822\n\n'
+    assert bounces.parse_bounce(attached + _dsn() + b"\n--M--\n") is None
 
 
 def test_free_text_status_is_not_kept() -> None:
@@ -184,6 +238,19 @@ async def test_unmatched_mail_goes_to_the_sender_address(db: AsyncSession, mailb
     assert await bounces.poll_bounces(db)
     assert [m.to for m in mailbox["sent"]] == [settings.SMTP_FROM_EMAIL] * 2
     assert mailbox["deleted"] == ["0", "1"]
+
+
+@pytest.mark.asyncio
+async def test_reply_to_a_result_mail_keeps_the_status_and_goes_to_the_sender_address(
+    client: AsyncClient, db: AsyncSession, mailbox: dict[str, Any]
+) -> None:
+    row = await _delivery(client, db, "bounce-reply@example.com", window_open=False)
+    mailbox["inbox"] = [_out_of_office(row.mail_token or "")]
+    assert await bounces.poll_bounces(db)
+    await db.refresh(row)
+    assert (row.status, row.detail) == ("sent", None)
+    assert [m.to for m in mailbox["sent"]] == [settings.SMTP_FROM_EMAIL]
+    assert mailbox["deleted"] == ["0"]
 
 
 @pytest.mark.asyncio

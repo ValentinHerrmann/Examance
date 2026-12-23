@@ -2,7 +2,7 @@ name: LaTeX browser engine checks
 
 # Checks of the browser LaTeX engine against the pinned TeX Live (issues #350, #352): the template prefetch list
 # (src/lib/latex/engine/templateFiles.json) must match a fresh recording, the click-to-source accuracy run must clear its bar,
-# the drawn pages must match the PDF (render-compare), and the engine's Playwright specs (live preview, inline editing,
+# the drawn pages must match the PDF (render-compare), every exercise of the in-app example data must compile, and the engine's Playwright specs (live preview, inline editing,
 # click accuracy, drawn pages) run with the real engine. TeX Live is
 # installed once per snapshot and package list and then restored from the cache.
 on:
@@ -21,6 +21,7 @@ on:
       - frontend/src/lib/pdf/**
       - frontend/src/lib/exercise-library/editorPreview.svelte.ts
       - frontend/static/core/latex-engine/**
+      - frontend/static/example-data/**
       - frontend/scripts/latex-engine/**
       - frontend/e2e/inlineEdit.spec.ts
       - frontend/e2e/clickAccuracy.spec.ts
@@ -108,6 +109,9 @@ jobs:
 
       - name: Drawn pages against the PDF
         run: cd frontend && npm run latex:render-compare
+
+      - name: Example data compiles
+        run: cd frontend && npm run latex:examples
 
       - name: Install Chromium
         run: cd frontend && ./node_modules/.bin/playwright install --with-deps --only-shell chromium

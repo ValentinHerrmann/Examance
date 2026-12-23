@@ -1,10 +1,13 @@
-/** Builds the files of a layout report (issue #134) from the same sources the preview compiled. File names are generic on purpose: the exam/exercise title must not reach the GitHub text. */
+/** Builds the files of a layout report (issue #134) from the same sources the preview compiled. File names are generic on purpose: they appear in the GitHub text. */
 
 import type { LayoutReportFileData } from "#lib/api/layoutReports";
+import { examLatexSources } from "#lib/exam/examDocument";
 import { prepareExamSources, type ExamPreviewInput } from "#lib/exam/examPreview";
 import { prepareExerciseSources } from "#lib/latex/exercisePreview";
+import { getAccountPackages } from "#lib/latex/packageSettings";
 import type { LatexResourceFile } from "#lib/latex/resources";
 import { stripSourceMarkers } from "#lib/latex/sourceMap";
+import { publicExam, publicTexName } from "./publicText";
 import { exerciseResourceRepository } from "#lib/repositories/exerciseResourceRepository";
 
 const encoder = new TextEncoder();
@@ -62,7 +65,13 @@ export async function examReportFiles(
 ): Promise<LayoutReportFileData[]> {
   const src = await prepareExamSources(input, true);
   const resources = src.logo?.file ? [...src.resources, src.logo.file] : src.resources;
-  return sourceReportFiles({ prefix: "exam", ...src, resources }, angabePdfUrl, loesungPdfUrl);
+  // The public copies are built from placeholders, never derived from the finished LaTeX; sent only with the publication tick.
+  const shared = examLatexSources({ ...input, exam: publicExam(input.exam) }, await getAccountPackages());
+  return [
+    ...(await sourceReportFiles({ prefix: "exam", ...src, resources }, angabePdfUrl, loesungPdfUrl)),
+    texFile(publicTexName("exam.tex"), stripSourceMarkers(shared.angabeTex)),
+    texFile(publicTexName("exam-solution.tex"), stripSourceMarkers(shared.loesungTex)),
+  ];
 }
 
 export async function exerciseReportFiles(

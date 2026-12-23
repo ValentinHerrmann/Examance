@@ -36,7 +36,11 @@ describe('app modules (issue #219)', () => {
     expect(modulesForPath('/exam/x/grade/full')).toEqual(['scans', 'onscreen_grading']);
     expect(modulesForPath('/exam/x/grade', '?submissionId=s')).toEqual(['scans', 'onscreen_grading']);
     expect(modulesForPath('/exam/x/grade', '?ungraded=1')).toEqual(['scans']);
-    expect(modulesForPath('/exam/x/review/objections')).toEqual(['scans', 'result_sharing', 'objections']);
+    expect(modulesForPath('/exam/x/review')).toEqual(['scans', 'result_sharing']);
+    // Open objections stay answerable after their module was switched off.
+    expect(modulesForPath('/exam/x/review/objections')).toEqual([]);
+    expect(modulesForPath('/exam/x/grade', '?exercise=a&objections=1')).toEqual([]);
+    expect(modulesForPath('/exam/x/grade', '?submissionId=s&objections=1')).toEqual([]);
     expect(modulesForPath('/exam/x/print')).toEqual([]);
     expect(modulesForPath('/courses/c/sheets/g')).toEqual(['courses', 'criterion_sheets']);
     expect(modulesForPath('/courses/c/grades/sheets/g')).toEqual(['courses', 'criterion_sheets']);
@@ -88,7 +92,7 @@ describe('app modules (issue #219)', () => {
       { kind: 'objections', count: 2, href: '/b' },
       { kind: 'week', count: 1, href: '/c', modules: ['courses', 'criterion_sheets', 'sheet_planning'] },
     ];
-    expect(shownTasks(tasks, off('scans', 'objections')).map((t) => t.kind)).toEqual(['retention', 'week']);
+    expect(shownTasks(tasks, off('scans', 'objections')).map((t) => t.kind)).toEqual(['retention', 'objections', 'week']);
     expect(shownTasks(tasks, off('sheet_planning')).map((t) => t.kind)).toEqual(['ungraded', 'retention', 'objections']);
     expect(shownTasks(tasks, off('onscreen_grading'))[0].href).toBe('/a/manual');
   });

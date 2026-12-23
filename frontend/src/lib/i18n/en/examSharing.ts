@@ -48,6 +48,7 @@ export const examSharing: Translations['examSharing'] = {
         bulkUnshared: '{count} exam(s) no longer shared.',
         skipped: 'Not shared because they contain exercises without LaTeX code: {titles}',
         withheld: 'Exercises without LaTeX code cannot be shared: {names}',
+        hiddenWithheld: 'This exam is shared, but others cannot see it because it contains exercises without LaTeX code: {names}. Remove them from the exam or replace them with exercises that have code.',
         failed: 'Sharing failed.',
         unlinkFailed: 'Unlinking from the original failed.',
     },

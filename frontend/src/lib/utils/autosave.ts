@@ -24,6 +24,8 @@ export interface Autosave extends Readable<AutosaveStatus> {
   track<T>(work: Promise<T>): Promise<T>;
   /** An edit is waiting, a save runs or a conflict was left for later: for leave guards. */
   readonly busy: boolean;
+  /** Gives up what is not saved (the teacher chose to drop it): the next record starts clean. */
+  discard(): void;
   /** Clears the timer and, when an edit is waiting, saves it (leaving a tab still saves what was typed); a conflict left for later is given up with the form. */
   dispose(): void;
 }
@@ -185,6 +187,13 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
     },
     get busy() {
       return timer !== null || running !== null || tracked > 0 || deferred;
+    },
+    discard() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      deferred = false;
+      if (!running) status.set(IDLE_SAVE);
+      guardUnload(self);
     },
     dispose() {
       disposed = true;

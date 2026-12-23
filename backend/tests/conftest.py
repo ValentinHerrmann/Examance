@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 
 # Must be set before `app.config` is imported: Settings is built at import time and refuses a placeholder SECRET_KEY outside development. Rate limiting is off so the suite can log in repeatedly.
 os.environ.setdefault("ENVIRONMENT", "development")
@@ -23,9 +24,31 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.texrunner import runs_confined  # noqa: E402
 
 # In-memory SQLite for tests (fast, no Docker dependency for unit tests)
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+
+
+def _missing(what: str) -> None:
+    """Skip, or fail where the environment promises TeX (REQUIRE_TEX=1: CI inside the built image)."""
+    if os.environ.get("REQUIRE_TEX"):
+        pytest.fail(f"{what} is missing")
+    pytest.skip(f"{what} not available")
+
+
+@pytest.fixture
+def tex() -> None:
+    """The test runs the real TeX Live."""
+    if not shutil.which("xelatex"):
+        _missing("TeX Live xelatex")
+
+
+@pytest.fixture
+def confined_runs() -> None:
+    """The test needs a system that can put TeX into its box (services/tex_box.py)."""
+    if not runs_confined():
+        _missing("Landlock")
 
 
 @pytest.fixture(scope="session")

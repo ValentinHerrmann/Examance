@@ -21,7 +21,6 @@
   import { planRows } from "#lib/gradebook/sheetPlan";
   import { syncNotice, syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
   import { gradedStudents } from "#lib/gradebook/teamRegrade";
-  import { featuresStore } from "#lib/stores/capabilities";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { newTrashGroup } from "#lib/trash/group";
@@ -167,12 +166,13 @@
     try {
       const synced = await syncSignup({ courseId, courseTitle: course?.title ?? "", group, title, items, members, gradedIds: gradedStudents(items, writer.entries), key: key() });
       if (signupFor !== at) return;
-      signup = synced?.state ?? null;
-      if (synced?.added) {
+      if (synced?.added.length) {
         itemsSaved(synced.items);
         planVersion++;
       }
       signupNotice = syncNotice(synced);
+      if (synced?.error) throw synced.error;
+      signup = synced?.state ?? null;
     } catch (err) {
       if (signupFor === at) signupError = apiErrorMessage(err, translate("gradebook.signup.failed"));
     }
@@ -196,7 +196,8 @@
 
   $effect.pre(() => {
     const at = `${courseId}/${group}`;
-    const ready = !!data && items.length > 0 && !readonly && $featuresStore.student_signup === true && $moduleOn("team_signup");
+    // Also with the feature off: teams that signed up before still join, and the link can be closed.
+    const ready = !!data && items.length > 0 && !readonly;
     if (!ready || at === signupFor) return;
     signupFor = at;
     untrack(() => void syncSignupOnOpen(at));
@@ -230,10 +231,10 @@
     <Tabs class="mb-4" compact value={tab} label={title} onChange={(id) => setTab(id)} items={tabs.map((id) => ({ id, label: $t(`gradebook.sheetUse.tabs.${id}`), icon: ICONS[id], count: id === "sheet" && notable && !readonly ? notable : undefined }))} />
 
     <div class="@container flex min-h-0 flex-1 flex-col">
+      {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
       {#if tab === "sheet"}
         <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} scale={scheme?.scale} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
       {:else if tab === "plan"}
-        {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
         {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={$moduleOn("seating_plans") ? activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId) : undefined} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}
       {:else if tab === "grade"}
         {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}

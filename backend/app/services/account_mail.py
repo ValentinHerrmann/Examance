@@ -399,8 +399,8 @@ def rejected_mail(email: str) -> Mail:
     )
 
 
-async def send(mail: Mail) -> bool:
-    """Deliver *mail*; never raises."""
+async def send(mail: Mail) -> bool | None:
+    """Deliver *mail*; never raises. None when it is not known whether the mail server took it."""
     try:
         extra = {"envelope": mail.envelope} if mail.envelope is not None else {}
         return await email_svc.send_email(

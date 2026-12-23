@@ -4,7 +4,7 @@ Deployment topology is in `docs/deployment.md`. This file covers what bites duri
 
 ## Build
 
-`npm run build` goes through `frontend/scripts/build.mjs`: the Vite build, then a check that no file exceeds Cloudflare Pages' 25 MiB per-file limit (the build fails instead of the upload). Nothing is downloaded during a build: the LaTeX engine is committed gzipped in `static/core/latex-engine/` (issue #346; rebuilt and checked by `.github/workflows/latex-engine.yml`), and its TeX Live tree comes from the API at runtime.
+`npm run build` first checks `PUBLIC_API_URL` (`scripts/api-origins.mjs`; dev, tests and `svelte-kit sync` do not need it), then goes through `frontend/scripts/build.mjs`: the Vite build, then a check that no file exceeds Cloudflare Pages' 25 MiB per-file limit (the build fails instead of the upload). Nothing is downloaded during a build: the LaTeX engine is committed gzipped in `static/core/latex-engine/` (issue #346; rebuilt and checked by `.github/workflows/latex-engine.yml`), and its TeX Live tree comes from the API at runtime.
 
 ## Response headers / CSP
 

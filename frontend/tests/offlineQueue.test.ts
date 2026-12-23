@@ -7,6 +7,7 @@ describe('offline queue error classes', () => {
   it('queues only failures a replay can fix', () => {
     expect(isTransientError(apiError(0, 'ERR_NETWORK'))).toBe(true);
     expect(isTransientError(apiError(503))).toBe(true);
+    expect(isTransientError(apiError(503, 'ERR_RESULTS_IN_BROWSER'))).toBe(true);
     expect(isTransientError(apiError(429))).toBe(true);
     expect(isTransientError(apiError(400))).toBe(false);
     expect(isTransientError(apiError(409))).toBe(false);
@@ -15,6 +16,7 @@ describe('offline queue error classes', () => {
 
   it('keeps entries on auth and server trouble, drops what landed or was refused', () => {
     expect(replayOutcome({ method: 'PUT' }, apiError(502))).toBe('keep');
+    expect(replayOutcome({ method: 'PUT' }, apiError(503, 'ERR_RESULTS_IN_BROWSER'))).toBe('held');
     expect(replayOutcome({ method: 'PUT' }, apiError(401))).toBe('keep');
     expect(replayOutcome({ method: 'PUT' }, apiError(403, 'ERR_MFA_REQUIRED'))).toBe('keep');
     expect(replayOutcome({ method: 'POST' }, apiError(0, 'ERR_NETWORK'))).toBe('keep');
@@ -33,6 +35,6 @@ describe('offline queue error classes', () => {
 describe('offline queue conflicts (#465)', () => {
   it('hands a stale write to the teacher instead of dropping it', () => {
     expect(replayOutcome({ method: 'PATCH' }, apiError(412, 'ERR_SEALED_ROW_STALE'))).toBe('conflict');
-    expect(replayOutcome({ method: 'PUT' }, apiError(412, 'ERR_SCORES_CHANGED'))).toBe('rejected');
+    expect(replayOutcome({ method: 'PUT' }, apiError(412, 'ERR_SCORES_CHANGED'))).toBe('conflict');
   });
 });

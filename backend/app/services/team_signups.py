@@ -29,6 +29,7 @@ from app.schemas.team_signup import (
     SignupSubmissionOut,
     SignupSubmit,
 )
+from app.services.app_modules import module_blocked
 from app.services.result_shares import by_lookup
 from app.services.share_owner import ShareOwner
 from app.services.tokens import aware, rowcount, sha256_hex
@@ -252,7 +253,7 @@ async def _by_lookup(db: AsyncSession, link_id: uuid.UUID, lookup_b64: str) -> T
     if link is None:
         raise not_found()
     teacher = await db.get(Teacher, link.teacher_id)
-    if teacher is None or not teacher.allow_student_signup:
+    if teacher is None or not teacher.allow_student_signup or module_blocked(teacher, "team_signup"):
         raise not_found()
     return link
 

@@ -125,7 +125,11 @@
   async function persist(sub: SubmissionRecord, values: Map<string, number | null>) {
     // One student's saves run in edit order: blur and change both save, and a slow older one must not revert a newer cell (#461).
     const ids = exercises.map((ex) => ex.id);
-    const effective = await saveQueue.run(sub.id, () => saveSubmissionScores(examId, sub, ids, values));
+    const mine = [...values].map(([id, value]) => [`${sub.id}:${id}`, { raw: scoreText(value) }] as const);
+    for (const [cell, sent] of mine) sending.set(cell, sent);
+    const effective = await saveQueue.run(sub.id, () => saveSubmissionScores(examId, sub, ids, values)).finally(() => {
+      for (const [cell, sent] of mine) if (sending.get(cell) === sent) sending.delete(cell);
+    });
     let subScores = scoresMap.get(sub.id);
     if (!subScores) {
       subScores = {};
@@ -133,6 +137,15 @@
     }
     for (const [exerciseId, score] of effective) subScores[exerciseId] = score;
     onScoresChanged();
+  }
+
+  /** Cells whose save is running, and the points it writes. */
+  const sending = new Map<string, { raw: string }>();
+
+  /** Whether the cell holds something else than what is stored or on its way: only such cells are written, so leaving an old grid never writes over points entered elsewhere. */
+  function isEdited(sub: SubmissionRecord | null | undefined, exerciseId: string, raw: string | undefined): boolean {
+    const known = sub && (sending.get(`${sub.id}:${exerciseId}`)?.raw ?? scoreText(scoresMap.get(sub.id)?.[exerciseId]));
+    return scoreText(parseScore(raw)) !== (known ?? "");
   }
 
   const saveQueue = createKeyedQueue();
@@ -153,13 +166,13 @@
     // Read before any await: a student switch meanwhile refills the inputs with the next student's scores.
     const values = new Map<string, number | null>();
     exercises.forEach((ex, idx) => {
-      if (ownedByMcCheck(known, ex.id)) return;
+      if (ownedByMcCheck(known, ex.id) || !isEdited(known, ex.id, rawInputs[idx])) return;
       // Invalid or out-of-range text is not written; the field stays marked invalid.
       const next = scoreToWrite(rawInputs[idx], ex.maxPoints);
       if (next) values.set(ex.id, next.write);
     });
-    // Nothing typed: no empty submission for a student who has none.
-    if (!known && [...values.values()].every((v) => v === null)) return;
+    // Nothing typed: no save, and no empty submission for a student who has none.
+    if (values.size === 0 || (!known && [...values.values()].every((v) => v === null))) return;
     const sub = await submissionOf(st);
     if (!sub) return;
     await persist(sub, values);
@@ -168,11 +181,12 @@
   async function saveCell(index: number) {
     const ex = activeExercise;
     const st = students[index];
-    if (!ex || !st || ownedByMcCheck(submissionMap.get(st.pseudonymHmac), ex.id)) return;
+    const known = st && submissionMap.get(st.pseudonymHmac);
+    if (!ex || !st || ownedByMcCheck(known, ex.id) || !isEdited(known, ex.id, rawInputs[index])) return;
     const next = scoreToWrite(rawInputs[index], ex.maxPoints);
     if (!next) return; // stays marked invalid; the stored score is kept
     const val = next.write;
-    if (val === null && !submissionMap.has(st.pseudonymHmac)) return;
+    if (val === null && !known) return;
     const sub = await submissionOf(st);
     if (!sub) return;
     await persist(sub, new Map([[ex.id, val]]));

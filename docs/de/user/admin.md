@@ -38,7 +38,7 @@ Unter **Konten** legen Sie für jedes Konto fest, was es nutzen darf:
 | Funktion | Wenn aus |
 |---|---|
 | **Schülerdaten und Ergebnisse auf dem Server** | Ergebnisse bleiben im Browser der Lehrkraft (nur Hybrid-Modus) |
-| **LaTeX auf dem Server kompilieren** | der Browser kompiliert |
+| **LaTeX auf dem Server kompilieren** | der Browser kompiliert; der Schalter ist ohne Wirkung und ausgegraut, wenn auf dieser Installation der LaTeX-Dienst nicht eingerichtet ist |
 | **Aufgaben teilen und übernehmen** | kein Teilen, kein Übernehmen geteilter Aufgaben |
 | **Korrigierte Arbeiten per E-Mail und Artemis verschicken** | nur Zettel; eingeschaltet laufen E-Mail-Adressen und Artemis-Tokens über den Server, siehe [Per E-Mail verschicken](./students#email); E-Mail braucht außerdem einen auf dieser Installation eingerichteten Mailserver (sonst sehen Lehrkräfte sie ausgegraut) |
 | **Schüler:innen bilden Gruppen selbst über einen Link** | der Reiter Plan bietet keinen Gruppen-Link, offene Links funktionieren nicht mehr; die Namen der Schüler:innen ohne Gruppe kann lesen, wer einen Link hat, siehe [Schüler:innen bilden Gruppen selbst](./criterion-sheets#team-signup) |
@@ -75,7 +75,7 @@ Unter **Konten** können Sie auch Konten löschen (mit der Option, die Aufgaben 
 
 Meldet eine Lehrkraft ein LaTeX-Layoutproblem, erhält die Administration eine E-Mail ohne Inhalt, und der Tab **Layout-Meldungen** zeigt die Beschreibung, den mitgesendeten LaTeX-Code, die PDFs und wer gemeldet hat.
 
-- Hat die Lehrkraft der Veröffentlichung zugestimmt, enthält der Text unter **Für GitHub** keine personenbezogenen Daten und lässt sich in ein neues GitHub-Issue einfügen; ziehen Sie dann die PDFs hinein. Andernfalls darf die Meldung nicht veröffentlicht werden.
+- Hat die Lehrkraft der Veröffentlichung zugestimmt, lässt sich der Text unter **Für GitHub** in ein neues GitHub-Issue einfügen. Er enthält die Beschreibung der Lehrkraft, Art und Stelle des Fehlers und den LaTeX-Code der Aufgaben; der Prüfungskopf besteht aus Platzhaltern, und was sich nicht veröffentlichen lässt, ist als „left out“ vermerkt. Lesen Sie ihn vor dem Veröffentlichen auf Namen und andere persönliche Angaben durch. **Hängen Sie die PDFs und Dateien nicht an**: Die PDFs zeigen den vollständigen Prüfungskopf. Andernfalls darf die Meldung nicht veröffentlicht werden.
 - **Als gelöst markieren** benachrichtigt die Lehrkraft per E-Mail, wahlweise mit einer Notiz.
 
 ## Wartungsmodus {#maintenance}

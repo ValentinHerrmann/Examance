@@ -6,6 +6,7 @@
   import { confirmAccountDeletion, previewAccountDeletion, type AccountDeletionPreview } from "#lib/api/account";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
+  import { forgetAccountTraces } from "#lib/auth/accountTraces";
   import { takeUrlToken } from "#lib/utils/urlToken";
   import { Alert, Button } from "#lib/components/ui";
   import AuthCard from "#lib/components/unlock/AuthCard.svelte";
@@ -48,12 +49,14 @@
     const same = (other: string | null | undefined) => !!other && other.toLowerCase() === email.toLowerCase();
     const signedIn = same($sessionStore.email);
     // An admin session never owns this browser's workspace (issue #58): only the owner check below applies.
+    const teacherId = signedIn ? $sessionStore.teacherId : null;
     const ownsWorkspace = signedIn && $sessionStore.role !== "admin";
     if (signedIn) {
       clearCapabilities();
       sessionStore.lock();
     }
     const owner = (await currentManifest())?.owner;
+    if (signedIn || same(owner?.accountEmail)) forgetAccountTraces(teacherId ?? owner?.accountId);
     if (ownsWorkspace || same(owner?.accountEmail)) {
       await replaceWorkspace(null);
     }
