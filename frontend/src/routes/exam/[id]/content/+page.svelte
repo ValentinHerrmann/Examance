@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ResultsOnlyNotice from "#lib/components/exam/ResultsOnlyNotice.svelte";
   import { errorText } from "#lib/utils/errorText";
   // The Exam step (issue #212): arrange exercises and MC groups and check them in the preview, on one page; the look of the sheet is the Layout step (issue #272).
   import { page } from "$app/state";
@@ -362,10 +363,7 @@
     <Alert severity="warning" class="mb-6">{$t("exam.page.localFallback.banner")}</Alert>
   {/if}
 
-  {#if exercises.some((ex) => ex.codeWithheld)}
-    <!-- Imported from another teacher's results-only archive: grading and statistics work, compiling doesn't. -->
-    <Alert severity="info" title={$t("exam.resultsOnly.badge")} class="mb-6">{$t("exam.resultsOnly.noCompile")}</Alert>
-  {/if}
+  <ResultsOnlyNotice {exercises} shared={exam?.isShared} class="mb-6" />
 
   {#if errorMsg}
     <Alert severity="danger" class="mb-6">{errorMsg}</Alert>

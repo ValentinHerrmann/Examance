@@ -89,7 +89,7 @@ The teams appear as new groups in the plan as soon as you open the presentation 
 - Anyone with the link sees the names of the students without a group. Share it only with the class. Students type at least 3 letters of a name to find classmates.
 - With **Sign-up only with a one-time code**, print codes (**Print codes**) and hand one to each team; every code works once. Then the link shows no names until a valid code is entered.
 - Students who already have a grade for this presentation or project are not on the link; place them yourself.
-- **Close link** ends the sign-up; teams already signed up stay in the plan. Your administrator can turn this feature off for your account.
+- **Close link** ends the sign-up; teams already signed up stay in the plan. Your administrator can turn this feature off for your account; an open link then takes no more teams, teams already signed up still join the plan, and you can close it.
 
 ## Sharing {#sharing}
 

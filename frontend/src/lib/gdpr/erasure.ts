@@ -11,7 +11,7 @@ import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { api } from '#lib/api/client';
 import { purgeLocalStudent } from '#lib/trash/localTrash';
-import { pendingWritesCount } from '#lib/services/offlineQueue';
+import { dropHeldWritesAbout, pendingWritesCount } from '#lib/services/offlineQueue';
 import { get } from 'svelte/store';
 import type { StudentRecord } from '#lib/db/schema';
 
@@ -64,6 +64,7 @@ export async function eraseStudent(student: ErasedStudent): Promise<ErasureResul
   await Promise.all(matchingSubs.map((sub) => submissionRepository.delete(examId, sub.id, { permanent: true })));
   await studentRepository.delete(student, { permanent: true });
   await purgeLocalStudent(examId, target);
+  await dropHeldWritesAbout([target, student.pseudonymHmac, ...(student.pseudonymBase ? [student.pseudonymBase] : []), ...matchingSubs.map((sub) => sub.id)]);
 
   await db.transaction('rw', [...submissionTables(), db.auditLog], async () => {
     await deleteSubmissionRows(matchingSubs.map((sub) => sub.id));

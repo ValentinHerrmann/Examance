@@ -2803,7 +2803,7 @@ export interface paths {
         put?: never;
         /**
          * Reset User Factors
-         * @description Clear a user's authenticator and passkeys (Admin only), the escape hatch for a lost factor. Does not restore data access: the server cannot read key copies, so the removed factors' wraps are gone; the recovery code stays the way back (else an admin could read the data).
+         * @description Clear a user's authenticator and passkeys (Admin only), the escape hatch for a lost factor; on suspected misuse block the password too and mail a link for a new one. Does not restore data access: the server cannot read key copies, so the removed factors' wraps are gone; the recovery code stays the way back (else an admin could read the data).
          */
         post: operations["reset_user_factors_api_v1_admin_users__user_id__reset_factors_post"];
         delete?: never;
@@ -3235,7 +3235,7 @@ export interface paths {
         put?: never;
         /**
          * Restore Trash Group
-         * @description Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows need the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`).
+         * @description Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows of an account whose results live in the browser stay in the trash (`results_in_browser`).
          */
         post: operations["restore_trash_group_api_v1_trash__group_id__restore_post"];
         delete?: never;
@@ -3278,7 +3278,7 @@ export interface paths {
         get: operations["list_envelopes_api_v1_keys_envelopes_get"];
         /**
          * Replace Envelopes
-         * @description Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one.
+         * @description Replace the teacher's whole envelope set in one transaction. Wholesale on purpose: merging could leave a new password wrap beside a recovery wrap holding the previous DEK, which looks healthy until someone needs to recover. A set for another data key must name the one it replaces (409 otherwise) and ends the account's other sessions, which still hold that one. Another data key or recovery copy needs the second factor again (`confirmation`), except right after a sign-in with one while the password's copy is marked unusable.
          */
         put: operations["replace_envelopes_api_v1_keys_envelopes_put"];
         post?: never;
@@ -4588,6 +4588,23 @@ export interface components {
             offsite_state?: ("skipped" | "running" | "done" | "failed") | null;
             counts: components["schemas"]["PresenceCountsResponse"];
         };
+        /**
+         * AdminResetFactorsRequest
+         * @description Why the factors go. `device_lost` keeps the password; `suspected_misuse` blocks it too and mails a link for a new one.
+         */
+        AdminResetFactorsRequest: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "device_lost" | "suspected_misuse";
+        };
+        /** AdminResetFactorsResponse */
+        AdminResetFactorsResponse: {
+            user: components["schemas"]["AdminUserResponse"];
+            /** Password Reset Sent */
+            password_reset_sent: boolean | null;
+        };
         /** AdminResetPasswordResponse */
         AdminResetPasswordResponse: {
             /** Message */
@@ -4636,6 +4653,8 @@ export interface components {
             features: components["schemas"]["AccountFeatures"];
             /** Password Set */
             password_set: boolean;
+            /** Password Blocked */
+            password_blocked: boolean;
         };
         /**
          * AgentEnvelopeIn
@@ -7593,14 +7612,14 @@ export interface components {
         };
         /**
          * FactorConfirmation
-         * @description One factor proven again: `password`; `totp` with `code`; or `passkey` with a ceremony from `POST /webauthn/login/options` (`handle`, `challenge_b64`, `credential_json`).
+         * @description One factor proven again: `password`; `totp` or `backup_code` with `code`; or `passkey` with a ceremony from `POST /webauthn/login/options` (`handle`, `challenge_b64`, `credential_json`).
          */
         FactorConfirmation: {
             /**
              * Factor
              * @enum {string}
              */
-            factor: "password" | "totp" | "passkey";
+            factor: "password" | "totp" | "backup_code" | "passkey";
             /** Password */
             password?: string | null;
             /** Code */
@@ -7836,6 +7855,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * KeyEnvelopeReplaceIn
+         * @description A set written from a signed-in session.
+         */
+        KeyEnvelopeReplaceIn: {
+            /** Key Id B64 */
+            key_id_b64: string;
+            /** Replaces Key Id B64 */
+            replaces_key_id_b64?: string | null;
+            /**
+             * Envelope Version
+             * @default 1
+             */
+            envelope_version: number;
+            /** Envelopes */
+            envelopes: components["schemas"]["KeyEnvelopeIn"][];
+            confirmation?: components["schemas"]["FactorConfirmation"] | null;
         };
         /**
          * KeyEnvelopeSetIn
@@ -10068,7 +10105,7 @@ export interface components {
         };
         /**
          * TrashSkippedOut
-         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
+         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `results_in_browser`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
          */
         TrashSkippedOut: {
             /** Table */
@@ -15955,7 +15992,11 @@ export interface operations {
                 access_token?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminResetFactorsRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -15963,9 +16004,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["AdminResetFactorsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16851,7 +16890,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["KeyEnvelopeSetIn"];
+                "application/json": components["schemas"]["KeyEnvelopeReplaceIn"];
             };
         };
         responses: {

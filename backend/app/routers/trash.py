@@ -59,7 +59,7 @@ async def restore_trash_group(
     db: DB,
     teacher: Teacher = Depends(get_teaching_teacher),
 ) -> TrashRestoreOut:
-    """Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows need the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`)."""
+    """Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows of an account whose results live in the browser stay in the trash (`results_in_browser`)."""
     report = await trash.restore(db, request, teacher, group_id)
     return TrashRestoreOut(
         restored=report.restored,

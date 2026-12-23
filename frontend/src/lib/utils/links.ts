@@ -63,12 +63,13 @@ export const gradingStartHref = (examId: string) => `/exam/${q(examId)}/grade/ex
 export const fullReviewStartHref = (examId: string) => `/exam/${q(examId)}/grade/full`;
 
 /** Parameters are read by `routes/exam/[id]/grade/+page.svelte`; without any it is the step's landing (MC tab while MC items are open, else `gradingStartHref`). */
-export function gradeHref(examId: string, opts: { submissionId?: string; exerciseId?: string; view?: "full"; ungraded?: boolean } = {}): string {
+export function gradeHref(examId: string, opts: { submissionId?: string; exerciseId?: string; view?: "full"; ungraded?: boolean; objections?: boolean } = {}): string {
   const params = new URLSearchParams();
   if (opts.submissionId) params.set("submissionId", opts.submissionId);
   if (opts.exerciseId) params.set("exerciseId", opts.exerciseId);
   if (opts.view) params.set("view", opts.view);
   if (opts.ungraded) params.set("ungraded", "1");
+  if (opts.objections) params.set("objections", "1");
   const s = params.toString();
   return `/exam/${q(examId)}/grade${s ? "?" + s : ""}`;
 }

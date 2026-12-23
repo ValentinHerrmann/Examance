@@ -11,7 +11,8 @@ import { participationNoteRepository } from '#lib/repositories/participationRepo
 import { seatingWithout, type CourseSeating } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
-import { resultWriteRefused } from '#lib/repositories/serverWrite';
+import { dropHeldWritesAbout } from '#lib/services/offlineQueue';
+import { RESULTS_ERASURE, resultWriteRefused } from '#lib/repositories/serverWrite';
 import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/schema';
 import { gradeOf, rowsOf } from '#lib/gradebook/rubrics';
 import { requireSessionKey, sealAuditEntry } from './audit';
@@ -187,7 +188,7 @@ async function eraseServerCopySeats(studentId: string, key: CryptoKey): Promise<
 /** Reseals the server's course details; an account that may not write results there clears them instead (clearing is never gated). */
 async function eraseFromServerCourse(course: CourseRecord, key: CryptoKey): Promise<void> {
   try {
-    await rosterServerWriters.courseDetails(await encryptCourse(course, key));
+    await rosterServerWriters.courseDetails(await encryptCourse(course, key), RESULTS_ERASURE);
   } catch (err) {
     if (!resultWriteRefused(err)) throw err;
     await api.patch(`/courses/${course.id}`, { details: null }, { silentError: true });
@@ -226,6 +227,7 @@ export async function eraseRosterStudent(studentId: string): Promise<void> {
   }
   // The trash purge and the audit entry never depend on the teams and seats: the student's own rows are already gone.
   await purgeLocalRosterStudent(studentId, key);
+  await dropHeldWritesAbout([studentId]);
   await audit('DELETE', studentId, failure ? 'GDPR Art. 17 student erasure (courses), incomplete: teams or seats could not be cleared' : 'GDPR Art. 17 student erasure (courses)', key);
   if (failure) throw failure;
 }

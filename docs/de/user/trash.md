@@ -37,7 +37,7 @@ Für jeden Eintrag können Sie:
 - **Eine inzwischen geänderte Bewertung.** Haben Sie die Bewertung eines Bogens zurückgesetzt und ihn danach neu bewertet, überschreibt das Wiederherstellen die neue Bewertung nicht.
 - **Eine Aufgabenversion, die nicht mehr die neueste ist.** Ist inzwischen eine andere Version der Aufgabe aktuell, kommt die wiederhergestellte als ältere Version zurück.
 - **Ergebnisse aus der Zeit vor einer Umstellung der Pseudonyme.** Nachdem Examance die Pseudonyme einer Prüfung umgestellt hat, passen ältere Einträge ihrer Schüler:innen zu niemandem mehr und werden übersprungen.
-- **Ergebnisse, wenn Ihr Konto sie nicht auf dem Server speichern darf.** Schüler:innen, Bögen und Punkte wiederherzustellen braucht wie das Speichern von Ergebnissen die Berechtigung „Ergebnisse auf dem Server“ Ihres Kontos.
+- **Ergebnisse vom Server, solange Ihr Konto im Hybrid-Modus ist.** Schüler:innen, Bögen und Punkte, die noch auf dem Server lagen, bleiben im Papierkorb; alles andere, etwa die Prüfung selbst, kommt zurück. Nach einem Wechsel zu „Alles auf dem Server“ stellt derselbe Eintrag auch sie wieder her.
 - **Alles, was älter als 7 Tage ist.** Es ist endgültig gelöscht.
 
 ## Hybrid-Modus {#hybrid}

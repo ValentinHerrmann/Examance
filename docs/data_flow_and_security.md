@@ -94,7 +94,8 @@ factor.
   key (`409 ERR_KEY_ENVELOPE_EXISTS`) unless it names the one it replaces, which
   only "start fresh" does; that also ends the account's other sessions and agent
   tokens. When two devices sign in for the first time at once, both open the stored
-  key. The browser writes a key copy only for the data key in use.
+  key. The browser writes a key copy only for the data key in use. Replacing the data
+  key or the recovery copy needs the second factor again (`403 ERR_CONFIRMATION_REQUIRED`).
 * **Missing key copies.** If an account holds data but its key copies are missing on
   the server, nothing is stored unless an existing record opens; the sign-in then
   says to contact the administrator (`docs/backup_and_restore.md`).
@@ -235,7 +236,7 @@ code twice, and Argon2 hashing runs off the event loop.
 
 ### Session lifetime and fast reopen (#424)
 
-The access cookie lives 15 minutes and is refreshed silently; the refresh cookie rotates on every use. Since #424 a session has an **absolute cap of 7 days** (`SESSION_MAX_DAYS`) counted from the last full sign-in (`auth_time` on the refresh token, carried over every rotation); past it `/auth/refresh` revokes the row and answers 401, and the cookie's max-age never outlasts the cap. A new sign-in revokes the refresh row the browser presented, and removing a factor (authenticator app or passkey) revokes every other session of the account.
+The access cookie lives 15 minutes and is refreshed silently; the refresh cookie rotates on every use. Since #424 a session has an **absolute cap of 7 days** (`SESSION_MAX_DAYS`) counted from the last full sign-in (`auth_time` on the refresh token, carried over every rotation); past it `/auth/refresh` revokes the row and answers 401, and the cookie's max-age never outlasts the cap. A new sign-in revokes the refresh row the browser presented, and a password change, removing a factor (authenticator app or passkey), an admin's factor reset, a role change and starting with a new data key end every other session of the account at once: each token carries the account's `sessions_valid_from` it was issued under and is valid only while that is unchanged.
 
 The **idle lock** (60 minutes, `db/hygiene.ts`) drops the tab's keys but keeps the server session, so `/unlock` can **resume** it: one factor (password, PRF passkey or recovery code) unwraps the data key from the envelope the live session can already fetch. This adds no exposure: a live full-scope cookie plus the password opens the data through the API today. The navbar's lock button stays a full sign-out that revokes the session. Details: `docs/dev/session_key_wrap.md` "Fast reopen".
 
@@ -628,7 +629,7 @@ A teacher can hand each pupil their graded exam PDF through a personal link (`/r
 
 Pupils can object to the grading of each (sub)exercise through their result link, and the teacher answers under the same link. Full design: [dev/grading_review.md](dev/grading_review.md).
 
-* **Sealed objections and replies on the server** (`result_share_reviews`): AES-256-GCM ciphertext under `K_review = HKDF(content key, salt = share id)`, plus timestamps (submitted, opened, replied). Max. 500 characters per item. The server cannot read them; with factor `sticker` or `code` a third party that only carried the link cannot read or forge an objection. With factor `none` whoever holds the link can, the same trust as reading the result. They die with the share (expiry, revocation, re-share, exam or account deletion).
+* **Sealed objections and replies on the server** (`result_share_reviews`): AES-256-GCM ciphertext under `K_review = HKDF(content key, salt = share id)`, plus timestamps (submitted, opened, replied). Max. 500 characters per item. The server cannot read them; with factor `sticker` or `code` a third party that only carried the link cannot read or forge an objection. With factor `none` whoever holds the link can, the same trust as reading the result. They die with the share (expiry, revocation, re-share, exam or account deletion). A promised deadline holds: after an admin blocks the `objections` module, links already sent keep accepting objections until then, and the teacher can still read and answer them; new links get no deadline.
 * **Wrapped share keys.** New shares store `wrapped_key`: token and content key sealed under `K_wrap`, derived from the account's data key, so only the owning teacher can update the share in place (`PUT …/content`) or put the link into the reply mail. The server cannot unwrap it. Shares made earlier have none and stay readable but cannot be updated.
 * **Public write endpoints.** `POST /api/v1/shares/{id}/review` and `…/review/withdraw` need no session, are limited to 30 per minute and IP, require the lookup secret and answer every failure with the same `404 ERR_SHARE_NOT_FOUND`. The pupil's IP is processed only for the rate limit: the audit entry (`REVIEW_SUBMITTED`, in the teacher's name) carries no address hash.
 * **Results record.** "Send reply" also saves a `GradingReviewRecord` (`grading_reviews` on the server, IndexedDB in `hybrid`), sealed client-side like a score and gated by `server_results` on the server. It outlives the link and is part of the personal exam data: it goes through the storage mover, trash, archives, the subject access export and the submission and exam cascades.
@@ -637,7 +638,7 @@ Pupils can object to the grading of each (sub)exercise through their result link
 
 ### Team sign-up links (issue #434)
 
-Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off answers `403 ERR_FEATURE_NOT_ALLOWED` for the teacher and the uniform 404 for the link). Full design: [dev/team_signup.md](dev/team_signup.md).
+Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher's app still takes over the waiting teams and can close it). Full design: [dev/team_signup.md](dev/team_signup.md).
 
 * **What the server stores** (`team_signup_*`): the sealed header (names of the pupils not yet in a group, size limits, the teacher's question), the token wrapped under `K_wrap`, the SHA-256 of the lookup secret, opaque per-link handles of the pupils already in a team (`HMAC(K_sticker, …)`), SHA-256 hashes of one-time codes and the sealed teams waiting to be added. No name in plaintext, no key.
 * **Graded pupils** are never on the link: their names stay out of the header and their handles are claimed.
@@ -768,10 +769,13 @@ may use comes from `GET /user/capabilities` (`backend/app/services/capabilities.
 An admin sets three switches per account (issues #53, #65), and all are enforced:
 
 * `server_results`: the `all-server` mode is allowed (`hybrid` always is). The
-  server refuses result *writes* (students, submissions, scores, restore) with
+  server refuses result *writes* (students, submissions, scores) with
   `403 ERR_FEATURE_NOT_ALLOWED` for an account that has the switch off and is not
   currently in `all-server`; reads and deletes are never refused, because the
-  move and erasure need them.
+  move and erasure need them. For a `hybrid` account with the switch on it
+  answers `503 ERR_RESULTS_IN_BROWSER`. This is a safeguard for the app's own
+  saves: the app announces a move or an erasure on each request, and the server
+  turns away results sent without it (dev/storage_modes.md "The server follows the mode").
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and
