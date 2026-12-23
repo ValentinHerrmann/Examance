@@ -9,9 +9,10 @@ vi.mock('../src/lib/stores/session', async (orig) => ({ ...(await orig<object>()
 
 const { ApiError } = await import('../src/lib/api/client');
 const { db } = await import('../src/lib/db/db');
+const { httpErrorStore } = await import('../src/lib/stores/httpErrorStore');
 const queue = await import('../src/lib/services/offlineQueue');
 const { beginModeSwitch, finishModeSwitch } = await import('../src/lib/services/storageModeSwitch');
-const { hasQueuedWrites, dropWritesAbout, enqueueOrThrow, enqueueRequest, flushOfflineQueue, heldRefusal, heldWritesCount, offlineQueue, pendingWritesCount, dropHeldWrites, rejectedWritesStore, releaseHeldWrites, withQueueHeld } = queue;
+const { hasQueuedWrites, dropWritesAbout, enqueueOrThrow, enqueueRequest, flushOfflineQueue, heldReasons, heldWritesCount, offlineQueue, pendingWritesCount, dropHeldWrites, rejectedWritesStore, releaseHeldWrites, withQueueHeld } = queue;
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 
 const inBrowser = () => new ApiError(503, 'ERR_RESULTS_IN_BROWSER', 'Results stay in the browser.');
@@ -143,14 +144,14 @@ describe('writes the server refuses because results stay in the browser', () => 
     // The scores need the refused row, so they wait behind it unsent.
     expect(urls()).toEqual(['/exams/e/submissions', '/exams/e/submissions/s/scores']);
     expect(get(heldWritesCount)).toBe(2);
-    expect(get(heldRefusal)).toBe('refused here');
+    expect(get(heldReasons).message).toBe('refused here');
     expect(get(rejectedWritesStore).count).toBe(0);
     await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.held)).toEqual([true, true]));
 
     api.post.mockReset().mockResolvedValue(undefined);
     await releaseHeldWrites();
     expect(get(offlineQueue)).toEqual([]);
-    expect(get(heldRefusal)).toBe('');
+    expect(get(heldReasons).message).toBe('');
   });
 
   it('stay when the connection drops while they are sent and the server refuses them later', async () => {
@@ -160,7 +161,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(get(heldWritesCount)).toBe(0);
     await flushOfflineQueue();
     expect(get(heldWritesCount)).toBe(1);
-    expect(get(heldRefusal)).toBe('gone');
+    expect(get(heldReasons).message).toBe('gone');
   });
 
   it('wait as well when results on the server are switched off for the account', async () => {
@@ -173,6 +174,41 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(urls()).toEqual(['/exams/e/submissions/s/scores', '/exams/e/submissions/t/scores']);
     expect(get(heldWritesCount)).toBe(2);
     expect(get(rejectedWritesStore).count).toBe(0);
+    const reasons = { storage: true, modules: [], message: '' };
+    expect(get(heldReasons)).toEqual(reasons);
+    await releaseHeldWrites();
+    expect(get(heldReasons)).toEqual(reasons);
+  });
+
+  describe.each([
+    ['scans', '/exams/e/submissions', 'POST', { id: 's', scan_ciphertext_b64: 'x' }],
+    ['participation', '/participation/notes/n', 'PUT', {}],
+    ['gradebook', '/gradebook/items/i', 'PUT', {}],
+    ['courses', '/roster/students/p', 'PUT', {}],
+  ] as const)('with the module %s blocked', (module, url, method, body) => {
+    const blocked = () => new ApiError(403, 'ERR_FEATURE_NOT_ALLOWED', 'off', null, { detail: { message: 'off', module } });
+
+    it('show the error of a direct save and queue nothing', () => {
+      const shown = vi.spyOn(httpErrorStore, 'showError').mockImplementation(() => {});
+      expect(() => enqueueOrThrow(blocked(), url, method, body)).toThrow('off');
+      expect(shown).toHaveBeenCalledWith(403, 'off', 'ERR_FEATURE_NOT_ALLOWED');
+      shown.mockRestore();
+      expect(get(offlineQueue)).toEqual([]);
+    });
+
+    it('keep a queued write and name the module, also after sending it again', async () => {
+      for (const fn of [api.post, api.put]) fn.mockImplementation(async () => {
+        throw blocked();
+      });
+      enqueueRequest(url, method, body);
+      await flushOfflineQueue();
+      const reasons = { storage: false, modules: [module], message: '' };
+      expect(get(heldReasons)).toEqual(reasons);
+      await releaseHeldWrites();
+      expect(get(heldReasons)).toEqual(reasons);
+      expect(get(heldWritesCount)).toBe(1);
+      expect(get(rejectedWritesStore).count).toBe(0);
+    });
   });
 
   it('are dropped with an erased student, and only theirs', async () => {
