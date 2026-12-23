@@ -38,11 +38,22 @@ describe('the notice about changes waiting in this browser', () => {
   it('names the reason of a refusal, and offers no move the account may not make', () => {
     storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
     capabilitiesStore.set({ storageMode: 'hybrid', allowedStorageModes: ['hybrid'] } as never);
-    offlineQueue.update((q) => q.map((req) => ({ ...req, refusal: 'not found' })));
+    offlineQueue.update((q) => q.map((req) => ({ ...req, heldReason: { kind: 'refused' as const, message: 'not found' } })));
     render(HeldWritesBanner);
     expect(screen.getByText(/not found/)).toBeTruthy();
     expect(screen.queryByText(text('switch'))).toBeNull();
     expect(screen.getByText(text('discard'))).toBeTruthy();
+  });
+
+  it('names a blocked module instead of the storage location', () => {
+    storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
+    offlineQueue.update((q) => q.map((req) => ({ ...req, heldReason: { kind: 'module' as const, module: 'participation' as const } })));
+    const { container } = render(HeldWritesBanner);
+    expect(container.textContent).toContain(translate('storagePolicy.held.moduleBlocked', { names: translate('modules.names.participation') }));
+    expect(container.textContent).not.toContain(translate('storagePolicy.held.sendHint'));
+    cleanup();
+    offlineQueue.update((q) => q.map((req) => ({ ...req, heldReason: { kind: 'storage' as const } })));
+    expect(render(HeldWritesBanner).container.textContent).toContain(translate('storagePolicy.held.sendHint'));
   });
 
   it('discards only after a confirmation', async () => {
