@@ -181,6 +181,8 @@ jobs:
     needs: version
     if: needs.version.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    # A first build installs TeX Live, which can take over 20 minutes.
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -229,11 +231,10 @@ jobs:
             ${{ steps.meta.outputs.image }}
             ${{ steps.meta.outputs.moving }}
 
-  # Starts with `version`, not after the image build: the maintenance warning (issue #130) runs
-  # while the image builds, so only the restart itself is downtime. See docs/deployment.md.
+  # Starts once the image exists, so a slow or failed build never opens a maintenance window. See docs/deployment.md.
   backend-deploy:
     name: Deploy backend (preview)
-    needs: version
+    needs: [version, backend-image]
     if: needs.version.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -244,8 +245,6 @@ jobs:
       # own token, valid for that job's duration, so no long-lived PAT is
       # needed just to let the server authenticate during this run.
       packages: read
-      # Waits for the "Build backend image" job of this run.
-      actions: read
     environment:
       name: preview
       url: ${{ vars.BACKEND_PUBLIC_URL || 'https://preview-api.examance.de/' }}
@@ -306,26 +305,6 @@ jobs:
           REV=$(printf '%s\n' "$STDOUT" | sed -n 's/^MAINTENANCE_REVISION=\([0-9][0-9]*\)$/\1/p' | tail -n1)
           echo "revision=${REV}" >> "$GITHUB_OUTPUT"
           echo "Maintenance window: ${REV:-none}"
-
-      - name: Wait for the backend image build
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          # filter=all: a "Re-run failed jobs" attempt still sees the earlier successful build.
-          for i in $(seq 1 90); do
-            STATE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=all&per_page=100" \
-              --jq '[.jobs[] | select(.name == "Build backend image")] | sort_by([.run_attempt, (.started_at // "")]) | last
-                | "\(.status) \(.conclusion)"' 2>/dev/null) || STATE=""
-            case "$STATE" in
-              "completed success") echo "Image built."; exit 0 ;;
-              "completed "*) echo "ERROR: image build ended as '${STATE}'." >&2; exit 1 ;;
-              *) ;; # still queued or in progress: keep polling
-            esac
-            sleep 10
-          done
-          echo "ERROR: image build did not finish within 15 minutes." >&2
-          exit 1
 
       # The compose file travels inside the SSH step (base64 in an env var)
       # instead of a separate scp-action step: one connection instead of two,

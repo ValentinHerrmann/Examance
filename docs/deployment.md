@@ -123,17 +123,15 @@ sequenceDiagram
 
     M->>GA: Publish release v1.4.0
     GA->>GA: Strip "v", assert [major].[minor].[patch]
+    GA->>GR: build backend image --build-arg APP_VERSION=1.4.0<br/>push :1.4.0 and :latest
     par Frontend
         GA->>GA: echo 1.4.0 > VERSION, release body > RELEASE_NOTES.md
         GA->>GA: commit to main ("[skip ci]")
         GA->>R: force-push same commit without [skip ci]
         R->>CF: build (CF_PAGES_BRANCH=release)
         CF->>CF: vite define __APP_VERSION__ = "1.4.0"
-    and Backend image
-        GA->>GR: build --build-arg APP_VERSION=1.4.0<br/>push :1.4.0 and :latest
     and Backend deploy
         GA->>S: ssh — cli maintenance start (5 min warning)
-        GA->>GA: wait for the image build
         GA->>S: ssh — docker login, compose pull
         S->>S: cli maintenance freeze --wait, wait-backup
         S->>S: compose run --rm migrate (alembic upgrade head)
@@ -160,7 +158,7 @@ The sources stay readable on GitHub; `docs/.vitepress/markdown.ts` fixes what on
 
 ### Maintenance window on every backend deploy (issue #130)
 
-The `backend-deploy` job starts together with the image build, not after it: its first step announces a deployment maintenance window through the running backend's CLI (production: 5 minutes, second reminder 1 minute before; preview: 30 seconds, second reminder 10 seconds before). Signed-in teachers are reminded to save their work while the image builds, sign-in pauses at the second reminder, and only the freeze, backup and restart are downtime. The job then waits for the "Build backend image" job (GitHub API, `actions: read`), pulls, and runs `maintenance freeze --wait` (waits out the warning, then stops teaching writes) and `maintenance wait-backup` (the `maintenance-backup` service dumps the database). A failed backup aborts the deploy **before** `migrate`. A final `if: always()` step ends the window by revision (also after a failed build); deployment windows also end by themselves 15 minutes after the announced start if never frozen, or 45 minutes after the freeze. The announcement never replaces an open manual maintenance or a frozen deploy: it waits up to 25 minutes for it to end, else the deploy fails before touching anything. An admin who sees nobody online can cut the wait short ("Start now" in the maintenance tab). Frontend-only deploys announce nothing. The deploy that introduces this feature runs without a window (the old image has no `maintenance` command). Details: `docs/dev/maintenance_mode.md`.
+The `backend-deploy` job starts once the "Build backend image" job has succeeded, so a slow or failed build announces nothing; a build that installs TeX Live anew can take over 20 minutes (limit: 60). On a release the frontend waits for the image too, so both sides go live together and a failed build ships neither. The job's first step announces a deployment maintenance window through the running backend's CLI (production: 5 minutes, second reminder 1 minute before; preview: 30 seconds, second reminder 10 seconds before). Signed-in teachers are reminded to save their work while the server pulls the image, sign-in pauses at the second reminder, and only the freeze, backup and restart are downtime. The job then pulls and runs `maintenance freeze --wait` (waits out the warning, then stops teaching writes) and `maintenance wait-backup` (the `maintenance-backup` service dumps the database). A failed backup aborts the deploy **before** `migrate`. A final `if: always()` step ends the window by revision (also after a failed deploy); deployment windows also end by themselves 15 minutes after the announced start if never frozen, or 45 minutes after the freeze. The announcement never replaces an open manual maintenance or a frozen deploy: it waits up to 25 minutes for it to end, else the deploy fails before touching anything. An admin who sees nobody online can cut the wait short ("Start now" in the maintenance tab). Frontend-only deploys announce nothing. The deploy that introduces this feature runs without a window (the old image has no `maintenance` command). Details: `docs/dev/maintenance_mode.md`.
 
 ## 3. Preview flow
 
@@ -184,8 +182,8 @@ sequenceDiagram
         CF->>CF: __APP_VERSION__ = "1.4.0-PR#123 [18.08.2026 | 14:32]"
         GA->>CF: wait for the "Cloudflare Pages" check run
     and Backend (if changed)
+        GA->>GR: build, push :sha-<full> and :preview
         GA->>S: ssh — cli maintenance start (30 s warning)
-        GA->>GR: push :sha-<full> and :preview
         GA->>S: ssh — pull, freeze + backup, migrate, up -d (project examance-preview)
         GA->>S: poll /api/health until version matches
         GA->>GA: force-push PR head to marker branch preview-backend
