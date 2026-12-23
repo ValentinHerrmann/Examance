@@ -45,6 +45,7 @@ function nextToken(text: string, i: number): [string | null, number] {
   }
   if (c === '<') {
     const j = text.indexOf('>', i);
+    if (j < 0) throw new NotDrawable('unterminated hex string');
     return [text.slice(i, j + 1), j + 1];
   }
   let j = i + 1;
