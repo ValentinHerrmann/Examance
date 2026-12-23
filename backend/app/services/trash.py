@@ -195,14 +195,14 @@ async def group_items(db: AsyncSession, teacher: Teacher, group_id: uuid.UUID) -
         await db.scalars(
             select(TrashItem)
             .where(TrashItem.teacher_id == teacher.id, TrashItem.group_id == group_id)
-            .order_by(TrashItem.deleted_at)
-            # A restore and an erasure of the same rows never overlap.
+            # A restore and an erasure of the same rows never overlap; every lock is taken in id order.
+            .order_by(TrashItem.id)
             .with_for_update()
         )
     )
     if not rows:
         raise _not_found()
-    return rows
+    return sorted(rows, key=lambda item: item.deleted_at)
 
 
 @dataclass
@@ -810,6 +810,7 @@ async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: u
                 TrashItem.teacher_id == teacher.id,
                 TrashItem.kind.in_(_ROSTER_KINDS),
             )
+            .order_by(TrashItem.id)
             .options(defer(TrashItem.payload))
             .with_for_update()
         )
@@ -872,6 +873,7 @@ async def purge_copies(db: AsyncSession, teacher: Teacher, kinds: Sequence[str],
             TrashItem.kind.in_(kinds),
             *(TrashItem.label[name].as_string() == str(value) for name, value in label.items()),
         )
+        .order_by(TrashItem.id)
         .options(defer(TrashItem.payload))
         .with_for_update()
     )
