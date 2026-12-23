@@ -42,6 +42,8 @@ class Teacher(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     # Argon2id; None until the teacher sets a password via the reset link.
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The password an admin blocked, until a new one is set: refused as the new one, never accepted for a sign-in.
+    blocked_password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(
         Enum("teacher", "admin", name="teacher_role"),
         nullable=False,
@@ -53,6 +55,10 @@ class Teacher(Base):
     )
     # Factor activity, shown on the security page. Null means "not recorded since this shipped" — deliberately not backfilled from created_at, which would state a change that may never have happened.
     password_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Sessions count only from here (`jwt.session_mark`); written by `auth_session.end_all_access` alone. Null = never ended.
+    sessions_valid_from: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     password_last_used_at: Mapped[datetime | None] = mapped_column(

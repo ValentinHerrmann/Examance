@@ -19,7 +19,7 @@ from app.config import PLACEHOLDER_SECRET_KEYS, Settings, settings
 from app.models.teacher import Teacher
 from app.services.account_lock import account_lock
 from app.services.crypto import hash_password
-from app.services.jwt import decode_token, predates_password_change
+from app.services.jwt import create_access_token, decode_token, session_ended
 from app.services.password_reset import apply_new_password, create_and_send_reset_token
 
 from .factors import create_teacher, sign_in, start_reset
@@ -399,11 +399,24 @@ def test_the_account_lock_leaves_rows_that_reference_it_free() -> None:
     assert sql.endswith("FOR NO KEY UPDATE")
 
 
-def test_a_password_date_in_the_future_locks_nobody_out() -> None:
+def test_a_token_without_a_mark_is_compared_by_its_issue_time() -> None:
     now = int(time.time())
-    assert predates_password_change({"iat": now}, datetime.now(UTC) + timedelta(hours=1)) is False
-    assert predates_password_change({"iat": now - 5}, datetime.now(UTC)) is True
-    assert predates_password_change({"iat": now - 5}, None) is False
+    assert session_ended({"iat": now}, datetime.now(UTC) + timedelta(hours=1)) is False
+    assert session_ended({"iat": now - 5}, datetime.now(UTC)) is True
+    assert session_ended({"iat": now - 5}, None) is False
+
+
+def test_a_token_is_good_for_the_mark_it_was_issued_under_only() -> None:
+    """Exact within one second, and whatever the clock does."""
+    ended = datetime.now(UTC)
+    for valid_from in (None, ended, ended + timedelta(hours=1)):
+        claims = decode_token(
+            create_access_token(uuid.uuid4(), "mark@example.com", "teacher", valid_from=valid_from)
+        )
+        assert session_ended(claims, valid_from) is False
+        # As SQLite hands it back.
+        assert session_ended(claims, valid_from and valid_from.replace(tzinfo=None)) is False
+        assert session_ended(claims, ended + timedelta(microseconds=1)) is True
 
 
 @pytest.mark.parametrize("missing", ["exp", "sub", "type"])

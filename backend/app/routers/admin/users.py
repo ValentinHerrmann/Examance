@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import DB, AdminTeacher
 from app.errors import api_error
 from app.models.audit_log import AuditLog
-from app.models.key_envelope import KeyEnvelope
 from app.models.registration_request import RegistrationRequest
 from app.models.teacher import Teacher
 from app.schemas.admin import (
@@ -28,6 +27,8 @@ from app.schemas.admin import (
     AdminApproveRequest,
     AdminCreateUserRequest,
     AdminCreateUserResponse,
+    AdminResetFactorsRequest,
+    AdminResetFactorsResponse,
     AdminResetPasswordResponse,
     AdminUserList,
     AdminUserResponse,
@@ -35,8 +36,6 @@ from app.schemas.admin import (
 )
 from app.services import account_mail, registration
 from app.services import audit as audit_svc
-from app.services import mfa as mfa_svc
-from app.services import webauthn as webauthn_svc
 from app.services.account_deletion import delete_account, ensure_not_last_admin
 from app.services.account_features import (
     apply_features,
@@ -44,10 +43,9 @@ from app.services.account_features import (
     patch_features,
     withdraw_agent_rights,
 )
-from app.services.account_lock import lock_account
 from app.services.app_modules import clean_blocked
-from app.services.auth_session import end_all_access
-from app.services.password_reset import create_and_send_reset_token
+from app.services.factor_reset import reset_factors
+from app.services.password_reset import create_and_send_reset_token, password_blocked
 from app.services.tokens import rowcount
 
 router = APIRouter()
@@ -65,6 +63,7 @@ def _user_out(user: Teacher) -> AdminUserResponse:
         registration_note=user.registration_note,
         features=features_of(user),
         password_set=user.password_hash is not None,
+        password_blocked=password_blocked(user),
     )
 
 
@@ -308,11 +307,12 @@ async def reset_user_password(
 @security_router.post("/users/{user_id}/reset-factors", status_code=status.HTTP_200_OK)
 async def reset_user_factors(
     user_id: uuid.UUID,
+    body: AdminResetFactorsRequest,
     request: Request,
     admin: AdminTeacher,
     db: DB,
-) -> dict[str, str]:
-    """Clear a user's authenticator and passkeys (Admin only), the escape hatch for a lost factor. Does not restore data access: the server cannot read key copies, so the removed factors' wraps are gone; the recovery code stays the way back (else an admin could read the data)."""
+) -> AdminResetFactorsResponse:
+    """Clear a user's authenticator and passkeys (Admin only), the escape hatch for a lost factor; on suspected misuse block the password too and mail a link for a new one. Does not restore data access: the server cannot read key copies, so the removed factors' wraps are gone; the recovery code stays the way back (else an admin could read the data)."""
     user = await _load_user(db, user_id)
     if user.approved_at is None:
         raise _pending_conflict()
@@ -320,33 +320,24 @@ async def reset_user_factors(
     if user.role == "admin":
         raise api_error(
             status.HTTP_409_CONFLICT,
-            "An admin's sign-in factors can only be reset on the server (cli.py).",
+            "An admin's sign-in factors can only be reset on the server (cli.py reset-factors).",
             "ERR_ADMIN_FACTORS_PROTECTED",
         )
 
-    await lock_account(db, user.id)
-    await mfa_svc.disable(db, user.id)
-    for credential in await webauthn_svc.list_credentials(db, user.id):
-        await db.delete(credential)
-
-    # The passkey wraps those credentials held are now unusable, so they are dropped rather than left looking like available recovery paths.
-    await db.execute(
-        delete(KeyEnvelope).where(
-            KeyEnvelope.teacher_id == user.id, KeyEnvelope.kind == "passkey"
+    mail = await reset_factors(db, user, body.reason, request=request, actor=admin)
+    sent: bool | None = None
+    if mail is not None:
+        # Committed first: the account must not stay open, or its row locked, while the mail server answers.
+        await db.commit()
+        sent = await account_mail.send(mail)
+        await audit_svc.log(
+            db,
+            request,
+            admin,
+            "PASSWORD_RESET_REQUESTED" if sent else "PASSWORD_RESET_EMAIL_FAILED",
+            user.id,
         )
-    )
-
-    # Every live session and agent token was earned by a factor that no longer exists.
-    await end_all_access(db, user, request, actor=admin)
-
-    await audit_svc.log(db, request, admin, "MFA_DISABLED", user.id)
-
-    return {
-        "message": (
-            f"Sign-in factors cleared for {user.email}. They must enrol a second factor "
-            "on their next sign-in, and their sessions and AI agent tokens have ended. Their encrypted data still needs their recovery code."
-        )
-    }
+    return AdminResetFactorsResponse(user=_user_out(user), password_reset_sent=sent)
 
 
 @security_router.get("/audit")
