@@ -45,7 +45,8 @@ fi
 # S3776 and S3358 in Python (not its tests), S7679 in shell scripts.
 mapfile -t own < <(changed 'backend/app/*.py' 'scripts/*.py' '.github/scripts/*.py' '*.sh' | sort -u)
 if ((${#own[@]})); then
-  printf '%s\n' "${own[@]}" | uv run -q --no-project --no-build --with cognitive_complexity python scripts/sonar_rules.py | only_changed "" || status=1
+  # The package comes as source only, so uv has to build it; the version is fixed.
+  printf '%s\n' "${own[@]}" | uv run -q --no-project --with cognitive_complexity==1.3.0 python scripts/sonar_rules.py | only_changed "" || status=1 # NOSONAR
 fi
 
 # Only files the root TypeScript project covers (src, tests, e2e): the type-aware rules need it.

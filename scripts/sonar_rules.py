@@ -10,7 +10,7 @@ MAX_COMPLEXITY = 15
 Finding = tuple[int, int, str]
 
 # `name() {` or `function name {`; the group is what follows on the same line.
-_FUNCTION = re.compile(r"(?:function )?[\w:-]+ ?(?:\(\) ?)?\{(.*)")
+_FUNCTION = re.compile(r"(?:function [\w:-]+|[\w:-]+ ?\(\)) ?\{(.*)")
 _POSITIONAL = re.compile(r"(?<!\\)\$(?:[1-9]|\{[1-9]\})")
 # Kept in a variable already, or only printed: SonarCloud accepts both.
 _ASSIGNMENT = re.compile(r"^(?:(?:local|readonly|declare|export|typeset)\s|\w+\+?=)")
