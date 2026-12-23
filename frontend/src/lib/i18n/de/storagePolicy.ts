@@ -84,6 +84,20 @@ export const storagePolicy = {
         discardConfirm: '{count} Änderung(en) werden aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen.',
     },
 
+    orphaned: {
+        heading: 'Ergebnisse ohne Prüfung',
+        body: 'Diese Prüfungen gibt es auf dem Server nicht mehr: Sie wurden gelöscht oder ihre Aufbewahrungsfrist ist abgelaufen. Ihre Ergebnisse liegen noch in diesem Browser. Entscheiden Sie, ob sie gelöscht werden sollen.',
+        untitled: 'Prüfung ohne Titel',
+        item: '{title} (Schüler:innen: {students}, Abgaben: {papers})',
+        delete: 'Ergebnisse löschen',
+        keep: 'Behalten',
+        later: 'Später',
+        confirmTitle: 'Ergebnisse dieser Prüfung löschen?',
+        confirmBody: 'Schülerdaten, Scans, Punkte und Bewertungen von „{title}“ werden aus diesem Browser gelöscht. Sie liegen danach noch 7 Tage in seinem Papierkorb. Weil es die Prüfung auf dem Server nicht mehr gibt, lassen sie sich von dort aber nicht wiederherstellen: Betrachten Sie das Löschen als endgültig.',
+        backAgain: 'Die Prüfung ist wieder auf dem Server vorhanden. Es wurde nichts gelöscht.',
+        failed: 'Es wurde nichts gelöscht: {message}',
+    },
+
     workspace: {
         switchElsewhereTitle: 'Speicherort wird gewechselt',
         switchElsewhereBody: 'In einem anderen Tab werden gerade Ergebnisse übertragen. Dieser Tab wird danach automatisch neu geladen.',

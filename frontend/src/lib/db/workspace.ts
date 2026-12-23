@@ -26,6 +26,7 @@ import {
 } from '#lib/stores/capabilities';
 import { workspaceIdStore, workspaceStatusStore, type WorkspaceStatus } from '#lib/stores/workspaceState';
 import { clearOfflineQueue, hasQueuedWrites, stampUnboundQueueEntries } from '#lib/services/offlineQueue';
+import { clearRecentValues } from '#lib/utils/recentValues';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { sweepLocalTrash } from '#lib/trash/localTrash';
 
@@ -128,6 +129,8 @@ export async function replaceWorkspace(mode: StorageMode | null): Promise<Worksp
   const { clearCompileCache } = await import('#lib/latex/compileCache');
   clearCompileCache();
   clearOfflineQueue();
+  // The suggestions belong to whoever used the old workspace.
+  clearRecentValues();
   publishId(manifest);
   if (get(sessionStore).sessionKey) return claim(manifest);
   return manifest;

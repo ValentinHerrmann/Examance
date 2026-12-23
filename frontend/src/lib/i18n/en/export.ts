@@ -36,7 +36,7 @@ export const exportNs: Translations['export'] = {
     backup: {
         intro: 'Encrypts everything selected with exercises, image files, scans and grades. “Import” reads the file back in, also on another device or in another Examance instance.',
         password: 'Password',
-        passwordHint: 'Needed for the import; it cannot be recovered.',
+        passwordHint: 'At least {min} characters. Needed for the import; it cannot be recovered.',
         passwordRepeat: 'Repeat password',
         mismatch: 'The passwords do not match.',
         withoutCode: 'Without exercise texts (to share results)',

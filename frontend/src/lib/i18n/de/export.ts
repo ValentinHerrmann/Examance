@@ -35,7 +35,7 @@ export const exportNs = {
     backup: {
         intro: 'Verschlüsselt alles Gewählte mit Aufgaben, Bilddateien, Scans und Bewertungen. Über „Importieren“ lässt sich die Datei wieder einlesen, auch auf einem anderen Gerät oder in einer anderen Examance-Instanz.',
         password: 'Passwort',
-        passwordHint: 'Wird zum Importieren gebraucht und lässt sich nicht wiederherstellen.',
+        passwordHint: 'Mindestens {min} Zeichen. Wird zum Importieren gebraucht und lässt sich nicht wiederherstellen.',
         passwordRepeat: 'Passwort wiederholen',
         mismatch: 'Die Passwörter stimmen nicht überein.',
         withoutCode: 'Ohne Aufgabentexte (zum Teilen der Ergebnisse)',

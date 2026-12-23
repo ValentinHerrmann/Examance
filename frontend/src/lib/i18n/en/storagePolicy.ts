@@ -86,6 +86,20 @@ export const storagePolicy: Translations['storagePolicy'] = {
         discardConfirm: '{count} change(s) are deleted from this browser. This cannot be undone.',
     },
 
+    orphaned: {
+        heading: 'Results without an exam',
+        body: 'These exams are no longer on the server: they were deleted, or their retention period has ended. Their results are still in this browser. Decide whether to delete them.',
+        untitled: 'Exam without a title',
+        item: '{title} (students: {students}, submissions: {papers})',
+        delete: 'Delete results',
+        keep: 'Keep',
+        later: 'Later',
+        confirmTitle: 'Delete the results of this exam?',
+        confirmBody: 'Student data, scans, points and grading of "{title}" are deleted from this browser. They then stay in its trash for 7 days. Since the exam is no longer on the server, they cannot be restored from there, so treat the deletion as final.',
+        backAgain: 'The exam is on the server again. Nothing was deleted.',
+        failed: 'Nothing was deleted: {message}',
+    },
+
     workspace: {
         switchElsewhereTitle: 'Storage location is changing',
         switchElsewhereBody: 'Results are being transferred in another tab. This tab reloads automatically once it is done.',

@@ -70,7 +70,7 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'Back up your workspace and share results',
-                p1: '“Back up or share workspace” in the workspace menu creates a password-protected .examance archive with all exams, exercises and results; “Export” on an exam backs up just that exam. In hybrid mode this is your main backup. “Without exercise texts (to share results)” passes results on without handing over your exercises.',
+                p1: '“Back up or share workspace” in the workspace menu creates a password-protected .examance archive with all exams, exercises and results; “Export” on an exam backs up just that exam. The password needs at least 12 characters. In hybrid mode this is your main backup. “Without exercise texts (to share results)” passes results on without handing over your exercises.',
             },
             s5: {
                 h: 'Several exams at once',
@@ -438,7 +438,7 @@ export const help: Translations['help'] = {
             },
             s3: {
                 h: 'Hybrid mode',
-                p1: 'In hybrid mode your results live only in this browser, and so does their trash. It appears on the same page, but you can restore it only in this browser and only while your account stays in hybrid mode. It is no replacement for a .examance backup.',
+                p1: 'In hybrid mode your results live only in this browser, and so does their trash. It appears on the same page, but you can restore it only in this browser and only while your account stays in hybrid mode. It is no replacement for a .examance backup. When an exam is no longer on the server, Examance asks on the start page whether to delete its results in this browser.',
             },
             s4: {
                 h: 'What is deleted immediately',

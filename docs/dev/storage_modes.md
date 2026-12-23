@@ -121,6 +121,16 @@ A pre-#47 browser has no manifest. One is created from what the browser had cach
 
 Legacy local data is never opened. The blocked screen (`legacy-local`) offers only "delete and continue", which removes the data and the `bg_anon_*` keys.
 
+## Results without an exam
+
+Hybrid results outlive their exam when it is deleted in another browser or its retention period ends. `syncExamMirror` compares the exams this browser holds results of with a complete `GET /exams` (queued creations excepted) and hands the missing ones to `services/orphanedResults.ts`:
+
+- It never deletes by itself: these are the only copies. `OrphanedResultsNotice.svelte` asks per exam; "Later" and "Keep" change nothing, and the question returns after the next start.
+- It asks only about an exam whose `GET /exams/{id}` answers 404 and that is not in the server's trash, from where it could come back to its results. A failed read asks nothing.
+- A yes checks again, then `examRepository.deleteLocalCascade` moves the results into this browser's trash. Without the exam they cannot be restored from there; the dialog says so.
+- Until the answer the exam's mirror row stays, so the question can name it.
+- Only in hybrid. Local results in an `all-server` browser are strays with their own banner (above).
+
 ## Archives (`frontend/src/lib/archive/`)
 
 - **Bytes are base64.** They are encoded as `{ $b64 }` (`binary.ts`). Plain `JSON.stringify` had turned every `Uint8Array` into an object nobody could read, so scans were lost. Old numbered-key objects are still decoded.
