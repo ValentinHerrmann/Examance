@@ -110,6 +110,8 @@ class AuditLog(Base):
             "EXAM_CONTRIBUTION_ACCEPTED",
             "EXAM_CONTRIBUTION_REJECTED",
             "EXAM_CONTRIBUTION_WITHDRAWN",
+            # The password of an account was blocked together with its factors (migration 0100).
+            "PASSWORD_BLOCKED",
             name="audit_action",
         ),
         nullable=False,

@@ -2,6 +2,7 @@
 
 import type { AgentEnvelopePayload } from '#lib/services/keyEnvelopeService';
 import { api } from './client';
+import type { FactorConfirmation } from './mfa';
 
 export type AgentScope =
   | 'exercises:read'
@@ -54,12 +55,6 @@ export interface AgentTokenList {
   min_bridge_version: string;
   scopes: AgentScopeInfo[];
 }
-
-/** One factor proven again inside the create request (`FactorConfirmation`). */
-export type FactorConfirmation =
-  | { factor: 'password'; password: string }
-  | { factor: 'totp'; code: string }
-  | { factor: 'passkey'; handle: string; challenge_b64: string; credential_json: string };
 
 export type AgentLifetimeDays = 1 | 7 | 30 | 90;
 

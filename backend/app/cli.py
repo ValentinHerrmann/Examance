@@ -203,6 +203,37 @@ def set_role(email: str, role: str, force: bool) -> None:
     click.echo(_with_teacher(email, _update))
 
 
+@cli.command("reset-factors")
+@click.option("--email", required=True, help="User email.")
+@click.option(
+    "--reason",
+    type=click.Choice(["device-lost", "suspected-misuse"], case_sensitive=True),
+    required=True,
+    help="suspected-misuse also blocks the password and mails a link for a new one.",
+)
+def reset_factors_command(email: str, reason: str) -> None:
+    """Remove an account's authenticator, backup codes and passkeys; the only way for an admin account."""
+    from app.services import account_mail
+    from app.services.account_mail import Mail
+    from app.services.factor_reset import FactorResetReason, reset_factors
+
+    typed: FactorResetReason = "device_lost" if reason == "device-lost" else "suspected_misuse"
+
+    async def _reset(db: AsyncSession, teacher: Teacher) -> tuple[str, Mail | None]:
+        if teacher.approved_at is None:
+            raise click.ClickException("This account is waiting for approval and has no factors yet.")
+        return teacher.email, await reset_factors(db, teacher, typed)
+
+    address, mail = _with_teacher(email, _reset)
+    click.echo(f"Sign-in factors removed for {address}; their sessions and AI agent tokens have ended.")
+    if mail is None:
+        click.echo("They sign in with their password and set up a second factor.")
+    elif asyncio.run(account_mail.send(mail)):
+        click.echo("They need a new password: a link was sent.")
+    else:
+        click.echo("They need a new password, but the link could not be sent: try send-password-reset again, or use set-password.")
+
+
 @cli.command("set-password")
 @click.option("--email", required=True, help="Existing user email.")
 @click.option(
@@ -219,9 +250,14 @@ def set_password(email: str, password: str) -> None:
 
     normalized_email = email.strip().lower()
 
-    from app.services.password_reset import apply_new_password
+    from app.services.password_reset import apply_new_password, is_blocked_password
 
-    _with_teacher(email, lambda db, teacher: apply_new_password(db, teacher, password))
+    async def _set(db: AsyncSession, teacher: Teacher) -> None:
+        if await is_blocked_password(teacher, password):
+            raise click.ClickException("This password has been blocked. Choose a different one.")
+        await apply_new_password(db, teacher, password)
+
+    _with_teacher(email, _set)
     click.echo(f"Password updated for user: {normalized_email}; their sessions and AI agent tokens have ended.")
     click.echo(
         "Note: this does not restore access to the account's encrypted data. "
