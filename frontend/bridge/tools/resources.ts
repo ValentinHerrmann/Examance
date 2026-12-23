@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { readLocalFile, writeLocalFile } from '../files';
-import { answer, has, idPart, type ToolContext } from './common';
+import { answer, has, idPart, WRITES_NEW_FILES, type ToolContext } from './common';
 
 const TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.pdf': 'application/pdf' };
 const EXTS = Object.keys(TYPES);
@@ -20,7 +20,7 @@ export function registerResourceTools(ctx: ToolContext): void {
   if (has(ctx, 'exercises:read')) {
     server.registerTool(
       'exercise_resource_download',
-      { title: 'Download an exercise file', description: `Saves one of an exercise's files to a local ${EXTS.join('/')} path under the working directory.`, inputSchema: { exercise_id: z.string(), filename: z.string(), path: z.string() } },
+      { title: 'Download an exercise file', description: `Saves one of an exercise's files to a local ${EXTS.join('/')} path under the working directory; an existing file is never replaced.`, inputSchema: { exercise_id: z.string(), filename: z.string(), path: z.string() }, annotations: WRITES_NEW_FILES },
       (args) =>
         answer(ctx, 'exercise_resource_download', async () => {
           const id = await resourceId(ctx, args.exercise_id, args.filename);
