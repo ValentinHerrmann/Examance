@@ -29,6 +29,9 @@ _TOKEN = re.compile(rf"<{re.escape(RESULT_ID_PREFIX)}([0-9a-f]{{32}})@", re.IGNO
 _FORWARD = re.compile(rf"<{re.escape(FORWARD_ID_PREFIX)}", re.IGNORECASE)
 # Only an RFC 3463 status code is kept: free text in a bounce may quote an address.
 _STATUS = re.compile(r"\b([245]\.\d{1,3}\.\d{1,3})\b")
+# An SMTP answer line of a bounce without a report: reply code, then the enhanced code of the same class.
+_SMTP_ANSWER = re.compile(r"\b([45])\d\d[ -]#?(\1\.\d{1,3}\.\d{1,3})\b(?!\.\d)")
+_DAEMON = re.compile(r"\bmailer-daemon\b", re.IGNORECASE)
 _LOCK = "bounces:poll"
 _LOCK_SECONDS = 120
 
@@ -74,18 +77,65 @@ def _delivery_status(msg: Message) -> tuple[str | None, str | None]:
     return None, None
 
 
+def _is_report(msg: Message) -> bool:
+    """A delivery report (RFC 3464): judged by its own parts only, so a report someone attaches or a read receipt is none."""
+    parts = msg.get_payload()
+    return (
+        msg.get_content_type() == "multipart/report"
+        and isinstance(parts, list)
+        and any(isinstance(p, Message) and p.get_content_type() == "message/delivery-status" for p in parts)
+    )
+
+
+def _is_machine_bounce(msg: Message) -> bool:
+    """A bounce without a report part, recognised by its sender. `Return-Path: <>` and `Auto-Submitted` do not decide: out-of-office replies carry them too."""
+    return bool(msg.get("X-Failed-Recipients")) or bool(_DAEMON.search(str(msg.get("From", ""))))
+
+
+def _returned_original(part: Message) -> Message | None:
+    """The original mail a report part returns, whole or headers only; None for any other part."""
+    kind, payload = part.get_content_type(), part.get_payload()
+    if kind in ("message/rfc822", "message/global"):
+        inner = payload[0] if isinstance(payload, list) and payload else None
+        return inner if isinstance(inner, Message) else None
+    if kind in ("text/rfc822-headers", "message/global-headers"):
+        headers = part.get_payload(decode=True)
+        return message_from_bytes(headers, policy=compat32) if isinstance(headers, bytes) else None
+    return None
+
+
+def _reported_ids(msg: Message) -> str:
+    """The Message-IDs a report is about: of the original it returns first, then the ids the report itself answers."""
+    parts = msg.get_payload()
+    originals = [_returned_original(p) for p in parts if isinstance(p, Message)] if isinstance(parts, list) else []
+    ids = [str(o.get("Message-ID", "")) for o in originals if o is not None]
+    return " ".join([*ids, str(msg.get("In-Reply-To", "")), str(msg.get("References", ""))])
+
+
+def _smtp_status(text: str) -> str | None:
+    """The enhanced status of the first SMTP answer quoted in *text* ("550 5.2.2 ..."); a bare number such as part of an IP address is none."""
+    found = _SMTP_ANSWER.search(text)
+    return found.group(2) if found else None
+
+
 def parse_bounce(raw: bytes) -> Bounce | None:
-    """The result mail a bounce report refers to, and whether it failed or is delayed; None if it quotes none of our result mails."""
+    """The result mail a bounce report refers to, and whether it failed or is delayed; None for any other mail (a student's reply, an out-of-office answer) and for reports on none of our result mails."""
     msg = message_from_bytes(raw, policy=compat32)
-    text = raw.decode("utf-8", errors="replace")
-    match = _TOKEN.search(text)
+    # Headers name relays and addresses, so only the body is read for free text.
+    _, _, body = raw.decode("utf-8", errors="replace").replace("\r\n", "\n").partition("\n\n")
+    action, status = None, None
+    if _is_report(msg):
+        match = _TOKEN.search(_reported_ids(msg))
+        action, status = _delivery_status(msg)
+    elif _is_machine_bounce(msg):
+        match = _TOKEN.search(body)
+    else:
+        return None
     if match is None:
         return None
-    action, status = _delivery_status(msg)
     if action is None:
-        # Non-standard bounce: no report part, so judge by the first enhanced status code.
-        code = _STATUS.search(text)
-        status = code.group(1) if code else None
+        # No usable report part, so judge by the SMTP answer quoted in the text.
+        status = _smtp_status(body)
         action = "delayed" if status and status.startswith("4.") else "failed"
     if action not in ("failed", "delayed"):
         # "delivered", "relayed" or "expanded" reports are not problems.

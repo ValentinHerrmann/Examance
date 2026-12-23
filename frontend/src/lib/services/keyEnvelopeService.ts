@@ -6,14 +6,16 @@ import {
   getUserSalt,
 } from '#lib/crypto/keyDerivation';
 import { deriveSessionMaterial, type SessionKeyMaterial } from '#lib/crypto/sessionMaterial';
-import { base64ToUint8Array, stripBase64Padding, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import {
   ENVELOPE_VERSION,
   KEK_KDF_PARAMS,
   buildBundle,
+  canonicalCredentialId,
   deriveAgentKek,
   derivePrfKek,
   deriveSecretKek,
+  earlierFingerprints,
   envelopeFingerprint,
   generateDek,
   generateKeyId,
@@ -41,12 +43,12 @@ import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
 
 const FINGERPRINT_PREFIX = 'bg_envelope_fp:';
 
-/** Compare credential ids ignoring base64url padding (server pads, `navigator.credentials` doesn't; a mismatch would look like "this passkey has no wrap"). */
+/** Compare credential ids whatever their base64 spelling; a mismatch would look like "this passkey has no wrap". */
 export function sameCredential(a: string | null, b: string | null): boolean {
   if (a === null || b === null) {
     return false;
   }
-  return stripBase64Padding(a) === stripBase64Padding(b);
+  return canonicalCredentialId(a) === canonicalCredentialId(b);
 }
 const KEY_ID_STORAGE = 'bg_key_id';
 
@@ -173,7 +175,8 @@ async function assertPinned(teacherId: string, set: EnvelopeSet): Promise<boolea
     return true;
   }
   if (stored !== (await envelopeFingerprint(set))) {
-    throw new EnvelopeChangedError(teacherId);
+    if (!(await earlierFingerprints(set)).includes(stored)) throw new EnvelopeChangedError(teacherId);
+    await pinFingerprint(teacherId, set);
   }
   return false;
 }

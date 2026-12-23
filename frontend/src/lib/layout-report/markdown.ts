@@ -1,11 +1,7 @@
-/** GitHub issue text for a layout report (issue #134). Never includes the reporter, the exam/exercise title or resource file names: the admin pastes it into a public issue. */
+/** GitHub issue text for a layout report (issue #134). It holds only what `publicReport` returns, since the admin pastes it into a public issue: never the reporter, the exam title or the list of files. The LaTeX does carry exercise titles and the names of included files. */
 
 import type { LayoutReportDetail } from "#lib/api/layoutReports";
-
-export interface ReportTexFile {
-  filename: string;
-  source: string;
-}
+import { publicReport, type PublicReport, type ReportTexFile } from "./publicText";
 
 /** A fence longer than any backtick run in *text*, so pasted LaTeX can never close it early. */
 function fence(text: string, lang = ""): string {
@@ -19,18 +15,13 @@ function firstLine(text: string, max = 80): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
-export function layoutReportTitle(report: Pick<LayoutReportDetail, "problem">): string {
-  return `Layout: ${firstLine(report.problem)}`;
-}
-
-export function layoutReportMarkdown(report: LayoutReportDetail, texFiles: ReportTexFile[]): string {
+function issueBody(report: LayoutReportDetail, content: PublicReport, texFiles: ReportTexFile[]): string {
   const kind = report.source_kind === "exam" ? "exam" : "exercise";
-  const hasPdf = report.files.some((f) => f.mime_type === "application/pdf");
   const parts = [
     "## Problem",
-    report.problem.trim(),
+    content.problem.trim(),
     "## Expected result",
-    report.expected.trim(),
+    content.expected.trim(),
     "## Context",
     [
       `- Source: ${kind}`,
@@ -39,14 +30,19 @@ export function layoutReportMarkdown(report: LayoutReportDetail, texFiles: Repor
       `- Reported: ${report.created_at.slice(0, 10)}`,
     ].join("\n"),
   ];
-  if (report.compile_error) parts.push("## Compile error", fence(report.compile_error));
+  if (content.compileError) parts.push("## Compile error", fence(content.compileError));
   for (const file of texFiles) {
     parts.push(
       `<details><summary>LaTeX source: ${file.filename}</summary>\n\n${fence(file.source, "latex")}\n\n</details>`
     );
   }
-  if (hasPdf) parts.push("_Compiled PDF attached below._");
+  if (content.texLeftOut) parts.push("_LaTeX source left out; administrators see it in Examance._");
   return parts.join("\n\n");
+}
+
+export function layoutReportMarkdown(report: LayoutReportDetail, texFiles: ReportTexFile[]): string {
+  const content = publicReport(report, texFiles);
+  return issueBody(report, content, content.texFiles);
 }
 
 // GitHub rejects longer "new issue" URLs; the LaTeX then has to be pasted from the copy area.
@@ -54,9 +50,11 @@ const MAX_ISSUE_URL = 8000;
 
 /** A prefilled "new issue" link: title and body, the body without LaTeX when that is too long. */
 export function layoutReportIssueUrl(repoUrl: string, report: LayoutReportDetail, texFiles: ReportTexFile[]): string {
-  const base = `${repoUrl}/issues/new?title=${encodeURIComponent(layoutReportTitle(report))}&body=`;
-  const full = base + encodeURIComponent(layoutReportMarkdown(report, texFiles));
-  if (full.length <= MAX_ISSUE_URL || texFiles.length === 0) return full;
+  const content = publicReport(report, texFiles);
+  const title = `Layout: ${firstLine(content.problem)}`;
+  const base = `${repoUrl}/issues/new?title=${encodeURIComponent(title)}&body=`;
+  const full = base + encodeURIComponent(issueBody(report, content, content.texFiles));
+  if (full.length <= MAX_ISSUE_URL || content.texFiles.length === 0) return full;
   const note = "\n\n_LaTeX source too long for the link: paste it from Examance._";
-  return base + encodeURIComponent(layoutReportMarkdown(report, []) + note);
+  return base + encodeURIComponent(issueBody(report, content, []) + note);
 }

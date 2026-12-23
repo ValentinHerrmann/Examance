@@ -58,6 +58,7 @@ export const errors: Translations['errors'] = {
         ERR_ARTEMIS_UPSTREAM: 'Artemis is unreachable right now or reported an error.',
         ERR_ARTEMIS_TIMEOUT: 'Artemis did not answer in time. Please try again.',
         ERR_RESULT_LINK_INVALID: 'The link to the exam is invalid.',
+        ERR_MAIL_QUOTA: 'Your daily quota for e-mails to students is not enough for this. The links stay valid; please send the remaining e-mails tomorrow.',
         ERR_MAIL_UNAVAILABLE: 'E-mail sending is not set up on this server.',
         ERR_EXAM_NOT_FOUND: 'This exam does not exist (any more), or it belongs to another account.',
         ERR_OMR_PIN_TOO_LARGE: 'The answer-sheet layout is too large to save.',

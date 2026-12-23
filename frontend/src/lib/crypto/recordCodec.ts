@@ -188,7 +188,7 @@ export const SCORE_CODEC: RecordCodec<ExerciseScoreRecord> = {
 export const REVIEW_CODEC: RecordCodec<GradingReviewRecord> = {
   kind: 'gradingReview',
   plain: ['id', 'submissionId'],
-  sealed: ['items', 'submittedAt', 'repliedAt', 'drafts'],
+  sealed: ['items', 'submittedAt', 'repliedAt', 'drafts', 'mailFailed'],
   // Bound to the submission (issue #226).
   aad: (r) => aadFor('gradingReview', r.submissionId),
 };

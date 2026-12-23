@@ -1,6 +1,7 @@
 /** The objection thread of the submission on the grade page (issue #226). Like `gradingStore`, plain state that leaf components (ReviewThread, ReviewReplyBar, ReviewDialog) subscribe to; loading, opening and sending stay in `sharing/reviewService.ts`. Pseudonymous: it holds no student name. */
 
 import { writable } from 'svelte/store';
+import type { ReplyMailFailure } from '#lib/db/schema';
 
 export interface ReviewThread {
   shareId: string;
@@ -37,14 +38,15 @@ export interface ReviewState {
   error: string;
   /** Set after a reply went out, for the confirmation line. */
   sentAt: string | null;
-  mailFailed: boolean;
+  /** The reply went out, but its mail did not: it can be sent again, also after a reload. */
+  mailFailed: ReplyMailFailure | null;
   /** The objection could not be locked for the student yet (the "opened" call failed): no reply until a retry works. */
   lockFailed: boolean;
   /** The review dialog (open: the objected items' scores and replies, then the send step), at every screen size (issue #328). */
   dialog: 'items' | null;
 }
 
-const INITIAL: ReviewState = { submissionId: null, thread: null, canMail: false, mailBlocked: false, drafts: {}, notify: true, sending: false, error: '', sentAt: null, mailFailed: false, lockFailed: false, dialog: null };
+const INITIAL: ReviewState = { submissionId: null, thread: null, canMail: false, mailBlocked: false, drafts: {}, notify: true, sending: false, error: '', sentAt: null, mailFailed: null, lockFailed: false, dialog: null };
 
 const store = writable<ReviewState>({ ...INITIAL });
 

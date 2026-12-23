@@ -168,6 +168,8 @@ class Settings(BaseSettings):
     # Result sharing (issue #207): lifetimes a teacher may pick for a student's link; the ciphertext is deleted when it expires.
     RESULT_SHARE_EXPIRY_DAYS: list[int] = [7, 14, 30, 90]
     RESULT_SHARE_MAX_BYTES: int = 25 * 1024 * 1024
+    # Result, reply and criterion-sheet mails one account may send to students per UTC day (429 above).
+    RESULT_MAILS_PER_TEACHER_PER_DAY: int = 250
     # Artemis servers teachers may relay results to (issue #209); the server only ever talks to these hosts, so it cannot be turned into a request proxy.
     ARTEMIS_ALLOWED_HOSTS: list[str] = ["artemis.tum.de"]
 
