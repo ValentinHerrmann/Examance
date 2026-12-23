@@ -484,6 +484,9 @@ jobs:
             set -eu
             cd "${DEPLOY_APP_DIR:?}/preview"
             COMPOSE="docker compose -p examance-preview -f docker-compose.deploy.yml --env-file .env"
+            # Fallback: a fresh container, when the API container does not answer.
             $COMPOSE exec -T backend python -m app.cli maintenance stop \
               --revision "$MAINTENANCE_REVISION" \
-              || echo "WARNING: could not end maintenance; it ends by itself 15 minutes after the freeze." >&2
+              || $COMPOSE --profile tools run --rm --no-deps -T migrate python -m app.cli maintenance stop \
+                --revision "$MAINTENANCE_REVISION" \
+              || echo "WARNING: could not end maintenance; it ends by itself 45 minutes after the freeze." >&2

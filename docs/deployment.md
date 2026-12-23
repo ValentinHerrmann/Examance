@@ -286,6 +286,13 @@ Generic operations (logs, rollback, restore): [Host Examance, section 7](hosting
 
 **Transient GitHub failures**: GitHub sometimes answers pushes and release downloads with 5xx during its own incidents. The deploy workflows absorb that: branch pushes go through `.github/scripts/retry.sh`, `drone-ssh` (used by `appleboy/ssh-action`) is prefetched and checksum-checked by `.github/scripts/prefetch-drone-ssh.sh` with minutes of retries, and a refused build-cache write no longer fails the image build. When you bump the pinned `appleboy/ssh-action`, update the drone-ssh version and SHA-256 in that script to the action's new default. A failure that survives these retries is real or a long outage; re-run the job once it is over.
 
+**After a failed deploy**: read the log of the red job first.
+
+- **"Re-run failed jobs"** is the normal way on: it uses the same commit and keeps what already succeeded. A fault in the code or in the workflow itself needs a new version instead.
+- **Do not run `up -d` on the server** (or a script that does) while `BACKEND_IMAGE` in `.env` names the new version: a deploy sets it before the migration, so `up -d` would start the new image on the old database. Set it back to the version that runs, or let the re-run finish.
+- **Back to the previous version**: set `BACKEND_IMAGE` in `.env` to it, then `$COMPOSE up -d`. A database that is already migrated normally stays as it is; check the release's migrations if unsure. Only for damaged data restore the dump taken before the update: `./restore-backup.sh maintenance <file>`; everything entered since is lost.
+- **Maintenance still on**: the deploy ends its window itself, also when the API does not start. By hand: `$COMPOSE --profile tools run --rm --no-deps -T migrate python -m app.cli maintenance stop`. Otherwise it ends 45 minutes after the freeze, and a re-run waits at most 25 minutes for it.
+
 **Rollback**: set `BACKEND_IMAGE` by hand as described there; the next release deploy overwrites it again. To roll the frontend back too, re-point the `release` branch at the older commit.
 
 **Check what is actually deployed**
