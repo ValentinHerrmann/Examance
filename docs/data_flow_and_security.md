@@ -439,7 +439,7 @@ replaced by `./`, capped at 256 KB) to the requesting teacher only, so it can be
 In both remaining modes (`all-server` and `hybrid`) an exercise's resource files are stored in the
 `exercise_resources` table as **plaintext bytes**, exactly as `exercises.latex_body`
 is plaintext there: an exercise kept on the server is server-readable by design,
-and the server's XeLaTeX (TeX Live) cannot read ciphertext. The compiler runs in a separate `latex` container without secrets, database or scans, with a read-only file system and an internal Docker network (no internet). Its `texmf.cnf` disables shell escape and restricts file access to relative paths without `..` and dotfiles (`openin_any = p`, `openout_any = p`), and the child process gets an allowlisted environment (no proxy variables). Resource files of exercises that are
+and the server's XeLaTeX (TeX Live) cannot read ciphertext. The compiler runs in a separate `latex` container without secrets, database or scans, with a read-only file system and an internal Docker network (no internet). Each TeX run starts in its own box (`services/tex_box.py`, Linux Landlock): it can read and write its own job folder, read the TeX installation, system libraries and fonts, and open nothing else, in particular no other job's files. On a kernel without Landlock the container compiles one job at a time, and a job's folder exists only while it runs. `texmf.cnf` disables shell escape, and the child process gets an allowlisted environment (no proxy variables). Resource files of exercises that are
 not on the server never leave the browser except inline in
 a server *compile* request, which writes them to a temp directory that is deleted
 with the process — and except the opt-in, anonymised MC training-data donation

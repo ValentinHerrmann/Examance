@@ -1,19 +1,35 @@
 """LaTeX worker: runs TeX in its own container without secrets, database or scan files. Reached only by the backend (`LATEX_WORKER_URL`); never import app.config here."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.services.texrunner import COMPILE_TIMEOUT_SECONDS, CompilationError, run_tex
+from app.services.texrunner import COMPILE_TIMEOUT_SECONDS, CompilationError, run_tex, runs_confined
 
 # Same format as the backend; without it only warnings reach the container log.
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:\t%(name)s - %(message)s")
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    """Tries the TeX box once and logs the mode (docs/hosting.md 4.5)."""
+    if await asyncio.to_thread(runs_confined):
+        logger.info("TeX runs are limited to their own files")
+    else:
+        logger.warning("TeX runs one job at a time: this system has no Landlock (docs/hosting.md 4.5)")
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class CompileJob(BaseModel):
