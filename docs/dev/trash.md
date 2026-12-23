@@ -84,6 +84,16 @@ The response is `{restored: {table: n}, skipped: [{table, id, reason}]}`; the pa
 - Exam expiry through retention.
 - Backups still hold erased data until their own retention ends (`docs/backup_and_restore.md`).
 
+### Changes that arrive after an erasure
+
+A device can hold changes from before an erasure (`services/offlineQueue.ts`). They are compared by age (`services/erasures.py`):
+
+- **Age, not date.** Every replayed write carries `X-Waiting-Ms`, how long it waited. The server subtracts it from its own clock, so a wrong device clock makes no difference. A write sent at once carries no header and is never checked, and an unreadable value counts as none.
+- **Erasures are noted in the audit log**, by exam and pseudonym or by roster id, hashed like every target, next to the ordinary `DELETE` entry. Only a delete announced with `X-Results-Write: erasure` (`permanent: 'erasure'` in `trash/group.ts`) counts, never housekeeping such as `removeOrphanedUnmatched`: a scan may still wait for such a student. A queued erasure counts from when the teacher asked for it, less a minute for the way, so the same person added right after it is taken. Entries live as long as the audit log (`AUDIT_LOG_RETENTION_DAYS`).
+- **Creating the person** (`POST .../students`, `POST .../submissions`, `PUT /roster/students/{id}`) with an older write answers `410 ERR_PERSON_ERASED`; the queue drops it, and `RejectedWritesNotice.svelte` names the exam and what was refused, with the deletion as the reason. A newer write, or a new entry of the same name, is taken.
+- **Seats and teams** (course details, grade items) are sealed, so the server cannot see whom they name. An older write after any roster erasure answers `409 ERR_ERASED_SINCE`; the queue holds it (`HeldWritesBanner.svelte`), and the teacher sends it (then without the header) or discards it. Before sending, `courses/heldCourseWrites.ts` reads the roster and leaves only its students, and those whose own row still waits here, in the held seats and teams; without the roster everything stays held. A write the server answers with 404 because its row waits there too (grades on a new grade item, enrolments in a new course) is held with it.
+- **Order.** Erasure and checked write take the account lock (`erasures.begin`), the erasure after its trash locks, and it looks through the trash once more then: the write finishes first and is erased, with what it put into the trash, or it sees the erasure.
+
 ## Privacy
 
 The trash holds only what the live tables held, in the same form: encrypted columns remain ciphertext under the teacher's key, plaintext fields (exam titles, exercise content that was never encrypted) remain plaintext. Nothing is decrypted or re-encrypted on the server. The retention period is the one already documented for soft-deleted results (7 days); `docs/data_flow_and_security.md` §3 and §5 and the Art. 30 record list the trash.

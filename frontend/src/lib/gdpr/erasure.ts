@@ -10,6 +10,7 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { api } from '#lib/api/client';
+import { RESULTS_ERASURE } from '#lib/trash/group';
 import { purgeLocalStudent } from '#lib/trash/localTrash';
 import { dropWritesAbout, isErasureQueued, withQueueHeld } from '#lib/services/offlineQueue';
 import { get } from 'svelte/store';
@@ -36,7 +37,7 @@ async function serverValuesOf(student: ErasedStudent, target: string): Promise<s
 async function deleteServerCopy(examId: string, serverValues: readonly string[]): Promise<void> {
   for (const serverValue of serverValues) {
     try {
-      await api.delete(`/exams/${examId}/students/${serverValue}?permanent=true`, { silentError: true }); // NOSONAR: at most two values; the first refusal must stop the erasure
+      await api.delete(`/exams/${examId}/students/${serverValue}?permanent=true`, { silentError: true, headers: RESULTS_ERASURE }); // NOSONAR: at most two values; the first refusal must stop the erasure
     } catch (err) {
       if (errorStatus(err) !== 404) throw err;
     }
@@ -72,7 +73,7 @@ async function eraseHoldingQueue(student: ErasedStudent): Promise<ErasureResult>
   // Through the repositories, so each mode's copy goes (scores included); a refused server delete throws. A failed list above throws before anything is deleted, so the caller reports it and a retry is safe.
   // Permanent: an erasure never goes to the trash, and earlier trash entries of this student go too (issue #125).
   await Promise.all(matchingSubs.map((sub) => submissionRepository.delete(examId, sub.id, { permanent: true })));
-  await studentRepository.delete(student, { permanent: true });
+  await studentRepository.delete(student, { permanent: 'erasure' });
   const papers = matchingSubs.map((sub) => sub.id);
   await purgeLocalStudent(examId, target, papers);
   await dropWritesAbout([...serverValues, ...papers]);

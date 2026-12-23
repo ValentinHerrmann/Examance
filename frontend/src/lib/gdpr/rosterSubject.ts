@@ -13,7 +13,8 @@ import { seatingWithout, type CourseSeating } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
 import { dropWritesAbout, flushOfflineQueue, sealedCourseWritesWaiting, withQueueHeld } from '#lib/services/offlineQueue';
-import { RESULTS_ERASURE, resultWriteRefused } from '#lib/repositories/serverWrite';
+import { resultWriteRefused } from '#lib/repositories/serverWrite';
+import { RESULTS_ERASURE } from '#lib/trash/group';
 import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/schema';
 import { gradeOf, rowsOf } from '#lib/gradebook/rubrics';
 import { requireSessionKey, sealAuditEntry } from './audit';
@@ -237,13 +238,13 @@ async function eraseHoldingQueue(studentId: string, key: CryptoKey): Promise<Ros
   // A server copy can outlive a move to hybrid (the old copy may be kept); 404 means there is none.
   if (resultsAreLocal()) {
     try {
-      await api.delete(`/roster/students/${studentId}?permanent=true`, { silentError: true });
+      await api.delete(`/roster/students/${studentId}?permanent=true`, { silentError: true, headers: RESULTS_ERASURE });
     } catch (err) {
       if (errorStatus(err) !== 404) throw err;
     }
   }
   // The server drops the student's notes with the student; this browser's (also an old copy) go here.
-  await rosterStudentRepository.delete(studentId, { permanent: true });
+  await rosterStudentRepository.delete(studentId, { permanent: 'erasure' });
   await db.participationNotes.where('studentId').equals(studentId).delete();
   let failure: unknown = null;
   let unreadable = 0;
