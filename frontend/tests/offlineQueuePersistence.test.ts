@@ -11,13 +11,12 @@ import { hkdfMasterKey } from './helpers/keys';
 /** A fresh page load on the same browser storage. */
 async function openTab() {
   vi.resetModules();
-  const [{ db }, queue, { sessionStore, isAuthenticated }, state] = await Promise.all([
+  const [{ db }, queue, { sessionStore }, state] = await Promise.all([
     import('../src/lib/db/db'),
     import('../src/lib/services/offlineQueue'),
     import('../src/lib/stores/session'),
     import('../src/lib/stores/workspaceState'),
   ]);
-  void isAuthenticated;
   const unlock = async (fill = 7, workspaceId = 'w') => {
     const sessionKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(fill), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
     state.workspaceIdStore.set(workspaceId);

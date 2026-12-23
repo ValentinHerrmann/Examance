@@ -142,7 +142,8 @@ export async function readQueue(key: CryptoKey | null, workspaceId: string | nul
     if (!stored) return null;
     const [plain, sealed] = stored;
     plain.forEach((req) => next.set(req.id, { req, source: 'plain' }));
-    const opened = await Promise.all(sealed.map((row) => openRow(row, row.workspaceId === workspaceId ? key : null, fallbackKeys)));
+    const isOurs = (row: SealedQueueRow) => !!workspaceId && row.workspaceId === workspaceId;
+    const opened = await Promise.all(sealed.map((row) => openRow(row, isOurs(row) ? key : null, fallbackKeys)));
     sealed.forEach((row, i) => next.set(row.id, { req: opened[i], source: 'sealed', ct: row.ct, iv: row.iv }));
   }
   const before = known;

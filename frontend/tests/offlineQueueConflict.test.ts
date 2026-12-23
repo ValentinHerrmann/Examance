@@ -31,10 +31,10 @@ async function answer(choice: SaveConflictChoice | null) {
 
 /** What a reload would find, opened. */
 const stored = async () => {
-  const rows = await db.sealedQueue.toArray();
+  const rows = await db.sealedQueue.orderBy('timestamp').toArray();
   await flushed();
   const memory = new Map(get(offlineQueue).map((req) => [req.id, req]));
-  return rows.sort((a, b) => a.timestamp - b.timestamp).map(({ ct: _ct, iv: _iv, ...row }) => ({ ...row, body: memory.get(row.id)?.body }));
+  return rows.map(({ ct: _ct, iv: _iv, ...row }) => ({ ...row, body: memory.get(row.id)?.body }));
 };
 const sent = () => vi.mocked(api.patch).mock.calls.map(([, body]) => body);
 
