@@ -180,7 +180,7 @@ $COMPOSE exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT 
 
 ### 4.5 LaTeX worker and format cache
 
-TeX documents are untrusted, so LaTeX never runs inside the API and every run is limited to its own job folder and the TeX installation. The `latex` service runs the same image without secrets in its environment, with a read-only file system, no capabilities and only its format-cache volume; its network is internal, so it reaches neither the internet nor the database or Redis (TeX Live needs no downloads). If it is down, server compiles answer `503 ERR_COMPILE_UNAVAILABLE` and the browser engine still works.
+TeX documents are untrusted, so LaTeX never runs inside the API and every run gets its own job folder and, with Landlock (below), opens only that and the TeX installation. The `latex` service runs the same image without secrets in its environment, with a read-only file system, no capabilities and only its format-cache volume; its network is internal, so it reaches neither the internet nor the database or Redis (TeX Live needs no downloads). If it is down, server compiles answer `503 ERR_COMPILE_UNAVAILABLE` and the browser engine still works.
 
 **Without the `latex` service** the server compiles no LaTeX: the backend uses it only through `LATEX_WORKER_URL`, which the supplied compose file sets. If you run your own setup without that variable, accounts see "Server" switched off under Settings and compile in the browser; to offer server compiles, add the `latex` service from `deploy/docker-compose.deploy.yml` and set `LATEX_WORKER_URL=http://latex:8001` for the backend. Only `ENVIRONMENT=development` compiles inside the backend process.
 
