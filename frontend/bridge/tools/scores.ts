@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { exercisesOfRecord } from '#lib/analytics/examResults';
-import { isAgentPartConfirmed, isAgentSuggestion } from '#lib/grading/agentSuggestions';
+import { agentPartKeys, isAgentSuggestion, isHeldFromAgent, partsHeldFromAgent } from '#lib/grading/agentSuggestions';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { recalculateAutoScores } from '#lib/grading/autoScore';
 import type { VectorStroke } from '#lib/grading/gradingStore';
@@ -10,7 +10,7 @@ import { exerciseParts, partTotal, REST_KEY, restMax, type PartInfo } from '#lib
 import { sealRecord, SCORE_CODEC } from '#lib/crypto/recordCodec';
 import { scoreToApi } from '#lib/repositories/resultMapping';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
-import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
+import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from '#lib/db/schema';
 import { ApiError } from '../api';
 import { loadExam, loadScores, loadSubmission } from '../results';
 import { readStrokes } from '../scanAccess';
@@ -32,16 +32,24 @@ type Suggestion = z.infer<typeof suggestion>;
 export function blockedBy(row: ExerciseScoreRecord | undefined): string | null {
   if (!row) return null;
   if (row.decryptFailed) return 'unreadable: the stored row could not be opened';
-  if (isAgentSuggestion(row.omrMeta)) return row.omrMeta?.reviewedAt ? 'already_confirmed: the teacher confirmed the AI suggestion here' : null;
+  if (isAgentSuggestion(row.omrMeta)) return isHeldFromAgent(row.omrMeta) ? 'already_confirmed: the teacher set or confirmed the points here' : null;
   if (row.omrMeta || hasValues(row)) return 'already_confirmed: the exercise has points from the teacher or the scan';
   return null;
 }
 
-/** Why AI tools may not write one part (*key*, or `REST_KEY` for marks without a part) of an exercise: the row's lock, or the teacher confirmed that part alone (issue #237). */
+/** Why AI tools may not write one part (*key*, or `REST_KEY` for marks without a part) of an exercise: the row's lock, or the teacher set or confirmed that part alone (issue #237). */
 export function blockedPart(row: ExerciseScoreRecord | undefined, key: string): string | null {
   const reason = blockedBy(row);
-  if (reason || !isAgentSuggestion(row?.omrMeta) || !isAgentPartConfirmed(row?.omrMeta, key)) return reason;
-  return `already_confirmed: the teacher confirmed ${key === REST_KEY ? 'the points outside the parts' : `part ${key}`} of this AI suggestion`;
+  if (reason || !isAgentSuggestion(row?.omrMeta) || !isHeldFromAgent(row?.omrMeta, key)) return reason;
+  return `already_confirmed: the teacher set or confirmed ${key === REST_KEY ? 'the points outside the parts' : `part ${key}`} of this AI suggestion`;
+}
+
+/** Why AI tools may not write anything of an exercise: the row's lock, or each of its parts is confirmed on its own (the row may still wait for the teacher). */
+export function blockedExercise(ex: ExerciseRecord, row: ExerciseScoreRecord | undefined): string | null {
+  const keys = agentPartKeys(ex);
+  const reason = blockedBy(row);
+  if (reason || keys.length === 0 || keys.some((key) => blockedPart(row, key) === null)) return reason;
+  return 'already_confirmed: the teacher set or confirmed every part of this exercise';
 }
 
 /** A cleared value is stored as null (sealed JSON), so only a number, a ticked option or a part value counts. */
@@ -77,21 +85,23 @@ export function suggestedScore(ex: ExerciseRecord, s: Suggestion): Pick<Exercise
   return parts.length === 0 ? wholeScore(ex, s) : scoreFromParts(ex, parts, s);
 }
 
-/** A new suggestion over a partly confirmed agent row (issue #237): the parts the teacher confirmed keep their points and confirmation, only the open ones change. */
+/** A new suggestion over a partly confirmed agent row (issue #237): the parts the teacher confirmed, also before an earlier agent write, keep their points and confirmation; only the open ones change. */
 export function keepConfirmedParts(
   ex: ExerciseRecord,
   existing: ExerciseScoreRecord | undefined,
   next: Pick<ExerciseScoreRecord, 'score' | 'partScores'>
-): Pick<ExerciseScoreRecord, 'score' | 'partScores'> & { partsReviewedAt?: Record<string, string> } {
-  const confirmed = isAgentSuggestion(existing?.omrMeta) ? existing?.omrMeta?.partsReviewedAt : undefined;
-  if (!confirmed || !next.partScores || Object.keys(confirmed).length === 0) return next;
-  const partScores = { ...next.partScores };
-  for (const key of Object.keys(confirmed)) partScores[key] = existing?.partScores?.[key] ?? null;
-  return { score: partTotal(ex, partScores) ?? undefined, partScores, partsReviewedAt: { ...confirmed } };
+): Pick<ExerciseScoreRecord, 'score' | 'partScores'> & Pick<OmrScoreMeta, 'partsReviewedAt' | 'earlierReview'> {
+  const meta = isAgentSuggestion(existing?.omrMeta) ? existing?.omrMeta : undefined;
+  const held = partsHeldFromAgent(meta);
+  if (held.length === 0) return next;
+  // Points for the whole exercise only: they cannot be told from the kept parts, so the parts stay as they are.
+  const partScores = { ...(next.partScores ?? existing?.partScores) };
+  for (const key of held) partScores[key] = existing?.partScores?.[key] ?? null;
+  return { score: partTotal(ex, partScores) ?? undefined, partScores, partsReviewedAt: meta?.partsReviewedAt, earlierReview: meta?.earlierReview };
 }
 
 /** The rows to write and the suggestions skipped with their reason. */
-function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>, rows: ExerciseScoreRecord[], suggestions: Suggestion[]) {
+export function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>, rows: ExerciseScoreRecord[], suggestions: Suggestion[]) {
   const byExercise = new Map(rows.map((r) => [r.exerciseId, r]));
   const skipped: { exercise_id: string; reason: string }[] = [];
   const records: ExerciseScoreRecord[] = [];
@@ -100,15 +110,15 @@ function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>,
     const existing = byExercise.get(s.exercise_id);
     try {
       if (!ex) throw new Error('not an exercise of this submission\'s version');
-      const reason = blockedBy(existing);
+      const reason = blockedExercise(ex, existing);
       if (reason) throw new Error(reason);
-      const { partsReviewedAt, ...score } = keepConfirmedParts(ex, existing, suggestedScore(ex, s));
+      const { partsReviewedAt, earlierReview, ...score } = keepConfirmedParts(ex, existing, suggestedScore(ex, s));
       records.push({
         id: existing?.id ?? randomUUID(),
         submissionId,
         exerciseId: ex.id,
         ...score,
-        omrMeta: { source: 'agent', confidence: s.confidence === 'sure' ? 'high' : 'ambiguous', agentNote: s.note, ...(partsReviewedAt ? { partsReviewedAt } : {}) },
+        omrMeta: { source: 'agent', confidence: s.confidence === 'sure' ? 'high' : 'ambiguous', agentNote: s.note, partsReviewedAt, earlierReview },
       });
     } catch (err: unknown) {
       skipped.push({ exercise_id: s.exercise_id, reason: errorText(err) });

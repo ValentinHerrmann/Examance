@@ -23999,6 +23999,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -24415,6 +24427,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -30273,6 +30297,11 @@
             "title": "Clear Annotations",
             "default": false
           },
+          "annotations_checked": {
+            "type": "boolean",
+            "title": "Annotations Checked",
+            "default": false
+          },
           "pseudonym_version": {
             "type": "integer",
             "maximum": 2.0,
@@ -30421,6 +30450,18 @@
               }
             ],
             "title": "Annotation Iv B64"
+          },
+          "annotation_agent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Agent At"
           },
           "created_at": {
             "type": "string",
@@ -31023,6 +31064,18 @@
               }
             ],
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",

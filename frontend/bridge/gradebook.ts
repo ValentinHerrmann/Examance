@@ -15,6 +15,7 @@ import {
   type ItemApi,
   type StudentApi,
 } from '#lib/repositories/sealedMapping';
+import { openedAgentEntry } from '#lib/db/agentWritten';
 import { planRows, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { isActive } from '#lib/courses/enrolment';
 import type { KeyRing } from './keys';
@@ -81,7 +82,7 @@ export async function loadCourseBook(ctx: ToolContext, keys: KeyRing, courseId: 
     course,
     members,
     items: await opened(items.map(mapApiToGradeItem), keys, GRADE_ITEM_CODEC),
-    entries: await opened(entries.map(mapApiToGradeEntry), keys, GRADE_ENTRY_CODEC),
+    entries: (await opened(entries.map(mapApiToGradeEntry), keys, GRADE_ENTRY_CODEC)).map(openedAgentEntry),
   };
 }
 
