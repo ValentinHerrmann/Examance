@@ -183,8 +183,8 @@ async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): 
   );
 }
 
-/** Puts a cleared grading (total and annotations) back only while it is still cleared: grading added since is never overwritten, and a scan replaced since stays. */
-async function refill(row: SubmissionRecord, key: CryptoKey | null, result: RestoreResult): Promise<void> {
+/** Puts a cleared grading (total and annotations, or *onlyAnnotations*) back only while it is still cleared: grading added since is never overwritten, and a scan replaced since stays. */
+async function refill(row: SubmissionRecord, onlyAnnotations: boolean, key: CryptoKey | null, result: RestoreResult): Promise<void> {
   const live = await getSubmissionRow(row.id);
   if (!live) {
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'gone' });
@@ -196,13 +196,14 @@ async function refill(row: SubmissionRecord, key: CryptoKey | null, result: Rest
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'locked' });
     return;
   }
-  if (current.totalScore !== undefined || live.hasAnnotations || live.annotationCt) {
+  const totalChanged = !onlyAnnotations && current.totalScore !== undefined;
+  if (totalChanged || live.hasAnnotations || live.annotationCt) {
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'changed_since' });
     return;
   }
   // Only what the clear removed comes back; the annotation bytes keep their submission-bound AAD (same id).
   const annotations = { annotationCt: row.annotationCt, annotationIv: row.annotationIv, annotationAgentAt: row.annotationAgentAt, hasAnnotations: Boolean(row.annotationCt) };
-  await putSubmissionRows([await encryptSubmission({ ...current, totalScore: before.totalScore, ...annotations }, key)]);
+  await putSubmissionRows([await encryptSubmission({ ...current, ...(onlyAnnotations ? {} : { totalScore: before.totalScore }), ...annotations }, key)]);
   tally(result, 'scan_submissions');
 }
 
@@ -246,8 +247,8 @@ async function restoreGroupInto(
   await restoreAll(scores, (row) => `${row.submissionId}|${row.exerciseId}`, (row) => restoreScore(row, result));
   const reviews = usable.flatMap((item) => item.rows.gradingReviews ?? []);
   await restoreAll(reviews, (row) => row.submissionId, (row) => restoreReview(row, result));
-  const cleared = usable.flatMap((item) => item.cleared ?? []);
-  await restoreAll(cleared, (row) => row.id, (row) => refill(row, key, result));
+  const cleared = usable.flatMap((item) => (item.cleared ?? []).map((row) => ({ row, onlyAnnotations: item.kind === 'annotations' })));
+  await restoreAll(cleared, ({ row }) => row.id, ({ row, onlyAnnotations }) => refill(row, onlyAnnotations, key, result));
   await restoreRoster(usable, result);
   await settleEntries(usable, result.skipped);
 }
@@ -288,13 +289,27 @@ export async function restoreLocalGroup(
   return result;
 }
 
+const submissionsIn = (item: LocalTrashRecord) => [...(item.rows.submissions ?? []), ...(item.cleared ?? [])];
+
+/** Ids of the student's papers that trash entries still know: a deleted paper's row, or the label of an entry holding only its scores. */
+async function trashedPapersOf(items: LocalTrashRecord[], target: string): Promise<string[]> {
+  const subs = items.flatMap(submissionsIn);
+  // An entry's label pseudonym is the stored row's; its version is not kept, so it is compared in both forms.
+  const labels = items.filter((item) => item.submissionId && item.pseudonymHmac);
+  const keyed = await joinKeys(labels.map((item) => ({ examId: item.examId!, pseudonymHmac: item.pseudonymHmac!, pseudonymVersion: 1 as const })));
+  const subKeys = await joinKeys(subs);
+  return [
+    ...subs.filter((_, i) => subKeys[i] === target).map((s) => s.id),
+    ...labels.filter((item, i) => item.pseudonymHmac === target || keyed[i] === target).map((item) => item.submissionId!),
+  ];
+}
+
 /** Drops one student's rows from one trash entry; deletes the entry when nothing is left. */
-async function purgeStudentFromItem(item: LocalTrashRecord, target: string): Promise<void> {
+async function purgeStudentFromItem(item: LocalTrashRecord, target: string, erasedSubs: ReadonlySet<string>): Promise<void> {
   const students = item.rows.examStudents ?? [];
-  const subs = [...(item.rows.submissions ?? []), ...(item.cleared ?? [])];
-  const [studentKeys, subKeys] = await Promise.all([joinKeys(students), joinKeys(subs)]);
-  const erasedSubs = new Set(subs.filter((_, i) => subKeys[i] === target).map((s) => s.id));
-  if (erasedSubs.size === 0 && !studentKeys.includes(target)) return;
+  const studentKeys = await joinKeys(students);
+  const mentioned = [...submissionsIn(item).map((s) => s.id), ...(item.rows.exerciseScores ?? []).map((s) => s.submissionId), ...(item.rows.gradingReviews ?? []).map((r) => r.submissionId)];
+  if (!mentioned.some((id) => erasedSubs.has(id)) && !studentKeys.includes(target)) return;
   const rows: LocalTrashRecord['rows'] = {
     examStudents: students.filter((_, i) => studentKeys[i] !== target),
     submissions: (item.rows.submissions ?? []).filter((s) => !erasedSubs.has(s.id)),
@@ -371,9 +386,11 @@ async function teamsWithout(rows: GradeItemRecord[] | undefined, studentId: stri
   return changed ? next : null;
 }
 
-/** GDPR erasure: drops every row of one student (compared by join key) from this browser's trash. */
-export async function purgeLocalStudent(examId: string, target: string): Promise<void> {
+/** GDPR erasure: drops every row of one student (compared by join key; *submissionIds* are their live papers) from this browser's trash. */
+export async function purgeLocalStudent(examId: string, target: string, submissionIds: readonly string[] = []): Promise<void> {
   if (!hasTrash()) return;
-  const items = (await db.trash.toArray()).filter((item) => item.examId === examId);
-  await Promise.all(items.map((item) => purgeStudentFromItem(item, target)));
+  // A deleted exercise keeps everyone's scores under no exam.
+  const items = (await db.trash.toArray()).filter((item) => item.examId === examId || (!item.examId && item.rows.exerciseScores?.length));
+  const papers = new Set([...submissionIds, ...(await trashedPapersOf(items, target))]);
+  await Promise.all(items.map((item) => purgeStudentFromItem(item, target, papers)));
 }

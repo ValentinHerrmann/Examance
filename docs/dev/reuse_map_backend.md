@@ -25,7 +25,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - A cached value that is expensive to build and read from threads (manifests walked on first use) → `services/locked_cache.py` `locked_cache` (`lru_cache` plus a lock, so a cold burst builds it once); blocking file work in async code whose cleanup must not race it on cancellation → `services/texrunner.py` `_to_thread_settled`.
 - Artemis calls → only `services/artemis.py` (allow-listed hosts, `_get_json` for reads: `list_students`, `list_quizzes`, `exercise_scores`); reads go on `routers/integrations.py` `read_router` (no `result_delivery` switch), sends on `router` (`docs/dev/result_sharing.md`).
 - Code shared by Alembic migrations (e.g. stripping a dropped table's rows from trash payloads: `strip_trash`, `without_tables`) → `app/migration_helpers.py`; frozen, released migrations depend on it, so add functions, never change one (issue #481).
-- Feature gates (per-account switches) → `services/capabilities.py`; admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
+- Feature gates (per-account switches) → `services/capabilities.py`; a results write → `require_server_results_writable` there (`docs/dev/storage_modes.md`); admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
 
 ## Ownership and responses
 
@@ -36,7 +36,8 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 ## Storage, trash, statistics
 
 - Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`); raw bytes to the client through `GET .../submissions/{sub_id}/scan` (`SEALED_MEDIA_TYPE`, which GZip skips, IV in `SCAN_IV_HEADER`).
-- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`, `id_reserved` for creates with a client-chosen id) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
+- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`, `rewrite_entry` to change a kept entry, `purge_copies` for a permanent delete, `id_reserved` for creates with a client-chosen id) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
+- A write that may have waited while a person was erased → `services/erasures.py` (`require_not_erased`, `require_seen`; the erasure calls `begin` and `record`).
 - Exam statistics (issue #238) → erased only through `services/exam_statistics.forget_exams` when an exam goes for good; never on a results purge or a trash restore.
 
 ## Courses, gradebook, criterion sheets, participation

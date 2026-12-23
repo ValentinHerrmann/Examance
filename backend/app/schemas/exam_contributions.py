@@ -5,9 +5,9 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.exam import PseudonymVersion
+from app.schemas.exam import PseudonymVersion, validate_retention_until
 from app.schemas.exercise_contributions import ContributionDetail
 from app.schemas.exercise_sharing import ResyncOverride
 
@@ -112,6 +112,8 @@ class ExamContributionAccept(ExamContributionChoice):
     keep_version_ids: list[uuid.UUID] = Field([], max_length=200, description="In place: own versions with submissions.")
     retention_until: date | None = Field(None, description="New exam: its retention date.")
     pseudonym_version: PseudonymVersion = 1
+
+    _check_retention = field_validator("retention_until")(validate_retention_until)
 
 
 class ExamContributionReject(BaseModel):

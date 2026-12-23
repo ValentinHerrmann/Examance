@@ -144,8 +144,10 @@ export const rosterStudentRepository = {
 
   /** Deletes a persistent student with every enrolment, grade and participation note; exam rows copied from them stay. */
   async delete(studentId: string, opts: DeleteOptions = {}): Promise<void> {
-    // In every mode, best effort: a hybrid delete never reaches the server and an unrevoked link still expires.
-    await rosterShareKey(studentId).then(revokeRosterStudentSheetShares).catch((err) => console.warn('Could not revoke the student\'s sheet links:', err));
+    // In every mode: a hybrid delete never reaches the server. A GDPR erasure stops here when the links cannot be revoked; an ordinary delete goes on, since they still expire.
+    const revoked = rosterShareKey(studentId).then(revokeRosterStudentSheetShares);
+    if (opts.permanent) await revoked;
+    else await revoked.catch((err) => console.warn('Could not revoke the student\'s sheet links:', err));
     if (resultsAreLocal()) {
       const rows = await db.rosterStudents.where('id').equals(studentId).toArray();
       const enrolments = await db.courseEnrolments.where('studentId').equals(studentId).toArray();
@@ -191,13 +193,13 @@ export const enrolmentRepository = {
 
 /** Server-side writers for sealed rows as stored (nothing re-encrypted): used by `services/resultsMover.ts` and the roster erasure (`gdpr/rosterSubject.ts`). */
 export const rosterServerWriters = {
-  async courseDetails(row: CourseRecord): Promise<void> {
-    await api.patch(`/courses/${row.id}`, { details: sealedApi(row) }, { silentError: true });
+  async courseDetails(row: CourseRecord, headers?: Record<string, string>): Promise<void> {
+    await api.patch(`/courses/${row.id}`, { details: sealedApi(row) }, { silentError: true, headers });
   },
-  async student(row: RosterStudentRecord): Promise<void> {
-    await api.put(studentPath(row.id), sealedApi(row), { silentError: true });
+  async student(row: RosterStudentRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(studentPath(row.id), sealedApi(row), { silentError: true, headers });
   },
-  async enrolment(row: EnrolmentRecord): Promise<void> {
-    await api.put(enrolmentPath(row.id), enrolmentBody(row), { silentError: true });
+  async enrolment(row: EnrolmentRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(enrolmentPath(row.id), enrolmentBody(row), { silentError: true, headers });
   },
 };

@@ -287,6 +287,8 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 **Addresses in the audit log.** For a request made for an account (signed in, registering, requesting a password reset, or a failed sign-in, `LOGIN_FAILED`), the audit log writes the client's IP address as a keyed hash (HMAC-SHA-256, key derived from `SECRET_KEY`, `services/crypto.hash_ip`), so equal addresses can be matched; after a rotation of `SECRET_KEY` new hashes no longer match earlier ones. No endpoint returns the hash. The retention job deletes every entry, hash included, after `AUDIT_LOG_RETENTION_DAYS` (default 365). The backend's own log holds operating and error messages without IP addresses; requests are not logged one by one.
 
+**GDPR erasures in the audit log.** Next to the `DELETE` entry, an erasure notes the hash of exam and pseudonym (or of the roster id), dated when the teacher asked for it. The server compares it with changes that waited on another device (`docs/dev/trash.md`).
+
 ---
 
 ## 3. Data Storage Topology & Encryption-at-Rest
@@ -304,7 +306,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 | `omrTemplates` | `id, examId` | Detected bubble/fiducial page rects (`OmrTemplatePayload.pages`), used for MC auto-grading | Opaque Binary Ciphertext / Purged |
 | `exerciseResources` | `id, exerciseId, [exerciseId+filename]` | Raw file bytes (`dataCt`) of a teacher-uploaded LaTeX resource (image, PDF, data file). `filename`, `mimeType` and `byteSize` stay plaintext — they are index/display fields, not content | Opaque Binary Ciphertext / Purged |
 | `auditLog` | `id, action, timestamp` | Action note details | Opaque Binary Ciphertext / Purged |
-| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted | Opaque Binary Ciphertext / Purged |
+| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted. Entries taken over from the server's trash are sealed for this browser with the same key and bindings | Opaque Binary Ciphertext / Purged |
 
 **Pseudonyms are keyed per exam (S3, issue #177).** `pseudonymHmac` is `HMAC(K_exam, SHA-256(raw))`, with `K_exam = HKDF-SHA-256(data key, "examance-pseudonym-v1", examId)` derived in the browser and never sent. The server and the plain IndexedDB columns therefore hold no value that can be tested against a guessed name or school id, and the same pupil gets unrelated values in different exams. Rows of older builds (version 1: the raw value in IndexedDB, its unkeyed SHA-256 on the server) are re-keyed after unlock by `services/pseudonymRekey.ts`; on the server that is a rename the client sends as old/new pairs, so the server learns which old value became which new one, nothing more. Details and limits: [dev/pseudonym_hmac_and_aad.md](dev/pseudonym_hmac_and_aad.md).
 
@@ -638,7 +640,7 @@ A teacher can hand each pupil their graded exam PDF through a personal link (`/r
 
 Pupils can object to the grading of each (sub)exercise through their result link, and the teacher answers under the same link. Full design: [dev/grading_review.md](dev/grading_review.md).
 
-* **Sealed objections and replies on the server** (`result_share_reviews`): AES-256-GCM ciphertext under `K_review = HKDF(content key, salt = share id)`, plus timestamps (submitted, opened, replied). Max. 500 characters per item. The server cannot read them; with factor `sticker` or `code` a third party that only carried the link cannot read or forge an objection. With factor `none` whoever holds the link can, the same trust as reading the result. They die with the share (expiry, revocation, re-share, exam or account deletion).
+* **Sealed objections and replies on the server** (`result_share_reviews`): AES-256-GCM ciphertext under `K_review = HKDF(content key, salt = share id)`, plus timestamps (submitted, opened, replied). Max. 500 characters per item. The server cannot read them; with factor `sticker` or `code` a third party that only carried the link cannot read or forge an objection. With factor `none` whoever holds the link can, the same trust as reading the result. They die with the share (expiry, revocation, re-share, exam or account deletion). A promised deadline holds: after an admin blocks the `objections` module, links already sent keep accepting objections until then, and the teacher can still read and answer them; new links get no deadline.
 * **Wrapped share keys.** New shares store `wrapped_key`: token and content key sealed under `K_wrap`, derived from the account's data key, so only the owning teacher can update the share in place (`PUT …/content`) or put the link into the reply mail. The server cannot unwrap it. Shares made earlier have none and stay readable but cannot be updated.
 * **Public write endpoints.** `POST /api/v1/shares/{id}/review` and `…/review/withdraw` need no session, are limited to 30 per minute and IP, require the lookup secret and answer every failure with the same `404 ERR_SHARE_NOT_FOUND`. The pupil's IP is processed only for the rate limit: the audit entry (`REVIEW_SUBMITTED`, in the teacher's name) carries no address hash.
 * **Results record.** "Send reply" also saves a `GradingReviewRecord` (`grading_reviews` on the server, IndexedDB in `hybrid`), sealed client-side like a score and gated by `server_results` on the server. It outlives the link and is part of the personal exam data: it goes through the storage mover, trash, archives, the subject access export and the submission and exam cascades.
@@ -647,7 +649,7 @@ Pupils can object to the grading of each (sub)exercise through their result link
 
 ### Team sign-up links (issue #434)
 
-Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off answers `403 ERR_FEATURE_NOT_ALLOWED` for the teacher and the uniform 404 for the link). Full design: [dev/team_signup.md](dev/team_signup.md).
+Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher's app still takes over the waiting teams and can close it). Full design: [dev/team_signup.md](dev/team_signup.md).
 
 * **What the server stores** (`team_signup_*`): the sealed header (names of the pupils not yet in a group, size limits, the teacher's question), the token wrapped under `K_wrap`, the SHA-256 of the lookup secret, opaque per-link handles of the pupils already in a team (`HMAC(K_sticker, …)`), SHA-256 hashes of one-time codes and the sealed teams waiting to be added. No name in plaintext, no key.
 * **Graded pupils** are never on the link: their names stay out of the header and their handles are claimed.
@@ -778,10 +780,13 @@ may use comes from `GET /user/capabilities` (`backend/app/services/capabilities.
 An admin sets three switches per account (issues #53, #65), and all are enforced:
 
 * `server_results`: the `all-server` mode is allowed (`hybrid` always is). The
-  server refuses result *writes* (students, submissions, scores, restore) with
+  server refuses result *writes* (students, submissions, scores) with
   `403 ERR_FEATURE_NOT_ALLOWED` for an account that has the switch off and is not
   currently in `all-server`; reads and deletes are never refused, because the
-  move and erasure need them.
+  move and erasure need them. For a `hybrid` account with the switch on it
+  answers `503 ERR_RESULTS_IN_BROWSER`. This is a safeguard for the app's own
+  saves: the app announces a move or an erasure on each request, and the server
+  turns away results sent without it (dev/storage_modes.md "The server follows the mode").
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and
@@ -828,7 +833,9 @@ every result has arrived, so an interrupted move leaves the old mode and its
 data intact and can be repeated. Afterwards the user decides each time whether to
 keep or delete the old copy; the server copy is soft-deleted with the existing
 7-day temporary retention and is not placed in the trash (the move is a deliberate
-decision, not a delete to undo). The retention run stamps the live exam when it
+decision, not a delete to undo). Results the teacher deleted shortly before and that
+still wait in the server's trash move into this browser's trash, sealed, for their
+remaining days; the server erases exactly the entries the browser read back. The retention run stamps the live exam when it
 erases such rows (`exams.results_purged_at`, a timestamp only, no content), which the
 account export reports. Deletes the teacher makes afterwards are restorable from the
 Trash page (issues #125 and #196; the old Settings card "Restore results deleted from

@@ -34,7 +34,7 @@ from app.schemas.submission import (
     SubmissionResponse,
     SubmissionScoreUpdate,
 )
-from app.services import scan_storage, trash, trash_snapshots
+from app.services import erasures, scan_storage, trash, trash_snapshots
 from app.services.agent_scopes import SCANS_READ
 from app.services.capabilities import ensure_module, require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
@@ -362,6 +362,7 @@ async def _upsert_existing(
 )
 async def upload_submission(
     body: SubmissionCreate,
+    request: Request,
     trash_scope: trash.Trash,
     db: DB,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
@@ -372,6 +373,7 @@ async def upload_submission(
         # Scans fill the server's storage: an admin may block them (issue #219); paper points need none.
         ensure_module(teacher, "scans")
     await require_pseudonym_version(db, exam.id, body.pseudonym_version)
+    await erasures.require_not_erased(db, request, teacher, erasures.exam_student(exam.id, body.pseudonym_hmac))
     await _require_exam_version(body, exam, db)
     await _ensure_student_identity(body, exam, db)
     uploaded = _decode_upload(body)

@@ -17,7 +17,8 @@ class SubmissionCreate(BaseModel):
     scan_iv_b64: str | None = None
     annotation_ciphertext_b64: str | None = None
     annotation_iv_b64: str | None = None
-    total_score: float | None = None
+    # Only non-numbers are refused: a bound would turn away stored results on a move or an import.
+    total_score: float | None = Field(default=None, allow_inf_nan=False)
     #: Omitting the annotation ciphertext keeps the stored layer; this deletes it.
     clear_annotations: bool = False
     #: The teacher looked through the marks an agent token wrote: ends `annotation_agent_at` of the layer sent along.
@@ -43,7 +44,7 @@ class SubmissionAnnotationsUpdate(BaseModel):
 
 class SubmissionScoreUpdate(BaseModel):
     """Schema for updating submission score."""
-    total_score: float | None = Field(default=None, ge=0)
+    total_score: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class SubmissionResponse(BaseModel):

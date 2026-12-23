@@ -171,7 +171,8 @@ function examDoc(exercises: SampleExercise[], solution: boolean): string {
   return buildExamLatex(SAMPLE_EXAM, inputs, solution ? 'sans,punkte,antworten' : 'sans,punkte', [], { fill: false });
 }
 
-function exerciseDoc(exercise: SampleExercise, solution: boolean): string {
+/** One exercise as the editor compiles it (marked, as `Sample.build`). */
+export function exerciseDoc(exercise: SampleExercise, solution: boolean): string {
   return buildExerciseDocument(formatExerciseLatex(exercise.body, exercise.name, undefined, exercise.name), { solution, accountPackages: [] });
 }
 

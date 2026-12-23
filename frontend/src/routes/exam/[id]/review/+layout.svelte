@@ -15,6 +15,9 @@
   let active = $derived(page.url.pathname.startsWith(reviewsHref(examId)) ? "objections" : "share");
   // Open objections, counted by the exam layout from the share list (no extra request).
   let objections = $derived($examNavContext?.examId === examId ? $examNavContext.progress.review?.objections : undefined);
+  // Objections students may still send stay reachable after the module was switched off.
+  let showObjections = $derived($moduleOn("objections") || active === "objections" || !!objections);
+  let showShare = $derived(active === "share" || ($moduleOn("scans") && $moduleOn("result_sharing")));
 </script>
 
 <div class="px-3 pt-2 xl:px-6 xl:pt-3">
@@ -23,8 +26,8 @@
     label={$t("exam.sidebar.review")}
     value={active}
     items={[
-      { id: "share", label: $t("exam.review.tabShare"), href: shareHref(examId), icon: actionIcons.share },
-      ...($moduleOn("objections") ? [{ id: "objections", label: $t("exam.review.tabObjections"), href: reviewsHref(examId), icon: faCommentDots, ...(objections ? { count: objections } : {}) }] : []),
+      ...(showShare ? [{ id: "share", label: $t("exam.review.tabShare"), href: shareHref(examId), icon: actionIcons.share }] : []),
+      ...(showObjections ? [{ id: "objections", label: $t("exam.review.tabObjections"), href: reviewsHref(examId), icon: faCommentDots, ...(objections ? { count: objections } : {}) }] : []),
     ]}
   />
 </div>
