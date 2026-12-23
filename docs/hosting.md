@@ -194,7 +194,7 @@ The backend image contains a pinned TeX Live 2026 (XeLaTeX) in `/opt/texlive`, i
 $COMPOSE exec latex sh /app/latex-warmup/warmup.sh
 ```
 
-To start from scratch: stop the stack, `docker volume rm examance_latex_formats`, and `up -d` again. The cache holds only public TeX data, never exam content. Servers updated from the Tectonic engine can remove the unused `examance_tectonic_cache` volume with `docker volume rm`.
+To start from scratch: stop the stack, `docker volume rm examance_latex_formats`, and `up -d` again. The cache holds formats built from the part of a document before its content (layout options and packages) and is rebuilt on demand. Servers updated from the Tectonic engine can remove the unused `examance_tectonic_cache` volume with `docker volume rm`.
 
 **The browser engine reads the same tree.** The API serves `/opt/texlive` read-only at `GET /api/v1/texlive/*` (signed-in accounts only; documentation, sources and scripts are left out). A browser fetches only the files its documents read (about 18 MB for the exam template) and keeps them until the image's tree changes. A host without the image's TeX Live answers `503 ERR_TEXLIVE_UNAVAILABLE`, and the browser engine then cannot compile.
 

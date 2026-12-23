@@ -127,7 +127,7 @@ def _box_command(cmd: list[str], job: Path, options: list[str]) -> list[str]:
 
 @cache
 def runs_confined() -> bool:
-    """Whether this system can limit each run to its own files (Landlock), tried once with the real tool. Blocking: call it off the event loop."""
+    """Whether this system can limit each run to its own files (Landlock), tried with the real tool until it gives an answer. OSError when it gave none (e.g. a timeout): nothing runs then and the next call tries again. Blocking: call it off the event loop."""
     if not sys.platform.startswith("linux"):
         return False
     job = Path(tempfile.mkdtemp(prefix="examance-box-"))
@@ -135,11 +135,13 @@ def runs_confined() -> bool:
         (job / _JOB_HOME).mkdir()
         cmd = _box_command(["xelatex", "--version"], job, [f"--read={CONFIG_DIR}", "--self-test"])
         done = subprocess.run(cmd, cwd=job, env=_child_env(job), capture_output=True, timeout=30, check=False)  # noqa: S603 - fixed arguments
-    except (OSError, subprocess.SubprocessError):
-        return False
+    except subprocess.SubprocessError as exc:
+        raise OSError("The TeX box did not answer") from exc
     finally:
         shutil.rmtree(job, ignore_errors=True)
-    return done.returncode in (0, tex_box.TOOL_MISSING)
+    if done.returncode not in (0, tex_box.TOOL_MISSING, tex_box.NO_LANDLOCK):
+        raise OSError(f"The TeX box failed its test (code {done.returncode})")
+    return done.returncode != tex_box.NO_LANDLOCK
 
 
 # Process-wide cap on concurrent TeX runs; read from the environment, not app.config, so the worker never loads the backend settings.
@@ -244,7 +246,7 @@ async def _run(
             if proc.returncode is None:
                 _kill(proc)
                 await proc.wait()
-    if proc.returncode in (tex_box.BOX_FAILED, tex_box.TOOL_MISSING):
+    if proc.returncode in (tex_box.NO_LANDLOCK, tex_box.BOX_FAILED, tex_box.TOOL_MISSING):
         raise OSError(f"{cmd[0]} could not be started (code {proc.returncode})")
     return proc.returncode or 0, err_path.read_bytes()
 

@@ -1,11 +1,13 @@
-"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but os, sys and ctypes, never the app: it runs before every TeX pass, and any other module doubles its start time."""
+"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but ctypes, errno, os and sys, never the app: it runs before every TeX pass, and any other module doubles its start time."""
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 import sys
 
 # Exit codes TeX tools never use, so the runner can tell "TeX failed" from "TeX never ran".
+NO_LANDLOCK = 125
 BOX_FAILED = 126
 TOOL_MISSING = 127
 
@@ -19,6 +21,8 @@ _SYSTEM_PATHS = (
 _CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
 _ASK_VERSION = 1
 _RULE_PATH_BENEATH = 1
+# A kernel without Landlock, one with it switched off, and a container that forbids the calls.
+_NOT_SUPPORTED = (errno.ENOSYS, errno.EOPNOTSUPP, errno.EPERM)
 _PR_SET_NO_NEW_PRIVS = 38
 
 _EXECUTE, _WRITE_FILE, _READ_FILE, _READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
@@ -110,26 +114,33 @@ def _reads(path: str) -> bool:
         return False
 
 
+def _enter(job: str, read: list[str], self_test: bool) -> int:
+    """`confine`, as an exit code: 0 or NO_LANDLOCK; OSError for anything unexpected."""
+    try:
+        confine(job, read)
+    except OSError as exc:
+        if exc.errno in _NOT_SUPPORTED:
+            return NO_LANDLOCK
+        raise
+    # This file lies outside every granted path.
+    return NO_LANDLOCK if self_test and _reads(__file__) else 0
+
+
 def main(argv: list[str]) -> int:
-    read: list[str] = []
-    flags: set[str] = set()
+    options: dict[str, list[str]] = {}
     while argv and argv[0].startswith("--"):
         name, _, value = argv.pop(0).partition("=")
-        if name == "--read":
-            read.append(value)
-        else:
-            flags.add(name)
-    if len(argv) < 2 or not flags <= {"--open", "--self-test"}:
+        options.setdefault(name, []).append(value)
+    if len(argv) < 2 or not options.keys() <= {"--read", "--open", "--self-test"}:
         print("TeX box: wrong arguments", file=sys.stderr)
         return BOX_FAILED
     job, *command = argv
     tool = _which(command[0])
     try:
-        if "--open" not in flags:
-            confine(job, [*read, *(_tex_tree(tool) if tool else [])])
-            # This file lies outside every granted path.
-            if "--self-test" in flags and _reads(__file__):
-                return BOX_FAILED
+        if "--open" not in options:
+            read = [*options.get("--read", []), *(_tex_tree(tool) if tool else [])]
+            if code := _enter(job, read, "--self-test" in options):
+                return code
         if tool is None:
             return TOOL_MISSING
         os.execv(tool, command)  # noqa: S606 - the runner's fixed tool names, never a shell
