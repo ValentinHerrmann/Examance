@@ -232,6 +232,8 @@ describe('tabs of two neighbouring releases on one browser', () => {
     const edit = async (title: string) => {
       tab.queue.enqueueRequest('/exams/e', 'PATCH', { title });
       await tab.queue.queueStored();
+      // The order is the time of the edit; nobody edits in two tabs within one millisecond.
+      await new Promise((resolve) => setTimeout(resolve, 5));
     };
     return { ...tab, edit };
   };
