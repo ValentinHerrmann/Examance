@@ -32,7 +32,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey, sessionNonce: new Uint8Array(12) });
     offlineQueue.set([]);
     await vi.waitFor(async () => expect(await db.offlineQueue.count()).toBe(0));
-    rejectedWritesStore.set({ count: 0, lastMessage: '' });
+    rejectedWritesStore.set({ count: 0, lastMessage: '', urls: [] });
     workspaceIdStore.set('w');
     workspaceStatusStore.set({ state: 'ok' });
     // The opened workspace replays by itself; that run must not meet the entries of the test.

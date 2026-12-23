@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Alert, Button, ConfirmDialog } from "#lib/components/ui";
+  import { apiErrorMessage } from "#lib/api/client";
+  import { sendHeldWrites } from "#lib/courses/heldCourseWrites";
   import { t } from "#lib/i18n";
-  import { dropHeldWrites, dropUnreadableWrites, heldReasons, heldWritesCount, releaseHeldWrites, unreadableWritesCount } from "#lib/services/offlineQueue";
+  import { dropHeldWrites, dropUnreadableWrites, heldReasons, heldWritesCount, unreadableWritesCount } from "#lib/services/offlineQueue";
   import { requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { refreshCapabilities } from "#lib/db/workspace";
   import { allowedStorageModes } from "#lib/stores/capabilities";
@@ -10,10 +12,11 @@
   /** Changes the server did not take, with the reason (storage location, a blocked module, a student erased since, another refusal); they stay stored here until the teacher decides. */
   let question = $state<"send" | "discard" | "discardUnreadable" | null>(null);
   let busy = $state(false);
+  let failed = $state("");
   let mode = $derived($storagePolicyStore.storageMode);
   let canSwitch = $derived($allowedStorageModes.includes("all-server"));
 
-  const ACTIONS = { send: releaseHeldWrites, discard: dropHeldWrites, discardUnreadable: dropUnreadableWrites };
+  const ACTIONS = { send: sendHeldWrites, discard: dropHeldWrites, discardUnreadable: dropUnreadableWrites };
 
   $effect(() => {
     // A held write is the first sign of a mode changed on another device: this tab takes over the current one.
@@ -23,8 +26,11 @@
   async function confirm() {
     if (!question) return;
     busy = true;
+    failed = "";
     try {
       await ACTIONS[question]();
+    } catch (err) {
+      failed = apiErrorMessage(err, String(err));
     } finally {
       busy = false;
       question = null;
@@ -39,6 +45,7 @@
     {#if $heldReasons.erasure}{$t("storagePolicy.held.erasure")}{/if}
     {#if $heldReasons.message}{$t("storagePolicy.held.refused", { reason: $heldReasons.message })}{/if}
     {#if mode === "all-server" && !$heldReasons.storage}{$t("storagePolicy.held.decide")}{:else if mode === "all-server"}{$t("storagePolicy.held.sendHint")}{:else if canSwitch}{$t("storagePolicy.held.switchHint")}{:else}{$t("storagePolicy.held.notAllowedHint")}{/if}
+    {#if failed}{$t("storagePolicy.held.sendFailed", { reason: failed })}{/if}
     {#snippet actions()}
       {#if mode === "all-server"}
         <Button variant="outlined" severity="warning" size="sm" onClick={() => (question = "send")}>{$t("storagePolicy.held.send")}</Button>

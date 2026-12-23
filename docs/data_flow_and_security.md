@@ -286,7 +286,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 **Addresses in the audit log.** For a request made for an account (signed in, registering, requesting a password reset, or a failed sign-in, `LOGIN_FAILED`), the audit log writes the client's IP address as a keyed hash (HMAC-SHA-256, key derived from `SECRET_KEY`, `services/crypto.hash_ip`), so equal addresses can be matched; after a rotation of `SECRET_KEY` new hashes no longer match earlier ones. No endpoint returns the hash. The retention job deletes every entry, hash included, after `AUDIT_LOG_RETENTION_DAYS` (default 365). The backend's own log holds operating and error messages without IP addresses; requests are not logged one by one.
 
-**GDPR erasures in the audit log.** Next to the `DELETE` entry, an erasure notes the hash of exam and pseudonym (or of the roster id), dated when the teacher asked for it. The server compares it with changes that waited on another device, so an older one does not create the person again (`docs/dev/trash.md`).
+**GDPR erasures in the audit log.** Next to the `DELETE` entry, an erasure notes the hash of exam and pseudonym (or of the roster id), dated when the teacher asked for it. The server compares it with changes that waited on another device (`docs/dev/trash.md`).
 
 ---
 

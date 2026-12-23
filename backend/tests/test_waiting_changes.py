@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -10,7 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit_log import AuditLog
-from app.services import erasures
+from app.models.teacher import Teacher
+from app.models.trash_item import TrashItem
+from app.services import erasures, trash_snapshots
 from app.services.tokens import sha256_hex
 
 from .factors import sign_in, unique_email
@@ -56,7 +59,7 @@ async def exam_id(client: AsyncClient, db: AsyncSession) -> str:
     return (await _exam_with_submission(client, db, unique_email("waited")))[0]
 
 
-async def test_a_change_made_before_the_erasure_does_not_create_the_person_again(client: AsyncClient, exam_id: str) -> None:
+async def test_a_change_made_before_the_erasure_answers_410(client: AsyncClient, exam_id: str) -> None:
     await _erase(client, exam_id)
     for add in (_add_student, _add_paper):
         refused = await add(client, exam_id, waiting(HOUR))
@@ -125,6 +128,29 @@ async def test_the_log_keeps_the_time_the_deletion_ran(client: AsyncClient, exam
     assert asked is not None
     assert ran is not None
     assert (ran - asked).total_seconds() > 3600
+
+
+async def test_the_erasure_reaches_what_a_write_put_into_the_trash_while_it_waited(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    exam_id, _, paper = await _exam_with_submission(client, db, unique_email("waitedtrash"))
+    layer = {"id": paper, "pseudonym_hmac": ANNA, "pseudonym_version": 1,
+             "annotation_ciphertext_b64": SEALED["payload_ciphertext_b64"], "annotation_iv_b64": SEALED["payload_iv_b64"]}
+    assert (await client.post(f"/api/v1/exams/{exam_id}/submissions", json=layer)).status_code == 201
+    begin = erasures.begin
+
+    async def after_a_cleared_layer(session: AsyncSession, teacher: Teacher) -> None:
+        """The write that held the account lock commits just before the erasure gets it."""
+        snap = await trash_snapshots.snapshot_grading(session, uuid.UUID(paper), scores=False)
+        now = datetime.now(UTC)
+        session.add(TrashItem(teacher_id=teacher.id, group_id=uuid.uuid4(), kind="annotations", exam_id=uuid.UUID(exam_id),
+                              label={"pseudonym_hmac": ANNA}, payload=snap.encode(), blob_refs=[], deleted_at=now, purge_after=now + timedelta(days=7)))
+        await session.flush()
+        await begin(session, teacher)
+
+    monkeypatch.setattr(erasures, "begin", after_a_cleared_layer)
+    await _erase(client, exam_id)
+    assert (await db.scalars(select(TrashItem.id))).all() == []
 
 
 # --- roster students, seats and teams ----------------------------------------------------------
