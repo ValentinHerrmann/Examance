@@ -14,7 +14,7 @@
 <circle cx="25" cy="94" r="5" fill="#009688"/>
 <text class="mu" x="35" y="98" style="font-size:12px">Backend <tspan class="tx" style="font-size:12px">44.7k</tspan></text>
 <circle cx="215" cy="94" r="5" fill="#FF3E00"/>
-<text class="mu" x="225" y="98" style="font-size:12px">Frontend <tspan class="tx" style="font-size:12px">128.2k</tspan></text>
+<text class="mu" x="225" y="98" style="font-size:12px">Frontend <tspan class="tx" style="font-size:12px">128.3k</tspan></text>
 <line class="ln" x1="48" x2="394" y1="300.0" y2="300.0"/>
 <text class="mu" x="40" y="304.0" text-anchor="end" style="font-size:12px">0</text>
 <line class="ln" x1="48" x2="394" y1="241.3" y2="241.3"/>
