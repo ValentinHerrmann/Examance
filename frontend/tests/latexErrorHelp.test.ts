@@ -26,6 +26,11 @@ describe('explainTexErrors', () => {
   it('prefers the specific Schulaufgabe package hint over the generic one', () => {
     expect(explainTexErrors("! Package Schulaufgabe Error: Package `foo' was not loaded").map((c) => c.id)).toEqual(['bodyPackage']);
   });
+
+  it('explains a compile that went over the limits of the server', () => {
+    const log = '! The document needs more memory or writes larger files than a compile on the server may use.\n';
+    expect(explainTexErrors(log).map((c) => c.id)).toEqual(['serverLimit']);
+  });
 });
 
 describe('buildAiPrompt', () => {

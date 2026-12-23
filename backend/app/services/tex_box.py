@@ -1,4 +1,4 @@
-"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but ctypes, errno, os and sys, never the app: it runs before every TeX pass, and any other module doubles its start time."""
+"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--limit=NAME:VALUE …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but ctypes, errno, os, resource and sys, never the app: it runs before every TeX pass, and any other module doubles its start time."""
 from __future__ import annotations
 
 import ctypes
@@ -24,6 +24,8 @@ _RULE_PATH_BENEATH = 1
 # A kernel without Landlock, one with it switched off, and a container that forbids the calls.
 _NOT_SUPPORTED = (errno.ENOSYS, errno.EOPNOTSUPP, errno.EPERM)
 _PR_SET_NO_NEW_PRIVS = 38
+SIGXFSZ = 25
+_OOM_SCORE = "500"
 
 _EXECUTE, _WRITE_FILE, _READ_FILE, _READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 _REMOVE_DIR, _REMOVE_FILE, _MAKE_DIR, _MAKE_REG = 1 << 4, 1 << 5, 1 << 7, 1 << 8
@@ -87,9 +89,27 @@ def _tex_tree(tool: str) -> list[str]:
     return []
 
 
-def confine(job: str, read: list[str]) -> None:
+def _limit(libc: ctypes.CDLL, limits: list[str]) -> None:
+    """Apply `NAME:VALUE` resource limits (AS, CORE, CPU, FSIZE), never above what this process already has."""
+    import resource  # not at the top: the runner imports this module on systems without it as well
+
+    for name, value in (item.split(":") for item in limits):
+        which = getattr(resource, f"RLIMIT_{name}")
+        hard = resource.getrlimit(which)[1]
+        allowed = int(value) if hard == resource.RLIM_INFINITY else min(int(value), hard)
+        resource.setrlimit(which, (allowed, allowed))
+    # Python ignores the "file too large" signal and the tool would inherit that; its default ends the tool.
+    libc.signal(SIGXFSZ, None)
+    # When the container runs out of memory, the kernel ends TeX before the worker.
+    try:
+        with open("/proc/self/oom_score_adj", "w", encoding="ascii") as file:
+            file.write(_OOM_SCORE)
+    except OSError:
+        pass
+
+
+def confine(libc: ctypes.CDLL, job: str, read: list[str]) -> None:
     """Limit this process and all it starts to *job* (read and write), *read* and the system's programs, libraries and fonts; OSError when the system cannot."""
-    libc = ctypes.CDLL(None, use_errno=True)
     create = ctypes.c_long(_CREATE_RULESET)
     version = _call(libc, "syscall", create, None, ctypes.c_size_t(0), _ASK_VERSION)
     known = (1 << _RIGHTS_BY_VERSION.get(version, _ALL_RIGHTS)) - 1
@@ -116,10 +136,10 @@ def _reads(path: str) -> bool:
         return False
 
 
-def _enter(job: str, read: list[str], self_test: bool) -> int:
+def _enter(libc: ctypes.CDLL, job: str, read: list[str], self_test: bool) -> int:
     """`confine`, as an exit code: 0 or NO_LANDLOCK; OSError for anything unexpected."""
     try:
-        confine(job, read)
+        confine(libc, job, read)
     except OSError as exc:
         if exc.errno in _NOT_SUPPORTED:
             return NO_LANDLOCK
@@ -133,21 +153,23 @@ def main(argv: list[str]) -> int:
     while argv and argv[0].startswith("--"):
         name, _, value = argv.pop(0).partition("=")
         options.setdefault(name, []).append(value)
-    if len(argv) < 2 or not options.keys() <= {"--read", "--open", "--self-test"}:
+    if len(argv) < 2 or not options.keys() <= {"--read", "--limit", "--open", "--self-test"}:
         print("TeX box: wrong arguments", file=sys.stderr)
         return BOX_FAILED
     job, *command = argv
     tool = _which(command[0])
+    libc = ctypes.CDLL(None, use_errno=True)
     try:
+        _limit(libc, options.get("--limit", []))
         if "--open" not in options:
             read = [*options.get("--read", []), *(_tex_tree(tool) if tool else [])]
-            if code := _enter(job, read, "--self-test" in options):
+            if code := _enter(libc, job, read, "--self-test" in options):
                 return code
         if tool is None:
             return TOOL_MISSING
         # Starting a tool is this program's job; the runner passes fixed names, never a shell.
         os.execv(tool, command)  # NOSONAR(S8701,S8705) # noqa: S606
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"TeX box: {exc}", file=sys.stderr)
     return BOX_FAILED
 

@@ -47,6 +47,17 @@ _MAX_ERROR_LINES = 5
 _PDF_NAME = "main.pdf"
 _MAX_ERROR_LINE_CHARS = 200
 _MAX_LOG_CHARS = 256 * 1024
+_MAX_STDERR_BYTES = 64 * 1024
+
+# Limits of one run. Memory: a full exam takes about 350 MB of address space and TeX's own tables end near that. The job's folder shares /tmp (512 MB in the worker) with one other job.
+MAX_RUN_MEMORY_BYTES = 1024**3
+MAX_RUN_FILE_BYTES = 100 * 1024**2
+MAX_JOB_BYTES = 200 * 1024**2
+MAX_PDF_BYTES = 64 * 1024**2
+_SIZE_CHECK_SECONDS = 1.0
+# Exit by "file too large", or by a kill of the kernel (container out of memory, CPU limit; `_kill` never gets this far).
+_ENDED_BY_LIMIT = (-tex_box.SIGXFSZ, -9)
+_TOO_LARGE = "The document needs more memory or writes larger files than a compile on the server may use."
 
 # Auxiliary files a compile hands back and accepts as seeds (issue #341): a seeded run usually needs one TeX pass, not two.
 AUX_FILE_NAMES = ("main.aux", "main.toc", "main.out")
@@ -67,6 +78,9 @@ _AFTER_DUMP = (
 
 # Lines the format wrapper inserts before the document body: SyncTeX counts them, the client subtracts them (issue #347).
 FORMAT_LINE_SHIFT = (_BEFORE_DUMP + _AFTER_DUMP).count("\n")
+_ERROR_LINE = re.compile(r"^!", re.MULTILINE)
+# What TeX, xdvipdfmx and the C library say when memory runs out.
+_OUT_OF_MEMORY = re.compile(rb"memory exhausted|out of memory|cannot allocate memory|bad_alloc", re.IGNORECASE)
 _LOG_LINE = re.compile(r"^l\.(\d+)(?: (.*))?$", re.MULTILINE)
 
 
@@ -179,37 +193,46 @@ def safe_path(tmpdir: Path, rel_path: str) -> Path:
     return target
 
 
-def _read_tex_log(tmpdir: Path, stderr: bytes) -> str:
-    """The full TeX log (stderr if main.log is missing) for the requesting teacher only: the tmpdir path becomes "./" and the size is capped, keeping the tail. Never write it to server logs."""
-    log_file = tmpdir / "main.log"
+def _read_tail(path: Path, limit: int) -> tuple[bytes, bool]:
+    """The last *limit* bytes of *path* and whether that cut something off; empty when it cannot be read. Documents decide how large these files get, so never read one whole."""
     try:
-        text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+        with path.open("rb") as file:
+            size = file.seek(0, os.SEEK_END)
+            file.seek(max(0, size - limit))
+            return file.read(limit), size > limit
     except OSError:
-        text = ""
+        return b"", False
+
+
+def _read_tex_log(tmpdir: Path, stderr: bytes) -> str:
+    """The TeX log for the requesting teacher only, with stderr when the log names no error: the tmpdir path becomes "./" and the size is capped, keeping the tail. Never write it to server logs."""
+    tail, cut = _read_tail(tmpdir / "main.log", _MAX_LOG_CHARS)
+    text = tail.decode("utf-8", errors="replace")
     if not text.strip():
         text = stderr.decode("utf-8", errors="replace")
+    elif stderr and not _ERROR_LINE.search(text):
+        text += "\n" + stderr.decode("utf-8", errors="replace")
     for prefix in {str(tmpdir), str(tmpdir.resolve())}:
         text = text.replace(prefix + os.sep, "./").replace(prefix, ".")
-    if len(text) > _MAX_LOG_CHARS:
-        text = "[... log truncated ...]\n" + text[-_MAX_LOG_CHARS:]
-    return text
+    return "[... log truncated ...]\n" + text if cut else text
+
+
+def _too_large(tmpdir: Path, stderr: bytes = b"") -> CompilationError:
+    """The error of a run over its limits; the "! " line lets the app explain it (lib/latex/errorHelp.ts)."""
+    return CompilationError(
+        f"LaTeX compilation failed: {_TOO_LARGE}", log=f"{_read_tex_log(tmpdir, stderr)}\n! {_TOO_LARGE}\n",
+    )
 
 
 def _extract_tex_error(tmpdir: Path) -> str:
     """TeX's own error lines (starting with "!") from main.log: the short ``detail`` that may also be written to server logs. The full log only goes back to the caller (``_read_tex_log``)."""
-    log_file = tmpdir / "main.log"
     error_lines: list[str] = []
-    if log_file.exists():
-        try:
-            log_content = log_file.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            log_content = ""
-        for line in log_content.splitlines():
+    with contextlib.suppress(OSError), (tmpdir / "main.log").open("rb") as file:
+        # Line by line with a cap: a document decides how long the log and its lines get.
+        while len(error_lines) < _MAX_ERROR_LINES and (line := file.readline(_MAX_LOG_CHARS)):
             stripped = line.strip()
-            if stripped.startswith("!"):
-                error_lines.append(stripped[:_MAX_ERROR_LINE_CHARS])
-            if len(error_lines) >= _MAX_ERROR_LINES:
-                break
+            if stripped.startswith(b"!"):
+                error_lines.append(stripped.decode("utf-8", errors="replace")[:_MAX_ERROR_LINE_CHARS])
     if error_lines:
         return " | ".join(error_lines)
     return "No TeX diagnostic was produced; check the document for errors."
@@ -221,13 +244,47 @@ def _kill(proc: asyncio.subprocess.Process) -> None:
         os.killpg(proc.pid, signal.SIGKILL)
 
 
+def _folder_bytes(folder: Path) -> int:
+    total = 0
+    for root, _dirs, names in os.walk(folder):
+        for name in names:
+            # Tools remove their temporary files while this walks.
+            with contextlib.suppress(OSError):
+                total += os.lstat(os.path.join(root, name)).st_size
+    return total
+
+
+async def _wait_within_limits(proc: asyncio.subprocess.Process, cwd: Path, deadline: float) -> None:
+    """Wait for *proc* until *deadline* (TimeoutError) or until its folder outgrows MAX_JOB_BYTES (CompilationError)."""
+    while True:
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=max(0.1, min(_SIZE_CHECK_SECONDS, deadline - time.monotonic())))
+            return
+        except TimeoutError:
+            if time.monotonic() >= deadline:
+                raise
+        if await asyncio.to_thread(_folder_bytes, cwd) > MAX_JOB_BYTES:
+            raise await asyncio.to_thread(_too_large, cwd)
+
+
+def _run_limits(deadline: float) -> list[str]:
+    """tex_box.py options with the resource limits of one run; the CPU limit only catches what outlives the deadline."""
+    limits = {
+        "AS": MAX_RUN_MEMORY_BYTES,
+        "FSIZE": MAX_RUN_FILE_BYTES,
+        "CORE": 0,
+        "CPU": max(1, int(deadline - time.monotonic())) + 5,
+    }
+    return [f"--limit={name}:{value}" for name, value in limits.items()]
+
+
 async def _run(
     cmd: list[str], cwd: Path, deadline: float, label: str, read: tuple[Path, ...] = (),
 ) -> tuple[int, bytes]:
-    """Run one TeX tool in *cwd* until *deadline* (monotonic), with *read* as the only extra files it may open; stderr goes to a file, so a run killed on timeout still shows how far it got. OSError when the tool never started."""
+    """Run one TeX tool in *cwd* until *deadline* (monotonic), with *read* as the only extra files it may open; stderr goes to a file, so a run killed on timeout still shows how far it got. OSError when the tool never started, CompilationError when it hit a limit."""
     err_path = cwd / f"{label}.err"
     (cwd / _JOB_HOME).mkdir(exist_ok=True)
-    options = [f"--read={path}" for path in (CONFIG_DIR, *read)]
+    options = [*_run_limits(deadline), *(f"--read={path}" for path in (CONFIG_DIR, *read))]
     if not await asyncio.to_thread(runs_confined):
         options.append("--open")
     with err_path.open("wb") as err:
@@ -236,7 +293,7 @@ async def _run(
             stderr=err, cwd=str(cwd), env=_child_env(cwd), start_new_session=True,
         )
         try:
-            await asyncio.wait_for(proc.wait(), timeout=max(0.1, deadline - time.monotonic()))
+            await _wait_within_limits(proc, cwd, deadline)
         except TimeoutError:
             # The step only: document content is never logged.
             logger.warning("LaTeX %s timed out", label)
@@ -248,7 +305,12 @@ async def _run(
                 await proc.wait()
     if proc.returncode in (tex_box.NO_LANDLOCK, tex_box.BOX_FAILED, tex_box.TOOL_MISSING):
         raise OSError(f"{cmd[0]} could not be started (code {proc.returncode})")
-    return proc.returncode or 0, err_path.read_bytes()
+    returncode = proc.returncode or 0
+    stderr, _ = await asyncio.to_thread(_read_tail, err_path, _MAX_STDERR_BYTES)
+    if returncode in _ENDED_BY_LIMIT or (returncode and _OUT_OF_MEMORY.search(stderr)):
+        logger.warning("LaTeX %s went over its limits", label)
+        raise await asyncio.to_thread(_too_large, cwd, stderr)
+    return returncode, stderr
 
 
 def _copy_assets(target: Path) -> None:
@@ -373,7 +435,10 @@ async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
     try:
         await _to_thread_settled(_prepare_format_dir, work, preamble)
         cmd = ["xelatex", "-ini", *_TEX_FLAGS, f"-jobname={key}", "&xelatex", "mylatexformat.ltx", "fmt.tex"]
-        returncode, _ = await _run(cmd, work, deadline, "format")
+        try:
+            returncode, _ = await _run(cmd, work, deadline, "format")
+        except CompilationError:
+            returncode = 1
         built = work / f"{key}.fmt"
         if returncode != 0 or not built.exists():
             # A preamble the format cannot hold still compiles, just without the head start; remembered so it never retries.
@@ -429,8 +494,8 @@ async def _run_passes(
         returncode, stderr = await _run(cmd, tmpdir, deadline, "xelatex", read)
         if returncode != 0:
             raise CompilationError(
-                f"LaTeX compilation failed: {_extract_tex_error(tmpdir)}",
-                log=_read_tex_log(tmpdir, stderr),
+                f"LaTeX compilation failed: {await asyncio.to_thread(_extract_tex_error, tmpdir)}",
+                log=await asyncio.to_thread(_read_tex_log, tmpdir, stderr),
             )
         # A first run without seeds read no aux at all, so it never counts as settled.
         settled = _read_aux_files(tmpdir)
@@ -488,6 +553,8 @@ def _read_synctex(tmpdir: Path) -> bytes | None:
 
 
 def _collect_result(tmpdir: Path, synctex: bool, formatted: bool) -> TexResult:
+    if (tmpdir / _PDF_NAME).stat().st_size > MAX_PDF_BYTES:
+        raise _too_large(tmpdir)
     return TexResult(
         pdf=(tmpdir / _PDF_NAME).read_bytes(), aux=_read_aux_files(tmpdir),
         synctex=_read_synctex(tmpdir) if synctex else None,

@@ -38,6 +38,7 @@ export const misc = {
             missingItem: String.raw`In einer Aufzählung (itemize/enumerate) fehlt \item, oder \item (auch \multi, \Lmulti) steht außerhalb einer Aufzählung.`,
             tooDeeplyNested: 'Zu viele ineinander verschachtelte Aufzählungen oder Umgebungen: Verschachtelung verringern.',
             dimensionTooLarge: 'Eine Größe ist zu groß (z. B. Grafik- oder TikZ-Koordinaten): Werte oder Skalierung prüfen.',
+            serverLimit: 'Das Dokument braucht mehr Speicher oder schreibt größere Dateien, als der Server für ein PDF erlaubt. Häufige Ursachen: eine Schleife ohne Ende, sehr große Bilder (verkleinern) oder sehr feine TikZ-Zeichnungen.',
             packageError: 'Ein Paket meldet einen Fehler: die Meldung nennt meist die falsche Option oder Verwendung.',
             emergencyStop: 'LaTeX hat ohne genauere Meldung abgebrochen: meist eine fehlende Datei oder ein Fehler weiter oben im Log.',
         },
