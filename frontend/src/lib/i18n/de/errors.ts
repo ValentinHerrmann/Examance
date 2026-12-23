@@ -40,6 +40,8 @@ export const errors = {
         ERR_STEP_EXPIRED: 'Dieser Anmeldeschritt ist abgelaufen. Bitte melden Sie sich erneut an.',
         ERR_INVALID_REGISTRATION_TOKEN: 'Dieser Bestätigungslink ist ungültig oder abgelaufen. Bitte registrieren Sie sich erneut.',
         ERR_FEATURE_NOT_ALLOWED: 'Diese Funktion ist für Ihr Konto nicht freigeschaltet.',
+        ERR_PERSON_ERASED: 'Diese Person wurde nach der Änderung endgültig gelöscht. Um sie wieder zu erfassen, legen Sie sie neu an.',
+        ERR_ERASED_SINCE: 'Nach dieser Änderung an Sitzplätzen oder Teams wurde ein:e Schüler:in endgültig gelöscht.',
         ERR_RESULTS_IN_BROWSER: 'Ihr Konto speichert Ergebnisse nur im Browser. Bitte laden Sie die Seite neu.',
         ERR_AGENT_SCOPE: 'Dieser Agenten-Zugang darf das nicht.',
         ERR_AGENT_SCOPE_REQUIRES: 'Diese Berechtigung braucht weitere: Aufgaben schreiben geht nur mit Aufgaben lesen, Prüfungen schreiben nur mit Prüfungen lesen und Aufgaben lesen, Punkte vorschlagen nur mit Ergebnisse lesen, Scans markieren nur mit Scans lesen und Punkte vorschlagen.',
