@@ -1,10 +1,11 @@
 import { derived, get, writable } from 'svelte/store';
-import { api } from '#lib/api/client';
+import { api, apiErrorMessage } from '#lib/api/client';
 import { httpErrorStore } from '#lib/stores/httpErrorStore';
 import { isUnlocked, isAuthenticated } from '#lib/stores/session';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
 import { db } from '#lib/db/db';
-import type { QueuedRequest } from '#lib/db/schema';
+import type { HeldReason, QueuedRequest } from '#lib/db/schema';
+import type { ModuleName } from '#lib/stores/capabilities';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
@@ -74,7 +75,8 @@ export function enqueueRequest(
   url: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  heldReason?: HeldReason
 ): void {
   lastTimestamp = Math.max(Date.now(), lastTimestamp + 1);
   const req: QueuedRequest = {
@@ -85,8 +87,19 @@ export function enqueueRequest(
     ...(headers ? { headers } : {}),
     timestamp: lastTimestamp,
     workspaceId: get(workspaceIdStore) ?? undefined,
+    ...(heldReason ? { held: true as const, heldReason } : {}),
   };
   offlineQueue.update((q) => [...q, req]);
+}
+
+/** The server takes no such data of this account, whose mode or switches changed elsewhere: never drop a queued write for it, never retry it on its own. Null for any other failure. */
+function notTakenReason(err: unknown): HeldReason | null {
+  const { code, body } = (err ?? {}) as { code?: unknown; body?: { detail?: { module?: ModuleName } } | null };
+  if (code === 'ERR_RESULTS_IN_BROWSER') return { kind: 'storage' };
+  if (code !== 'ERR_FEATURE_NOT_ALLOWED') return null;
+  // `ensure_module` names the blocked module; without one it is the account's `server_results` switch.
+  const module = body?.detail?.module;
+  return module ? { kind: 'module', module } : { kind: 'storage' };
 }
 
 /** No response, a server-side failure or an explicit "later": a replay can succeed. Any other 4xx is refused again. */
@@ -106,11 +119,13 @@ export function enqueueOrThrow(
 ): void {
   const { status, message, code } = (err ?? {}) as { status?: unknown; message?: string; code?: string };
   if (method === 'DELETE' && status === 404) return; // already gone: the requested state
-  if (!isTransientError(err)) {
+  const reason = notTakenReason(err);
+  // A blocked module is reported at once: the account still stores its results on the server, so nothing moves this write on.
+  if (reason?.kind !== 'storage' && !isTransientError(err)) {
     if (typeof status === 'number') httpErrorStore.showError(status, message, code);
     throw err;
   }
-  enqueueRequest(url, method, body, headers);
+  enqueueRequest(url, method, body, headers, reason ?? undefined);
 }
 
 /** True when the workspace still has writes waiting for the server. */
@@ -120,8 +135,46 @@ export function hasQueuedWrites(workspaceId: string): boolean {
 
 /** Writes waiting for the server in the current workspace (the switch wizard refuses to start over them). */
 export const pendingWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
-  $id ? $queue.filter((req) => req.workspaceId === $id).length : 0
+  $id ? $queue.filter((req) => req.workspaceId === $id && !req.held).length : 0
 );
+
+/** Held writes of the current workspace; they neither block a move nor count as waiting for a connection. */
+export const heldWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
+  $id ? $queue.filter((req) => req.workspaceId === $id && req.held).length : 0
+);
+
+/** Why the held writes of the current workspace wait: storage location, blocked modules, and the last other refusal. */
+export const heldReasons = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) => {
+  const out = { storage: false, modules: [] as ModuleName[], message: '' };
+  for (const { heldReason: reason } of $id ? $queue.filter((req) => req.workspaceId === $id && req.held) : []) {
+    if (reason?.kind === 'storage') out.storage = true;
+    else if (reason?.kind === 'module' && !out.modules.includes(reason.module)) out.modules.push(reason.module);
+    else if (reason?.kind === 'refused') out.message = reason.message;
+  }
+  return out;
+});
+
+/** Sends the held writes again, in their old order; whatever the server refuses is held again, with its reason. */
+export async function releaseHeldWrites(): Promise<void> {
+  await withQueueHeld(() => {
+    const id = get(workspaceIdStore) ?? undefined;
+    offlineQueue.update((q) => q.map((req) => (req.held && req.workspaceId === id ? { ...req, held: undefined, heldReason: undefined, released: true } : req)));
+  });
+  await flushOfflineQueue();
+}
+
+/** Drops the held writes *matches* picks (all by default): discarded by the teacher, or about an erased person. */
+export async function dropHeldWrites(matches: (req: QueuedRequest) => boolean = () => true): Promise<void> {
+  const id = get(workspaceIdStore) ?? undefined;
+  const isDropped = (req: QueuedRequest) => !!req.held && req.workspaceId === id && matches(req);
+  if (!get(offlineQueue).some((req) => req.held)) return;
+  await withQueueHeld(async () => {
+    const dropped = get(offlineQueue).filter(isDropped).map((req) => req.id);
+    offlineQueue.update((q) => q.filter((req) => !dropped.includes(req.id)));
+    // persist() deletes only ids this tab knows as stored.
+    if (hasIdb()) await db.offlineQueue.bulkDelete(dropped).catch(() => {});
+  });
+}
 
 /** Binds entries queued before the workspace manifest existed to the workspace just created. */
 export function stampUnboundQueueEntries(workspaceId: string): void {
@@ -135,22 +188,40 @@ export function clearOfflineQueue(): void {
   offlineQueue.set([]);
 }
 
+/** GDPR erasure: drops held writes that name any of *ids* (pseudonyms, student or submission ids), or a row such a write creates. */
+export async function dropHeldWritesAbout(ids: readonly string[]): Promise<void> {
+  const about = new Set(ids);
+  const names = (req: QueuedRequest) => {
+    const text = JSON.stringify([req.url, req.body]);
+    return [...about].some((id) => text.includes(id));
+  };
+  for (const req of get(offlineQueue).filter((r) => r.held && names(r))) {
+    const created = (req.body as { id?: unknown } | null | undefined)?.id;
+    if (typeof created === 'string') about.add(created);
+  }
+  await dropHeldWrites(names);
+}
+
 /** Queued writes the server refused on replay; dropped (a replay cannot succeed) and shown by the root layout. */
 export const rejectedWritesStore = writable<{ count: number; lastMessage: string }>({ count: 0, lastMessage: '' });
 
-type ReplayOutcome = 'keep' | 'applied' | 'rejected' | 'conflict';
+type ReplayOutcome = 'keep' | 'applied' | 'rejected' | 'conflict' | 'held';
 
-/** keep: stop here and retry this entry and everything behind it later; conflict: saved elsewhere since it was read, stop here too and let the teacher choose (`settleQueuedConflict`). */
-export function replayOutcome(req: Pick<QueuedRequest, 'method'>, err: unknown): ReplayOutcome {
+/** keep: stop here and retry this entry and everything behind it later; conflict: saved elsewhere since it was read, stop here too and let the teacher choose (`settleQueuedConflict`); held: set aside, later entries go on. */
+export function replayOutcome(req: Pick<QueuedRequest, 'method' | 'released'>, err: unknown): ReplayOutcome {
   const { status, code } = (err ?? {}) as { status?: unknown; code?: unknown };
+  if (notTakenReason(err)) return 'held';
   if (isTransientError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'keep';
   if (typeof status !== 'number' || status === 0) return 'keep';
   // A lapsed session or a sign-in in another tab is not the write's fault: wait for it to be fixed.
   if (status === 401 || (status === 403 && typeof code === 'string' && code.startsWith('ERR_MFA'))) return 'keep';
   if (code === 'ERR_ACCOUNT_MISMATCH') return 'keep';
   if (isSaveConflict(err)) return 'conflict';
-  // An earlier attempt landed before its response was lost, or the target is already gone.
-  if ((req.method === 'POST' && status === 409) || (req.method === 'DELETE' && status === 404)) return 'applied';
+  if (req.method === 'DELETE' && status === 404) return 'applied'; // the target is already gone
+  // Never dropped unasked; a 409 included, since the server refused it before: the row there is another one.
+  if (req.released) return 'held';
+  // An earlier attempt landed before its response was lost.
+  if (req.method === 'POST' && status === 409) return 'applied';
   return 'rejected';
 }
 
@@ -228,9 +299,12 @@ async function replayOne(req: QueuedRequest): Promise<{ outcome: ReplayOutcome; 
   }
 }
 
-/** Removes the replayed entries and flags the conflicting one, which stays stored until the teacher answers. */
-async function storeReplayed(processed: Set<string>, asked: string | undefined): Promise<void> {
-  const flag = (req: QueuedRequest): QueuedRequest => (req.id === asked && !req.awaitingDecision ? { ...req, awaitingDecision: true } : req);
+/** Removes the replayed entries and flags the conflicting one and the held ones, which stay stored until the teacher answers. */
+async function storeReplayed(processed: Set<string>, asked: string | undefined, held: ReadonlyMap<string, HeldReason | undefined>): Promise<void> {
+  const flag = (req: QueuedRequest): QueuedRequest => {
+    if (held.has(req.id)) return { ...req, held: true, released: undefined, heldReason: held.get(req.id) };
+    return req.id === asked && !req.awaitingDecision ? { ...req, awaitingDecision: true } : req;
+  };
   // update(), not set(): writes queued while this ran must survive. A new object for the flagged entry, so persist() writes it.
   offlineQueue.update((q) => q.filter((req) => !processed.has(req.id)).map(flag));
   // Entries another tab queued are not in this tab's `persisted` set, so they are deleted from IndexedDB explicitly.
@@ -240,36 +314,88 @@ async function storeReplayed(processed: Set<string>, asked: string | undefined):
   if (processed.size > 0) emitAllExamsChanged();
 }
 
+/** The path of the row a write is about: a POST names its row in the body, clearing a grading is about the whole submission. */
+function targetOf(req: QueuedRequest): string {
+  const path = req.url.split('?')[0];
+  if (req.method !== 'POST') return path.replace(/\/grading$/, '');
+  const { id, pseudonym_hmac: pseudonym } = (req.body ?? {}) as { id?: unknown; pseudonym_hmac?: unknown };
+  const row = id ?? pseudonym;
+  return typeof row === 'string' ? `${path}/${row}` : path;
+}
+
+const covers = (outer: string, inner: string) => inner === outer || inner.startsWith(`${outer}/`);
+
+/** What to do with a write queued after held ones: `hold` when sent first the held one would later undo it (or it needs the held row), `supersedes` lists the held entries a permanent delete makes void. Whole exams and courses are no results: their deletes always go. */
+function behindHeld(req: QueuedRequest, heldWrites: readonly QueuedRequest[]): { hold: boolean; supersedes: string[] } {
+  const target = targetOf(req);
+  const isDelete = req.method === 'DELETE';
+  if (isDelete && target.split('/').length <= 3) return { hold: false, supersedes: [] };
+  const inside = isDelete ? heldWrites.filter((h) => covers(target, targetOf(h))) : [];
+  const outside = heldWrites.some((h) => covers(targetOf(h), target) && !inside.includes(h));
+  if (isDelete && !outside && req.url.includes('permanent=true')) return { hold: false, supersedes: inside.map((h) => h.id) };
+  return { hold: outside || inside.length > 0, supersedes: [] };
+}
+
+/** What one replay did so far. */
+interface ReplayRun {
+  ask: boolean;
+  processed: Set<string>;
+  rejected: string[];
+  held: Map<string, HeldReason | undefined>;
+  /** Every held write, those from before this run included. */
+  heldWrites: QueuedRequest[];
+  conflict: QueuedConflict | null;
+}
+
+function holdWrite(run: ReplayRun, req: QueuedRequest, reason?: HeldReason): void {
+  run.held.set(req.id, reason);
+  run.heldWrites.push(req);
+}
+
+/** Books how sending *req* ended (`null`: it went through); false when it stays, *and everything queued behind it*, in order. */
+function bookOutcome(run: ReplayRun, req: QueuedRequest, supersedes: readonly string[], failure: Awaited<ReturnType<typeof replayOne>>): boolean {
+  if (failure?.outcome === 'keep') return false;
+  if (failure?.outcome === 'conflict') {
+    run.conflict = { req, err: failure.err };
+    return false;
+  }
+  if (failure?.outcome === 'held') {
+    holdWrite(run, req, notTakenReason(failure.err) ?? { kind: 'refused', message: apiErrorMessage(failure.err, String(failure.err)) });
+    return true;
+  }
+  if (failure?.outcome === 'rejected') run.rejected.push((failure.err as Error)?.message || String(failure.err));
+  [req.id, ...supersedes].forEach((id) => run.processed.add(id));
+  return true;
+}
+
+/** Sends one entry or sets it aside; false when the replay ends here. */
+async function replayEntry(run: ReplayRun, req: QueuedRequest): Promise<boolean> {
+  if (!get(isUnlocked)) return false;
+  if (req.held) return true;
+  const behind = behindHeld(req, run.heldWrites);
+  if (behind.hold) {
+    holdWrite(run, req);
+    return true;
+  }
+  // An open question holds back everything queued behind it: sending later writes first would break their order.
+  if (req.awaitingDecision && (!run.ask || askingNow.has(req.id))) return false;
+  return bookOutcome(run, req, behind.supersedes, await replayOne(req));
+}
+
 /** *ask*: an entry still awaiting the teacher's answer is sent (and asked about) again; otherwise it stops the replay unsent. */
 async function replay(ask: boolean): Promise<QueuedConflict | null> {
-  let conflict: QueuedConflict | null = null;
   const pending = replayableEntries();
   if (pending.length === 0) return null;
-
-  const processed = new Set<string>();
-  const rejected: string[] = [];
+  const run: ReplayRun = { ask, processed: new Set(), rejected: [], held: new Map(), heldWrites: pending.filter((req) => req.held), conflict: null };
   try {
-    for (const req of pending) {
-      if (!get(isUnlocked)) break;
-      // An open question holds back everything queued behind it: sending later writes first would break their order.
-      if (req.awaitingDecision && (!ask || askingNow.has(req.id))) break;
-      const failure = await replayOne(req);
-      // Keep this request *and everything queued behind it*, in order.
-      if (failure?.outcome === 'keep') break;
-      if (failure?.outcome === 'conflict') {
-        conflict = { req, err: failure.err };
-        break;
-      }
-      if (failure?.outcome === 'rejected') rejected.push((failure.err as Error)?.message || String(failure.err));
-      processed.add(req.id);
-    }
+    for (const req of pending) if (!(await replayEntry(run, req))) break;
   } finally {
-    await storeReplayed(processed, conflict?.req.id);
+    await storeReplayed(run.processed, run.conflict?.req.id, run.held);
   }
-  if (rejected.length > 0) {
-    rejectedWritesStore.update(({ count }) => ({ count: count + rejected.length, lastMessage: rejected.at(-1) ?? '' }));
+  if (run.rejected.length > 0) {
+    rejectedWritesStore.update(({ count }) => ({ count: count + run.rejected.length, lastMessage: run.rejected.at(-1) ?? '' }));
   }
-  return conflict;
+  return run.conflict;
 }
 
 /** One replay per browser (F4): tabs share the stored queue, so two concurrent runs would send entries twice. */

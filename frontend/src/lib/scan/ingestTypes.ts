@@ -33,6 +33,8 @@ export type IngestWarning =
   | { kind: "sharedId"; fileName: string; id: string }
   /** Back pages whose code was not read, placed after their sheet's front page: the teacher should check them in "Arrange pages". */
   | { kind: "inferredPages"; student: string; pages: number[]; submissionId: string }
+  /** Pages whose page code names a number beyond the printed page codes: kept after the exam's pages, not read. */
+  | { kind: "unprintedPages"; student: string; pages: number[]; submissionId: string }
   /** A student's scan lacks printed pages: placeholders stand in until they are scanned. */
   | { kind: "missingPages"; student: string; pages: number[]; submissionId: string }
   /** Pages of this upload look tilted (`TILT_NOTICE_DEG` or more): stored as scanned; the teacher may straighten them in `StraightenPagesDialog`. */

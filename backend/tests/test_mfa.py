@@ -171,7 +171,7 @@ async def test_an_admin_can_clear_a_locked_out_teachers_factors(
     await enrol_totp(db, teacher)
 
     await sign_in(client, db, "factor-admin@example.com", role="admin")
-    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors")
+    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors", json={"reason": "device_lost"})
     assert resp.status_code == 200
 
     client.cookies.clear()
@@ -185,7 +185,7 @@ async def test_an_admin_can_clear_a_locked_out_teachers_factors(
 async def test_only_admins_can_clear_factors(client: AsyncClient, db: AsyncSession) -> None:
     teacher = await create_teacher(db, "victim@example.com")
     await sign_in(client, db, "not-an-admin@example.com")
-    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors")
+    resp = await client.post(f"/api/v1/admin/users/{teacher.id}/reset-factors", json={"reason": "device_lost"})
     assert resp.status_code == 403
 
 

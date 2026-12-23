@@ -38,6 +38,7 @@ const user: AdminUser = {
   registration_note: null,
   features: { ...DEFAULT_FEATURES },
   password_set: true,
+  password_blocked: false,
 };
 
 const { default: AdminUsersPage } = await import('../../src/routes/admin/users/+page.svelte');

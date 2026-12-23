@@ -328,6 +328,8 @@ export const gradebook = {
         validUntil: 'Offen bis {date}',
         codesLeft: 'Nicht eingelöste Codes: {count}',
         liveHint: 'Zeigen Sie den QR-Code in der Beamer-Ansicht oder teilen Sie den Link. Neue Gruppen kommen beim nächsten Öffnen oder Speichern des Plans dazu.',
+        off: 'Die Gruppen-Anmeldung per Link ist zurzeit ausgeschaltet.',
+        offLive: 'Die Gruppen-Anmeldung per Link ist zurzeit ausgeschaltet; der Link nimmt keine Gruppen mehr an. Bereits angemeldete Gruppen kommen beim Öffnen dieser Seite in den Plan. Sie können den Link schließen.',
         failed: 'Der Gruppen-Link konnte nicht geladen oder gespeichert werden.',
         added: 'Neue Gruppen vom Link übernommen: {count}.',
         skipped: 'Nicht übernommen, weil alle Mitglieder schon eingeteilt sind: {count}.',

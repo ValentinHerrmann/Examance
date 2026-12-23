@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
 
-from app.dependencies import DB
+from app.dependencies import DB, TeachingTeacher
 from app.middleware.rate_limit import limiter
 from app.models.teacher import Teacher
 from app.schemas.team_signup import (
@@ -26,12 +26,13 @@ from app.services.sheet_owner import SheetOwner
 router = APIRouter(
     prefix="/courses/{course_id}/sheet-shares/{scope_key}/signup",
     tags=["team-signups"],
-    dependencies=[Depends(require_student_signup)],
 )
 public_router = APIRouter(prefix="/signups", tags=["team-signups"])
 
 
+# Opening, claims and codes need the account switch; reading and closing a link never do, so its data can always be taken over or removed.
 SignupTeacher = Annotated[Teacher, Depends(require_student_signup)]
+_needs_signup = [Depends(require_student_signup)]
 
 
 @router.put("")
@@ -54,13 +55,13 @@ async def get_signup_link(db: DB, owner: SheetOwner) -> SignupLinkOut | None:
     return await team_signups.get_link(db, owner)
 
 
-@router.post("/claims", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/claims", status_code=status.HTTP_204_NO_CONTENT, dependencies=_needs_signup)
 async def change_signup_claims(body: SignupClaimsChange, db: DB, owner: SheetOwner) -> None:
     """Mark students the teacher put into teams as taken and free those taken out."""
     await team_signups.change_claims(db, owner, body)
 
 
-@router.post("/codes")
+@router.post("/codes", dependencies=_needs_signup)
 async def add_signup_codes(body: SignupCodesAdd, db: DB, owner: SheetOwner) -> int:
     """Store hashes of new one-time codes; answers how many are unspent."""
     return await team_signups.add_codes(db, owner, body.code_hashes)
@@ -73,7 +74,7 @@ async def delete_signup_submission(submission_id: uuid.UUID, db: DB, owner: Shee
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
-async def close_signup_link(request: Request, db: DB, owner: SheetOwner, teacher: SignupTeacher) -> None:
+async def close_signup_link(request: Request, db: DB, owner: SheetOwner, teacher: TeachingTeacher) -> None:
     """Close the link: link, claims, codes and submissions are deleted."""
     if await team_signups.close(db, owner):
         await audit_svc.log(db, request, teacher, "TEAM_SIGNUP_CLOSED", owner.audit_target)

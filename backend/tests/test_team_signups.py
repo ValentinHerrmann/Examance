@@ -153,7 +153,7 @@ async def test_wrong_link_expired_link_and_switched_off_account_look_alike(
     await db.execute(update(Teacher).where(Teacher.id == teacher.id).values(allow_student_signup=False))
     await db.commit()
     assert (await client.post(open_url, json={"lookup_b64": _b64(lookup)})).status_code == 404
-    assert (await client.get(_base(course_id))).status_code == 403
+    assert (await client.get(_base(course_id))).status_code == 200  # the owner still sees and closes it
 
     await db.execute(update(Teacher).where(Teacher.id == teacher.id).values(allow_student_signup=True))
     mine = TeamSignupLink.id == uuid.UUID(str(link_id))
@@ -232,3 +232,30 @@ async def test_a_repeated_submission_succeeds_again_without_a_second_team(
     got = (await client.get(_base(course_id))).json()
     assert len(got["submissions"]) == 1
     assert got["claims"] == [A, B]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("off", [{"allow_student_signup": False}, {"blocked_modules": ["team_signup"]}])
+async def test_a_switched_off_link_takes_no_teams_and_can_still_be_read_and_closed(
+    client: AsyncClient, db: AsyncSession, off: dict[str, object]
+) -> None:
+    teacher = await sign_in(client, db, f"signup-off-{uuid.uuid4().hex[:8]}@example.com")
+    course_id = await _course(client)
+    lookup = os.urandom(32)
+    body = _link(lookup)
+    assert (await client.put(_base(course_id), json=body)).status_code == 200
+    public = f"/api/v1/signups/{body['id']}"
+    waiting = _team(lookup, [A, B])
+    assert (await client.post(f"{public}/submit", json=waiting)).status_code == 204
+    await db.execute(update(Teacher).where(Teacher.id == teacher.id).values(**off))
+    await db.commit()
+
+    for url, sent in ((f"{public}/open", {"lookup_b64": _b64(lookup)}), (f"{public}/submit", _team(lookup, [C, "f" * 64]))):
+        refused = await client.post(url, json=sent)
+        assert (refused.status_code, refused.headers.get("code")) == (404, "ERR_SIGNUP_NOT_FOUND")
+    link = await client.get(_base(course_id))
+    assert [s["id"] for s in link.json()["submissions"]] == [waiting["id"]]
+    assert (await client.delete(f"{_base(course_id)}/submissions/{waiting['id']}")).status_code == 204
+    assert (await client.delete(_base(course_id))).status_code == 204
+    assert (await client.get(_base(course_id))).json() is None
+    assert (await client.put(_base(course_id), json=_link(os.urandom(32)))).status_code == 403

@@ -95,10 +95,9 @@ export function recentExams<T extends ExamRecord>(exams: readonly T[]): T[] {
   return [...live.filter((e) => e.isFavorite), ...live.filter((e) => !e.isFavorite)].slice(0, RECENT_EXAMS);
 }
 
-/** The app module a task kind belongs to (issue #219): its task disappears with it. */
+/** The app module a task kind belongs to (issue #219): its task disappears with it. Open objections always show: a student waits for the answer. */
 const TASK_MODULES: Partial<Record<HomeTaskKind, ModuleName>> = {
   ungraded: 'scans',
-  objections: 'objections',
   former: 'courses',
 };
 

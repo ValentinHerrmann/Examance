@@ -69,4 +69,13 @@ describe('team sign-up sync (#467)', () => {
     expect(deleteSignupSubmission).toHaveBeenCalledTimes(1);
     expect(deleteSignupSubmission).toHaveBeenCalledWith('c', 'scope', 'ok');
   });
+
+  it('hands back the added teams and the link, still to be closed, when it may not be changed any more', async () => {
+    const { ApiError } = await import('../src/lib/api/client');
+    const { putSignupLink } = await import('../src/lib/api/teamSignups');
+    vi.mocked(putSignupLink).mockRejectedValueOnce(new ApiError(403, 'ERR_FEATURE_NOT_ALLOWED', 'off'));
+    const members = [{ student: { id: 's1', studentName: 'Ada' } }] as unknown as CourseMember[];
+    const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
+    expect(sync).toMatchObject({ added: 1, state: { url: 'https://example.test/s', free: 1 } });
+  });
 });

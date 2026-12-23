@@ -191,13 +191,13 @@ export const enrolmentRepository = {
 
 /** Server-side writers for sealed rows as stored (nothing re-encrypted): used by `services/resultsMover.ts` and the roster erasure (`gdpr/rosterSubject.ts`). */
 export const rosterServerWriters = {
-  async courseDetails(row: CourseRecord): Promise<void> {
-    await api.patch(`/courses/${row.id}`, { details: sealedApi(row) }, { silentError: true });
+  async courseDetails(row: CourseRecord, headers?: Record<string, string>): Promise<void> {
+    await api.patch(`/courses/${row.id}`, { details: sealedApi(row) }, { silentError: true, headers });
   },
-  async student(row: RosterStudentRecord): Promise<void> {
-    await api.put(studentPath(row.id), sealedApi(row), { silentError: true });
+  async student(row: RosterStudentRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(studentPath(row.id), sealedApi(row), { silentError: true, headers });
   },
-  async enrolment(row: EnrolmentRecord): Promise<void> {
-    await api.put(enrolmentPath(row.id), enrolmentBody(row), { silentError: true });
+  async enrolment(row: EnrolmentRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(enrolmentPath(row.id), enrolmentBody(row), { silentError: true, headers });
   },
 };

@@ -6,7 +6,8 @@
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import type { MfaStatus } from "#lib/api/mfa";
-  import { regenerateRecoveryCode, vaultFromSession } from "#lib/services/keyEnvelopeService";
+  import { ConfirmationCancelledError, regenerateRecoveryCode, vaultFromSession } from "#lib/services/keyEnvelopeService";
+  import FactorConfirmDialog from "./FactorConfirmDialog.svelte";
   import SetupCodesDialog from "./SetupCodesDialog.svelte";
 
   interface Props {
@@ -20,6 +21,7 @@
   let errorMsg = $state("");
   let isWorking = $state(false);
   let freshCode: string | null = $state(null);
+  let confirmDialog: FactorConfirmDialog;
 
   async function regenerate() {
     errorMsg = "";
@@ -31,9 +33,10 @@
 
     isWorking = true;
     try {
-      freshCode = await regenerateRecoveryCode(teacherId, vault);
+      freshCode = await regenerateRecoveryCode(teacherId, vault, confirmDialog.confirm);
       onChanged();
     } catch (err: unknown) {
+      if (err instanceof ConfirmationCancelledError) return;
       errorMsg = keyCopyFailureText(err) ?? $t("security.recovery.regenerateFailed");
     } finally {
       isWorking = false;
@@ -71,6 +74,8 @@
     </Button>
   </div>
 </FactorCard>
+
+<FactorConfirmDialog bind:this={confirmDialog} />
 
 {#if freshCode}
   <SetupCodesDialog recoveryCode={freshCode} onConfirm={() => (freshCode = null)} />

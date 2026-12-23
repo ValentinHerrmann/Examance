@@ -93,10 +93,12 @@ async def list_courses(db: DB, teacher: TeachingTeacher) -> list[CourseResponse]
 
 
 @router.post("/courses", status_code=status.HTTP_201_CREATED)
-async def create_course(body: CourseCreate, db: DB, teacher: TeachingTeacher) -> CourseResponse:
+async def create_course(
+    body: CourseCreate, request: Request, db: DB, teacher: TeachingTeacher
+) -> CourseResponse:
     """Create-only: a known id answers 409 (the client then uses PATCH)."""
     if body.details is not None:
-        await require_server_results_writable(teacher)
+        await require_server_results_writable(request, teacher)
     taken = ("A course with this id already exists.", "ERR_COURSE_EXISTS")
     if await trash.id_reserved(db, teacher, "course", body.id):
         raise sealed_rows.conflict(*taken)
@@ -139,7 +141,7 @@ async def update_course(
         course.archived_at = archived_since(course.archived_at, body.archived)
     if "details" in body.model_fields_set:
         if body.details is not None:
-            await require_server_results_writable(teacher)
+            await require_server_results_writable(request, teacher)
         _set_details(course, body.details)
     course.updated_at = sealed_rows.now()
     await db.flush()

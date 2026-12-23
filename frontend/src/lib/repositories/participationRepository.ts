@@ -150,7 +150,7 @@ export const participationNoteRepository = {
 
 /** Server-side writers for sealed rows as stored (nothing re-encrypted): used by `services/resultsMover.ts` only. */
 export const participationServerWriters = {
-  async note(row: ParticipationNoteRecord): Promise<void> {
-    await api.put(notePath(row.id), noteBody(row), { silentError: true });
+  async note(row: ParticipationNoteRecord, headers?: Record<string, string>): Promise<void> {
+    await api.put(notePath(row.id), noteBody(row), { silentError: true, headers });
   },
 };

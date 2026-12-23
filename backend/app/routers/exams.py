@@ -37,7 +37,14 @@ from app.schemas.exam import (
     PseudonymRekeyResult,
 )
 from app.services import audit as audit_svc
-from app.services import result_deliveries, result_shares, sealed_rows, trash, trash_snapshots
+from app.services import (
+    exam_sharing,
+    result_deliveries,
+    result_shares,
+    sealed_rows,
+    trash,
+    trash_snapshots,
+)
 from app.services.capabilities import require_server_results_writable
 from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure, own_row_for
 from app.services.exam_queries import (
@@ -484,6 +491,25 @@ async def _replace_mc_groups(
     return {g.id: g.id for g in existing_groups}
 
 
+async def _check_shared_links(body: ExamUpdate, exam: Exam, teacher: Teacher, db: AsyncSession) -> None:
+    """A shared exam takes no exercise whose code is withheld; one it already links stays, so the exam can still be edited."""
+    wanted = {link.exercise_id for link in body.exercise_links or []} | set(body.exercise_ids or [])
+    if not exam.is_public or not wanted:
+        return
+    linked = select(ExamExercise.exercise_id).where(ExamExercise.exam_id == exam.id)
+    added = await db.scalars(
+        select(Exercise).where(
+            Exercise.id.in_(wanted),
+            Exercise.teacher_id == teacher.id,
+            Exercise.code_withheld.is_(True),
+            Exercise.id.not_in(linked),
+        )
+    )
+    rows = list(added)
+    if rows:
+        raise exam_sharing.withheld_error(rows)
+
+
 async def _replace_exercise_links(
     body: ExamUpdate,
     exam: Exam,
@@ -529,6 +555,7 @@ async def update_exam(
     """Update exam details and exercise links; a stale `expected_updated_at` answers 412 `ERR_SEALED_ROW_STALE`."""
     if body.expected_updated_at is not None:
         sealed_rows.require_unchanged(exam.updated_at, body.expected_updated_at)
+    await _check_shared_links(body, exam, teacher, db)
     exam.updated_at = sealed_rows.now()
     _apply_exam_fields(body, exam)
     if "course_id" in body.model_fields_set:

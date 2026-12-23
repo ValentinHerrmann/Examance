@@ -97,11 +97,11 @@ class ExerciseCreate(BaseModel):
     # None: the exercise's code was withheld (an exam imported from a results-only archive). The row keeps its name, points and answer key so scans and scores stay gradeable, but nothing can be compiled.
     latex_body: str | None = ""
     code_withheld: bool = False
-    max_points: float = 0.0
+    max_points: float = Field(default=0.0, allow_inf_nan=False)
     order_index: int = Field(default=1, ge=0, le=_MAX_POSITION)
     question_type: QuestionType = "free_text"
     correct_answers: dict[str, Any] | None = None
-    penalty: float = 0.0
+    penalty: float = Field(default=0.0, allow_inf_nan=False)
     # The title is printed as LaTeX (#470); off prints it as typed.
     latex_title: bool = False
     exercise_group_id: uuid.UUID | None = None
@@ -118,12 +118,12 @@ class ExerciseUpdate(BaseModel):
     grade: str | None = Field(default=None, max_length=50)
     subject: str | None = Field(default=None, max_length=100)
     latex_body: str | None = None
-    max_points: float | None = None
+    max_points: float | None = Field(default=None, allow_inf_nan=False)
     exercise_group_id: uuid.UUID | None = None
     variant_key: str | None = Field(default=None, max_length=100)
     question_type: QuestionType | None = None
     correct_answers: dict[str, Any] | None = None
-    penalty: float | None = None
+    penalty: float | None = Field(default=None, allow_inf_nan=False)
     latex_title: bool | None = None
 
 
