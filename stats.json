@@ -5,7 +5,7 @@
       "label": "Comments",
       "color": "#8B949E",
       "files": null,
-      "lines": 13518
+      "lines": 13519
     },
     {
       "key": "docs",
@@ -45,6 +45,6 @@
   ],
   "total": {
     "files": 2175,
-    "lines": 245982
+    "lines": 245983
   }
 }
