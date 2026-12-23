@@ -303,7 +303,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 | `omrTemplates` | `id, examId` | Detected bubble/fiducial page rects (`OmrTemplatePayload.pages`), used for MC auto-grading | Opaque Binary Ciphertext / Purged |
 | `exerciseResources` | `id, exerciseId, [exerciseId+filename]` | Raw file bytes (`dataCt`) of a teacher-uploaded LaTeX resource (image, PDF, data file). `filename`, `mimeType` and `byteSize` stay plaintext — they are index/display fields, not content | Opaque Binary Ciphertext / Purged |
 | `auditLog` | `id, action, timestamp` | Action note details | Opaque Binary Ciphertext / Purged |
-| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted | Opaque Binary Ciphertext / Purged |
+| `trash` (Dexie v13, hybrid only; server counterpart `trash_items`, below) | `id, groupId, purgeAfter` (plus kind, exam id, deleted-at) | The deleted `examStudents`, `submissions` and `exerciseScores` rows exactly as they were stored, still sealed under their own row-bound additional data; nothing is decrypted or re-encrypted. Entries taken over from the server's trash are sealed for this browser with the same key and bindings | Opaque Binary Ciphertext / Purged |
 
 **Pseudonyms are keyed per exam (S3, issue #177).** `pseudonymHmac` is `HMAC(K_exam, SHA-256(raw))`, with `K_exam = HKDF-SHA-256(data key, "examance-pseudonym-v1", examId)` derived in the browser and never sent. The server and the plain IndexedDB columns therefore hold no value that can be tested against a guessed name or school id, and the same pupil gets unrelated values in different exams. Rows of older builds (version 1: the raw value in IndexedDB, its unkeyed SHA-256 on the server) are re-keyed after unlock by `services/pseudonymRekey.ts`; on the server that is a rename the client sends as old/new pairs, so the server learns which old value became which new one, nothing more. Details and limits: [dev/pseudonym_hmac_and_aad.md](dev/pseudonym_hmac_and_aad.md).
 
@@ -637,7 +637,7 @@ Pupils can object to the grading of each (sub)exercise through their result link
 
 ### Team sign-up links (issue #434)
 
-Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher can still read the waiting teams and close it). Full design: [dev/team_signup.md](dev/team_signup.md).
+Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher's app still takes over the waiting teams and can close it). Full design: [dev/team_signup.md](dev/team_signup.md).
 
 * **What the server stores** (`team_signup_*`): the sealed header (names of the pupils not yet in a group, size limits, the teacher's question), the token wrapped under `K_wrap`, the SHA-256 of the lookup secret, opaque per-link handles of the pupils already in a team (`HMAC(K_sticker, …)`), SHA-256 hashes of one-time codes and the sealed teams waiting to be added. No name in plaintext, no key.
 * **Graded pupils** are never on the link: their names stay out of the header and their handles are claimed.
@@ -772,9 +772,9 @@ An admin sets three switches per account (issues #53, #65), and all are enforced
   `403 ERR_FEATURE_NOT_ALLOWED` for an account that has the switch off and is not
   currently in `all-server`; reads and deletes are never refused, because the
   move and erasure need them. For a `hybrid` account with the switch on it
-  answers `503 ERR_RESULTS_IN_BROWSER`: result data reaches the server only while
-  the browser moves it or takes a person out of a kept copy, announced on each
-  request (dev/storage_modes.md "The server follows the mode").
+  answers `503 ERR_RESULTS_IN_BROWSER`. This is a safeguard for the app's own
+  saves: the app announces a move or an erasure on each request, and the server
+  turns away results sent without it (dev/storage_modes.md "The server follows the mode").
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and

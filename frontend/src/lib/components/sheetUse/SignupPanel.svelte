@@ -18,13 +18,15 @@
     use: () => SignupUse;
     /** The live link, or null; loading while undefined. */
     linkState: SignupLinkState | null | undefined;
+    /** False while sign-up is off or blocked: an existing link can only be read and closed. */
+    canChange?: boolean;
     /** Reading the link failed: nothing may be opened, or a live link would be replaced. */
     loadError?: string;
     onState: (state: SignupLinkState | null) => void;
     onClose: () => void;
   }
 
-  let { open, use, linkState, loadError = "", onState, onClose }: Props = $props();
+  let { open, use, linkState, canChange = true, loadError = "", onState, onClose }: Props = $props();
 
   const DAY = 86_400_000;
   /** Local calendar days throughout: the link ends at the chosen day's local end. */
@@ -129,6 +131,9 @@
     <Alert severity="danger">{loadError}</Alert>
   {:else if linkState === undefined}
     <div class="flex justify-center p-6"><Spinner /></div>
+  {:else if !canChange}
+    <Alert severity="info">{$t(linkState ? "gradebook.signup.offLive" : "gradebook.signup.off")}</Alert>
+    {#if linkState}<p class="mt-3 mb-0 text-sm">{$t("gradebook.signup.validUntil", { date: formatDate(linkState.expiresAt) })}</p>{/if}
   {:else}
     <div class="flex flex-col gap-4">
       {#if linkState}
@@ -171,8 +176,8 @@
   {#snippet footer()}
     {#if linkState}
       <Button variant="outlined" severity="danger" disabled={busy} onClick={() => (confirmClose = true)}>{$t("gradebook.signup.close")}</Button>
-      <Button disabled={busy || !!sizeError || !!deadlineError} onClick={save}>{$t("gradebook.signup.save")}</Button>
-    {:else if linkState === null}
+      {#if canChange}<Button disabled={busy || !!sizeError || !!deadlineError} onClick={save}>{$t("gradebook.signup.save")}</Button>{/if}
+    {:else if linkState === null && canChange}
       <Button icon={faLink} disabled={busy || !!sizeError || !!deadlineError} onClick={start}>{$t("gradebook.signup.open")}</Button>
     {/if}
   {/snippet}

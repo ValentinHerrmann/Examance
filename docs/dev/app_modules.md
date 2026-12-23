@@ -15,7 +15,7 @@ Teachers switch off parts of the app they do not use; admins can hide the same p
 | `seating_plans` | courses | Seating plan tab, the seating view on the Participation tab and in a sheet use's plan, Settings › Rooms | nothing |
 | `criterion_sheets` | | Rubrics menu (the library works without courses), Criterion sheets tab, the sheet method in New grade | nothing |
 | `sheet_planning` | criterion_sheets, courses | dates and topics in a sheet use's plan, projector, schedule PDF, today/this-week home tasks | nothing |
-| `team_signup` | sheet_planning | the student team sign-up link of a sheet use | creating or changing a sign-up link; an existing link stops taking teams, the teacher can still read and close it |
+| `team_signup` | sheet_planning | the student team sign-up link of a sheet use | creating or changing a sign-up link; an existing link stops taking teams, the teacher's app still takes waiting teams over and can close it |
 | `grading` | | exam steps Manual and Results | nothing |
 | `analytics` | grading | Analytics menu | nothing |
 | `scans` | grading | exam step Scan, `ungraded` home task, OMR pin list, scan presets and the digital-grading switch on Layout, graded PDFs in exports; new exams get `NEW_EXAM_PAPER` | a submission upload that carries a scan |
@@ -56,7 +56,7 @@ Open findings and decisions taken without the owner:
 - `result_sharing` is a root module, not a child of `grading`: filled criterion sheets are sent without exam grading. The exam's Review step needs `scans` too (graded PDFs are built from scans).
 - The home task for former students (deletion reminder) hides with `courses`; with courses off nobody is reminded to delete old roster rows.
 - With `omr` off, an MC score that an earlier MC detection read stays locked in the score card; its link leads to the "switched off" notice.
-- Not gated on the server: `PUT /grading-reviews` (answering existing objections) and the public objection submit (the window is decided when the share is created; students keep the time they were promised). A link sent again after the block keeps its deadline (`keep_review` in `services/result_shares.py`). So the Objections tab, the pages behind it (`/review/objections`, grading with `objections=1`) and the home task need no module while objections are open.
+- Independent of the module: `PUT /grading-reviews` (answering existing objections) and the public objection submit (the window is decided when the share is created; students keep the time they were promised). A link sent again after the block keeps its deadline (`keep_review` in `services/result_shares.py`) and its exercise list (`storeStudentShare`), which the student's form needs. So the Objections tab, the pages behind it (`/review/objections`, grading with `objections=1`) and the home task need no module while objections are open.
 - With `criterion_sheets` or `participation` off, their columns stay in the gradebook (they count in the averages); opening one shows the "switched off" notice.
 - Without the gradebook, the grading scale is chosen on the Criterion sheets tab or the Participation tab (same `SchemeDialog`).
 - Old mails' bounce forwards (`/courses/{id}/grades?sheet=`) redirect to the Criterion sheets tab, which opens the use's Send tab; new forwards point there directly.

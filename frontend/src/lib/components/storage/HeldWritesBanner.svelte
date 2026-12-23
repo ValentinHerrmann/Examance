@@ -1,16 +1,17 @@
 <script lang="ts">
   import { Alert, Button, ConfirmDialog } from "#lib/components/ui";
   import { t } from "#lib/i18n";
-  import { dropHeldWrites, heldWritesCount, releaseHeldWrites } from "#lib/services/offlineQueue";
+  import { dropHeldWrites, heldRefusal, heldWritesCount, releaseHeldWrites } from "#lib/services/offlineQueue";
   import { requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { refreshCapabilities } from "#lib/db/workspace";
   import { allowedStorageModes } from "#lib/stores/capabilities";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
 
-  /** Changes the server did not take because the account keeps its results in the browser; they stay stored here until the teacher decides. */
+  /** Changes the server did not take because the account may not store them there; they stay stored here until the teacher decides. */
   let question = $state<"send" | "discard" | null>(null);
   let busy = $state(false);
   let mode = $derived($storagePolicyStore.storageMode);
+  let canSwitch = $derived($allowedStorageModes.includes("all-server"));
 
   $effect(() => {
     // A held write is the first sign of a mode changed on another device: this tab takes over the current one.
@@ -31,11 +32,12 @@
 {#if $heldWritesCount > 0}
   <Alert severity="warning" title={$t("storagePolicy.held.heading")} class="mx-3 mt-2 sm:mx-4">
     {$t("storagePolicy.held.body", { count: $heldWritesCount })}
-    {#if mode === "all-server"}{$t("storagePolicy.held.sendHint")}{:else}{$t("storagePolicy.held.switchHint")}{/if}
+    {#if $heldRefusal}{$t("storagePolicy.held.refused", { reason: $heldRefusal })}{/if}
+    {#if mode === "all-server"}{$t("storagePolicy.held.sendHint")}{:else if canSwitch}{$t("storagePolicy.held.switchHint")}{:else}{$t("storagePolicy.held.notAllowedHint")}{/if}
     {#snippet actions()}
       {#if mode === "all-server"}
         <Button variant="outlined" severity="warning" size="sm" onClick={() => (question = "send")}>{$t("storagePolicy.held.send")}</Button>
-      {:else if $allowedStorageModes.includes("all-server")}
+      {:else if canSwitch}
         <Button variant="outlined" severity="warning" size="sm" onClick={() => requestedModeSwitch.set("all-server")}>{$t("storagePolicy.held.switch")}</Button>
       {/if}
       <Button variant="text" severity="secondary" size="sm" onClick={() => (question = "discard")}>{$t("storagePolicy.held.discard")}</Button>

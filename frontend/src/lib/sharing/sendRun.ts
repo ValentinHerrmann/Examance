@@ -8,6 +8,7 @@ import { personalKey } from '#lib/crypto/stickerKey';
 import { examFileName, FILE_KIND, type ExamFileFields } from '#lib/export/fileName';
 import { loadLocale, translate } from '#lib/i18n';
 import type { Locale } from '#lib/i18n/types';
+import { moduleBlocked } from '#lib/modules/modules';
 import { awaitSessionReady, sessionStore } from '#lib/stores/session';
 import { compareText } from '#lib/utils/listSort';
 import { randomCode } from '#lib/utils/randomCode';
@@ -203,7 +204,7 @@ export interface StudentShareInput {
   old: ResultShareInfo | undefined;
   code: string | null;
   header: ShareHeader;
-  /** The review items, built only when objections are on. */
+  /** The review items, built only when objections are on or a promised deadline still runs. */
   items: () => ReviewItem[];
   docs: ShareDocuments;
   threads: ReadonlyMap<string, ExamReviewInfo>;
@@ -223,7 +224,9 @@ export async function storeStudentShare(input: StudentShareInput): Promise<{ lin
     const link = kept?.link ?? newShareLink();
     const { expiresAt, days, keepExpiry } = linkExpiry(request.expiryDays, kept);
     const reviewUntil = request.reviewUntil ? new Date(Math.min(request.reviewUntil.getTime(), expiresAt.getTime())) : null;
-    const header: ShareHeader = reviewUntil ? { ...input.header, items: input.items() } : input.header;
+    // With the module blocked the server keeps the kept link's deadline (`keep_review`), so the student's form still needs its exercises.
+    const promised = kept?.share.reviewUntil && moduleBlocked('objections');
+    const header: ShareHeader = reviewUntil || promised ? { ...input.header, items: input.items() } : input.header;
     const sealed = await sealShare(link, request.factor, input.code, header, input.docs);
     const review = kept && input.owner.kind === 'exam' ? await resealThread(kept, sealed.contentKey, input.threads.get(kept.share.id)) : undefined;
     await createResultShare(input.owner, {

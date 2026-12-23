@@ -102,7 +102,7 @@ An account that moves to `hybrid` and deletes the server copy keeps its recently
 1. `GET /trash/results` lists the entries that hold results (`services/trash_results.py`), `GET /trash/results/{id}` returns one entry's rows in the shape of the live endpoints, scans come one by one from `.../scans/{submission_id}`. Entries with scores of a colleague's exam (`meta.linked_exams`) are left out.
 2. Each entry is opened with the data key, sealed for this browser (students and papers keyed to pseudonym version 2) and stored under the server entry's id, group and dates, so it lives only its remaining days and a repeated run never doubles it.
 3. Only entries read back from IndexedDB with every row, scan and annotation byte are named in `POST /user/purge-server-student-data` (`trash_entries`). The server takes their results, in-place clears and course details out; the exam, exercise or course itself stays restorable in the same group.
-4. Whatever could not be read, stored or fetched stays in the server's trash until its days are over, and the dialog says how many. If the list cannot be read, nothing is deleted. A request that names no entry leaves the trash alone.
+4. Whatever could not be read, stored or fetched stays in the server's trash until its days are over, and the dialog says how many. If the list cannot be read, nothing is deleted. The choice is offered whenever the server still holds results, also when only its trash does (`serverCopyLeft`). A request that names no entry leaves the trash alone.
 
 ## Admin recovery of older entries
 

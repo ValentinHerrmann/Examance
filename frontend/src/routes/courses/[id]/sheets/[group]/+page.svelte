@@ -21,7 +21,6 @@
   import { planRows } from "#lib/gradebook/sheetPlan";
   import { syncNotice, syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
   import { gradedStudents } from "#lib/gradebook/teamRegrade";
-  import { featuresStore } from "#lib/stores/capabilities";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { newTrashGroup } from "#lib/trash/group";
@@ -196,7 +195,8 @@
 
   $effect.pre(() => {
     const at = `${courseId}/${group}`;
-    const ready = !!data && items.length > 0 && !readonly && $featuresStore.student_signup === true && $moduleOn("team_signup");
+    // Also with the feature off: teams that signed up before still join, and the link can be closed.
+    const ready = !!data && items.length > 0 && !readonly;
     if (!ready || at === signupFor) return;
     signupFor = at;
     untrack(() => void syncSignupOnOpen(at));
