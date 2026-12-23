@@ -3,15 +3,23 @@ from __future__ import annotations
 
 import base64
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.agent_token import AgentToken
+from app.models.exam import Exam
+from app.models.exercise import Exercise
+from app.models.layout_report import LayoutReport
+from app.models.refresh_token import RefreshToken
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
+from app.models.teacher import Teacher
+from app.models.webauthn_credential import WebAuthnCredential
+from app.services.account_export import EXAM_NOT_EXPORTED, EXERCISE_NOT_EXPORTED
 from tests.test_api import _create_teacher_and_login
 
 
@@ -196,6 +204,9 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         "courses",
         "account",
         "exams",
+        "exercises",
+        "layout_reports",
+        "sign_in",
         "shared_exercises",
         "criterion_sheets",
         "contributions_submitted",
@@ -225,6 +236,8 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         "latex_all_subject_packages",
         "layout_templates",
         "room_layouts",
+        "blocked_modules",
+        "module_choices",
     }
     (exam,) = [e for e in first["exams"] if e["id"] == exam_id]
     assert exam["retention_until"] == "2027-12-31"
@@ -235,3 +248,97 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
     assert "EXPORT" not in [entry["action"] for entry in first["audit_log"]]
     second = (await client.get("/api/v1/user/me/export")).json()
     assert [entry["action"] for entry in second["audit_log"]].count("EXPORT") == 1
+
+
+@pytest.mark.asyncio
+async def test_account_export_holds_every_exam_and_exercise_field(client: AsyncClient, db: AsyncSession) -> None:
+    """Every column is either in the export or on the list of what stays out."""
+    await _create_teacher_and_login(client, db, "exportfull@example.com")
+    header = {"lehrernachname": "Muster", "testart": "Schulaufgabe", "nr": "2", "info_text": "Ruhe", "course": "10a"}
+    exam = await client.post("/api/v1/exams", json={"title": "Full", "retention_until": "2027-12-31", **header})
+    assert exam.status_code == 201, exam.text
+    source = "\\Teilaufgabe[2]{Berechne $x$.}\n\\Loesung{42}"
+    exercise = await client.post("/api/v1/exercises", json={"name": "Privat", "latex_body": source, "max_points": 5})
+    assert exercise.status_code == 201, exercise.text
+
+    export = (await client.get("/api/v1/user/me/export")).json()
+    (row,) = export["exams"]
+    assert {key: row[key] for key in header} == header
+    assert set(Exam.__table__.columns.keys()) - set(row) == EXAM_NOT_EXPORTED
+    (own,) = export["exercises"]
+    assert (own["latex_body"], own["is_public"], own["files"]) == (source, False, [])
+    assert set(Exercise.__table__.columns.keys()) - set(own) == EXERCISE_NOT_EXPORTED
+
+
+@pytest.mark.asyncio
+async def test_account_export_says_which_exercises_each_exam_version_contains(client: AsyncClient, db: AsyncSession) -> None:
+    await _create_teacher_and_login(client, db, "exportcontents@example.com")
+    first, second = [
+        (await client.post("/api/v1/exercises", json={"name": name, "latex_body": "\\BE " * points})).json()["id"]
+        for name, points in (("Eins", 5), ("Zwei", 3))
+    ]
+    a, b = str(uuid.uuid4()), str(uuid.uuid4())
+    group = str(uuid.uuid4())
+    created = await client.post("/api/v1/exams", json={"title": "Contents", "retention_until": "2027-12-31"})
+    linked = await client.patch(
+        f"/api/v1/exams/{created.json()['id']}",
+        json={
+            "versions": [
+                {"id": a, "label": "A", "kind": "group", "order_index": 0},
+                {"id": b, "label": "B", "kind": "group", "order_index": 1},
+            ],
+            "mc_groups": [{"id": group, "version_id": b, "title": "Grundlagen", "order_index": 1}],
+            "exercise_links": [
+                {"exercise_id": second, "version_id": a, "order_index": 2},
+                {"exercise_id": first, "version_id": a, "order_index": 1},
+                {"exercise_id": first, "version_id": b, "order_index": 1, "mc_group_id": group, "sub_index": 1},
+            ],
+        },
+    )
+    assert linked.status_code == 200, linked.text
+
+    (exam,) = (await client.get("/api/v1/user/me/export")).json()["exams"]
+    version_a, version_b = exam["versions"]
+    assert [(e["exercise_id"], e["order_index"], e["max_points"]) for e in version_a["exercises"]] == [(first, 1, 5), (second, 2, 3)]
+    assert version_a["mc_groups"] == []
+    assert version_b["exercises"] == [
+        {"exercise_id": first, "order_index": 1, "mc_group_id": group, "sub_index": 1, "max_points": 5}
+    ]
+    assert [(g["id"], g["title"]) for g in version_b["mc_groups"]] == [(group, "Grundlagen")]
+
+
+@pytest.mark.asyncio
+async def test_account_export_names_factors_and_reports_without_their_secrets(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    teacher = await _create_teacher_and_login(client, db, "exportfactors@example.com")
+    teacher_id = await db.scalar(select(Teacher.id).where(Teacher.email == "exportfactors@example.com"))
+    assert teacher_id is not None, teacher
+    secret = b"never-in-the-export-0123456789ab"
+    later = datetime.now(UTC) + timedelta(days=7)
+    db.add_all(
+        [
+            WebAuthnCredential(
+                credential_id=b"cred-" + secret, teacher_id=teacher_id, public_key=secret, prf_salt=secret,
+                nickname="Schullaptop", rp_id="example.com",
+            ),
+            AgentToken(
+                teacher_id=teacher_id, name="Korrekturhilfe", secret_hash=secret.hex(), scopes=["exams:read"],
+                expires_at=later,
+            ),
+            LayoutReport(
+                reporter_id=teacher_id, source_kind="exam", source_title="Full", engine="server",
+                problem="Rand zu breit", expected="Rand schmaler",
+            ),
+        ]
+    )
+    await db.commit()
+    resp = await client.get("/api/v1/user/me/export")
+    export = resp.json()
+    assert [p["nickname"] for p in export["sign_in"]["passkeys"]] == ["Schullaptop"]
+    assert [a["name"] for a in export["sign_in"]["agent_tokens"]] == ["Korrekturhilfe"]
+    assert export["sign_in"]["sessions"], "the session that asked"
+    assert [r["problem"] for r in export["layout_reports"]] == ["Rand zu breit"]
+    stored = (await db.scalars(select(RefreshToken.jti).where(RefreshToken.teacher_id == teacher_id))).all()
+    for hidden in (secret.hex(), base64.b64encode(secret).decode(), "never-in-the-export", "password_hash", *stored):
+        assert hidden not in resp.text

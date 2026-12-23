@@ -43,7 +43,7 @@ You can change your password under **Settings → Sign-in & security** directly,
 Two different kinds of codes:
 
 - **Backup codes** stand in for the **authenticator app** when your phone is not at hand. Each works exactly once. Generate new ones while you are still signed in.
-- The **recovery code** opens your **encrypted data** if you forget your password. It is shown exactly once: when your key is first stored, and again after every reset. You can replace it under **Sign-in & security**; the previous one stops working.
+- The **recovery code** opens your **encrypted data** if you forget your password. It is shown exactly once: when your key is first stored, and again after every reset. You can replace it under **Sign-in & security**; the previous one stops working. You confirm this once more with your second factor (passkey, authenticator app or backup code).
 
 Keep both **outside the browser**: on paper, or in a password manager.
 
@@ -51,7 +51,17 @@ Keep both **outside the browser**: on paper, or in a password manager.
 
 A factor can only be removed while **two remain** afterwards and **at least one of them can open your data**. If a removal is refused, the message says which of the two rules it hit.
 
-Removing a factor signs out your other devices and ends all [AI agent tokens](./agents#revoke); create new ones for the agents you still use.
+Removing a factor signs out your other devices at once and ends all [AI agent tokens](./agents#revoke); create new ones for the agents you still use.
+
+## Lost your second factor {#lost-factor}
+
+If your phone or security key is gone, go in this order:
+
+1. When signing in, use a **backup code** instead of the authenticator app.
+2. Or sign in with **another factor** you set up, for example a passkey on another device. Then remove the lost one and set up a new one.
+3. If you have neither, contact your **administrator**, who can reset your sign-in factors. Your password stays valid, and at the next sign-in you set up a new second factor.
+
+**If you suspect that someone else uses your account or knows your password**, tell your administrator so. They then block your current password as well, and you get a link by e-mail to choose a new, different one. Have your **recovery code** ready: you need it once afterwards to open your existing data.
 
 ## Forgot your password {#reset-password}
 
@@ -59,7 +69,7 @@ Removing a factor signs out your other devices and ends all [AI agent tokens](./
 
 1. confirm with a second factor (passkey or authenticator app);
 2. choose a new password;
-3. enter your **recovery code** once, so your existing encrypted data becomes readable again.
+3. enter your **recovery code** once, so your existing encrypted data becomes readable again. You get a new recovery code in return. If you skip this step, Examance asks for the code at the next sign-in.
 
 Nothing is re-encrypted. Every device is signed out, and connected [AI agents](./agents#revoke) need a new token.
 
@@ -96,7 +106,7 @@ The technical details are in [Data flow and security](../data_flow_and_security)
 
 Exams carry a retention period, after which they can be removed. Student-related data can be deleted individually without losing the exam's statistics, see [Deleting data](./settings#deletion).
 
-After an exam's retention date the installation deletes it automatically: the exam, its student list, scans and results are removed at the next nightly run and erased permanently after another 7 days. Exercises in your library are kept. The retention periods of your installation are listed in its privacy policy (**Privacy** in the footer).
+After an exam's retention date the installation deletes it automatically: the exam, its student list, scans and results are removed at the next nightly run and erased permanently after another 7 days. In hybrid mode the results are in your browser: as soon as you open the start page or the exam list there, Examance tells you that the exam is gone and asks whether to delete its results. Exercises in your library are kept. The retention periods of your installation are listed in its privacy policy (**Privacy** in the footer).
 
 ## Moving to a new address {#domain-move}
 

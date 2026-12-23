@@ -37,16 +37,16 @@ For each entry you can:
 - **A grading you have changed since.** If you cleared a sheet's grading and then graded it again, restoring does not overwrite the new grading.
 - **An exercise version that is no longer the newest.** If another version of the exercise has become current since, the restored version comes back as an older version.
 - **Results from before a pseudonym update.** After Examance re-keys the pseudonyms of an exam, older entries of its students no longer match anyone and are skipped.
-- **Results when your account may not store them on the server.** Restoring students, sheets and scores needs the "results on the server" permission of your account, the same as saving results.
+- **Results from the server while your account is in hybrid mode.** Students, sheets and scores that were still on the server stay in the trash; everything else, such as the exam itself, comes back. After switching to "All on the server" the same entry restores them too.
 - **Anything older than 7 days.** It is erased for good.
 
 ## Hybrid mode {#hybrid}
 
-If your results are stored in the browser ("Hybrid"), the trash for those results is in the same browser too. It appears on the same page, but you can restore it only in that browser and only while your account is still in hybrid mode. If the server cannot be reached while you restore, the page shows an error and the entry stays in the trash, so you can try again later. Back up your results with a `.examance` archive as usual; the trash is no replacement for a backup.
+If your results are stored in the browser ("Hybrid"), the trash for those results is in the same browser too. It appears on the same page, but you can restore it only in that browser and only while your account is still in hybrid mode. If the server cannot be reached while you restore, the page shows an error and the entry stays in the trash, so you can try again later. If you switch to Hybrid and delete the copy on the server, deleted results still in the trash there move to this browser's trash for their remaining days. Back up your results with a `.examance` archive as usual; the trash is no replacement for a backup.
 
 ## Erasing data on request {#gdpr}
 
-The erasure of a student's data in **Settings** (the right to erasure under GDPR) is immediate and does **not** go through the trash. It cannot be undone. Deleting your account removes your trash as well.
+The erasure of a student's data in **Settings** (the right to erasure under GDPR) is immediate and does **not** go through the trash. It also removes the student from entries that are already in the trash. It cannot be undone. Deleting your account removes your trash as well.
 
 ## Need something older? {#older}
 

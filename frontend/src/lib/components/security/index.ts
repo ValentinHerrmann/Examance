@@ -1,4 +1,5 @@
 export { default as FactorChooser } from "./FactorChooser.svelte";
+export { default as FactorConfirmDialog } from "./FactorConfirmDialog.svelte";
 export { default as FactorMeta } from "./FactorMeta.svelte";
 export { default as LockoutNotice } from "./LockoutNotice.svelte";
 export { default as FactorSummary } from "./FactorSummary.svelte";

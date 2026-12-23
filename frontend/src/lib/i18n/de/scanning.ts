@@ -146,6 +146,7 @@ export const scanning = {
         title: 'Nicht alle Seiten passten zur Prüfung. Jede Seite wurde gespeichert.',
         missing: '{student}: Seite(n) {pages} fehlen. Platzhalter stehen an ihrer Stelle und werden ersetzt, sobald Sie die Seiten nachscannen. Liegt eine Seite nur unerkannt am Ende, ordnen Sie sie unter „Seiten ordnen“ selbst zu.',
         rearrangeLink: 'Seiten ordnen',
+        unprinted: '{student}: Ein Seitencode nennt Seite {pages}, so weit reichen die gedruckten Seitencodes nicht. Die Seite steht nach den Prüfungsseiten, ihre MC-Antworten wurden nicht gelesen. Gehört sie zur Prüfung, ordnen Sie sie unter „Seiten ordnen“ zu.',
         extra: '{student}: {count} Seite(n) ohne lesbaren Seitencode (z. B. Zusatzpapier mit Aufkleber); sie stehen nach den Prüfungsseiten.',
         repeatedGraded: '{student}: Seite(n) {pages} kamen doppelt. Sie stehen am Ende, ihre MC-Antworten wurden nicht gelesen, Ihre Bewertung bleibt unverändert. Dieser Scan ist schon von Hand bewertet und lässt sich daher nicht teilen; gehören die Seiten einer anderen Person, scannen Sie deren Arbeit mit lesbarem Aufkleber erneut, die doppelten Seiten können bleiben.',
         studentUnreadable: 'Die Schülerdaten von {student} konnten nicht gelesen werden und wurden nicht überschrieben; der Scan wurde trotzdem gespeichert.',

@@ -66,7 +66,7 @@ describe('v21 moves scans and annotations to submissionBlobs (issue #414)', () =
 
     const upgraded = new BlindGradeDB();
     await upgraded.open();
-    expect(upgraded.verno).toBe(21);
+    expect(upgraded.verno).toBe(22);
 
     const rows = await upgraded.submissions.orderBy('id').toArray();
     const blobs = await upgraded.submissionBlobs.orderBy('id').toArray();

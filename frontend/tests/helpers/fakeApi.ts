@@ -73,6 +73,8 @@ export interface FakeApiState {
   layoutTemplates: any[];
   /** The account's room layouts for seating plans (`/rooms`). */
   rooms: any[];
+  /** Server trash entries with results (`GET /trash/results/{id}` answers one without `scans`); the scans' raw bytes by submission id. */
+  trashResults: (Record<string, any> & { id: string; scans?: Record<string, { bytes: Uint8Array; iv: string }> })[];
   /** Result shares a student can open (`POST /shares/:id/open`, issue #207): the expected `lookup_b64` and the content the server answers with. */
   resultShares: Map<string, { lookupB64: string; content: any }>;
   /** Stored grading review records (issue #226) by submission id: `{ id, submission_id, payload_ciphertext_b64, payload_iv_b64 }`. */
@@ -435,6 +437,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     latexPackages: [],
     layoutTemplates: [],
     rooms: [],
+    trashResults: [],
     resultShares: new Map(),
     gradingReviews: new Map(),
     courses: new Map(),
@@ -459,6 +462,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.submissions.clear();
     state.scores.clear();
     state.omrPins.clear();
+    state.trashResults = [];
     state.statistics.clear();
     state.envelopes = { keyId: null, rows: [] };
     state.storageMode = initialMode();
@@ -609,7 +613,18 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok(capabilities());
   }
 
-  function purgeServerStudentData(): FakeResponse {
+  function trashResultsRoute([entryId, , submissionId]: string[]): Handled {
+    if (!entryId) return ok(state.trashResults.map((e) => e.id));
+    const entry = state.trashResults.find((e) => e.id === entryId);
+    if (!entry) return { status: 404, body: { detail: 'Trash entry not found.' }, headers: { code: 'ERR_TRASH_NOT_FOUND' } };
+    const { scans, ...results } = entry;
+    if (!submissionId) return ok(results);
+    const scan = scans?.[submissionId];
+    return scan ? { status: 200, bytes: scan.bytes, headers: { 'X-Scan-Iv': scan.iv } } : { status: 404, body: { detail: 'No scan.' } };
+  }
+
+  function purgeServerStudentData(body: any): FakeResponse {
+    state.trashResults = state.trashResults.filter((e) => !(body?.trash_entries ?? []).includes(e.id));
     let students = 0;
     let submissions = 0;
     for (const examId of state.exams.keys()) {
@@ -652,7 +667,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       const setting = accountSettingRoute(action, body);
       if (setting) return setting;
     }
-    if (method === 'POST' && action === 'purge-server-student-data') return purgeServerStudentData();
+    if (method === 'POST' && action === 'purge-server-student-data') return purgeServerStudentData(body);
     return undefined;
   }
 
@@ -1942,8 +1957,9 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       case 'criterion-sheets':
         return criterionSheetsRoute(verb, parts, payload);
       case 'trash':
-        // The fake deletes for good, so its trash is always empty (issue #125).
-        return verb === 'GET' && parts.length === 1 ? ok({ grace_days: 7, groups: [] }) : undefined;
+        // The fake deletes for good, so its trash lists nothing (issue #125).
+        if (verb !== 'GET') return undefined;
+        return parts[1] === 'results' ? trashResultsRoute(parts.slice(2)) : ok({ grace_days: 7, groups: [] });
       default:
         return undefined;
     }

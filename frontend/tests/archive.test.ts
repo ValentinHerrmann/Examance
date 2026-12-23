@@ -17,7 +17,7 @@ import { asList, type ArchiveRow } from '../src/lib/archive/format';
 import { strToU8, zipSync } from 'fflate';
 import { db } from '../src/lib/db/db';
 import { getSubmissionRow } from '../src/lib/db/submissionRows';
-import {
+import { decryptAuditEntry,
   saveExamEncrypted,
   saveStudentEncrypted,
   saveExerciseEncrypted,
@@ -405,6 +405,30 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     const payload = await decryptArchive(new Uint8Array(await blob.arrayBuffer()), testPassword);
     expect(asList<{ note: string; targetId: string }>(payload.auditLogs).map((a) => a.note).sort((a, b) => a.localeCompare(b))).toEqual(['Grade export in format: CSV', 'Grade export in format: PDF']);
     expect(asList<{ note: string; targetId: string }>(payload.auditLogs).find((a) => a.note.endsWith('CSV'))?.targetId).toBe('exam-a');
+  });
+
+  it('adds an archive\'s log entries marked as imported and never replaces an entry this browser holds', async () => {
+    const own = await sealAuditEntry('DELETE', 'someone', 'GDPR Art. 17 student erasure', testKey, 'own');
+    await db.auditLog.add(own);
+    const otherKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(3), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+    const plain = { action: 'EXPORT', targetId: 'exam-a', timestamp: '2026-01-01T10:00:00.000Z', note: 'Grade export' };
+    const auditLogs = [
+      { ...plain, id: 'own', action: 'VIEW' },
+      { ...plain, id: 'new' },
+      { ...plain, id: 'again', note: 'Imported: Grade export' },
+      { ...(await sealAuditEntry('EXPORT', 'exam-a', 'Older archive', testKey)), id: 'sealed-moved' },
+      await sealAuditEntry('EXPORT', 'exam-a', 'Older archive', testKey, 'sealed'),
+      await sealAuditEntry('EXPORT', 'exam-a', 'Other account', otherKey, 'other-key'),
+      { ...plain, id: 'unknown-action', action: 'SOMETHING' },
+      { ...plain, id: 'no-date', timestamp: 'yesterday' },
+      { ...plain, id: 'future', timestamp: '2999-01-01T00:00:00.000Z' },
+    ];
+    const { report } = await applyArchive({ auditLogs } as never);
+    const rows = await db.auditLog.toArray();
+    expect(rows.find((r) => r.id === 'own')).toEqual(own);
+    const opened = await Promise.all(rows.filter((r) => r.id !== 'own').map((r) => decryptAuditEntry(r, testKey)));
+    expect(Object.fromEntries(opened.map((r) => [r.id, r.note]))).toEqual({ new: 'Imported: Grade export', again: 'Imported: Grade export', sealed: 'Imported: Older archive' });
+    expect(count(report, 'auditLogs', 'created')).toBe(3);
   });
 
   it('links an exercise the account already owns on the server instead of copying it', async () => {

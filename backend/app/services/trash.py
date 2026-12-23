@@ -5,7 +5,7 @@ import json
 import logging
 import uuid
 import zlib
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
@@ -19,6 +19,7 @@ from sqlalchemy import (
     delete,
     insert,
     literal,
+    or_,
     select,
     update,
 )
@@ -37,7 +38,7 @@ from app.models.teacher import Teacher
 from app.models.trash_item import TrashItem
 from app.services import audit as audit_svc
 from app.services import blob_store, exam_contributions, exam_statistics
-from app.services.capabilities import require_server_results_writable
+from app.services.capabilities import server_results_writable
 from app.services.tokens import rowcount
 from app.services.trash_snapshots import (
     CHUNK,
@@ -50,7 +51,7 @@ from app.services.trash_snapshots import (
     table_of,
 )
 
-# Grading results: restoring them is a result write (server_results gate).
+# Grading results: they come back only where the account's results live on the server, else they stay in the trash.
 RESULT_TABLES = frozenset(
     {
         "student_identities",
@@ -65,10 +66,17 @@ RESULT_TABLES = frozenset(
     }
 )
 
+# A course's sealed details are pupil data, gated like `PATCH /courses`.
+COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
+_RESULTS_IN_BROWSER = "results_in_browser"
+
 # Rows that tie an exercise to an exam.
 _LINK_TABLES = ("exam_exercises", "exercise_scores")
 
 logger = logging.getLogger(__name__)
+
+# A decoded payload: {"rows": {table: [row]}, "fills": [...], "meta": {...}}.
+Doc = dict[str, Any]
 
 
 # --- capture -----------------------------------------------------------------------------------
@@ -187,12 +195,14 @@ async def group_items(db: AsyncSession, teacher: Teacher, group_id: uuid.UUID) -
         await db.scalars(
             select(TrashItem)
             .where(TrashItem.teacher_id == teacher.id, TrashItem.group_id == group_id)
-            .order_by(TrashItem.deleted_at)
+            # A restore and an erasure of the same rows never overlap; every lock is taken in id order.
+            .order_by(TrashItem.id)
+            .with_for_update()
         )
     )
     if not rows:
         raise _not_found()
-    return rows
+    return sorted(rows, key=lambda item: item.deleted_at)
 
 
 @dataclass
@@ -483,15 +493,12 @@ async def _apply_fill(run: _RestoreRun, fill: dict[str, Any]) -> bool:
     return False
 
 
-def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> set[str]:
-    """Shrink a kept entry to its waiting rows, so a later erase or restore never touches what is live again; returns the scan refs it lets go."""
-    rows: dict[str, list[dict[str, Any]]] = left["rows"]
-    fills: list[dict[str, Any]] = left["fills"]
-    item.payload = zlib.compress(
-        json.dumps({"rows": rows, "fills": fills, "meta": doc.get("meta", {})}, separators=(",", ":")).encode()
-    )
+def _store_doc(item: TrashItem, doc: dict[str, Any]) -> set[str]:
+    """Write a kept entry's rows and fills back with fitting counts and scan refs; returns the scan refs it lets go."""
+    rows: dict[str, list[dict[str, Any]]] = doc["rows"]
+    item.payload = zlib.compress(json.dumps(doc, separators=(",", ":")).encode())
     counts = {name: len(kept) for name, kept in rows.items()}
-    for fill in fills:
+    for fill in doc["fills"]:
         counts[fill["table"]] = counts.get(fill["table"], 0) + 1
     item.label = {**(item.label or {}), "counts": counts}
     before = set(item.blob_refs or [])
@@ -499,29 +506,57 @@ def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) ->
     return before - set(item.blob_refs)
 
 
-def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
-    """True when a course row brings sealed details back (pupil data, gated like `PATCH /courses`)."""
-    return any(
-        course.get("details_ciphertext") is not None
-        for doc in docs
-        for course in doc.get("rows", {}).get("courses", [])
-    )
+def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> set[str]:
+    """Shrink a kept entry to its waiting rows, so a later erase or restore never touches what is live again; returns the scan refs it lets go."""
+    return _store_doc(item, {"rows": left["rows"], "fills": left["fills"], "meta": doc.get("meta", {})})
+
+
+def _keep_results(run: _RestoreRun, doc: dict[str, Any]) -> dict[str, Any]:
+    """Takes the result rows, fills and course details out of *doc* and reports them; returns them as what stays in the trash, so everything else of the group still comes back."""
+    left: dict[str, Any] = {"rows": {}, "fills": []}
+    rows: dict[str, list[dict[str, Any]]] = doc.get("rows", {})
+    for name in [n for n in rows if n in RESULT_TABLES and rows[n]]:
+        table = table_of(name)
+        left["rows"][name] = rows.pop(name)
+        for raw in left["rows"][name]:
+            row = decode_row(table, raw)
+            run.waiting.add((name, row_ref(table, row)))
+            run.report.skip(name, row_ref(table, row), _RESULTS_IN_BROWSER)
+    for raw in [c for c in rows.get("courses", []) if c.get("details_ciphertext") is not None]:
+        left["fills"].append(
+            {
+                "table": "courses",
+                "row": {"id": raw["id"], **{c: raw.get(c) for c in COURSE_DETAIL_COLUMNS}},
+                "cols": list(COURSE_DETAIL_COLUMNS),
+                "null": ["details_ciphertext"],
+                "equal": {},
+                "insert": False,
+            }
+        )
+        raw.update(dict.fromkeys(COURSE_DETAIL_COLUMNS))
+    fills = doc.get("fills", [])
+    left["fills"] += [f for f in fills if f["table"] in RESULT_TABLES or f["cols"] == list(COURSE_DETAIL_COLUMNS)]
+    doc["fills"] = [f for f in fills if f not in left["fills"]]
+    for fill in left["fills"]:
+        table = table_of(fill["table"])
+        run.report.skip(table.name, row_ref(table, decode_row(table, fill["row"])), _RESULTS_IN_BROWSER)
+    return left
 
 
 async def restore(
     db: AsyncSession, request: Request, teacher: Teacher, group_id: uuid.UUID
 ) -> RestoreReport:
-    """Put back the group's rows that are missing, parents first and only among the teacher's own rows; never update a live row except to undo the delete's own in-place clear or version promotion."""
+    """Put back the group's rows that are missing, parents first and only among the teacher's own rows (results only where the account keeps them on the server); never update a live row except to undo the delete's own in-place clear or version promotion."""
     items = await group_items(db, teacher, group_id)
     docs = [(decode_doc(item.payload)) for item in items]
-    # Only tables that bring rows back: a stripped course keeps empty pupil lists and must stay restorable.
-    tables = {name for doc in docs for name, rows in doc.get("rows", {}).items() if rows}
-    tables |= {f["table"] for doc in docs for f in doc.get("fills", [])}
-    if tables & RESULT_TABLES or _restores_course_details(docs):
-        await require_server_results_writable(teacher)
     run = _RestoreRun(db, teacher)
     # Per entry, only what still waits: the rest is back or never can be.
     waiting: dict[int, dict[str, Any]] = {}
+    if not server_results_writable(teacher):
+        for index, doc in enumerate(docs):
+            kept = _keep_results(run, doc)
+            if kept["rows"] or kept["fills"]:
+                waiting[index] = kept
     for name in TABLE_ORDER:
         table = table_of(name)
         for index, doc in enumerate(docs):
@@ -576,7 +611,7 @@ async def _release_blobs(db: AsyncSession, refs: set[str], leaving: set[uuid.UUI
         blob_store.delete_after_commit(db, ref)
 
 
-async def _captured(db: AsyncSession, items: Sequence[TrashItem], name: str) -> list[dict[str, Any]]:
+async def captured_rows(db: AsyncSession, items: Sequence[TrashItem], name: str) -> list[dict[str, Any]]:
     """The rows of table *name* the entries captured; callers load entries with the payload deferred."""
     table = table_of(name)
     rows: list[dict[str, Any]] = []
@@ -600,7 +635,7 @@ async def _insert_missing(db: AsyncSession, name: str, rows: Sequence[dict[str, 
 
 async def _keep_proposal_records(db: AsyncSession, items: Sequence[TrashItem]) -> None:
     """Proposals a trashed exam took along come back closed as rejected, with their parts, when it is erased for good, so their contributors keep the record (issue #475)."""
-    rows = await _captured(db, items, "exam_contributions")
+    rows = await captured_rows(db, items, "exam_contributions")
     if not rows:
         return
     people = {r[k] for r in rows for k in ("owner_id", "contributor_id")}
@@ -613,7 +648,7 @@ async def _keep_proposal_records(db: AsyncSession, items: Sequence[TrashItem]) -
     if not kept:
         return
     # Exam parts need no library group; one deleted meanwhile must not block the record.
-    parts = await _captured(db, items, "exercise_contributions")
+    parts = await captured_rows(db, items, "exercise_contributions")
     await _insert_missing(
         db,
         "exercise_contributions",
@@ -646,36 +681,88 @@ async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool 
         await db.execute(delete(TrashItem).where(TrashItem.id.in_(id_list[start : start + CHUNK])))
 
 
-async def _purge_matching(
-    db: AsyncSession, teacher: Teacher, exam_id: uuid.UUID, matches: Callable[[TrashItem], bool | Awaitable[bool]]
-) -> None:
-    """GDPR erasure inside one exam: erase the teacher's entries *matches* picks (whole-exam entries hold other students and stay); payloads load only on demand."""
-    items = await db.scalars(
-        select(TrashItem)
-        .where(
-            TrashItem.teacher_id == teacher.id,
-            TrashItem.exam_id == exam_id,
-            TrashItem.kind != "exam",
-        )
-        .options(defer(TrashItem.payload))
+async def _entries_for_erasure(db: AsyncSession, teacher: Teacher, exam_id: uuid.UUID) -> list[TrashItem]:
+    """The teacher's entries of one exam plus every deleted exercise that took scores along (they name no exam), locked against a concurrent restore; payloads load on demand."""
+    took_scores = and_(
+        TrashItem.kind == "exercise", TrashItem.label["counts"]["exercise_scores"].as_integer() > 0
     )
-    picked: list[TrashItem] = []
+    return list(
+        await db.scalars(
+            select(TrashItem)
+            .where(or_(and_(TrashItem.teacher_id == teacher.id, TrashItem.exam_id == exam_id), took_scores))
+            .order_by(TrashItem.id)
+            .options(defer(TrashItem.payload))
+            .with_for_update()
+        )
+    )
+
+
+# Entries that hold more than one student's results: an erasure takes the student out and keeps the rest.
+_SHARED_RESULT_KINDS = ("exam", "exercise")
+
+
+def _strip_results(doc: Doc, submissions: set[str], pseudonym: str | None, exercise_id: str | None = None) -> bool:
+    """Take these submissions' results (with *exercise_id* only that exercise's scores) and this student's identity out of an entry."""
+    rows: dict[str, list[dict[str, Any]]] = doc["rows"]
+
+    def gone(table: str, row: dict[str, Any]) -> bool:
+        if table == "exercise_scores":
+            return row["submission_id"] in submissions and exercise_id in (None, row["exercise_id"])
+        if exercise_id is not None:
+            return False
+        if table == "grading_reviews":
+            return row["submission_id"] in submissions
+        if table == "scan_submissions":
+            return row["id"] in submissions
+        return table == "student_identities" and row["pseudonym_hmac"] == pseudonym
+
+    changed = False
+    for table in ("student_identities", "scan_submissions", "exercise_scores", "grading_reviews"):
+        kept = [row for row in rows.get(table, []) if not gone(table, row)]
+        if len(kept) != len(rows.get(table, [])):
+            rows[table] = kept
+            changed = True
+    fills = [f for f in doc["fills"] if not gone(f["table"], f["row"])]
+    changed = changed or len(fills) != len(doc["fills"])
+    doc["fills"] = fills
+    return changed
+
+
+async def _submissions_of(
+    db: AsyncSession, items: Sequence[TrashItem], exam_id: uuid.UUID, pseudonym_hmac: str
+) -> set[str]:
+    """Ids of every paper of one student: the live ones and those the entries still know."""
+    live = await db.scalars(
+        select(ScanSubmission.id).where(
+            ScanSubmission.exam_id == exam_id, ScanSubmission.pseudonym_hmac == pseudonym_hmac
+        )
+    )
+    found = {str(sub_id) for sub_id in live}
     for item in items:
-        result = matches(item)
-        if result if isinstance(result, bool) else await result:
-            picked.append(item)
-    await purge(db, picked)
+        label = item.label or {}
+        if label.get("pseudonym_hmac") == pseudonym_hmac and label.get("submission_id"):
+            found.add(label["submission_id"])
+        if item.exam_id == exam_id and (label.get("counts") or {}).get("scan_submissions"):
+            rows = await captured_rows(db, [item], "scan_submissions")
+            found |= {str(row["id"]) for row in rows if row.get("pseudonym_hmac") == pseudonym_hmac}
+    return found
 
 
 async def purge_student(
     db: AsyncSession, teacher: Teacher, exam_id: uuid.UUID, pseudonym_hmac: str
 ) -> None:
-    """GDPR erasure: erase the teacher's trash entries about this one student of this exam."""
-
-    def matches(item: TrashItem) -> bool:
-        return bool((item.label or {}).get("pseudonym_hmac") == pseudonym_hmac)
-
-    await _purge_matching(db, teacher, exam_id, matches)
+    """GDPR erasure: erase the teacher's trash entries about this one student of this exam, and take the student out of entries that hold others too. Call before reading the live rows: it waits for a running restore."""
+    items = await _entries_for_erasure(db, teacher, exam_id)
+    submissions = await _submissions_of(db, items, exam_id, pseudonym_hmac)
+    whole = [
+        item
+        for item in items
+        if item.kind not in _SHARED_RESULT_KINDS and (item.label or {}).get("pseudonym_hmac") == pseudonym_hmac
+    ]
+    for item in items:
+        if item not in whole:
+            await rewrite_entry(db, item, lambda doc: _strip_results(doc, submissions, pseudonym_hmac))
+    await purge(db, whole)
 
 
 # Kinds whose snapshot also holds other students' rows: erasure strips one student out and keeps the entry.
@@ -684,53 +771,34 @@ _STUDENT_ROW_TABLES = ("grade_entries", "participation_notes", "course_enrolment
 _ROSTER_KINDS = ("roster_student", "enrolment", "grade_entry", *_SHARED_STUDENT_KINDS)
 
 
-async def _rewrite_rows(db: AsyncSession, item: TrashItem, edit: Callable[[dict[str, list[dict[str, Any]]]], set[str]]) -> None:
-    """Rewrite a kept trash entry's rows; *edit* changes them in place and names the tables it changed, whose counts are updated (fills keep theirs)."""
+async def rewrite_entry(db: AsyncSession, item: TrashItem, edit: Callable[[Doc], bool]) -> None:
+    """Rewrite a kept trash entry; *edit* changes its document in place and says whether it did. One left without rows and fills is erased, and scan files nobody names any more go after the commit."""
     payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
     if payload is None:
         return
     doc = decode_doc(payload)
-    rows: dict[str, list[dict[str, Any]]] = doc.setdefault("rows", {})
-    changed = edit(rows)
-    if not changed:
+    doc.setdefault("rows", {})
+    doc.setdefault("fills", [])
+    if not edit(doc):
         return
-    item.payload = zlib.compress(json.dumps(doc, separators=(",", ":")).encode())
-    counts = dict((item.label or {}).get("counts") or {})
-    for table in changed:
-        counts[table] = len(rows.get(table, []))
-    item.label = {**(item.label or {}), "counts": counts}
+    await _release_blobs(db, _store_doc(item, doc), set())
+    if not doc["fills"] and not any(doc["rows"].values()):
+        await purge(db, [item])
 
 
 async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str) -> None:
     """Remove one student's enrolment and grade rows from a kept trash entry; it stays restorable without them."""
 
-    def edit(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
-        changed: set[str] = set()
+    def edit(doc: Doc) -> bool:
+        rows, changed = doc["rows"], False
         for table in _STUDENT_ROW_TABLES:
             kept = [r for r in rows.get(table, []) if str(r.get("student_id")) != student_id]
             if len(kept) != len(rows.get(table, [])):
                 rows[table] = kept
-                changed.add(table)
+                changed = True
         return changed
 
-    await _rewrite_rows(db, item, edit)
-
-
-# A trashed course keeps its title row; its sealed details, enrolments and gradebook are pupil data.
-_COURSE_PUPIL_TABLES = ("course_enrolments", "grade_items", "grade_entries", "participation_notes")
-_COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
-
-
-def _strip_course_pupil_data(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
-    changed = {table for table in _COURSE_PUPIL_TABLES if rows.get(table)}
-    for table in changed:
-        rows[table] = []
-    for course in rows.get("courses", []):
-        for column in _COURSE_DETAIL_COLUMNS:
-            if course.get(column) is not None:
-                course[column] = None
-                changed.add("courses")
-    return changed
+    await rewrite_entry(db, item, edit)
 
 
 async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID) -> None:
@@ -742,7 +810,9 @@ async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: u
                 TrashItem.teacher_id == teacher.id,
                 TrashItem.kind.in_(_ROSTER_KINDS),
             )
+            .order_by(TrashItem.id)
             .options(defer(TrashItem.payload))
+            .with_for_update()
         )
     )
     sid = str(student_id)
@@ -757,24 +827,6 @@ async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: u
             if i.kind not in _SHARED_STUDENT_KINDS and (i.label or {}).get("student_id") == sid
         ],
     )
-
-
-async def purge_roster_trash(db: AsyncSession, teacher: Teacher) -> None:
-    """The server-student-data purge for the teacher's trash: entries of students, enrolments, grade items and grades go; a trashed course stays restorable as its title, like the live course (issue #375)."""
-    items = list(
-        await db.scalars(
-            select(TrashItem)
-            .where(
-                TrashItem.teacher_id == teacher.id,
-                TrashItem.kind.in_(_ROSTER_KINDS),
-            )
-            .options(defer(TrashItem.payload))
-        )
-    )
-    for item in items:
-        if item.kind == "course":
-            await _rewrite_rows(db, item, _strip_course_pupil_data)
-    await purge(db, [i for i in items if i.kind != "course"])
 
 
 async def _holds_exercise(db: AsyncSession, item: TrashItem, exercise_id: str) -> bool:
@@ -800,13 +852,32 @@ async def purge_submission(
 ) -> None:
     """GDPR erasure of one submission (or one exercise's scores of it): erase its earlier trash copies too."""
     sub = str(submission_id)
+    exercise = None if exercise_id is None else str(exercise_id)
+    picked: list[TrashItem] = []
+    for item in await _entries_for_erasure(db, teacher, exam_id):
+        if item.kind in _SHARED_RESULT_KINDS:
+            await rewrite_entry(db, item, lambda doc: _strip_results(doc, {sub}, None, exercise))
+        elif (item.label or {}).get("submission_id") == sub and (
+            exercise is None or await _holds_exercise(db, item, exercise)
+        ):
+            picked.append(item)
+    await purge(db, picked)
 
-    async def matches(item: TrashItem) -> bool:
-        if (item.label or {}).get("submission_id") != sub:
-            return False
-        return exercise_id is None or await _holds_exercise(db, item, str(exercise_id))
 
-    await _purge_matching(db, teacher, exam_id, matches)
+async def purge_copies(db: AsyncSession, teacher: Teacher, kinds: Sequence[str], **label: uuid.UUID) -> None:
+    """A permanent delete of one course, grade or sheet row: erase its earlier trash copies, found by the ids in their label."""
+    items = await db.scalars(
+        select(TrashItem)
+        .where(
+            TrashItem.teacher_id == teacher.id,
+            TrashItem.kind.in_(kinds),
+            *(TrashItem.label[name].as_string() == str(value) for name, value in label.items()),
+        )
+        .order_by(TrashItem.id)
+        .options(defer(TrashItem.payload))
+        .with_for_update()
+    )
+    await purge(db, list(items))
 
 
 async def all_blob_refs(db: AsyncSession) -> set[str]:

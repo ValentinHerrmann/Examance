@@ -3,6 +3,9 @@ import { api } from '#lib/api/client';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 
+/** Announces a write of results to the server copy of an account that keeps them in the browser: the results move (or a GDPR erasure, `RESULTS_ERASURE` in `trash/group.ts`). Never on an ordinary save. */
+export const RESULTS_MOVE = { 'X-Results-Write': 'move' };
+
 /** Error codes the caller handles itself: rethrown without the error dialog. */
 const handledCode = (err: unknown, codes: readonly string[] | undefined) => !!codes?.length && codes.includes((err as { code?: unknown })?.code as string);
 

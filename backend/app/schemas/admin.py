@@ -69,8 +69,10 @@ class AdminUserResponse(BaseModel):
     # The registrant's note to the admin; only set while pending.
     registration_note: str | None
     features: AccountFeatures
-    # False for an invitation nobody has accepted yet ("resend invite").
+    # False for an invitation nobody has accepted yet ("resend invite"), or after an admin blocked the password.
     password_set: bool
+    # The password was blocked with the factors and no new one is set yet.
+    password_blocked: bool
 
 
 class AdminUserList(BaseModel):
@@ -96,6 +98,18 @@ class AdminCreateUserResponse(BaseModel):
     role: Literal["teacher", "admin"]
     created_at: datetime
     password_reset_sent: bool = True
+
+
+class AdminResetFactorsRequest(BaseModel):
+    """Why the factors go. `device_lost` keeps the password; `suspected_misuse` blocks it too and mails a link for a new one."""
+
+    reason: Literal["device_lost", "suspected_misuse"]
+
+
+class AdminResetFactorsResponse(BaseModel):
+    user: AdminUserResponse
+    # Null when the account keeps its password and needs no link.
+    password_reset_sent: bool | None
 
 
 class AdminResetPasswordResponse(BaseModel):

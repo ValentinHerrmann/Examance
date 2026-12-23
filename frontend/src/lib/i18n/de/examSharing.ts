@@ -47,6 +47,7 @@ export const examSharing = {
         bulkUnshared: '{count} Prüfung(en) werden nicht mehr geteilt.',
         skipped: 'Nicht geteilt, weil sie Aufgaben ohne LaTeX-Code enthalten: {titles}',
         withheld: 'Aufgaben ohne LaTeX-Code können nicht geteilt werden: {names}',
+        hiddenWithheld: 'Diese Prüfung ist geteilt, aber für andere nicht sichtbar, weil Aufgaben ohne LaTeX-Code darin sind: {names}. Entfernen Sie sie aus der Prüfung oder ersetzen Sie sie durch Aufgaben mit Code.',
         failed: 'Das Teilen ist fehlgeschlagen.',
         unlinkFailed: 'Das Lösen vom Original ist fehlgeschlagen.',
     },

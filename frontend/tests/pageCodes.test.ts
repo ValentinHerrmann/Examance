@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import QRCode from 'qrcode';
-import { EXTRA_SHEET_CODE, codeMatchesExam, examTag, extraSheetCodesLatex, isExtraSheetCode, pageCodeText, pageCodesLatex, parsePageCode, qrRuns } from '../src/lib/exam/pageCodes';
+import { EXTRA_SHEET_CODE, MAX_PAGE_CODES, codeMatchesExam, examTag, extraSheetCodesLatex, isExtraSheetCode, isPrintedPage, pageCodeText, pageCodesLatex, parsePageCode, qrRuns } from '../src/lib/exam/pageCodes';
 
 describe('page codes (issue #220)', () => {
   it('tags an exam with eight upper-case hex characters', () => {
@@ -22,6 +22,11 @@ describe('page codes (issue #220)', () => {
     expect(parsePageCode('Mustermann, Max_ABC123')).toBeNull();
     expect(parsePageCode('EXM1:1A2B3C4D:0')).toBeNull();
     expect(parsePageCode('EXM1:xyz:3')).toBeNull();
+  });
+
+  it('knows which pages can carry a printed code', () => {
+    expect(isPrintedPage({ tag: '1A2B3C4D', page: MAX_PAGE_CODES })).toBe(true);
+    expect(isPrintedPage({ tag: '1A2B3C4D', page: MAX_PAGE_CODES + 1 })).toBe(false);
   });
 
   it('keeps the plain code in the smallest symbol', () => {

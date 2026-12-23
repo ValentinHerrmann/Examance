@@ -95,6 +95,7 @@ async function localItem(entry: LocalTrashRecord, titles: Map<string, string>, k
     local: true,
     examId: entry.examId,
     examTitle: entry.examId ? titles.get(entry.examId) : entry.courseTitle,
+    exerciseName: entry.exerciseName,
     student: (await studentName(single, key)) ?? (await rosterName(entry.rows.rosterStudents?.[0], key)) ?? shortPseudonym(entry.pseudonymHmac),
     counts,
   };

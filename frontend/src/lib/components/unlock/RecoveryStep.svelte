@@ -1,6 +1,6 @@
 <script lang="ts">
   /** The server accepted the password, but it no longer opens the data (as after a reset): recover with the code or a PRF passkey, or start over. Hands the opened vault back; `/unlock` finishes the sign-in and shows a new recovery code once. */
-  import { RecoveryUnlockDialog } from "#lib/components/security";
+  import { FactorConfirmDialog, RecoveryUnlockDialog } from "#lib/components/security";
   import type { OpenedBy } from "#lib/auth/passkeyDevice";
   import { passkeyAssertion } from "#lib/services/secondFactor";
   import {
@@ -24,10 +24,12 @@
 
   let { teacherId, password, canUsePasskeys, confirmEnvelopeChange, onOpened }: Props = $props();
 
+  let confirmDialog: FactorConfirmDialog;
+
   // The key never changes, so every existing exam, scan and score stays readable; the code just used is spent and replaced.
   async function withCode(recoveryCode: string) {
     const vault = await openAcceptingChange(() => openWithRecoveryCode(teacherId, recoveryCode), confirmEnvelopeChange);
-    const newRecoveryCode = await rewrapForNewPassword(teacherId, vault, password);
+    const newRecoveryCode = await rewrapForNewPassword(teacherId, vault, password, confirmDialog.confirm);
     await onOpened({ ...vault, newRecoveryCode }, "recovery");
   }
 
@@ -47,7 +49,7 @@
 
   // Last resort: give up the old data key and start again under the current password. Irreversible; the dialog says so before calling this.
   async function startFresh() {
-    await onOpened(await startFreshVault(teacherId, password), "password");
+    await onOpened(await startFreshVault(teacherId, password, confirmDialog.confirm), "password");
   }
 </script>
 
@@ -56,3 +58,5 @@
   onPasskey={canUsePasskeys ? withPasskey : undefined}
   onStartFresh={startFresh}
 />
+
+<FactorConfirmDialog bind:this={confirmDialog} />

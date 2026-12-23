@@ -49,7 +49,25 @@ Beide KI-Agenten-Schalter sind für neue Konten und Domains aus, bis Sie sie ein
 
 **Sichtbare Funktionen** blendet Teile der App für ein Konto aus, dieselben, die Lehrkräfte unter [Einstellungen › Funktionen](./settings#features) selbst abschalten können; bei einer Domain gilt das für künftige Registrierungen. Ausblenden dient einer schlichteren Oberfläche; wo eine Funktion den Server belastet oder personenbezogene Daten speichert, lehnt der Server auch neue Daten dazu ab: Kurslisten, Noten, Mitarbeitsnotizen, Scans, MC-Trainingsspenden, an Schüler:innen gesendete Ergebnisse und Einspruchsfristen. Vorhandene Daten bleiben lesbar und löschbar.
 
-Hier können Sie auch Konten löschen (mit der Option, die Aufgaben ohne Namen zu behalten).
+## Anmeldefaktoren zurücksetzen {#reset-factors}
+
+Hat eine Lehrkraft ihr Telefon oder ihren Sicherheitsschlüssel verloren und auch keinen Backup-Code und keinen anderen Faktor mehr, setzen Sie unter **Konten** mit dem Schlüsselsymbol ihre Anmeldefaktoren zurück. Authenticator-App, Backup-Codes und alle Passkeys werden entfernt, und das Konto wird auf allen Geräten sofort abgemeldet. Sie wählen, was passiert ist:
+
+| | **Gerät verloren** | **Verdacht auf Missbrauch** |
+|---|---|---|
+| Wann | Das Gerät ist weg oder defekt, sonst nichts | Jemand anderes könnte das Passwort kennen oder angemeldet sein |
+| Passwort | gilt weiter | wird sofort gesperrt; ein Link für ein neues geht per E-Mail an die Person |
+| Danach | Die Person meldet sich an und richtet einen neuen zweiten Faktor ein | Die Person wählt ein neues, anderes Passwort, gibt einmal ihren Wiederherstellungscode ein und richtet einen neuen zweiten Faktor ein |
+
+Hat die Person ihre Daten bisher nur mit einem Passkey geöffnet, braucht sie auch bei „Gerät verloren“ danach ihren Wiederherstellungscode. Ein bereits gesperrtes Passwort bleibt gesperrt; sie erhält dann einen neuen Link.
+
+Bei Verdacht auf Missbrauch beachten Sie zweierlei: Könnte auch das **E-Mail-Postfach** betroffen sein, lassen Sie zuerst dessen Passwort ändern. Und fragen Sie, ob der **Wiederherstellungscode** vorliegt; ohne ihn bleiben die bisherigen Schülerdaten und Korrekturen unlesbar. Kam die E-Mail nicht an, senden Sie sie mit **Link erneut senden** noch einmal.
+
+Die Faktoren eines **Admin-Kontos**, auch Ihres eigenen, lassen sich nur auf dem Server zurücksetzen, siehe [Konten und Verwaltung (Englisch)](../../account_creation_and_management).
+
+## Konten löschen {#delete-accounts}
+
+Unter **Konten** können Sie auch Konten löschen (mit der Option, die Aufgaben ohne Namen zu behalten).
 
 ![Kontenverwaltung](../../screenshots/pitch/14-admin-accounts.jpg)
 

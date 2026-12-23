@@ -24,6 +24,7 @@ from app.schemas.courses import (
 )
 from app.services import audit as audit_svc
 from app.services import (
+    erasures,
     result_deliveries,
     result_shares,
     sealed_rows,
@@ -93,10 +94,13 @@ async def list_courses(db: DB, teacher: TeachingTeacher) -> list[CourseResponse]
 
 
 @router.post("/courses", status_code=status.HTTP_201_CREATED)
-async def create_course(body: CourseCreate, db: DB, teacher: TeachingTeacher) -> CourseResponse:
+async def create_course(
+    body: CourseCreate, request: Request, db: DB, teacher: TeachingTeacher
+) -> CourseResponse:
     """Create-only: a known id answers 409 (the client then uses PATCH)."""
     if body.details is not None:
-        await require_server_results_writable(teacher)
+        await require_server_results_writable(request, teacher)
+        await erasures.require_seen(db, request, teacher)
     taken = ("A course with this id already exists.", "ERR_COURSE_EXISTS")
     if await trash.id_reserved(db, teacher, "course", body.id):
         raise sealed_rows.conflict(*taken)
@@ -128,6 +132,9 @@ async def update_course(
         raise agent_scope_refused(
             "An agent may only reseal a course's details, with expected_updated_at."
         )
+    if body.details is not None:
+        # Before the version check: a stale version must not hide the question.
+        await erasures.require_seen(db, request, teacher)
     course = await sealed_rows.own_course(db, teacher, course_id)
     if body.expected_updated_at is not None:
         # Locked, so two writers that read the same version never both pass the check.
@@ -139,7 +146,7 @@ async def update_course(
         course.archived_at = archived_since(course.archived_at, body.archived)
     if "details" in body.model_fields_set:
         if body.details is not None:
-            await require_server_results_writable(teacher)
+            await require_server_results_writable(request, teacher)
         _set_details(course, body.details)
     course.updated_at = sealed_rows.now()
     await db.flush()
@@ -159,6 +166,8 @@ async def delete_course(
     course = await sealed_rows.own_course(db, teacher, course_id)
     snap = await trash_snapshots.snapshot_course(db, course)
     if permanent:
+        kinds = ("course", "enrolment", "grade_item", "grade_entry")
+        await trash.purge_copies(db, teacher, kinds, course_id=course.id)
         await audit_svc.log(db, request, teacher, "DELETE", course.id)
     else:
         await trash_scope.capture(
@@ -187,9 +196,10 @@ async def list_roster_students(db: DB, teacher: TeachingTeacher) -> list[RosterS
     dependencies=[Depends(require_server_results_writable), Depends(require_module("courses"))],
 )
 async def put_roster_student(
-    student_id: uuid.UUID, body: RosterStudentIn, db: DB, teacher: TeachingTeacher
+    student_id: uuid.UUID, body: RosterStudentIn, request: Request, db: DB, teacher: TeachingTeacher
 ) -> RosterStudentResponse:
     """Upsert by the client-minted id; an id of another account answers 404."""
+    await erasures.require_not_erased(db, request, teacher, erasures.roster_student(student_id))
     row = await sealed_rows.upsert_sealed(
         db,
         RosterStudent,
@@ -211,11 +221,20 @@ async def delete_roster_student(
     teacher: TeachingTeacher,
     permanent: _Permanent = False,
 ) -> None:
-    """Delete a persistent student with every enrolment; exam rows that copied them stay."""
+    """Delete a persistent student with every enrolment; exam rows that copied them stay. A permanent delete also succeeds when only trash copies are left (results kept in the browser)."""
+    if permanent:
+        # First, so a restore still running finishes before the live rows are read.
+        await trash.purge_roster_student(db, teacher, student_id)
+        await erasures.begin(db, teacher)
+        await erasures.record(
+            db, request, teacher, erasures.roster_student(student_id), erasures.any_roster_student(teacher)
+        )
+        if await db.scalar(select(RosterStudent.id).where(RosterStudent.id == student_id)) is None:
+            await audit_svc.log(db, request, teacher, "DELETE", student_id)
+            return
     row = await sealed_rows.own_student(db, teacher, student_id)
     snap = await trash_snapshots.snapshot_roster_student(db, row.id)
     if permanent:
-        await trash.purge_roster_student(db, teacher, row.id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         await trash_scope.capture(db, "roster_student", snap, label=sealed_rows.student_label(row))
@@ -274,6 +293,7 @@ async def delete_enrolment(
         raise sealed_rows.not_found("Enrolment", "ERR_ENROLMENT_NOT_FOUND")
     snap = await trash_snapshots.snapshot_enrolment(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("enrolment",), course_id=row.course_id, student_id=row.student_id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         course = await db.get(Course, row.course_id)
