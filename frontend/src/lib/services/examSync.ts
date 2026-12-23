@@ -11,6 +11,8 @@ import { mapApiToExamRecord, type ExamSummary } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { examRepository, mapExamStructure } from '#lib/repositories/examRepository';
 import { offlineQueue } from '#lib/services/offlineQueue';
+import { checkOrphanedResults, examIdsWithLocalResults } from '#lib/services/orphanedResults';
+import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { examChanges } from '#lib/stores/examChanges';
 import { whenIdle } from '#lib/utils/idle';
 import { isAuthenticated } from '#lib/stores/session';
@@ -136,12 +138,16 @@ export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
   const remoteIds = new Set(remoteExamsRaw.map((e) => e.id));
   const pendingExamIds = pendingExamIdsInQueue();
 
-  const staleIds = ((await db.exams.toCollection().primaryKeys()) as string[]).filter((id) => !remoteIds.has(id) && !pendingExamIds.has(id));
+  const isMissing = (id: string) => !remoteIds.has(id) && !pendingExamIds.has(id);
+  const orphaned = resultsAreLocal() ? [...(await examIdsWithLocalResults())].filter(isMissing) : [];
+  // An exam with results only here keeps its rows until the teacher decided, so the question can name it.
+  const staleIds = ((await db.exams.toCollection().primaryKeys()) as string[]).filter((id) => isMissing(id) && !orphaned.includes(id));
   await db.exams.bulkDelete(staleIds);
   await db.exercises.where('examId').anyOf(staleIds).delete();
   await db.examExercises.where('examId').anyOf(staleIds).delete();
 
   await writeMirrorRows(remoteExamsRaw, key);
+  await checkOrphanedResults(orphaned).catch((err) => console.warn('Results without an exam not checked:', err));
 }
 
 /** Refreshes one exam's mirror rows from a `GET /exams/{id}` response the caller already holds (opening an exam), so its MC groups and links are never another device's stale copy; registered before the response arrives, so `loadLocalMcGroups` waits for it. */

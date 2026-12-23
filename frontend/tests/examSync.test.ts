@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
+import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { db } from '../src/lib/db/db';
@@ -69,6 +70,32 @@ describe('exam overview and mirror (issue #414)', () => {
     expect((await db.exams.toArray()).map((e) => e.id).sort((a, b) => a.localeCompare(b))).toEqual(['new', 'pending', 'same']);
     expect((await db.exams.get('same'))?.payloadIv).toEqual(stored?.payloadIv);
     expect((await decryptExam((await db.exams.get('new'))!, key)).title).toBe('Neu');
+  });
+
+  it('mirror: keeps the row of an exam whose results exist only here, and asks once it is gone for good', async () => {
+    const { storagePolicyStore } = await import('../src/lib/stores/storagePolicy');
+    const { orphanedResults } = await import('../src/lib/services/orphanedResults');
+    await db.exams.bulkPut([await encryptExam(exam('gone'), key), await encryptExam(exam('empty'), key)]);
+    await db.submissions.put({ id: 's1', examId: 'gone', pseudonymHmac: 'p', createdAt: '' } as never);
+    const missing = Object.assign(new Error('gone'), { status: 404 });
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/exams') return [remote('live')];
+      if (path === '/trash') return { grace_days: 7, groups: [] };
+      throw missing;
+    });
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    try {
+      await syncExamMirror(key);
+      expect((await db.exams.toCollection().primaryKeys()).sort()).toEqual(['gone', 'live']);
+      expect(await db.submissions.count()).toBe(1);
+      expect(get(orphanedResults)).toMatchObject([{ examId: 'gone', papers: 1, students: 0 }]);
+    } finally {
+      storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
+      await db.submissions.clear();
+    }
+    // Stray results in all-server mode are never asked about: the banner that uploads them does that.
+    await syncExamMirror(key);
+    expect(get(orphanedResults)).toEqual([]);
   });
 
   it('mirror: an exercise linked in two exams is written once and not rewritten on the next sync', async () => {

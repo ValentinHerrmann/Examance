@@ -155,7 +155,7 @@ Verbinden Sie einen KI-Agenten wie Claude Code mit Ihrem Konto: Connector herunt
 
 ## Sitzungssperre {#session}
 
-Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind die Inhalte nur noch mit Ihrem Passwort (oder Passkey) erreichbar. Solange Ihre Anmeldung noch gilt (höchstens 7 Tage nach der letzten Anmeldung mit beiden Faktoren), begrüßt Sie die Anmeldeseite mit **Willkommen zurück** und braucht nur Passwort oder Passkey; auf einem Handy, das Examance schon einmal mit Passkey geöffnet hat, erscheint die Passkey-Abfrage von selbst. **Sitzung sperren** im Menü meldet Sie vollständig ab: Nutzen Sie es, wenn Sie einen geteilten Rechner verlassen; danach bleiben keine entschlüsselten Daten im Speicher.
+Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind die Inhalte nur noch mit Ihrem Passwort (oder Passkey) erreichbar. Solange Ihre Anmeldung noch gilt (höchstens 7 Tage nach der letzten Anmeldung mit beiden Faktoren), begrüßt Sie die Anmeldeseite mit **Willkommen zurück** und braucht nur Passwort oder Passkey; auf einem Handy, das Examance schon einmal mit Passkey geöffnet hat, erscheint die Passkey-Abfrage von selbst. **Sitzung sperren** im Menü meldet Sie vollständig ab: Nutzen Sie es, wenn Sie einen geteilten Rechner verlassen; danach bleiben keine entschlüsselten Daten im Speicher. Dabei werden auch die Vorschläge in Eingabefeldern (Klasse, Thema, Fach und so weiter) gelöscht.
 
 ## Daten löschen {#deletion}
 

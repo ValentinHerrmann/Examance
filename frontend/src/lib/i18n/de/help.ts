@@ -69,7 +69,7 @@ export const help = {
             },
             s4: {
                 h: 'Arbeitsbereich sichern und Ergebnisse teilen',
-                p1: '„Arbeitsbereich sichern oder teilen“ im Arbeitsbereich-Menü erstellt ein passwortgeschütztes .examance-Archiv mit allen Prüfungen, Aufgaben und Ergebnissen; „Exportieren“ an einer Prüfung sichert nur diese. Im Hybrid-Modus ist das die wichtigste Sicherung. Mit „Ohne Aufgabentexte (zum Teilen der Ergebnisse)“ geben Sie Ergebnisse weiter, ohne Ihre Aufgaben mitzugeben.',
+                p1: '„Arbeitsbereich sichern oder teilen“ im Arbeitsbereich-Menü erstellt ein passwortgeschütztes .examance-Archiv mit allen Prüfungen, Aufgaben und Ergebnissen; „Exportieren“ an einer Prüfung sichert nur diese. Das Passwort braucht mindestens 12 Zeichen. Im Hybrid-Modus ist das die wichtigste Sicherung. Mit „Ohne Aufgabentexte (zum Teilen der Ergebnisse)“ geben Sie Ergebnisse weiter, ohne Ihre Aufgaben mitzugeben.',
             },
             s5: {
                 h: 'Mehrere Prüfungen auf einmal',
@@ -437,7 +437,7 @@ export const help = {
             },
             s3: {
                 h: 'Hybrid-Modus',
-                p1: 'Im Hybrid-Modus liegen die Ergebnisse nur in diesem Browser, und ihr Papierkorb ebenfalls. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser und nur so lange wiederherstellen, wie Ihr Konto im Hybrid-Modus bleibt. Er ersetzt keine .examance-Sicherung.',
+                p1: 'Im Hybrid-Modus liegen die Ergebnisse nur in diesem Browser, und ihr Papierkorb ebenfalls. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser und nur so lange wiederherstellen, wie Ihr Konto im Hybrid-Modus bleibt. Er ersetzt keine .examance-Sicherung. Gibt es eine Prüfung auf dem Server nicht mehr, fragt Examance auf der Startseite, ob ihre Ergebnisse in diesem Browser gelöscht werden sollen.',
             },
             s4: {
                 h: 'Was sofort gelöscht wird',

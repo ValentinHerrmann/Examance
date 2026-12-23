@@ -40,7 +40,7 @@ import { sessionStore } from '#lib/stores/session';
 import { bytesEqual } from '#lib/utils/bytes';
 import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
 
-const FINGERPRINT_PREFIX = 'bg_envelope_fp:';
+export const FINGERPRINT_PREFIX = 'bg_envelope_fp:';
 
 /** Compare credential ids whatever their base64 spelling; a mismatch would look like "this passkey has no wrap". */
 export function sameCredential(a: string | null, b: string | null): boolean {

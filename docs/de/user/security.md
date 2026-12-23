@@ -96,7 +96,7 @@ Die technischen Einzelheiten stehen unter [Datenfluss und Sicherheit (Englisch)]
 
 Prüfungen tragen eine Aufbewahrungsfrist, nach deren Ablauf sie gelöscht werden können. Schülerbezogene Daten lassen sich einzeln löschen, ohne die Statistik der Prüfung zu verlieren, siehe [Daten löschen](./settings#deletion).
 
-Nach dem Aufbewahrungsdatum einer Prüfung löscht die Installation sie automatisch: Prüfung, Schülerliste, Scans und Ergebnisse werden beim nächsten nächtlichen Lauf entfernt und nach weiteren 7 Tagen endgültig gelöscht. Aufgaben in Ihrer Bibliothek bleiben erhalten. Die Aufbewahrungsfristen Ihrer Installation stehen in deren Datenschutzerklärung (**Datenschutz** in der Fußzeile).
+Nach dem Aufbewahrungsdatum einer Prüfung löscht die Installation sie automatisch: Prüfung, Schülerliste, Scans und Ergebnisse werden beim nächsten nächtlichen Lauf entfernt und nach weiteren 7 Tagen endgültig gelöscht. Im Hybrid-Modus liegen die Ergebnisse in Ihrem Browser: Sobald Sie dort die Startseite oder die Prüfungsliste öffnen, meldet Examance, dass es die Prüfung nicht mehr gibt, und fragt, ob die Ergebnisse gelöscht werden sollen. Aufgaben in Ihrer Bibliothek bleiben erhalten. Die Aufbewahrungsfristen Ihrer Installation stehen in deren Datenschutzerklärung (**Datenschutz** in der Fußzeile).
 
 ## Umzug auf eine neue Adresse {#domain-move}
 
