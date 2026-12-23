@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 _PR_SET_DUMPABLE = 4
 
-# A tripwire for the obvious ways a document asks for a file outside its directory, not the boundary (that is the worker container): TeX can build paths in many ways.
+# A tripwire for the obvious ways a document asks for a file outside its directory, not the boundary (that is the box every tool runs in, services/tex_box.py).
 _ABSOLUTE_OR_PARENT_PATH = re.compile(
     r"\\(?:input|include|InputIfFileExists|openin|openout|write|read|usepackage|RequirePackage"
     r"|lstinputlisting|includegraphics|import|subimport|verbatiminput)"
