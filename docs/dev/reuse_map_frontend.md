@@ -32,6 +32,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Sending held changes → `courses/heldCourseWrites.ts` `sendHeldWrites` (seats and teams with roster students only; ids via `seatedStudents`, `studentsInTeams`), never `releaseHeldWrites` from a component; refused changes → `RejectedWritesNotice.svelte`, `services/rejectedWrites.ts` `rejectedGroups`.
 - Removing localStorage entries by prefix → `utils/storage.ts` `removeLocalByPrefix`; suggestions → `recentValues.clearRecentValues`; what a deleted account leaves → `auth/accountTraces.ts`; a shortened address → `utils/maskEmail.ts`.
 - A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `resultWriteRefused` for a results write the `server_results` gate refused, `RESULTS_MOVE` and `RESULTS_ERASURE` (`trash/group.ts`) headers for the results mover and the GDPR erasure only; the older repositories still hand-roll it).
+- Deleting a grade item from the UI → `gradebook/deleteGradeItems.ts` (`deleteItemPage`, `deleteGradeColumn`), asked through `DeleteQuestion` (`gradebook/deleteQuestion.svelte.ts`): a sheet use's result and sign-up links end first.
+- A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `resultWriteRefused` for a results write the `server_results` gate refused, `RESULTS_MOVE`/`RESULTS_ERASURE` headers for the results mover and the GDPR erasure only; the older repositories still hand-roll it).
 - GDPR audit entries → `gdpr/audit.ts` (`requireSessionKey`, `sealAuditEntry`).
 - CSV bytes → `csvBytes` (`analytics/csvExport.ts`).
 

@@ -53,7 +53,7 @@ vi.mock('#lib/sharing/signupCrypto', () => ({
 }));
 vi.mock('#lib/gradebook/gradebookData', () => ({ saveSheetPlan: vi.fn(async (items: unknown[]) => items) }));
 
-const { syncSignup } = await import('../src/lib/gradebook/teamSignupSync');
+const { syncNotice, syncSignup } = await import('../src/lib/gradebook/teamSignupSync');
 
 describe('team sign-up sync (#467)', () => {
   beforeEach(() => {
@@ -65,7 +65,9 @@ describe('team sign-up sync (#467)', () => {
     // Regression: every waiting submission was deleted, so a sign-up that failed to open was lost.
     const members = [{ student: { id: 's1', studentName: 'Ada' } }] as unknown as CourseMember[];
     const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
-    expect(sync?.added).toBe(1);
+    expect(sync?.added).toHaveLength(1);
+    // The notice says who came in: teams join the plan without an approval.
+    expect(syncNotice(sync)).toMatch(/^1 .*\(Ada\)/);
     expect(deleteSignupSubmission).toHaveBeenCalledTimes(1);
     expect(deleteSignupSubmission).toHaveBeenCalledWith('c', 'scope', 'ok');
   });
@@ -76,6 +78,19 @@ describe('team sign-up sync (#467)', () => {
     vi.mocked(putSignupLink).mockRejectedValueOnce(new ApiError(403, 'ERR_FEATURE_NOT_ALLOWED', 'off'));
     const members = [{ student: { id: 's1', studentName: 'Ada' } }] as unknown as CourseMember[];
     const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
-    expect(sync).toMatchObject({ added: 1, state: { url: 'https://example.test/s', free: 1 } });
+    expect(sync).toMatchObject({ added: [expect.stringContaining('(Ada)')], state: { url: 'https://example.test/s', free: 1 } });
+  });
+
+  it('hands back the added teams with the error when the link could not be updated', async () => {
+    const { putSignupLink } = await import('../src/lib/api/teamSignups');
+    const { saveSheetPlan } = await import('../src/lib/gradebook/gradebookData');
+    vi.mocked(putSignupLink).mockRejectedValueOnce(new Error('offline'));
+    const stored = [{ id: 'i1' }] as unknown as Awaited<ReturnType<typeof saveSheetPlan>>;
+    vi.mocked(saveSheetPlan).mockResolvedValueOnce(stored);
+    const members = [{ student: { id: 's1', studentName: 'Ada' } }] as unknown as CourseMember[];
+    const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
+    expect(sync).toMatchObject({ items: stored, added: [expect.stringContaining('(Ada)')], error: new Error('offline') });
+    // Not null: that would read as "no link", and opening a new one would replace the live link.
+    expect(sync?.state).toBeUndefined();
   });
 });
