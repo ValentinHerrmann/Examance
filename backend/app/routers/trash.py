@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.config import settings
-from app.dependencies import DB, get_teaching_teacher
+from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
 from app.models.teacher import Teacher
 from app.models.trash_item import TrashItem
 from app.schemas.binary import encode_b64
@@ -56,14 +56,14 @@ async def list_trash(db: DB, teacher: Teacher = Depends(get_teaching_teacher)) -
 
 
 @router.get("/results")
-async def list_trash_with_results(db: DB, teacher: Teacher = Depends(get_teaching_teacher)) -> list[uuid.UUID]:
+async def list_trash_with_results(teacher: TeachingTeacher, db: DB) -> list[uuid.UUID]:
     """Entries that hold grading results or course data, for an account that moves them into its browser's trash."""
     return await trash_results.entries_with_results(db, teacher)
 
 
 @router.get("/results/{entry_id}")
 async def get_trash_results(
-    entry_id: uuid.UUID, db: DB, teacher: Teacher = Depends(get_teaching_teacher)
+    entry_id: uuid.UUID, teacher: TeachingTeacher, db: DB
 ) -> TrashResultsOut:
     """One entry's results, sealed as stored; scans come from `/scans/{submission_id}`."""
     return await trash_results.results_of(db, teacher, entry_id)
@@ -81,7 +81,7 @@ async def get_trash_results(
     },
 )
 async def get_trash_scan(
-    entry_id: uuid.UUID, submission_id: uuid.UUID, db: DB, teacher: Teacher = Depends(get_teaching_teacher)
+    entry_id: uuid.UUID, submission_id: uuid.UUID, teacher: TeachingTeacher, db: DB
 ) -> Response:
     """The sealed scan of one paper in the trash."""
     data, iv = await trash_results.scan_of(db, teacher, entry_id, submission_id)

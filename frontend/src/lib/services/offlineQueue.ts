@@ -203,7 +203,7 @@ export function isErasureQueued(ids: readonly string[]): boolean {
 
 /** True while sealed course rows (seats, teams) wait for the server: whom they name shows only after decrypting them. */
 export const sealedCourseWritesWaiting = (): boolean =>
-  get(offlineQueue).some((req) => req.workspaceId === get(workspaceIdStore) && req.method !== 'DELETE' && /^\/(courses|gradebook\/items)\//.test(req.url));
+  get(offlineQueue).some((req) => req.workspaceId === (get(workspaceIdStore) ?? undefined) && req.method !== 'DELETE' && /^\/(courses|gradebook\/items)\//.test(req.url));
 
 /** Queued writes the server refused on replay; dropped (a replay cannot succeed) and shown by the root layout. */
 export const rejectedWritesStore = writable<{ count: number; lastMessage: string }>({ count: 0, lastMessage: '' });

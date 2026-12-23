@@ -501,7 +501,7 @@ const IMPORTED_NOTE = 'Imported: ';
 /** An archive's audit entry as this browser keeps it (re-sealed, marked as imported), or null: not one of the app's entries, dated in the future, or not readable with this key. */
 async function importedAuditEntry(entry: AuditEntry, key: CryptoKey): Promise<AuditEntry | null> {
   const at = Date.parse(entry.timestamp);
-  if (typeof entry.id !== 'string' || !AUDIT_ACTIONS.has(entry.action) || !(at <= Date.now())) return null;
+  if (typeof entry.id !== 'string' || !AUDIT_ACTIONS.has(entry.action) || Number.isNaN(at) || at > Date.now()) return null;
   // Current archives carry the entries decrypted, older ones as sealed under the exporter's key.
   const open = entry.payloadCt ? await decryptAuditEntry(entry, key) : entry;
   if (open.decryptFailed) return null;
