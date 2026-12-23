@@ -116,11 +116,11 @@ async def test_a_timeout_ends_everything_the_tool_started(tmp_path: Path) -> Non
     child = int((tmp_path / "child.pid").read_text())
     for _ in range(50):
         try:
-            os.kill(child, 0)
-        except ProcessLookupError:
+            state = Path(f"/proc/{child}/stat").read_text().rpartition(")")[2].split()[0]
+        except (FileNotFoundError, ProcessLookupError):
             return
         # Without an init process the ended child stays as a zombie.
-        if Path(f"/proc/{child}/stat").read_text().rpartition(")")[2].split()[0] == "Z":
+        if state == "Z":
             return
         await asyncio.sleep(0.1)
     pytest.fail("the child still runs")
