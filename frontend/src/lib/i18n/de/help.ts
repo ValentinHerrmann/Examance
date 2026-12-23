@@ -504,6 +504,10 @@ export const help = {
                 h: 'Faktor entfernen',
                 p1: 'Ein Faktor lässt sich nur entfernen, wenn danach noch zwei bleiben und mindestens einer davon Ihre Daten öffnen kann.',
             },
+            s5: {
+                h: 'Zweiten Faktor verloren',
+                p1: 'Melden Sie sich mit einem Backup-Code oder einem anderen eingerichteten Faktor an. Haben Sie beides nicht, setzt die Administration Ihre Anmeldefaktoren zurück. Vermuten Sie, dass jemand anderes Ihr Konto nutzt, sagen Sie das dazu: Dann wird auch Ihr bisheriges Passwort gesperrt.',
+            },
         },
         accounts: {
             title: 'Konten & Rollen',

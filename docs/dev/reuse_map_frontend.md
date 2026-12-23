@@ -79,6 +79,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Field hint, error and required state reach the control through `ui/Field` (`aria-describedby`, `aria-invalid`, `aria-required`, set on the element with the field's id).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
+- Asking a signed-in teacher for the second factor again → `security/FactorConfirmDialog` `confirm(send)`; the passkey as a confirmation → `services/secondFactor.ts` `passkeyConfirmation`.
 - Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).
 - Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix` (hidden app modules per row: `admin/ModuleBlocks`).
 - Whether a part of the app shows (app modules, #219) → `modules/modules.ts` (`$moduleOn`, `moduleEnabled`, `modulesForPath`, `applyModuleSwitch`, `moduleNeeds`; course tabs `courseTabsShown`, grade tabs `GRADE_TAB_MODULES`); the switch tree → `modules/ModuleToggles`; exam steps of switched-off modules → `visibleExamSteps`/`stepHidden` in `lib/exam/steps.ts`; main menu → `layout/mainNav.ts`; home tasks → `home/homeData.ts` `shownTasks` (`docs/dev/app_modules.md`).

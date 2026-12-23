@@ -8,10 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field
 
 from app.schemas.key_envelope import KeyEnvelopeSetIn
-
-# Matches the policy already enforced by AdminCreateUserRequest and the `create-user` / `set-password` CLI commands.
-PASSWORD_MIN_LENGTH = 12
-PASSWORD_MAX_LENGTH = 256
+from app.schemas.passwords import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -99,14 +96,3 @@ class AccountDeletionPreview(BaseModel):
 class RegisterCompleteResponse(BaseModel):
     # approved: the domain is on the admin's always-allowed list; sign in now. pending:  an admin has to approve the account first.
     status: Literal["approved", "pending"]
-
-
-class FactorConfirmation(BaseModel):
-    """One factor proven again: `password`; `totp` with `code`; or `passkey` with a ceremony from `POST /webauthn/login/options` (`handle`, `challenge_b64`, `credential_json`)."""
-
-    factor: Literal["password", "totp", "passkey"]
-    password: str | None = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
-    code: str | None = Field(default=None, min_length=6, max_length=10)
-    handle: str | None = Field(default=None, max_length=512)
-    challenge_b64: str | None = Field(default=None, max_length=512)
-    credential_json: str | None = Field(default=None, max_length=16384)

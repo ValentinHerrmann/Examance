@@ -1,6 +1,6 @@
 <script lang="ts">
   // Approved accounts with their feature switches (issue #53). Turning `server_results` off for an all-server account touches no data: it is asked to move its results into the browser the next time it opens. One row per account on phones, table from `md`; any account but the admin's own can be deleted (own: settings page).
-  import { faMagnifyingGlass, faTrash } from "@fortawesome/free-solid-svg-icons";
+  import { faKey, faMagnifyingGlass, faTrash } from "@fortawesome/free-solid-svg-icons";
   import type { AccountFeatures, AdminUser } from "#lib/api/admin";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -13,12 +13,13 @@
     busy: ReadonlySet<string>;
     onToggleFeature: (user: AdminUser, change: Partial<AccountFeatures>) => void;
     onResendInvite: (user: AdminUser) => void;
+    onResetFactors: (user: AdminUser) => void;
     /** The signed-in admin's account, which cannot be deleted here. */
     ownId: string | null;
     onDelete: (user: AdminUser) => void;
   }
 
-  let { users, busy, onToggleFeature, onResendInvite, ownId, onDelete }: Props = $props();
+  let { users, busy, onToggleFeature, onResendInvite, onResetFactors, ownId, onDelete }: Props = $props();
 
   let query = $state("");
   let shown = $derived.by(() => {
@@ -36,6 +37,8 @@
     <Badge severity="success" size="xs" title={user.approved_at ? $fmt.date(user.approved_at) : undefined}>
       {$t("admin.accounts.statusActive")}
     </Badge>
+  {:else if user.password_blocked}
+    <Badge severity="danger" size="xs">{$t("admin.accounts.statusBlocked")}</Badge>
   {:else}
     <Badge severity="warning" size="xs">{$t("admin.accounts.statusInvited")}</Badge>
   {/if}
@@ -58,7 +61,22 @@
   {@const variant = card ? "outlined" : "text"}
   {#if !user.password_set}
     <Button size="sm" {variant} block={card} disabled={busy.has(user.id)} onClick={() => onResendInvite(user)}>
-      {$t("admin.accounts.resendInvite")}
+      {user.password_blocked ? $t("admin.accounts.resendLink") : $t("admin.accounts.resendInvite")}
+    </Button>
+  {/if}
+  <!-- An invitation has no factors yet; those of an admin are reset on the server (`cli.py reset-factors`). -->
+  {#if user.role !== "admin" && (user.password_set || user.password_blocked)}
+    <Button
+      size="sm"
+      {variant}
+      icon={faKey}
+      iconOnly={!card}
+      block={card}
+      ariaLabel={card ? undefined : $t("admin.accounts.resetFactorsLabel", { email: user.email })}
+      disabled={busy.size > 0}
+      onClick={() => onResetFactors(user)}
+    >
+      {$t("admin.accounts.resetFactors")}
     </Button>
   {/if}
   {#if user.id !== ownId}
