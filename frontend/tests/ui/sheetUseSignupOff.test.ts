@@ -22,6 +22,7 @@ const { default: SheetUsePage } = await import('../../src/routes/courses/[id]/sh
 
 describe('a sheet with team sign-up switched off', () => {
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     document.body.innerHTML = '<div class="app-main"></div>';
     capabilitiesStore.set({ features: { student_signup: false }, modules: [{ name: 'team_signup', parent: null, needs: [], blocked: true, choice: null, enabled: false }] } as never);
     syncSignup.mockReset();
