@@ -65,6 +65,8 @@ describe('erasing a student', () => {
     enqueueRequest(`/exams/${EXAM}/students`, 'POST', { pseudonym_hmac: anna });
     expect((await eraseStudent(who())).status).toBe('pending');
     expect(get(offlineQueue).map((r) => `${r.method} ${r.url}`)).toEqual([`DELETE /exams/${EXAM}/students/${anna}?permanent=true`]);
+    // Announced as an erasure, also when it runs later.
+    expect(get(offlineQueue)[0].headers).toEqual({ 'X-Results-Write': 'erasure' });
     broken.mockRestore();
     await flushOfflineQueue();
     expect(fakeServer.state.students.get(EXAM)).toEqual([]);

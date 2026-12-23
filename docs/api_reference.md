@@ -260,7 +260,7 @@ Self-registration is always available; it needs working mail delivery (`SMTP_HOS
 
 | Method | Endpoint | Summary | Auth Required | Description |
 |---|---|---|---|---|
-| `POST` | `/api/v1/exams/{exam_id}/students` | Upload Student PII | Yes | Stores/upserts client-side encrypted student PII record. An upsert onto a soft-deleted identity makes it live again (no erasure deadline). |
+| `POST` | `/api/v1/exams/{exam_id}/students` | Upload Student PII | Yes | Stores/upserts client-side encrypted student PII record. An upsert onto a soft-deleted identity makes it live again (no erasure deadline). A write that waited (`X-Waiting-Ms`) from before the student's erasure answers `410 ERR_PERSON_ERASED`. |
 | `GET` | `/api/v1/exams/{exam_id}/students` | List Exam Students | Yes | Lists the exam's encrypted student records that are not soft-deleted. |
 | `DELETE` | `/api/v1/exams/{exam_id}/students/{pseudonym_hmac}` | Delete Student | Yes | Deletes the student's identity with their submissions and scores in this exam only (see note below). A copy goes to the trash (restorable for 7 days). With `?permanent=true` nothing is kept: that is the GDPR Art. 17 right-to-erasure deletion (immediate, audited as `DELETE`, scan files erased). |
 
@@ -368,6 +368,8 @@ Two rules the endpoint enforces rather than trusts the client with:
 | `DELETE` | `/api/v1/exams/{exam_id}/submissions/{submission_id}/scores` and `.../scores/{exercise_id}` | Delete Scores | Yes | Deletes all per-exercise scores of a submission, or one. Idempotent. A copy goes to the trash; `?permanent=true` skips it. |
 
 > **Result writes follow the account's storage mode.** The endpoints that store results (students, submissions, scores, annotations, grading reviews, the pseudonym re-key, roster students and enrolments, course details, grade items and entries, participation notes) answer `503 ERR_RESULTS_IN_BROWSER` for a `hybrid` account, unless the request announces a move or an erasure with `X-Results-Write: move` or `erasure` (`dev/storage_modes.md`). They answer `403 ERR_FEATURE_NOT_ALLOWED` when the account's `server_results` switch is off **and** its stored storage mode is not `all-server`. An account whose switch was revoked while it is still in `all-server` keeps writing until it has moved its results into the browser, because refusing those writes would strand them in the offline queue. Reads and deletes are never gated: the move and GDPR erasure need them.
+
+> **Writes that waited on a device** carry `X-Waiting-Ms`, their waiting time in milliseconds. Creating a student (exam or roster) or a submission from before that student's GDPR erasure answers `410 ERR_PERSON_ERASED`; course details and grade items from before the erasure of a roster student answer `409 ERR_ERASED_SINCE` (`dev/trash.md`).
 
 #### Submission Payload
 ```json

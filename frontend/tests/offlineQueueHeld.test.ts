@@ -180,7 +180,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     expect(urls()).toEqual(['/exams/e/submissions/s/scores', '/exams/e/submissions/t/scores']);
     expect(get(heldWritesCount)).toBe(2);
     expect(get(rejectedWritesStore).count).toBe(0);
-    const reasons = { storage: true, modules: [], message: '' };
+    const reasons = { storage: true, erasure: false, modules: [], message: '' };
     expect(get(heldReasons)).toEqual(reasons);
     await releaseHeldWrites();
     expect(get(heldReasons)).toEqual(reasons);
@@ -208,7 +208,7 @@ describe('writes the server refuses because results stay in the browser', () => 
       });
       enqueueRequest(url, method, body);
       await flushOfflineQueue();
-      const reasons = { storage: false, modules: [module], message: '' };
+      const reasons = { storage: false, erasure: false, modules: [module], message: '' };
       expect(get(heldReasons)).toEqual(reasons);
       await releaseHeldWrites();
       expect(get(heldReasons)).toEqual(reasons);

@@ -8,7 +8,7 @@ import { db } from '../src/lib/db/db';
 import { decryptStudent, encryptStudent } from '../src/lib/db/dbEncryption';
 import { keyFromRaw, pseudonymBase } from '../src/lib/crypto/pseudonymKey';
 import { runPseudonymRekey } from '../src/lib/services/pseudonymRekey';
-import { offlineQueue } from '../src/lib/services/offlineQueue';
+import { clearOfflineQueue, offlineQueue } from '../src/lib/services/offlineQueue';
 import { sessionStore } from '../src/lib/stores/session';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import type { StudentRecord } from '../src/lib/db/schema';
@@ -34,8 +34,8 @@ async function putLocalStudent(st: StudentRecord) {
 describe('runPseudonymRekey', () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
-    await Promise.all([db.examStudents.clear(), db.submissions.clear(), db.offlineQueue.clear(), db.sealedQueue.clear()]);
-    offlineQueue.set([]);
+    await Promise.all([db.examStudents.clear(), db.submissions.clear()]);
+    await clearOfflineQueue();
     fakeServer.reset();
     key = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(4), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
     await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey: key, sessionNonce: new Uint8Array(12) });

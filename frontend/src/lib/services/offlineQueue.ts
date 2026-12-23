@@ -4,6 +4,7 @@ import { httpErrorStore } from '#lib/stores/httpErrorStore';
 import { isUnlocked, isAuthenticated, sessionFallbackKeys, sessionStore } from '#lib/stores/session';
 import { clearStored, closeStored, createdRow, forgetStored, readQueue, storeQueue } from '#lib/services/queueStore';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
+import { translate } from '#lib/i18n';
 import type { HeldReason, QueuedRequest } from '#lib/db/schema';
 import type { ModuleName } from '#lib/stores/capabilities';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
@@ -11,7 +12,7 @@ import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
 
 export type { QueuedRequest };
 
-/** In-memory mirror for synchronous readers; `queueStore.ts` is what survives a reload, sealed. */
+/** In-memory mirror for synchronous readers; `queueStore.ts` is what survives a reload. */
 export const offlineQueue = writable<QueuedRequest[]>([]);
 
 /** One storage step after another, so none works on a half-updated picture. */
@@ -37,10 +38,10 @@ async function encryptOnly(key: CryptoKey): Promise<CryptoKey> {
 }
 
 /** Stores the queue as it is when the step runs, never an older snapshot: that would bring back what another tab sent. */
-async function persist(sealOld = false): Promise<void> {
+async function persist(moveIn = false): Promise<void> {
   const ownerConfirmed = isFlushable(get(workspaceStatusStore).state);
   const key = await sealKey;
-  await storeQueue(get(offlineQueue), { sealKey: key, workspaceId: get(workspaceIdStore), ownerConfirmed }, sealOld);
+  await storeQueue(get(offlineQueue), { sealKey: key, workspaceId: get(workspaceIdStore), ownerConfirmed }, moveIn);
 }
 
 /** Re-reads the stored queue: entries another tab replayed disappear here too, entries only this tab holds (never stored) stay. */
@@ -98,6 +99,7 @@ export function enqueueRequest(
 function notTakenReason(err: unknown): HeldReason | null {
   const { code, body } = (err ?? {}) as { code?: unknown; body?: { detail?: { module?: ModuleName } } | null };
   if (code === 'ERR_RESULTS_IN_BROWSER') return { kind: 'storage' };
+  if (code === 'ERR_ERASED_SINCE') return { kind: 'erasure' };
   if (code !== 'ERR_FEATURE_NOT_ALLOWED') return null;
   // `ensure_module` names the blocked module; without one it is the account's `server_results` switch.
   const module = body?.detail?.module;
@@ -150,11 +152,12 @@ export const unreadableWritesCount = derived([offlineQueue, workspaceIdStore], (
   $id ? $queue.filter((req) => req.workspaceId === $id && req.unreadable).length : 0
 );
 
-/** Why the held writes of the current workspace wait: storage location, blocked modules, and the last other refusal. */
+/** Why the held writes of the current workspace wait: storage location, a student erased since, blocked modules, and the last other refusal. */
 export const heldReasons = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) => {
-  const out = { storage: false, modules: [] as ModuleName[], message: '' };
+  const out = { storage: false, erasure: false, modules: [] as ModuleName[], message: '' };
   for (const { heldReason: reason } of $id ? $queue.filter((req) => req.workspaceId === $id && req.held) : []) {
     if (reason?.kind === 'storage') out.storage = true;
+    else if (reason?.kind === 'erasure') out.erasure = true;
     else if (reason?.kind === 'module' && !out.modules.includes(reason.module)) out.modules.push(reason.module);
     else if (reason?.kind === 'refused') out.message = reason.message;
   }
@@ -165,7 +168,10 @@ export const heldReasons = derived([offlineQueue, workspaceIdStore], ([$queue, $
 export async function releaseHeldWrites(): Promise<void> {
   await withQueueHeld(() => {
     const id = get(workspaceIdStore) ?? undefined;
-    offlineQueue.update((q) => q.map((req) => (req.held && req.workspaceId === id ? { ...req, held: undefined, heldReason: undefined, released: true } : req)));
+    const isReleased = (req: QueuedRequest) => !!req.held && req.workspaceId === id;
+    // For the whole batch: a write that waits behind the refused one names no reason of its own.
+    const seen = get(offlineQueue).some((req) => isReleased(req) && req.heldReason?.kind === 'erasure') ? { erasureSeen: true as const } : {};
+    offlineQueue.update((q) => q.map((req) => (isReleased(req) ? { ...req, held: undefined, heldReason: undefined, released: true, ...seen } : req)));
   });
   await flushOfflineQueue();
 }
@@ -230,9 +236,12 @@ export function isErasureQueued(ids: readonly string[]): boolean {
   return get(offlineQueue).some((req) => isPermanentDelete(req) && isAbout(req, about));
 }
 
-/** True while sealed course rows (seats, teams) wait for the server: whom they name shows only after decrypting them. */
+/** A write of sealed course rows (seats, teams): whom they name shows only after decrypting them. */
+const isSealedCourseWrite = (req: QueuedRequest) => req.method !== 'DELETE' && /^\/(courses|gradebook\/items)(\/|$)/.test(req.url);
+
+/** True while sealed course rows (seats, teams) wait for the server. */
 export const sealedCourseWritesWaiting = (): boolean =>
-  get(offlineQueue).some((req) => req.workspaceId === (get(workspaceIdStore) ?? undefined) && req.method !== 'DELETE' && /^\/(courses|gradebook\/items)\//.test(req.url));
+  get(offlineQueue).some((req) => req.workspaceId === (get(workspaceIdStore) ?? undefined) && isSealedCourseWrite(req));
 
 /** Queued writes the server refused on replay; dropped (a replay cannot succeed) and shown by the root layout. */
 export const rejectedWritesStore = writable<{ count: number; lastMessage: string }>({ count: 0, lastMessage: '' });
@@ -250,6 +259,8 @@ export function replayOutcome(req: Pick<QueuedRequest, 'method' | 'released'>, e
   if (code === 'ERR_ACCOUNT_MISMATCH') return 'keep';
   if (isSaveConflict(err)) return 'conflict';
   if (req.method === 'DELETE' && status === 404) return 'applied'; // the target is already gone
+  // The person was erased after this change: not even a write sent again on purpose creates them; the teacher enters them anew.
+  if (code === 'ERR_PERSON_ERASED') return 'rejected';
   // Never dropped unasked; a 409 included, since the server refused it before: the row there is another one.
   if (req.released) return 'held';
   // An earlier attempt landed before its response was lost.
@@ -257,9 +268,15 @@ export function replayOutcome(req: Pick<QueuedRequest, 'method' | 'released'>, e
   return 'rejected';
 }
 
+/** How long the write waited, for the server to compare with erasures: a duration, so this device's clock may be wrong. */
+function waitingHeaders(req: QueuedRequest): Record<string, string> {
+  if (req.erasureSeen && isSealedCourseWrite(req)) return {};
+  return { 'X-Waiting-Ms': String(Math.max(0, Math.round(Date.now() - req.timestamp))) };
+}
+
 function send(req: QueuedRequest): Promise<unknown> {
   // Silent: a replay is a background retry, and one modal per queued request would be a wall of dialogs.
-  const opts = { silentError: true, headers: req.headers };
+  const opts = { silentError: true, headers: { ...req.headers, ...waitingHeaders(req) } };
   if (req.method === 'POST') return api.post(req.url, req.body, opts);
   if (req.method === 'PUT') return api.put(req.url, req.body, opts);
   if (req.method === 'PATCH') return api.patch(req.url, req.body, opts);
@@ -320,6 +337,11 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
   if (answered) void flushOfflineQueue();
 }
 
+const rejectionText = (err: unknown): string => {
+  const { code, message } = (err ?? {}) as { code?: unknown; message?: string };
+  return code === 'ERR_PERSON_ERASED' ? translate('errors.code.ERR_PERSON_ERASED') : message || String(err);
+};
+
 /** Sends one entry; null when it went through. */
 async function replayOne(req: QueuedRequest): Promise<{ outcome: ReplayOutcome; err: unknown } | null> {
   try {
@@ -365,6 +387,12 @@ function behindHeld(req: QueuedRequest, heldWrites: readonly QueuedRequest[]): {
   return { hold: outside || inside.length > 0, supersedes: [] };
 }
 
+/** True when the server missed a row (404) that a held write creates, e.g. grades on a new grade item: the write waits with it. */
+function needsHeldRow(req: QueuedRequest, err: unknown, heldWrites: readonly QueuedRequest[]): boolean {
+  if ((err as { status?: unknown } | null)?.status !== 404) return false;
+  return isAbout(req, new Set(heldWrites.map((h) => targetOf(h).split('/').at(-1) ?? '')));
+}
+
 /** *ask*: an entry still awaiting the teacher's answer is sent (and asked about) again; otherwise it stops the replay unsent. */
 async function replay(ask: boolean): Promise<QueuedConflict | null> {
   let conflict: QueuedConflict | null = null;
@@ -398,11 +426,15 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
         hold(req, notTakenReason(failure.err) ?? { kind: 'refused', message: apiErrorMessage(failure.err, String(failure.err)) });
         continue;
       }
+      if (failure?.outcome === 'rejected' && needsHeldRow(req, failure.err, heldWrites)) {
+        hold(req);
+        continue;
+      }
       if (failure?.outcome === 'conflict') {
         conflict = { req, err: failure.err };
         break;
       }
-      if (failure?.outcome === 'rejected') rejected.push((failure.err as Error)?.message || String(failure.err));
+      if (failure?.outcome === 'rejected') rejected.push(rejectionText(failure.err));
       processed.add(req.id);
       behind.supersedes.forEach((id) => processed.add(id));
     }

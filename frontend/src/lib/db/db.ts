@@ -62,7 +62,7 @@ export class BlindGradeDB extends Dexie {
   auditLog!: Table<AuditEntry>;
   omrTemplates!: Table<OmrTemplateRecord>;
   workspace!: Table<WorkspaceManifestRecord>;
-  /** Only read, and emptied into `sealedQueue` (docs/dev/offline_queue.md). */
+  /** Read together with `sealedQueue`, only by `services/queueStore.ts` (docs/dev/offline_queue.md). */
   offlineQueue!: Table<QueuedRequest>;
   sealedQueue!: Table<SealedQueueRow>;
   trash!: Table<LocalTrashRecord>;
@@ -291,7 +291,7 @@ export class BlindGradeDB extends Dexie {
         await moveFrom(undefined);
       });
 
-    // v22: the queue's own table; not in `vaultTables()`, a lock must not clear unsent work.
+    // v22: queued writes with a sealed body; not in `vaultTables()`, a lock must not clear unsent work.
     this.version(22).stores({
       sealedQueue: 'id, timestamp, workspaceId',
     });

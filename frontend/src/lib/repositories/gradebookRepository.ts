@@ -4,10 +4,10 @@ import { db } from '#lib/db/db';
 import { decryptGradeEntry, decryptGradeItem, encryptGradeEntry, encryptGradeItem } from '#lib/db/dbEncryption';
 import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
+import { deleteUrl, RESULTS_ERASURE, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { withoutTeamMember } from '#lib/gradebook/teams';
-import { RESULTS_ERASURE, resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
+import { resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { sealedApi } from '#lib/repositories/rosterRepository';
 import { mapApiToGradeEntry, mapApiToGradeItem, type EntryApi, type ItemApi } from '#lib/repositories/sealedMapping';
 

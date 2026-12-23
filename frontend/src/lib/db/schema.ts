@@ -560,8 +560,8 @@ export interface WorkspaceManifestRecord {
 }
 
 /** A server write waiting for the connection (`services/offlineQueue.ts`); kept out of `vaultTables()`. */
-/** Why the server did not take a write: the account stores no results there, an admin blocked an app module, or another refusal of a write sent again. */
-export type HeldReason = { kind: 'storage' } | { kind: 'module'; module: ModuleName } | { kind: 'refused'; message: string };
+/** Why the server did not take a write: the account stores no results there, an admin blocked an app module, or another refusal of a write sent again; `erasure`: a student was erased after this change to seats or teams was made. */
+export type HeldReason = { kind: 'storage' } | { kind: 'module'; module: ModuleName } | { kind: 'erasure' } | { kind: 'refused'; message: string };
 
 export interface QueuedRequest {
   id: string;
@@ -587,6 +587,8 @@ export interface QueuedRequest {
   rowId?: string;
   /** A held write the teacher sent again: any refusal holds it again, so it is never dropped without an answer. */
   released?: true;
+  /** The teacher sends seats or teams although a student was erased since: the waiting time is left out. */
+  erasureSeen?: true;
   /** Why it is held; missing on a write that only waits behind another held one. */
   heldReason?: HeldReason;
 }

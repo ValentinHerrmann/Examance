@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 const send = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => undefined));
@@ -8,9 +8,10 @@ vi.mock('../src/lib/api/client', async (orig) => ({ ...(await orig<object>()), a
 
 import { hkdfMasterKey } from './helpers/keys';
 
-/** A fresh page load on the same browser storage. */
-async function openTab() {
+/** A fresh page load on the same browser storage; *sealed*: of the release that stores new entries in the sealed table. */
+async function openTab(sealed = true) {
   vi.resetModules();
+  vi.doMock('../src/lib/services/queueTarget', () => ({ STORES_SEALED: sealed }));
   const [{ db }, queue, { sessionStore }, state] = await Promise.all([
     import('../src/lib/db/db'),
     import('../src/lib/services/offlineQueue'),
@@ -41,14 +42,16 @@ const EXAM = { id: 'exam-1', title: 'Geheimer Titel' };
 const offline = Object.assign(new Error('offline'), { status: 0, code: 'ERR_NETWORK' });
 const sent = () => send.mock.calls.map(([url, body]) => [url, body]);
 
+const clean = async () => {
+  const { db } = await openTab();
+  await Promise.all([db.offlineQueue.clear(), db.sealedQueue.clear()]);
+  localStorage.clear();
+  sessionStorage.clear();
+  send.mockReset().mockResolvedValue(undefined);
+};
+
 describe('queued writes at rest', () => {
-  beforeEach(async () => {
-    const { db } = await openTab();
-    await Promise.all([db.offlineQueue.clear(), db.sealedQueue.clear()]);
-    localStorage.clear();
-    sessionStorage.clear();
-    send.mockReset().mockResolvedValue(undefined);
-  });
+  beforeEach(clean);
 
   it('are sealed, survive an immediate lock and a reload, and are sent once', async () => {
     const tab = await openTab();
@@ -198,5 +201,128 @@ describe('queued writes at rest', () => {
     await tab.unlock();
     await tab.own();
     expect(sent()).toEqual([['/exams', EXAM]]);
+  });
+});
+
+const PLACES = { table: false, sealedTable: true } as const;
+type Place = keyof typeof PLACES;
+/** The Web Lock all tabs share (jsdom has none). */
+function shareLock() {
+  let last: Promise<unknown> = Promise.resolve();
+  const request = (name: string, a: unknown, b?: unknown) => {
+    const op = (b ?? a) as (lock: unknown) => Promise<unknown>;
+    if (name !== 'examance-offline-queue') return Promise.resolve(op({ name }));
+    const run = last.then(() => op({ name }));
+    last = run.catch(() => undefined);
+    return run;
+  };
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+}
+
+describe('tabs of two neighbouring releases on one browser', () => {
+  let server: string[] = [];
+  const online = () => send.mockReset().mockImplementation(async (_url, body) => {
+    server.push((body as { title: string }).title);
+    return undefined;
+  });
+  const open = async (place: Place) => {
+    const tab = await openTab(PLACES[place]);
+    await tab.unlock();
+    await tab.own();
+    const edit = async (title: string) => {
+      tab.queue.enqueueRequest('/exams/e', 'PATCH', { title });
+      await tab.queue.queueStored();
+    };
+    return { ...tab, edit };
+  };
+  const counts = async (tab: Awaited<ReturnType<typeof open>>) => [await tab.db.offlineQueue.count(), await tab.db.sealedQueue.count()];
+
+  beforeEach(async () => {
+    await clean();
+    shareLock();
+    server = [];
+    send.mockReset().mockRejectedValue(offline);
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
+  const PAIRS = [['table', 'sealedTable'], ['sealedTable', 'table']] as const;
+  const RUNS = PAIRS.flatMap(([first, second]) => (['first', 'second'] as const).flatMap((sender) => [true, false].map((looks) => ({ first, second, sender, looks }))));
+  it.each(RUNS)('edits in $first, $second and $first again go out in the order they were made (the $sender tab sends, read in between: $looks)', async ({ first, second, sender, looks }) => {
+    const tabs = { first: await open(first), second: await open(second) };
+    await tabs.first.edit('1');
+    await tabs.second.edit('2');
+    await tabs.first.edit('3');
+    if (looks) {
+      // Each tab reads the queue once more while offline, which may move entries.
+      await tabs.second.queue.flushOfflineQueue();
+      await tabs.first.queue.flushOfflineQueue();
+    }
+    online();
+    await tabs[sender].queue.flushOfflineQueue();
+    expect(server).toEqual(['1', '2', '3']);
+    await tabs.first.queue.flushOfflineQueue();
+    await tabs.second.queue.flushOfflineQueue();
+    expect(server).toHaveLength(3);
+    expect(await counts(tabs.first)).toEqual([0, 0]);
+  });
+
+  it.each(['table', 'sealedTable'] as const)('a held write set aside by one tab is released in the other (%s first)', async (first) => {
+    const a = await open(first);
+    const b = await open(first === 'table' ? 'sealedTable' : 'table');
+    await a.edit('1');
+    send.mockReset().mockRejectedValue(Object.assign(new Error('x'), { status: 409, code: 'ERR_RESULTS_IN_BROWSER' }));
+    await b.queue.flushOfflineQueue();
+    await a.queue.flushOfflineQueue();
+    expect([get(a.queue.heldWritesCount), get(b.queue.heldWritesCount)]).toEqual([1, 1]);
+    await a.edit('2');
+    online();
+    await a.queue.releaseHeldWrites();
+    await b.queue.flushOfflineQueue();
+    expect(server).toEqual(['1', '2']);
+    expect(await counts(a)).toEqual([0, 0]);
+  });
+
+  it('one release back: everything waiting is seen, counted, sent in order and stays as protected as it was', async () => {
+    const later = await open('sealedTable');
+    await later.edit('1');
+    await later.edit('2');
+    const back = await open('table');
+    expect([get(back.queue.pendingWritesCount), back.queue.hasQueuedWrites('w')]).toEqual([2, true]);
+    await back.edit('3');
+    expect(await counts(back)).toEqual([1, 2]);
+    back.queue.rewriteQueued((req) => ({ url: req.url, body: { title: `${(req.body as { title: string }).title}!` } }));
+    await back.queue.queueStored();
+    expect(await counts(back)).toEqual([1, 2]);
+    online();
+    await back.queue.flushOfflineQueue();
+    expect(server).toEqual(['1!', '2!', '3!']);
+    expect(await counts(back)).toEqual([0, 0]);
+  });
+
+  it('one release back: a different account neither sends nor removes what waits', async () => {
+    await (await open('sealedTable')).edit('1');
+    const other = await openTab(false);
+    await other.unlock(8, 'other');
+    online();
+    await other.own();
+    expect(server).toEqual([]);
+    expect(other.queue.hasQueuedWrites('w')).toBe(true);
+    const back = await open('table');
+    await back.queue.flushOfflineQueue();
+    expect(server).toEqual(['1']);
+  });
+
+  it('an erasure finds what names the person in both tables', async () => {
+    const later = await open('sealedTable');
+    later.queue.enqueueRequest('/exams/e/submissions', 'POST', { id: 's1', pseudonym_hmac: 'p' });
+    await later.queue.queueStored();
+    const tab = await open('table');
+    tab.queue.enqueueRequest('/exams/e/submissions/s1', 'PATCH', { title: 'x' });
+    await tab.edit('rest');
+    await tab.queue.withQueueHeld(() => tab.queue.dropWritesAbout(['p', 's1']));
+    await tab.queue.queueStored();
+    expect(await counts(tab)).toEqual([1, 0]);
   });
 });

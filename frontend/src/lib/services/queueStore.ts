@@ -1,11 +1,12 @@
-/** Where the offline queue rests (docs/dev/offline_queue.md): bodies sealed under the data key in `db.sealedQueue`, everything the replay order needs beside them. Only `offlineQueue.ts` uses it, one call at a time. */
+/** Where the offline queue rests (docs/dev/offline_queue.md): `db.offlineQueue`, or `db.sealedQueue` with the body sealed under the data key and everything the replay order needs beside it; `queueTarget.ts` says which one takes new entries. Only `offlineQueue.ts` uses it, one call at a time. */
 import { openJson, sealJson, aadFor, type FallbackKeys } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
 import type { QueuedRequest, SealedQueueRow } from '#lib/db/schema';
+import { STORES_SEALED } from '#lib/services/queueTarget';
 import { bytesEqual } from '#lib/utils/bytes';
 import { safeLocalStorage } from '#lib/utils/storage';
 
-/** Entries under this key and in `db.offlineQueue` move into `db.sealedQueue`. */
+/** Entries under this key move into the table that takes new ones. */
 const LEGACY_QUEUE_KEY = 'bg_offline_queue';
 
 interface Stored {
@@ -23,7 +24,7 @@ export interface StoreContext {
   /** Only ever encrypts, so an entry made right before a lock is still stored sealed. */
   sealKey: CryptoKey | null;
   workspaceId: string | null;
-  /** The session proved that it owns the workspace: only then do entries from the other two places move in under its key. */
+  /** The session proved that it owns the workspace: only then are entries from another place sealed under its key. */
   ownerConfirmed: boolean;
 }
 
@@ -69,30 +70,40 @@ async function rowFor(req: QueuedRequest, key: CryptoKey | null): Promise<Sealed
   return { ...metaOf(req), ...(await sealJson(key, req.body, aadOf(req.id))) };
 }
 
-/** Never an entry of another workspace (this key would lock its owner out), and a body only with a key. */
+/** A sealed entry stays sealed; everything else goes where new entries go. */
+const staysPlain = (req: QueuedRequest) => !STORES_SEALED && known.get(req.id)?.source !== 'sealed';
+
+/** True for an entry that waits in a place new entries no longer go to. */
+const isMisplaced = (source: Stored['source']) => (STORES_SEALED ? source !== 'sealed' : source === 'legacy');
+
+/** Sealed: never an entry of another workspace (this key would lock its owner out), and a body only with a key. */
 function mayStore(req: QueuedRequest, ctx: StoreContext): boolean {
+  if (staysPlain(req)) return !req.closed;
   if (!ctx.workspaceId || req.workspaceId !== ctx.workspaceId) return false;
   const old = known.get(req.id);
   if (old && old.source !== 'sealed' && !ctx.ownerConfirmed) return false;
   return req.closed ? !!old?.ct : req.body === undefined || !!ctx.sealKey;
 }
 
-/** Stores what changed since the last call and drops what left the queue. *sealOld*: also moves the workspace's entries from the other two places in. Storage full: the writes stay queued in this tab, they just do not survive a reload. */
-export async function storeQueue(queue: readonly QueuedRequest[], ctx: StoreContext, sealOld = false): Promise<void> {
+/** Stores what changed since the last call and drops what left the queue. *moveIn*: also moves entries that wait in a former place. Storage full: the writes stay queued in this tab, they just do not survive a reload. */
+export async function storeQueue(queue: readonly QueuedRequest[], ctx: StoreContext, moveIn = false): Promise<void> {
   const ids = new Set(queue.map((req) => req.id));
   const removed = [...known.keys()].filter((id) => !ids.has(id));
   const changed = queue.filter((req) => {
     const old = known.get(req.id);
-    return mayStore(req, ctx) && (old?.req !== req || (sealOld && old.source !== 'sealed'));
+    return mayStore(req, ctx) && (old?.req !== req || (moveIn && isMisplaced(old.source)));
   });
   if (removed.length === 0 && (changed.length === 0 || !hasIdb())) return;
   try {
     if (hasIdb()) {
       // Before the transaction: awaiting WebCrypto inside would end it.
-      const rows = await Promise.all(changed.map((req) => rowFor(req, ctx.sealKey)));
-      await writeRows(rows, removed);
-      rows.forEach((row, i) => known.set(row.id, { req: changed[i], source: 'sealed', ct: row.ct, iv: row.iv }));
-      dropLegacy(new Set(rows.map((row) => row.id)));
+      const plain = changed.filter(staysPlain);
+      const toSeal = changed.filter((req) => !staysPlain(req));
+      const rows = await Promise.all(toSeal.map((req) => rowFor(req, ctx.sealKey)));
+      await writeRows(rows, plain, removed);
+      plain.forEach((req) => known.set(req.id, { req, source: 'plain' }));
+      rows.forEach((row, i) => known.set(row.id, { req: toSeal[i], source: 'sealed', ct: row.ct, iv: row.iv }));
+      dropLegacy(new Set(changed.map((req) => req.id)));
     }
     dropLegacy(new Set(removed));
     removed.forEach((id) => known.delete(id));
@@ -101,16 +112,17 @@ export async function storeQueue(queue: readonly QueuedRequest[], ctx: StoreCont
   }
 }
 
-/** One transaction, so an entry is never in neither place. An entry another tab sent meanwhile is gone from both and stays gone. */
-async function writeRows(rows: SealedQueueRow[], removed: string[]): Promise<void> {
+/** One transaction, so an entry is always in exactly one place. An entry another tab sent meanwhile is gone from both and stays gone. */
+async function writeRows(sealedRows: SealedQueueRow[], plainRows: QueuedRequest[], removed: string[]): Promise<void> {
   const legacy = new Set(readLegacy().map((req) => req.id));
-  const ids = rows.map((row) => row.id);
+  const ids = [...sealedRows, ...plainRows].map((row) => row.id);
   await db.transaction('rw', db.offlineQueue, db.sealedQueue, async () => {
     const [sealed, plain] = await Promise.all([db.sealedQueue.bulkGet(ids), db.offlineQueue.bulkGet(ids)]);
-    const live = rows.filter((row, i) => !known.has(row.id) || !!sealed[i] || !!plain[i] || legacy.has(row.id));
-    await db.sealedQueue.bulkPut(live);
-    await db.offlineQueue.bulkDelete([...ids, ...removed]);
-    await db.sealedQueue.bulkDelete(removed);
+    const live = new Set(ids.filter((id, i) => !known.has(id) || !!sealed[i] || !!plain[i] || legacy.has(id)));
+    await db.offlineQueue.bulkDelete([...sealedRows.map((row) => row.id), ...removed]);
+    await db.sealedQueue.bulkDelete([...plainRows.map((row) => row.id), ...removed]);
+    await db.sealedQueue.bulkPut(sealedRows.filter((row) => live.has(row.id)));
+    await db.offlineQueue.bulkPut(plainRows.filter((row) => live.has(row.id)));
   });
 }
 
