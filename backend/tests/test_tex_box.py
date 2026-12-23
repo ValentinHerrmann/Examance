@@ -61,12 +61,12 @@ def test_a_tool_writes_its_job_folder_only(folders: tuple[Path, Path]) -> None:
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux only")
 def test_box_exit_codes_name_what_is_missing(tmp_path: Path) -> None:
-    assert _box(tmp_path, "examance-no-such-tool").returncode in (tex_box.TOOL_MISSING, tex_box.BOX_FAILED)
+    assert _box(tmp_path, "examance-no-such-tool").returncode in (tex_box.TOOL_MISSING, tex_box.NO_LANDLOCK)
     assert tex_box.main(["--unknown", str(tmp_path), "true"]) == tex_box.BOX_FAILED
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("code", [tex_box.BOX_FAILED, tex_box.TOOL_MISSING])
+@pytest.mark.parametrize("code", [tex_box.NO_LANDLOCK, tex_box.BOX_FAILED, tex_box.TOOL_MISSING])
 async def test_a_tool_that_never_ran_is_a_service_problem(
     code: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -74,6 +74,37 @@ async def test_a_tool_that_never_ran_is_a_service_problem(
     monkeypatch.setattr(texrunner, "_box_command", lambda *_args: ["sh", "-c", f"exit {code}"])
     with pytest.raises(OSError, match="could not be started"):
         await texrunner._run(["xelatex"], tmp_path, time.monotonic() + 10, "xelatex")
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux only")
+def test_the_box_is_asked_again_until_it_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A slow start must not leave the server on the mode for systems without Landlock."""
+    answers = iter([subprocess.TimeoutExpired("x", 30), 1, tex_box.NO_LANDLOCK])
+
+    def answer(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        value = next(answers)
+        if isinstance(value, Exception):
+            raise value
+        return subprocess.CompletedProcess(cmd, value)
+
+    monkeypatch.setattr(subprocess, "run", answer)
+    texrunner.runs_confined.cache_clear()
+    try:
+        for _ in range(2):
+            with pytest.raises(OSError, match="TeX box"):
+                texrunner.runs_confined()
+        assert texrunner.runs_confined() is False
+        assert texrunner.runs_confined() is False
+    finally:
+        texrunner.runs_confined.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_the_worker_starts_before_the_box_answers(caplog: pytest.LogCaptureFixture) -> None:
+    with patch.object(latex_worker, "runs_confined", side_effect=OSError("busy")):
+        async with latex_worker.lifespan(latex_worker.app):
+            pass
+    assert "not checked yet: busy" in caplog.text
 
 
 @pytest.mark.asyncio

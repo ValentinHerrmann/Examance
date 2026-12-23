@@ -22,10 +22,14 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """Tries the TeX box once and logs the mode (docs/hosting.md 4.5)."""
-    if await asyncio.to_thread(runs_confined):
-        logger.info("TeX runs are limited to their own files")
-    else:
-        logger.warning("TeX runs one job at a time: this system has no Landlock (docs/hosting.md 4.5)")
+    try:
+        if await asyncio.to_thread(runs_confined):
+            logger.info("TeX runs are limited to their own files")
+        else:
+            logger.warning("TeX runs one job at a time: this system has no Landlock (docs/hosting.md 4.5)")
+    except OSError as exc:
+        # The first compile tries again; the worker itself stays up.
+        logger.warning("TeX runs not checked yet: %s", exc)
     yield
 
 

@@ -153,8 +153,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=512m
-    # A runaway document ends its own compile, not the other services: two runs at ~350 MB, /tmp and the worker fit well.
-    mem_limit: ${LATEX_MEMORY_LIMIT:-1536m}
+    # A runaway document ends its own compile, not the other services: two runs at ~200 MB, their files in /tmp and the worker fit.
+    mem_limit: ${LATEX_MEMORY_LIMIT:-1g}
+    memswap_limit: ${LATEX_MEMORY_LIMIT:-1g}
     pids_limit: 256
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -1,12 +1,13 @@
-"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--limit=NAME:VALUE …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but os, sys, ctypes and resource, never the app: it runs before every TeX pass, and any other module doubles its start time."""
+"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--limit=NAME:VALUE …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but ctypes, errno, os, resource and sys, never the app: it runs before every TeX pass, and any other module doubles its start time."""
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
-import resource
 import sys
 
 # Exit codes TeX tools never use, so the runner can tell "TeX failed" from "TeX never ran".
+NO_LANDLOCK = 125
 BOX_FAILED = 126
 TOOL_MISSING = 127
 
@@ -20,8 +21,10 @@ _SYSTEM_PATHS = (
 _CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
 _ASK_VERSION = 1
 _RULE_PATH_BENEATH = 1
+# A kernel without Landlock, one with it switched off, and a container that forbids the calls.
+_NOT_SUPPORTED = (errno.ENOSYS, errno.EOPNOTSUPP, errno.EPERM)
 _PR_SET_NO_NEW_PRIVS = 38
-_SIGXFSZ = 25
+SIGXFSZ = 25
 _OOM_SCORE = "500"
 
 _EXECUTE, _WRITE_FILE, _READ_FILE, _READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
@@ -88,13 +91,15 @@ def _tex_tree(tool: str) -> list[str]:
 
 def _limit(libc: ctypes.CDLL, limits: list[str]) -> None:
     """Apply `NAME:VALUE` resource limits (AS, CORE, CPU, FSIZE), never above what this process already has."""
+    import resource  # not at the top: the runner imports this module on systems without it as well
+
     for name, value in (item.split(":") for item in limits):
         which = getattr(resource, f"RLIMIT_{name}")
         hard = resource.getrlimit(which)[1]
         allowed = int(value) if hard == resource.RLIM_INFINITY else min(int(value), hard)
         resource.setrlimit(which, (allowed, allowed))
     # Python ignores the "file too large" signal and the tool would inherit that; its default ends the tool.
-    libc.signal(_SIGXFSZ, None)
+    libc.signal(SIGXFSZ, None)
     # When the container runs out of memory, the kernel ends TeX before the worker.
     try:
         with open("/proc/self/oom_score_adj", "w", encoding="ascii") as file:
@@ -129,6 +134,18 @@ def _reads(path: str) -> bool:
         return False
 
 
+def _enter(libc: ctypes.CDLL, job: str, read: list[str], self_test: bool) -> int:
+    """`confine`, as an exit code: 0 or NO_LANDLOCK; OSError for anything unexpected."""
+    try:
+        confine(libc, job, read)
+    except OSError as exc:
+        if exc.errno in _NOT_SUPPORTED:
+            return NO_LANDLOCK
+        raise
+    # This file lies outside every granted path.
+    return NO_LANDLOCK if self_test and _reads(__file__) else 0
+
+
 def main(argv: list[str]) -> int:
     options: dict[str, list[str]] = {}
     while argv and argv[0].startswith("--"):
@@ -143,10 +160,9 @@ def main(argv: list[str]) -> int:
     try:
         _limit(libc, options.get("--limit", []))
         if "--open" not in options:
-            confine(libc, job, [*options.get("--read", []), *(_tex_tree(tool) if tool else [])])
-            # This file lies outside every granted path.
-            if "--self-test" in options and _reads(__file__):
-                return BOX_FAILED
+            read = [*options.get("--read", []), *(_tex_tree(tool) if tool else [])]
+            if code := _enter(libc, job, read, "--self-test" in options):
+                return code
         if tool is None:
             return TOOL_MISSING
         os.execv(tool, command)  # noqa: S606 - the runner's fixed tool names, never a shell

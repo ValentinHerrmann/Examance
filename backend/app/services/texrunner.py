@@ -55,6 +55,8 @@ MAX_RUN_FILE_BYTES = 100 * 1024**2
 MAX_JOB_BYTES = 200 * 1024**2
 MAX_PDF_BYTES = 64 * 1024**2
 _SIZE_CHECK_SECONDS = 1.0
+# Exit by "file too large", or by a kill of the kernel (container out of memory, CPU limit; `_kill` never gets this far).
+_ENDED_BY_LIMIT = (-tex_box.SIGXFSZ, -9)
 _TOO_LARGE = "The document needs more memory or writes larger files than a compile on the server may use."
 
 # Auxiliary files a compile hands back and accepts as seeds (issue #341): a seeded run usually needs one TeX pass, not two.
@@ -139,7 +141,7 @@ def _box_command(cmd: list[str], job: Path, options: list[str]) -> list[str]:
 
 @cache
 def runs_confined() -> bool:
-    """Whether this system can limit each run to its own files (Landlock), tried once with the real tool. Blocking: call it off the event loop."""
+    """Whether this system can limit each run to its own files (Landlock), tried with the real tool until it gives an answer. OSError when it gave none (e.g. a timeout): nothing runs then and the next call tries again. Blocking: call it off the event loop."""
     if not sys.platform.startswith("linux"):
         return False
     job = Path(tempfile.mkdtemp(prefix="examance-box-"))
@@ -147,11 +149,13 @@ def runs_confined() -> bool:
         (job / _JOB_HOME).mkdir()
         cmd = _box_command(["xelatex", "--version"], job, [f"--read={CONFIG_DIR}", "--self-test"])
         done = subprocess.run(cmd, cwd=job, env=_child_env(job), capture_output=True, timeout=30, check=False)  # noqa: S603 - fixed arguments
-    except (OSError, subprocess.SubprocessError):
-        return False
+    except subprocess.SubprocessError as exc:
+        raise OSError("The TeX box did not answer") from exc
     finally:
         shutil.rmtree(job, ignore_errors=True)
-    return done.returncode in (0, tex_box.TOOL_MISSING)
+    if done.returncode not in (0, tex_box.TOOL_MISSING, tex_box.NO_LANDLOCK):
+        raise OSError(f"The TeX box failed its test (code {done.returncode})")
+    return done.returncode != tex_box.NO_LANDLOCK
 
 
 # Process-wide cap on concurrent TeX runs; read from the environment, not app.config, so the worker never loads the backend settings.
@@ -299,12 +303,11 @@ async def _run(
             if proc.returncode is None:
                 _kill(proc)
                 await proc.wait()
-    if proc.returncode in (tex_box.BOX_FAILED, tex_box.TOOL_MISSING):
+    if proc.returncode in (tex_box.NO_LANDLOCK, tex_box.BOX_FAILED, tex_box.TOOL_MISSING):
         raise OSError(f"{cmd[0]} could not be started (code {proc.returncode})")
     returncode = proc.returncode or 0
     stderr, _ = await asyncio.to_thread(_read_tail, err_path, _MAX_STDERR_BYTES)
-    # SIGKILL here comes from the kernel (container out of memory or CPU limit), never from `_kill`.
-    if returncode in (-signal.SIGXFSZ, -signal.SIGKILL) or (returncode and _OUT_OF_MEMORY.search(stderr)):
+    if returncode in _ENDED_BY_LIMIT or (returncode and _OUT_OF_MEMORY.search(stderr)):
         logger.warning("LaTeX %s went over its limits", label)
         raise await asyncio.to_thread(_too_large, cwd, stderr)
     return returncode, stderr
