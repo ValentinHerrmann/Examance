@@ -24,6 +24,12 @@ export function forgetPasskeyUnlock(): void {
   safeLocalStorage.removeItem(PASSKEY_UNLOCK_KEY);
 }
 
+/** The account this device's hints belong to is gone. */
+export function forgetPasskeyHints(): void {
+  forgetPasskeyUnlock();
+  safeLocalStorage.removeItem(NUDGE_DISMISSED_KEY);
+}
+
 export function noteOpenedBy(how: OpenedBy): void {
   safeSessionStorage.setItem(OPENED_BY_KEY, how);
   if (how === 'passkey') rememberPasskeyUnlock();

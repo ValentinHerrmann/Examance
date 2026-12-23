@@ -89,7 +89,8 @@ Die Gruppen erscheinen als neue Gruppen im Plan, sobald Sie das Referat oder Pro
 - Wer den Link hat, sieht die Namen der Schüler:innen ohne Gruppe. Teilen Sie ihn nur mit der Klasse. Die Schüler:innen tippen mindestens 3 Buchstaben eines Namens, um Mitschüler:innen zu finden.
 - Mit **Nur mit Einmal-Code anmelden** drucken Sie Codes (**Codes drucken**) und geben jeder Gruppe einen; jeder Code gilt einmal. Dann zeigt der Link erst nach einem gültigen Code Namen an.
 - Schüler:innen, die für dieses Referat oder Projekt schon eine Bewertung haben, stehen nicht auf dem Link; teilen Sie sie selbst ein.
-- **Link schließen** beendet die Anmeldung; bereits angemeldete Gruppen bleiben im Plan. Ihre Administration kann die Funktion für Ihr Konto abschalten.
+- Neue Gruppen kommen ohne Ihre Bestätigung in den Plan, wenn Sie das Raster öffnen; ein Hinweis nennt jede mit ihren Mitgliedern.
+- **Link schließen** beendet die Anmeldung; bereits angemeldete Gruppen bleiben im Plan. Löschen Sie das Raster aus dem Kurs, wird auch der Link geschlossen; er kommt beim Wiederherstellen nicht zurück. Die Löschfrage nennt angemeldete Gruppen, die noch nicht im Plan sind; sie werden mit gelöscht. Ihre Administration kann die Funktion für Ihr Konto abschalten; ein offener Link nimmt dann keine Gruppen mehr an, bereits angemeldete kommen noch in den Plan, und Sie können ihn schließen.
 
 ## Teilen {#sharing}
 

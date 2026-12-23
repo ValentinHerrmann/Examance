@@ -197,6 +197,8 @@ jobs:
         run: .github/scripts/test-maintenance-announce.sh
       - name: Publish release script
         run: .github/scripts/test-publish-release.sh
+      - name: Local SonarCloud stand-in
+        run: python3 -m unittest discover -s scripts
 
   docs:
     name: Docs site — build (dead links fail)

@@ -1,6 +1,9 @@
 <script lang="ts" module>
-  /** A backup can start once a password is set and repeated identically. */
-  export const backupReady = (password: string, repeat: string) => !!password && password === repeat;
+  /** Minimum length for new archives; importing accepts any. */
+  export const MIN_BACKUP_PASSWORD = 12;
+
+  /** A backup can start once a long enough password is set and repeated identically. */
+  export const backupReady = (password: string, repeat: string) => [...password].length >= MIN_BACKUP_PASSWORD && password === repeat;
 </script>
 
 <script lang="ts">
@@ -20,14 +23,15 @@
 
   let { password = $bindable(""), passwordRepeat = $bindable(""), withoutCode = $bindable(false), disabled = false, intro = true, class: className = "" }: Props = $props();
 
+  let tooShort = $derived(password !== "" && [...password].length < MIN_BACKUP_PASSWORD);
   let mismatch = $derived(passwordRepeat !== "" && password !== passwordRepeat);
 </script>
 
 <div class="flex flex-col gap-4 {className}">
   {#if intro}<p class="m-0 text-sm text-muted">{$t("export.backup.intro")}</p>{/if}
-  <Field label={$t("export.backup.password")} hint={$t("export.backup.passwordHint")}>
+  <Field label={$t("export.backup.password")} hint={$t("export.backup.passwordHint", { min: MIN_BACKUP_PASSWORD })}>
     {#snippet children({ id })}
-      <TextInput {id} type="password" autocomplete="new-password" bind:value={password} {disabled} />
+      <TextInput {id} type="password" autocomplete="new-password" bind:value={password} invalid={tooShort} {disabled} />
     {/snippet}
   </Field>
   <Field label={$t("export.backup.passwordRepeat")} error={mismatch ? $t("export.backup.mismatch") : undefined}>

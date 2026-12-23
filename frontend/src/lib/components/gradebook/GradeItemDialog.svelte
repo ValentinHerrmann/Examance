@@ -8,9 +8,9 @@
   import type { GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeItemType, GradeTeam, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
   import { ITEM_TYPES, defaultCategory, itemCategory, itemTerm, termOf, termRange } from "#lib/gradebook/schemes";
-  import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
+  import { checkColumnDelete, deleteGradeColumn } from "#lib/gradebook/deleteGradeItems";
+  import { DeleteQuestion } from "#lib/gradebook/deleteQuestion.svelte";
   import { saveGradeItem, scaleChangeAllowed } from "#lib/gradebook/gradebookData";
-  import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { today } from "#lib/courses/courseRoster";
@@ -70,7 +70,7 @@
   let termTouched = $state(!!start.termId);
   let busy = $state(false);
   let error = $state("");
-  let confirmDelete = $state(false);
+  const deletion = new DeleteQuestion(() => checkColumnDelete(item!, key));
 
   /** The dialog, or the same form in place. */
   const Frame = untrack(() => (inline ? InlineFrame : Modal));
@@ -168,30 +168,23 @@
     }
   }
 
-  async function remove() {
-    if (!item) return;
-    busy = true;
-    try {
-      await gradeItemRepository.delete(item.id, { group: newTrashGroup() }, courseTitle);
-      confirmDelete = false;
+  const remove = () =>
+    deletion.confirm(async (waiting) => {
+      if (!item) return;
+      await deleteGradeColumn(item, key, courseTitle, waiting);
       onDeleted?.(item.id);
-    } catch (err) {
-      error = errorText(err);
-    } finally {
-      busy = false;
-    }
-  }
+    });
 </script>
 
 {#snippet buttons()}
     {#if item && !isExam && onDeleted}
-      <Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" onClick={() => (confirmDelete = true)}>{$t("gradebook.item.delete")}</Button>
+      <Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" disabled={busy || deletion.busy} onClick={deletion.ask}>{$t("gradebook.item.delete")}</Button>
     {/if}
     {#if !inline}<Button variant="outlined" severity="secondary" onClick={() => onClose?.()}>{$t("common.cancel")}</Button>{/if}
     <Button loading={busy} disabled={invalid || busy} onClick={save}>{item ? $t("common.save") : $t("gradebook.item.create")}</Button>
 {/snippet}
 
-<Frame open title={modalTitle} size="medium" onClose={() => onClose?.()} {error} footer={buttons}>
+<Frame open title={modalTitle} size="medium" onClose={() => onClose?.()} error={error || (deletion.open ? "" : deletion.error)} footer={buttons}>
   <div class="grid grid-cols-1 gap-4 @md:grid-cols-2">
     {#if isExam}
       <p class="m-0 text-sm text-muted @md:col-span-2">{$t("gradebook.item.examNote")}</p>
@@ -297,13 +290,14 @@
 </Frame>
 
 <ConfirmDialog
-  open={confirmDelete}
+  open={deletion.open}
   title={$t("gradebook.item.deleteTitle")}
-  message={$t("gradebook.item.deleteMessage", { title: start.title ?? "", days: TRASH_DAYS })}
+  message={$t("gradebook.item.deleteMessage", { title: start.title ?? "", days: TRASH_DAYS }) + (deletion.check.endsLinks ? ` ${$t("gradebook.sheetUse.lastColumnLinks")} ${deletion.waitingText}` : "")}
   confirmText={$t("gradebook.item.delete")}
   cancelText={$t("common.cancel")}
   severity="danger"
-  {busy}
+  busy={deletion.busy}
+  error={deletion.error}
   onConfirm={remove}
-  onCancel={() => (confirmDelete = false)}
+  onCancel={deletion.cancel}
 />

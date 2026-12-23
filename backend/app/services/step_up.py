@@ -1,19 +1,24 @@
-"""Fresh factor confirmation for sensitive actions of a signed-in account (first user: agent tokens, issue #361). One factor (password, authenticator code or passkey) is proven again inside the request; failures count toward the sign-in throttle. Answers 403, never 401: the app reads a 401 outside /auth as an expired session."""
+"""Fresh factor confirmation for sensitive actions of a signed-in account (agent tokens, issue #361; replacing the data key or the recovery code). One factor is proven again inside the request; failures count toward the sign-in throttle. Answers 403, never 401: the app reads a 401 outside /auth as an expired session."""
 from __future__ import annotations
 
+import time
 from typing import NoReturn
 
-from fastapi import Request, status
+from fastapi import HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.dependencies import PendingSession
 from app.errors import api_error
 from app.models.teacher import Teacher
-from app.schemas.auth import FactorConfirmation
+from app.schemas.step_up import FactorConfirmation
 from app.services import audit as audit_svc
 from app.services import login_throttle
 from app.services import mfa as mfa_svc
 from app.services import webauthn as webauthn_svc
 from app.services.crypto import verify_password_async
+
+# How long the second factor of a sign-in also covers the recovery step right after it.
+FRESH_SECONDS = 300
 
 
 async def _refuse(
@@ -75,7 +80,44 @@ async def confirm_factor(
                 second_factor=True,
             )
         return
+    if confirmation.factor == "backup_code":
+        if not await mfa_svc.consume_backup_code(db, teacher, confirmation.code or ""):
+            await _refuse(
+                db,
+                request,
+                teacher,
+                detail="Invalid authentication code.",
+                code="ERR_MFA_INVALID_CODE",
+                second_factor=True,
+            )
+        return
     await _confirm_passkey(db, request, teacher, confirmation)
+
+
+def confirmation_required() -> HTTPException:
+    return api_error(
+        status.HTTP_403_FORBIDDEN,
+        "Confirm this change with your second sign-in factor.",
+        "ERR_CONFIRMATION_REQUIRED",
+    )
+
+
+def proven_just_now(session: PendingSession) -> bool:
+    """True while the sign-in of *session* included a second factor and is at most `FRESH_SECONDS` old."""
+    return (
+        session.auth_time is not None
+        and 0 <= time.time() - session.auth_time <= FRESH_SECONDS
+        and any(factor != "password" for factor in session.amr)
+    )
+
+
+async def confirm_second_factor(
+    db: AsyncSession, request: Request, teacher: Teacher, confirmation: FactorConfirmation | None
+) -> None:
+    """`confirm_factor` with anything but the password. Every full session belongs to an account that has such a factor (`auth_policy.REQUIRED_FACTOR_COUNT`)."""
+    if confirmation is None or confirmation.factor == "password":
+        raise confirmation_required()
+    await confirm_factor(db, request, teacher, confirmation)
 
 
 async def _confirm_passkey(

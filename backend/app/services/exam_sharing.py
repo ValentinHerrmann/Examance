@@ -10,11 +10,12 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import ColumnElement, and_, false, select
+from sqlalchemy import ColumnElement, and_, false, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import api_error
 from app.models.exam import Exam
+from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
@@ -52,6 +53,18 @@ def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
         Exam.deleted_at.is_(None),
         Exam.teacher_id != viewer.id,
         ex_sharing.owner_may_share(Exam.teacher_id),
+        ~_holds_withheld_code(),
+    )
+
+
+def _holds_withheld_code() -> ColumnElement[bool]:
+    """An exam holding an exercise whose code is withheld does not count as shared."""
+    linked = select(ExamExercise.exercise_id).where(ExamExercise.exam_id == Exam.id).correlate(Exam)
+    return (
+        select(literal(1))
+        .where(Exercise.code_withheld.is_(True), or_(Exercise.id.in_(linked), Exercise.exam_id == Exam.id))
+        .correlate(Exam)
+        .exists()
     )
 
 
