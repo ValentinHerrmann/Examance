@@ -339,7 +339,7 @@ and which factors they use.
 | Method | Endpoint | Summary |
 |---|---|---|
 | `GET` | `/keys/envelopes` | The calling teacher's wrapped data-key copies; `fresh_account` is true while the account has none and holds nothing yet. |
-| `PUT` | `/keys/envelopes` | Replace the whole set atomically. A set for another data key needs `replaces_key_id_b64`, else `409 ERR_KEY_ENVELOPE_EXISTS`, and ends the account's other sessions. |
+| `PUT` | `/keys/envelopes` | Replace the whole set atomically. A set for another data key needs `replaces_key_id_b64`, else `409 ERR_KEY_ENVELOPE_EXISTS`, and ends the account's other sessions. Changing the data key or the recovery copy of a stored set needs `confirmation` (second factor), else `403 ERR_CONFIRMATION_REQUIRED`. |
 
 Everything crossing this boundary is opaque to the server: ciphertext, a public
 per-factor salt and public KDF parameters. Wrapping and unwrapping happen in the
@@ -393,6 +393,7 @@ Two rules the endpoint enforces rather than trusts the client with:
 | `POST` | `/api/v1/admin/users/{user_id}/approve` | Approve Registration | Yes (Admin) | Approves a pending account with the given features, erases the registrant's note and mails "approved, sign in". Conditional on the account still being pending: `409 ERR_ALREADY_APPROVED` otherwise. |
 | `POST` | `/api/v1/admin/users/{user_id}/reject` | Reject Registration | Yes (Admin) | Deletes a pending account and mails a short rejection. `204`. Pending accounts only (`409 ERR_ALREADY_APPROVED` otherwise). |
 | `PATCH` | `/api/v1/admin/users/{user_id}/features` | Change Features | Yes (Admin) | Partial update of the account's feature switches. Revoking `server_results` does not touch data; see `dev/storage_modes.md`. |
+| `POST` | `/api/v1/admin/users/{user_id}/reset-factors` | Reset Sign-in Factors | Yes (Admin) | Body `{"reason": "device_lost" \| "suspected_misuse"}`. Removes authenticator, backup codes and passkeys and ends every session and agent token at once; `suspected_misuse` also blocks the password and mails a link for a new one. Returns the account and `password_reset_sent` (`null` when no link was needed). `409 ERR_ADMIN_FACTORS_PROTECTED` for an admin account (use `cli.py reset-factors`). |
 | `DELETE` | `/api/v1/admin/users/{user_id}` | Delete Account | Yes (Admin) | Deletes an approved account and everything it owns, like a confirmed self-deletion (`services/account_deletion.py`); the audit entry names the admin. Query `keep_exercises=true` keeps the library exercises on the server without an owner. `204`. `409 ERR_DELETE_SELF` for the admin's own account (use the self-deletion in the settings), `409 ERR_ACCOUNT_PENDING` for a pending one (reject it instead), `409 ERR_LAST_ADMIN` for the last admin. |
 | `POST` | `/api/v1/admin/users/{user_id}/reset-password` | Force Password Reset | Yes (Admin) | Generates and emails a single-use password reset link for an existing user account. For an invited account that never set a password it resends the invitation. Refused with `409 ERR_ACCOUNT_PENDING` for a pending account. |
 | `GET` | `/api/v1/admin/allowed-domains` | List Allowed Domains | Yes (Admin) | Domains whose registrations are approved automatically. |

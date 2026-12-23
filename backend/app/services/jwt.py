@@ -30,8 +30,9 @@ def create_access_token(
     amr: list[str] | None = None,
     ttl_minutes: int | None = None,
     auth_time: int | None = None,
+    valid_from: datetime | None = None,
 ) -> str:
-    """Return a signed JWT access token. *scope* is what `get_current_teacher` enforces: ``full`` (two distinct factors presented), ``auth_pending``, ``enroll`` (enrollment endpoints only), ``reset_pending``. *amr* records the factors that earned it, so step two cannot repeat step one."""
+    """Return a signed JWT access token. *scope* is what `get_current_teacher` enforces: ``full`` (two distinct factors presented), ``auth_pending``, ``enroll`` (enrollment endpoints only), ``reset_pending``. *amr* records the factors that earned it, so step two cannot repeat step one. *valid_from* is the account's `sessions_valid_from` (`session_ended`)."""
     from datetime import timedelta
 
     minutes = ttl_minutes
@@ -49,6 +50,7 @@ def create_access_token(
         "type": "access",
         "scope": scope,
         "amr": sorted(amr or []),
+        "mark": session_mark(valid_from),
     }
     if scope != "full":
         # A token that only carries a sign-in forward is single-use: its id is registered when issued and burned when spent, so one captured mid-login cannot be replayed to collect a second factor twice.
@@ -74,6 +76,7 @@ def create_refresh_token(
     amr: list[str] | None = None,
     auth_time: int,
     ttl_seconds: int,
+    valid_from: datetime | None = None,
 ) -> tuple[str, str]:
     """Return (signed_jwt, jti) for a refresh token valid for *ttl_seconds*; *jti* is stored for revocation. *amr* and *auth_time* (the last full sign-in) are carried here, not inferred at refresh: assuming "full" would turn a half-finished sign-in into a complete session."""
     from datetime import timedelta
@@ -90,6 +93,7 @@ def create_refresh_token(
         "type": "refresh",
         "amr": sorted(amr or []),
         "auth_time": auth_time,
+        "mark": session_mark(valid_from),
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM), jti
 
@@ -104,10 +108,18 @@ def decode_token(token: str) -> dict[str, Any]:
     )
 
 
-def predates_password_change(claims: dict[str, Any], changed_at: datetime | None) -> bool:
-    """True for a token issued before the account's password last changed. Whole seconds, because the change re-issues the caller's session within the same second; a change dated in the future (the clock was set back) is ignored, or nobody could sign in until then."""
+def session_mark(valid_from: datetime | None) -> int:
+    """The account's `sessions_valid_from` as a token claim, in microseconds; 0 while no access was ever ended."""
+    return 0 if valid_from is None else round(aware(valid_from).timestamp() * 1_000_000)
+
+
+def session_ended(claims: dict[str, Any], valid_from: datetime | None) -> bool:
+    """True for a token issued before the account's access was last ended. Every token carries the mark it was issued under and is good for that one only: exact within a second and independent of the clock."""
+    mark = claims.get("mark")
+    if mark is not None:
+        return bool(mark != session_mark(valid_from))
+    # Tokens from before the mark existed (they end with SESSION_MAX_DAYS): the issue time decides, and a date in the future is ignored.
     issued_at = claims.get("iat")
-    if changed_at is None or not isinstance(issued_at, int):
+    if valid_from is None or not isinstance(issued_at, int):
         return False
-    changed = int(aware(changed_at).timestamp())
-    return issued_at < changed <= int(_now_utc().timestamp())
+    return issued_at < int(aware(valid_from).timestamp()) <= int(_now_utc().timestamp())
