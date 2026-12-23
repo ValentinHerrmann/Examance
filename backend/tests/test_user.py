@@ -271,6 +271,43 @@ async def test_account_export_holds_every_exam_and_exercise_field(client: AsyncC
 
 
 @pytest.mark.asyncio
+async def test_account_export_says_which_exercises_each_exam_version_contains(client: AsyncClient, db: AsyncSession) -> None:
+    await _create_teacher_and_login(client, db, "exportcontents@example.com")
+    first, second = [
+        (await client.post("/api/v1/exercises", json={"name": name, "latex_body": "\\BE " * points})).json()["id"]
+        for name, points in (("Eins", 5), ("Zwei", 3))
+    ]
+    a, b = str(uuid.uuid4()), str(uuid.uuid4())
+    group = str(uuid.uuid4())
+    created = await client.post("/api/v1/exams", json={"title": "Contents", "retention_until": "2027-12-31"})
+    linked = await client.patch(
+        f"/api/v1/exams/{created.json()['id']}",
+        json={
+            "versions": [
+                {"id": a, "label": "A", "kind": "group", "order_index": 0},
+                {"id": b, "label": "B", "kind": "group", "order_index": 1},
+            ],
+            "mc_groups": [{"id": group, "version_id": b, "title": "Grundlagen", "order_index": 1}],
+            "exercise_links": [
+                {"exercise_id": second, "version_id": a, "order_index": 2},
+                {"exercise_id": first, "version_id": a, "order_index": 1},
+                {"exercise_id": first, "version_id": b, "order_index": 1, "mc_group_id": group, "sub_index": 1},
+            ],
+        },
+    )
+    assert linked.status_code == 200, linked.text
+
+    (exam,) = (await client.get("/api/v1/user/me/export")).json()["exams"]
+    version_a, version_b = exam["versions"]
+    assert [(e["exercise_id"], e["order_index"], e["max_points"]) for e in version_a["exercises"]] == [(first, 1, 5), (second, 2, 3)]
+    assert version_a["mc_groups"] == []
+    assert version_b["exercises"] == [
+        {"exercise_id": first, "order_index": 1, "mc_group_id": group, "sub_index": 1, "max_points": 5}
+    ]
+    assert [(g["id"], g["title"]) for g in version_b["mc_groups"]] == [(group, "Grundlagen")]
+
+
+@pytest.mark.asyncio
 async def test_account_export_names_factors_and_reports_without_their_secrets(
     client: AsyncClient, db: AsyncSession
 ) -> None:

@@ -60,7 +60,7 @@ Schaltet eine Administratorin oder ein Administrator „Schülerdaten auf dem Se
 ### Hinweise zu lokalen Daten {#notices}
 
 - Ein Browser im Modus „Alles auf dem Server“, der noch lokale Ergebnisse enthält (zum Beispiel aus früherer Hybrid-Nutzung), bietet an, sie **hochzuladen**.
-- **Änderungen warten in diesem Browser**: Haben Sie den Speicherort auf einem anderen Gerät zu Hybrid geändert oder hat Ihre Administration das Speichern auf dem Server ausgeschaltet, nimmt der Server Ergebnisse, die dieser Browser noch senden wollte, nicht mehr an. Sie bleiben hier gespeichert; Sie können sie verwerfen oder nach einem Wechsel zu „Alles auf dem Server“ senden. Wechseln Sie dafür zuerst auf dem Gerät, das die Ergebnisse gespeichert hat. Was der Server beim Senden ablehnt, bleibt mit dem Grund hier, bis Sie es verwerfen.
+- **Änderungen warten in diesem Browser**: Haben Sie den Speicherort auf einem anderen Gerät zu Hybrid geändert oder hat Ihre Administration das Speichern auf dem Server ausgeschaltet, nimmt der Server Ergebnisse, die dieser Browser noch senden wollte, nicht mehr an. Sie bleiben hier gespeichert; Sie können sie verwerfen oder nach einem Wechsel zu „Alles auf dem Server“ senden. Wechseln Sie dafür zuerst auf dem Gerät, das die Ergebnisse gespeichert hat. Hat Ihre Administration eine Funktion abgeschaltet, nennt der Hinweis sie. Was der Server beim Senden ablehnt, bleibt mit dem Grund hier, bis Sie es verwerfen.
 - Im Hybrid-Modus weist ein Browser ohne Ergebnisse darauf hin: Die Ergebnisse liegen nur in dem Browser, in dem sie erfasst wurden.
 - Der lokale Speicher eines Browsers gehört genau **einem Konto auf einem Server**. Daten eines anderen Kontos werden nicht geöffnet; der Hinweis erklärt, wie Sie sich mit dem passenden Konto anmelden oder den Speicher zurücksetzen.
 - Daten aus dem früheren rein lokalen Modus (ohne Konto) lassen sich nicht mehr öffnen. Sie können sie löschen und weiterarbeiten; sie werden nicht übernommen.
@@ -159,14 +159,14 @@ Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind
 
 ## Daten löschen {#deletion}
 
-- **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung; er enthält auch Zeitzuschlag, IDs, angekreuzte Antworten, Ergebnis-Links und den Versandstatus. Das Löschen beendet auch die Ergebnis-Links der Person und verwirft Änderungen an ihren Daten, die noch auf die Übertragung warten. Ist der Server nicht erreichbar, bleibt entweder alles bestehen und Sie wiederholen es, oder Examance meldet, dass die Löschung läuft, sobald die Verbindung steht. Bringen Sie Ihre anderen Geräte vor dem Löschen online, damit dort wartende Änderungen zuerst gesendet werden. Die Statistik der Prüfung bleibt erhalten.
+- **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung; er enthält auch Zeitzuschlag, IDs, angekreuzte Antworten, Ergebnis-Links und den Versandstatus. Das Löschen beendet auch die Ergebnis-Links der Person und verwirft Änderungen an ihren Daten, die noch auf die Übertragung warten. Ist der Server nicht erreichbar, bleibt entweder alles bestehen und Sie wiederholen es, oder Examance meldet, dass die Löschung läuft, sobald die Verbindung steht. Löschen Sie Schüler:innen, wenn alle Ihre Geräte verbunden sind. Die Statistik der Prüfung bleibt erhalten.
 - **Sitzungsdaten bereinigen**: leert alles, was in diesem Browser zwischengespeichert ist, und meldet Sie ab.
 
 Diese Löschungen sind endgültig und laufen nicht über den [Papierkorb](./trash).
 
 ### Ihre Kontodaten {#account-data}
 
-**Meine Kontodaten herunterladen** speichert alles, was der Server über Ihr Konto speichert, als JSON-Datei: Ihre Kontoangaben, Ihre Prüfungen (ohne Schülerdaten), alle eigenen Aufgaben mit vollständigem LaTeX-Text, gemeldete Layoutfehler, Namen und Daten Ihrer Anmeldefaktoren, Sitzungen und KI-Zugänge (nie Schlüssel) und das Protokoll Ihrer Aktionen. So sehen Sie, was gespeichert ist, oder nehmen Ihre Daten mit. Schülerdaten gehören nicht dazu: Nur Sie können sie nach dem Entsperren lesen, der Server nicht. Exportieren Sie sie pro Schüler:in unter [Daten löschen](#deletion).
+**Meine Kontodaten herunterladen** speichert eine JSON-Datei mit Ihren Kontoangaben, Ihren Prüfungen samt der Angabe, welche Aufgaben sie enthalten (ohne Schülerdaten), Ihren eigenen Aufgaben mit vollständigem LaTeX-Text, den gemeldeten Layoutfehlern, Namen und Daten Ihrer Anmeldefaktoren, Sitzungen und KI-Zugänge (nie Schlüssel) und dem Protokoll Ihrer Aktionen. So sehen Sie diese Daten ein oder nehmen sie mit. Schülerdaten gehören nicht dazu: Nur Sie können sie nach dem Entsperren lesen, der Server nicht. Exportieren Sie sie pro Schüler:in unter [Daten löschen](#deletion).
 
 ### Konto löschen {#delete-account}
 

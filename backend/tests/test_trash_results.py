@@ -103,7 +103,7 @@ async def test_an_entry_hands_out_every_result_with_its_scan(
 
 
 async def test_without_named_entries_the_trash_waits_out_its_days(client: AsyncClient, db: AsyncSession) -> None:
-    """What a web app from before the takeover sends."""
+    """A request without named entries."""
     exam_id, _, sub_id = await _exam_with_submission(client, db, unique_email("take-old"))
     assert (await client.delete(f"/api/v1/exams/{exam_id}/submissions/{sub_id}")).status_code == 204
     before = await _groups(client)

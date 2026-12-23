@@ -68,11 +68,13 @@ export const storagePolicy = {
 
     held: {
         heading: 'Änderungen warten in diesem Browser',
-        body: '{count} Änderung(en) an Ergebnissen hat der Server nicht übernommen, weil Ihr Konto dort keine Ergebnisse speichert. Sie bleiben in diesem Browser gespeichert, bis Sie sie verwerfen oder der Server sie annimmt.',
+        body: '{count} Änderung(en) hat der Server nicht übernommen. Sie bleiben in diesem Browser gespeichert, bis Sie sie verwerfen oder der Server sie annimmt.',
         refused: 'Beim letzten Senden abgelehnt: {reason}',
+        moduleBlocked: 'Ihre Administration hat diese Funktion für Ihr Konto abgeschaltet: {names}. Senden gelingt erst, wenn sie wieder eingeschaltet ist.',
+        decide: 'Sie können die Änderungen erneut senden oder verwerfen.',
         sendHint: 'Ihr Konto speichert alles auf dem Server: Senden Sie die Änderungen jetzt oder verwerfen Sie sie.',
         notAllowedHint: 'Das Speichern von Ergebnissen auf dem Server ist für Ihr Konto nicht freigeschaltet. Erst nach einer Freischaltung durch Ihre Administration können Sie sie senden.',
-        switchHint: 'Wechseln Sie zuerst auf dem Gerät, das die Ergebnisse gespeichert hat, zu „Alles auf dem Server“; danach können Sie sie hier senden. Brauchen Sie sie nicht mehr, verwerfen Sie sie.',
+        switchHint: 'Ihr Konto speichert Ergebnisse zurzeit nicht auf dem Server. Wechseln Sie zuerst auf dem Gerät, das die Ergebnisse gespeichert hat, zu „Alles auf dem Server“; danach können Sie sie hier senden. Brauchen Sie sie nicht mehr, verwerfen Sie sie.',
         send: 'Jetzt senden',
         switch: 'Speicherort wechseln',
         discard: 'Verwerfen',
