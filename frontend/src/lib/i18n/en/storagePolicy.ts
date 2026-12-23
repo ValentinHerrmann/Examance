@@ -68,11 +68,13 @@ export const storagePolicy: Translations['storagePolicy'] = {
 
     held: {
         heading: 'Changes are waiting in this browser',
-        body: 'The server did not take {count} change(s) to results because your account stores no results there. They stay stored in this browser until you discard them or the server takes them.',
+        body: 'The server did not take {count} change(s). They stay stored in this browser until you discard them or the server takes them.',
         refused: 'Refused when last sent: {reason}',
+        moduleBlocked: 'Your administrator turned this feature off for your account: {names}. Sending works only once it is on again.',
+        decide: 'You can send the changes again or discard them.',
         sendHint: 'Your account stores everything on the server: send the changes now or discard them.',
         notAllowedHint: 'Storing results on the server is not enabled for your account. You can send them only after your administrator enables it.',
-        switchHint: 'First switch to "All Server" on the device that holds the results; then you can send them here. If you no longer need them, discard them.',
+        switchHint: 'Your account stores no results on the server at the moment. First switch to "All Server" on the device that holds the results; then you can send them here. If you no longer need them, discard them.',
         send: 'Send now',
         switch: 'Change storage location',
         discard: 'Discard',

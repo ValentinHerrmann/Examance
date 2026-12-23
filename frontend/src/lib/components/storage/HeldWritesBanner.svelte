@@ -1,13 +1,13 @@
 <script lang="ts">
   import { Alert, Button, ConfirmDialog } from "#lib/components/ui";
   import { t } from "#lib/i18n";
-  import { dropHeldWrites, heldRefusal, heldWritesCount, releaseHeldWrites } from "#lib/services/offlineQueue";
+  import { dropHeldWrites, heldReasons, heldWritesCount, releaseHeldWrites } from "#lib/services/offlineQueue";
   import { requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { refreshCapabilities } from "#lib/db/workspace";
   import { allowedStorageModes } from "#lib/stores/capabilities";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
 
-  /** Changes the server did not take because the account may not store them there; they stay stored here until the teacher decides. */
+  /** Changes the server did not take, with the reason (storage location, a blocked module, another refusal); they stay stored here until the teacher decides. */
   let question = $state<"send" | "discard" | null>(null);
   let busy = $state(false);
   let mode = $derived($storagePolicyStore.storageMode);
@@ -32,8 +32,9 @@
 {#if $heldWritesCount > 0}
   <Alert severity="warning" title={$t("storagePolicy.held.heading")} class="mx-3 mt-2 sm:mx-4">
     {$t("storagePolicy.held.body", { count: $heldWritesCount })}
-    {#if $heldRefusal}{$t("storagePolicy.held.refused", { reason: $heldRefusal })}{/if}
-    {#if mode === "all-server"}{$t("storagePolicy.held.sendHint")}{:else if canSwitch}{$t("storagePolicy.held.switchHint")}{:else}{$t("storagePolicy.held.notAllowedHint")}{/if}
+    {#if $heldReasons.modules.length}{$t("storagePolicy.held.moduleBlocked", { names: $heldReasons.modules.map((name) => $t(`modules.names.${name}`)).join(", ") })}{/if}
+    {#if $heldReasons.message}{$t("storagePolicy.held.refused", { reason: $heldReasons.message })}{/if}
+    {#if mode === "all-server" && !$heldReasons.storage}{$t("storagePolicy.held.decide")}{:else if mode === "all-server"}{$t("storagePolicy.held.sendHint")}{:else if canSwitch}{$t("storagePolicy.held.switchHint")}{:else}{$t("storagePolicy.held.notAllowedHint")}{/if}
     {#snippet actions()}
       {#if mode === "all-server"}
         <Button variant="outlined" severity="warning" size="sm" onClick={() => (question = "send")}>{$t("storagePolicy.held.send")}</Button>
