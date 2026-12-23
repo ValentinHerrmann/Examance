@@ -133,6 +133,9 @@ export async function privateTempDir(): Promise<string> {
 /** Reads *target* (at most *maxBytes*) and returns its absolute path and content. */
 export async function readLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, maxBytes: number): Promise<{ path: string; content: Buffer }> {
   const full = await allowedPath(config, target, exts, label, [process.cwd(), config.cacheDir]);
-  if ((await fs.stat(full)).size > maxBytes) throw new Error(`${label} is larger than ${Math.round(maxBytes / 1048576)} MB.`);
+  const stat = await fs.stat(full).catch((err: NodeJS.ErrnoException) => {
+    throw err.code === 'ENOENT' ? new Error(`${target} does not exist.`) : err;
+  });
+  if (stat.size > maxBytes) throw new Error(`${label} is larger than ${Math.round(maxBytes / 1048576)} MB.`);
   return { path: full, content: await fs.readFile(full, { flag: O_RDONLY | O_NOFOLLOW }) };
 }

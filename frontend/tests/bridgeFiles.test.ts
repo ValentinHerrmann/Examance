@@ -47,6 +47,11 @@ describe('local files of the connector', () => {
     expect(await fs.readFile(file, 'utf8')).toBe('new');
   });
 
+  it('names a missing file', async () => {
+    const file = path.join(work, 'none.pdf');
+    await expect(readLocalFile(config, file, PDF, 'pdf_path', 100)).rejects.toThrow(`${file} does not exist.`);
+  });
+
   it('works through a linked working folder', async () => {
     const link = path.join(base, 'link');
     await fs.symlink(work, link);
