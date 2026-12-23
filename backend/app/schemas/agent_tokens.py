@@ -7,8 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.auth import FactorConfirmation
 from app.schemas.latex_packages import AccountLatexPackages
+from app.schemas.step_up import FactorConfirmation
 from app.services.agent_scopes import ALL_SCOPES
 
 AgentLifetimeDays = Literal[1, 7, 30, 90]

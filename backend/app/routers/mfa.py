@@ -22,7 +22,7 @@ from app.schemas.mfa import (
 from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services import mfa as mfa_svc
-from app.services.account_lock import lock_account
+from app.services.account_lock import lock_current
 from app.services.auth_session import restart_as_only_session
 
 router = APIRouter(prefix="/mfa", tags=["mfa"])
@@ -91,6 +91,7 @@ async def enroll_totp(
 ) -> MfaEnrollResponse:
     """Start an authenticator enrollment. The secret is returned once, in the `otpauth://` URI, and never again: re-serving it would let anyone holding a session clone the second factor, while a lost setup just starts over."""
     _require_enrollment_scope(session)
+    await lock_current(db, session.teacher)
     try:
         uri = await mfa_svc.start_enrollment(db, session.teacher)
     except ValueError as exc:
@@ -112,6 +113,7 @@ async def confirm_totp(
     """Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third."""
     _require_enrollment_scope(session)
     teacher = session.teacher
+    await lock_current(db, teacher)
 
     if not await mfa_svc.confirm_enrollment(db, teacher, body.code):
         raise api_error(
@@ -142,6 +144,7 @@ async def regenerate_backup_codes(
             "A full session is required.",
             "ERR_MFA_REQUIRED",
         )
+    await lock_current(db, session.teacher)
     codes = await mfa_svc.issue_backup_codes(db, session.teacher)
     return MfaBackupCodesResponse(backup_codes=codes)
 
@@ -166,7 +169,7 @@ async def disable_totp(
         )
 
     teacher = session.teacher
-    await lock_account(db, teacher.id)
+    await lock_current(db, teacher)
     allowed, reason = await auth_policy.may_remove_factor(db, teacher, "totp")
     if not allowed:
         raise api_error(

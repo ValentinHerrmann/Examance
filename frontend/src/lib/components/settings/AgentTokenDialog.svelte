@@ -4,10 +4,11 @@
   import { faKey, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
-  import { createAgentToken, type AgentLifetimeDays, type AgentScope, type AgentScopeInfo, type FactorConfirmation } from "#lib/api/agentTokens";
+  import { createAgentToken, type AgentLifetimeDays, type AgentScope, type AgentScopeInfo } from "#lib/api/agentTokens";
+  import type { FactorConfirmation, FactorKind } from "#lib/api/mfa";
   import { toBase64url } from "#lib/crypto/aesGcm";
   import { buildAgentEnvelope, vaultFromSession, type AgentEnvelopePayload } from "#lib/services/keyEnvelopeService";
-  import { passkeyAssertion } from "#lib/services/secondFactor";
+  import { passkeyConfirmation } from "#lib/services/secondFactor";
   import { sessionStore } from "#lib/stores/session";
   import { createCopyState } from "#lib/utils/copyState.svelte";
   import { Alert, Button, Checkbox, Field, Modal, Radio, Select, TextInput, controlClass } from "#lib/components/ui";
@@ -22,7 +23,6 @@
   let { onCreated }: Props = $props();
 
   const LIFETIMES: AgentLifetimeDays[] = [1, 7, 30, 90];
-  type Factor = FactorConfirmation["factor"];
 
   let isOpen = $state(false);
   let infos = $state.raw<AgentScopeInfo[]>([]);
@@ -31,7 +31,7 @@
   let selected = $state.raw<ReadonlySet<AgentScope>>(new Set());
   let localAck = $state(false);
   let scoresAck = $state(false);
-  let factor = $state<Factor>("password");
+  let factor = $state<FactorKind>("password");
   let password = $state("");
   let code = $state("");
   let busy = $state(false);
@@ -102,8 +102,7 @@
   async function confirmation(): Promise<FactorConfirmation> {
     if (factor === "password") return { factor, password };
     if (factor === "totp") return { factor, code: code.trim() };
-    const { options, assertion } = await passkeyAssertion();
-    return { factor, handle: options.handle, challenge_b64: options.challenge_b64, credential_json: assertion.credentialJson };
+    return passkeyConfirmation();
   }
 
   async function create() {
