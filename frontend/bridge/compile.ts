@@ -76,8 +76,9 @@ async function onServer(api: Api, latex: string, resources: EngineFile[], examId
 }
 
 async function savePdf(config: BridgeConfig, pdf: Uint8Array, name: string, target?: string): Promise<string> {
-  const file = target ?? path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
-  return writeLocalFile(config, file, ['.pdf'], 'pdf_path', pdf);
+  if (target) return writeLocalFile(config, target, ['.pdf'], 'pdf_path', pdf);
+  const file = path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
+  return writeLocalFile(config, file, ['.pdf'], 'pdf_path', pdf, { overwrite: true });
 }
 
 async function run(deps: CompileDeps, latex: string, resources: EngineFile[], opts: { session: string; name: string; examId: string | null; savePdf?: boolean; pdfPath?: string }): Promise<CompileOutcome> {

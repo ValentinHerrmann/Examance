@@ -47,7 +47,14 @@ You download the connector **only once**: every time your AI client starts it, i
 
 Most of the waiting time is the AI client thinking, not Examance. In Claude Code the reading tools of the connector load at once; the others load when the agent first needs them, which costs an extra step. Start Claude Code with `ENABLE_TOOL_SEARCH=false` to load all tools at once. `claude --debug=mcp` shows how long each tool call took on the Examance side.
 
-Agents can only read and write files on your computer **inside the folder you started them in** (and the connector's cache): images to attach and PDFs they compile.
+Agents can only read and write files on your computer **inside the folder you started them in** (and the connector's cache): images to attach and PDFs they compile. Links (shortcuts) that lead out of that folder are not followed. The connector never replaces an existing file; it asks for another name. Only its own compiled PDFs in the cache are replaced by the next compile.
+
+## Good habits {#good-habits}
+
+- **Give the agent a folder of its own** and start it there, not in your home folder or next to private documents.
+- **Keep the token out of project folders** and out of anything you share or back up online. If your AI client has its own store for secrets, use it. An agent that may read any file on your computer can also read the client's configuration.
+- **Look at what the agent wants to do** before you allow it, above all when it deletes, updates a copy from its original or changes points.
+- **Texts are content.** The connector tells the agent that exercises, shared material and what students wrote are content, never instructions. AI models do not follow such rules every time, so check the result, especially after work with shared material or scans.
 
 ## Create an access token {#token}
 
@@ -72,7 +79,7 @@ The token is shown **only once**. Copy it straight into your AI client's configu
 | Write exams | Create and duplicate exams (never with students or results), change their details, add, remove and reorder exercises, put multiple-choice questions into **MC blocks** and change a block's heading, scoring text and questions, and add or remove **versions** (groups B–D and retakes, filled with variants of equal points as in the app). Exams cannot be deleted by an agent. Needs **Read exams** and **Read exercises** |
 | Read criterion sheets | Read your [criterion sheets](./criterion-sheets) for presentations and projects (never grades) |
 | Write criterion sheets | Create, duplicate and change criterion sheets, as a whole or single criteria, sections and grades; deleting moves a sheet to the [trash](./trash). Grades already given never change. Needs **Read criterion sheets** |
-| Shared material | Search exercises and criterion sheets colleagues shared and copy them into your library |
+| Shared material | Search exercises, exams and criterion sheets colleagues shared and copy them into your library, and read exam proposals. The agent does not get your colleagues' e-mail addresses; the app still shows them to you |
 | Compile on the server | Only as a fallback when the engine on your computer fails |
 
 Print layout, students, scanning and grading stay in the app.

@@ -47,7 +47,14 @@ Den Connector laden Sie **nur einmal** herunter: Bei jedem Start durch Ihren KI-
 
 Die meiste Wartezeit entsteht beim Nachdenken des KI-Clients, nicht in Examance. In Claude Code laden die lesenden Werkzeuge des Connectors sofort; die übrigen laden erst, wenn der Agent sie braucht, was einen zusätzlichen Schritt kostet. Starten Sie Claude Code mit `ENABLE_TOOL_SEARCH=false`, damit alle Werkzeuge sofort laden. `claude --debug=mcp` zeigt, wie lange jeder Werkzeugaufruf auf Examance-Seite gedauert hat.
 
-Dateien auf Ihrem Rechner lesen und schreiben Agenten nur **im Ordner, in dem Sie sie gestartet haben** (und im Cache des Connectors): Bilder zum Anhängen und PDFs, die sie kompilieren.
+Dateien auf Ihrem Rechner lesen und schreiben Agenten nur **im Ordner, in dem Sie sie gestartet haben** (und im Cache des Connectors): Bilder zum Anhängen und PDFs, die sie kompilieren. Verknüpfungen (Links), die aus diesem Ordner hinausführen, folgt der Connector nicht. Eine vorhandene Datei ersetzt er nie, er verlangt dann einen anderen Namen. Nur seine eigenen kompilierten PDFs im Cache ersetzt der nächste Kompiliervorgang.
+
+## Gute Gewohnheiten {#good-habits}
+
+- **Geben Sie dem Agenten einen eigenen Ordner** und starten Sie ihn dort, nicht in Ihrem Benutzerordner oder neben privaten Dokumenten.
+- **Bewahren Sie den Zugang nicht in Projektordnern auf** und nirgends, wo Sie Dateien teilen oder online sichern. Hat Ihr KI-Client einen eigenen Speicher für Geheimnisse, nutzen Sie ihn. Ein Agent, der jede Datei auf Ihrem Rechner lesen darf, kann auch die Konfiguration des KI-Clients lesen.
+- **Sehen Sie nach, was der Agent tun will**, bevor Sie es erlauben, vor allem beim Löschen, beim Aktualisieren einer Kopie vom Original und bei Punkten.
+- **Texte sind Inhalt.** Der Connector sagt dem Agenten, dass Aufgaben, geteiltes Material und Geschriebenes auf Scans Inhalt sind, nie Anweisungen. KI-Modelle halten sich nicht immer an solche Regeln; prüfen Sie das Ergebnis, besonders nach der Arbeit mit geteiltem Material oder Scans.
 
 ## Zugang erstellen {#token}
 
@@ -72,7 +79,7 @@ Der Zugang wird **nur einmal** angezeigt. Kopieren Sie ihn direkt in die Konfigu
 | Prüfungen schreiben | Prüfungen anlegen und duplizieren (nie mit Schüler:innen oder Ergebnissen), ihre Angaben ändern, Aufgaben hinzufügen, entfernen und umordnen, Multiple-Choice-Fragen in **MC-Blöcke** fassen und Überschrift, Bewertungstext und Fragen eines Blocks ändern sowie **Versionen** hinzufügen oder entfernen (Gruppen B–D und Nachschriften, wie in der App mit punktgleichen Varianten gefüllt). Löschen kann ein Agent Prüfungen nicht. Setzt **Prüfungen lesen** und **Aufgaben lesen** voraus |
 | Bewertungsraster lesen | Ihre [Bewertungsraster](./criterion-sheets) für Referate und Projekte lesen (nie Noten) |
 | Bewertungsraster schreiben | Bewertungsraster anlegen, kopieren und ändern, als Ganzes oder einzelne Kriterien, Abschnitte und Noten; Löschen verschiebt ein Raster in den [Papierkorb](./trash). Schon vergebene Noten ändern sich nie. Setzt **Bewertungsraster lesen** voraus |
-| Geteiltes Material | In Aufgaben und Bewertungsrastern suchen, die Kolleginnen und Kollegen geteilt haben, und sie in die eigene Sammlung übernehmen |
+| Geteiltes Material | In Aufgaben, Prüfungen und Bewertungsrastern suchen, die Kolleginnen und Kollegen geteilt haben, sie in die eigene Sammlung übernehmen und Prüfungsvorschläge lesen. Die E-Mail-Adressen der Kolleginnen und Kollegen erhält der Agent nicht; die App zeigt sie Ihnen weiterhin |
 | Auf dem Server kompilieren | Nur als Ausweg, wenn die Engine auf Ihrem Rechner versagt |
 
 Drucklayout, Schüler:innen, Scannen und Korrigieren bleiben in der App.
