@@ -76,6 +76,7 @@ export const trash = {
         changed_since: 'wurde inzwischen neu bearbeitet und bleibt, wie es ist',
         gone: 'existiert nicht mehr',
         waiting: 'kann derzeit nicht zurückkommen und bleibt mit allem, was dazugehört, im Papierkorb',
+        results_in_browser: 'bleibt im Papierkorb, solange Ihr Konto Ergebnisse nur im Browser speichert',
         locked: 'konnte in dieser Sitzung nicht entschlüsselt werden und bleibt im Papierkorb',
         pseudonym_changed: 'stammt aus der Zeit vor der Umstellung der Pseudonyme',
         detached: 'zurück, aber ohne eine inzwischen gelöschte Verknüpfung',

@@ -299,6 +299,18 @@ test('[layout] the scan page downloads the graded PDF of a paper with an objecti
   expect((await download).suggestedFilename()).toMatch(/_korrigiert\.pdf$/);
 });
 
+/** The element's box once two readings in a row agree: `boundingBox()` does not wait, and the viewer may replace a page while it fits the scan. */
+async function settledBox(locator: Locator) {
+  const readings = [await locator.boundingBox()];
+  await expect
+    .poll(async () => {
+      readings.push(await locator.boundingBox());
+      return readings.at(-1) !== null && JSON.stringify(readings.at(-1)) === JSON.stringify(readings.at(-2));
+    })
+    .toBe(true);
+  return readings.at(-1)!;
+}
+
 /** Issue #226: objections must not squeeze the score list: a badge on the row opens the review dialog at every width (issue #328). */
 test('[layout] the grade page keeps the score list roomy with an objection', async ({ page }, testInfo) => {
   const examId = await seedWorkspace(page);
@@ -336,8 +348,9 @@ test('[layout] the grade page keeps the score list roomy with an objection', asy
   if (desktop) {
     // From `md` the score card floats in the rail on the left (issue #330), and Fit places the page beside it, so a right hand never covers a control and the card covers no scan.
     const card = page.getByRole('region', { name: label('grading.workspace.scorePanel') });
-    const cardBox = (await card.boundingBox())!;
-    const pageBox = (await page.locator('[data-page="1"]').boundingBox())!;
+    const sheet = page.locator('[data-page="1"]');
+    const cardBox = await settledBox(card);
+    const pageBox = await settledBox(sheet);
     expect(cardBox.x + cardBox.width, 'the score card is left of the page').toBeLessThanOrEqual(pageBox.x);
     expect(cardBox.width, 'the score card stays slim').toBeLessThanOrEqual(220);
   } else {

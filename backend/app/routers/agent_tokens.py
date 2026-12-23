@@ -30,6 +30,7 @@ from app.schemas.key_envelope import KEY_ID_BYTES
 from app.services import agent_tokens
 from app.services import audit as audit_svc
 from app.services.account_latex_packages import account_latex_packages
+from app.services.account_lock import lock_current
 from app.services.agent_scopes import (
     ALL_SCOPES,
     EXAMS_READ,
@@ -162,6 +163,7 @@ async def create_agent_token(
         raise _bad_request("Student scopes need the agent key copy.", "ERR_AGENT_ENVELOPE_REQUIRED")
     if not wants_student_data and body.envelope is not None:
         raise _bad_request("Only student scopes take a key copy.", "ERR_AGENT_ENVELOPE_UNEXPECTED")
+    await lock_current(db, teacher)
     held = await db.scalar(
         select(func.count()).select_from(AgentToken).where(AgentToken.teacher_id == teacher.id)
     )

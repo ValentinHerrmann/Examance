@@ -1,5 +1,6 @@
 /** Server trash (`/trash`, issue #125). */
 import { api } from '#lib/api/client';
+import type { ApiSchemas } from '#lib/api/schemas';
 import type { StudentWire } from '#lib/repositories/resultMapping';
 
 /** The label fields the Trash page reads (free JSON in the API); which ones are set depends on the entry's kind (`trash_scope.capture` calls in the backend). */
@@ -70,6 +71,14 @@ export function skipLines(skipped: RestoreSkip[]): SkipLine[] {
 export function listServerTrash(): Promise<ServerTrashList> {
   return api.get<ServerTrashList>('/trash', { silentError: true });
 }
+
+/** Ids of the server entries that hold grading results or course data, for the takeover into this browser. */
+export const listServerTrashResults = () => api.get<string[]>('/trash/results', { silentError: true });
+
+/** One entry's results, sealed, as the live endpoints return them. */
+export const getServerTrashResults = (entryId: string) => api.get<ApiSchemas['TrashResultsOut']>(`/trash/results/${entryId}`, { silentError: true });
+
+export const trashScanPath = (entryId: string, submissionId: string) => `/trash/results/${entryId}/scans/${submissionId}`;
 
 export function restoreServerGroup(groupId: string): Promise<RestoreResult> {
   return api.post<RestoreResult>(`/trash/${groupId}/restore`, undefined, { silentError: true });

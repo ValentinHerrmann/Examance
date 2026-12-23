@@ -74,6 +74,8 @@ export const courses: Translations['courses'] = {
         eraseMessage: 'Name, IDs, e-mail address, time extension and course memberships are erased at once, without the trash. Erase exam results in the exam itself.',
         history: 'History',
         failed: 'The change could not be saved.',
+        eraseWaiting: 'Changes to courses or grades are still waiting to be sent. They are encrypted and may name this person. Send or discard them first, then delete again; nothing has been deleted so far.',
+        eraseUnreadable: 'The student is deleted. {count} course or grade records could not be decrypted, so the app cannot check whether they mention this person.',
         seatsLeft: 'The students are deleted, but their seats in seating plans could not be freed. Remove them there by hand, or delete again once the connection is back.',
     },
     leave: {

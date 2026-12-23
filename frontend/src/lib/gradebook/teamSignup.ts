@@ -69,8 +69,8 @@ export function freeStudentIds(plan: SheetPlan, activeIds: readonly string[], gr
 
 export interface AppliedTeams {
   plan: SheetPlan;
-  /** Teams that became groups. */
-  added: number;
+  /** Teams that became groups, as they are in the plan. */
+  added: { name: string; memberIds: string[] }[];
   /** Teams left out: every member was already in a group or left the course. */
   skipped: number;
   /** Members left out of an added or skipped team because they got a grade on the use meanwhile; the teacher places them. */
@@ -80,7 +80,7 @@ export interface AppliedTeams {
 /** Adds each submitted team as a new group with its topic and note; members the teacher has grouped meanwhile, and students with a grade on the use (*graded*), stay where they are. */
 export function applyTeams(plan: SheetPlan, activeIds: readonly string[], teams: readonly SignupTeam[], studentOf: ReadonlyMap<string, string>, nameOf: (n: number) => string, graded: ReadonlySet<string> = new Set()): AppliedTeams {
   let next = plan;
-  let added = 0;
+  const added: AppliedTeams['added'] = [];
   let skipped = 0;
   let leftGraded = 0;
   for (const team of teams) {
@@ -92,9 +92,10 @@ export function applyTeams(plan: SheetPlan, activeIds: readonly string[], teams:
       continue;
     }
     const id = crypto.randomUUID();
-    next = addGroup(next, activeIds, uniqueTeamName(nameOf(next.teams.length + 1), next.teams), id, memberIds);
+    const name = uniqueTeamName(nameOf(next.teams.length + 1), next.teams);
+    next = addGroup(next, activeIds, name, id, memberIds);
     next = setSlot(next, activeIds, teamSlotId(id), { topic: team.topic ?? '', note: team.note ?? '' });
-    added++;
+    added.push({ name, memberIds });
   }
   return { plan: next, added, skipped, graded: leftGraded };
 }

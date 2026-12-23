@@ -66,6 +66,18 @@ export const safeLocalStorage = {
   isAvailable: (): boolean => ls() !== null,
 };
 
+/** Removes every localStorage entry whose key starts with *prefix*. */
+export function removeLocalByPrefix(prefix: string): void {
+  const store = ls();
+  if (!store) return;
+  try {
+    const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
+    for (const key of keys) if (key?.startsWith(prefix)) store.removeItem(key);
+  } catch {
+    // Silently ignore
+  }
+}
+
 export const safeSessionStorage = {
   getItem: (key: string): string | null => ss() ? safeGet(ss()!, key) : null,
   setItem: (key: string, value: string): void => { if (ss()) safeSet(ss()!, key, value); },

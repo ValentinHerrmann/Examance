@@ -362,3 +362,33 @@ async def test_the_shared_list_is_limited_per_account(setup, monkeypatch: pytest
         assert (await setup["c"].get(f"{EXAMS}/shared")).status_code == 200
     finally:
         limiter.reset()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retention", ["9999-12-31", "2001-01-01"])
+async def test_a_fork_keeps_to_the_retention_window(setup, retention: str) -> None:
+    resp = await setup["b"].post(f"{EXAMS}/shared/{setup['exam']['id']}/copy", json={"retention_until": retention})
+    assert resp.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_a_shared_exam_takes_no_exercise_with_withheld_code(setup, db: AsyncSession) -> None:
+    a, b, exam, ex = setup["a"], setup["b"], setup["exam"], setup["ex"]
+    fork = await _fork(b, exam["id"])
+    other = (await a.post(API, json={"name": "Ohne Code", "latex_body": None, "code_withheld": True})).json()
+    links = {"exercise_links": [{"exercise_id": ex["id"], "order_index": 1}, {"exercise_id": other["id"], "order_index": 2}]}
+    refused = await a.patch(f"{EXAMS}/{exam['id']}", json=links)
+    assert (refused.status_code, refused.headers.get("code")) == (400, "ERR_EXAM_SHARE_WITHHELD")
+
+    # An exam holding one does not count as shared, and stays editable.
+    row = (await db.execute(select(ExamExercise).where(ExamExercise.exam_id == uuid.UUID(exam["id"])))).scalars().one()
+    db.add(ExamExercise(exam_id=row.exam_id, version_id=row.version_id, exercise_id=uuid.UUID(other["id"]), order_index=2))
+    await db.commit()
+    assert (await a.patch(f"{EXAMS}/{exam['id']}", json=links)).status_code == 200
+    assert exam["id"] not in [e["id"] for e in (await b.get(f"{EXAMS}/shared")).json()]
+    assert (await b.get(f"{EXAMS}/shared/{exam['id']}")).status_code == 404
+    assert (await b.get(f"{API}/{other['id']}")).status_code == 404
+    assert (await _status(b, fork["id"]))["state"] == "source_unavailable"
+    only = {"exercise_links": links["exercise_links"][:1]}
+    assert (await a.patch(f"{EXAMS}/{exam['id']}", json=only)).status_code == 200
+    assert (await b.get(f"{EXAMS}/shared/{exam['id']}")).status_code == 200

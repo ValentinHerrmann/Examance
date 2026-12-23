@@ -72,6 +72,8 @@ export const courses = {
         eraseMessage: 'Name, IDs, E-Mail-Adresse, Zeitzuschlag und Kurszuordnungen werden sofort und ohne Papierkorb gelöscht. Prüfungsergebnisse löschen Sie in der jeweiligen Prüfung.',
         history: 'Verlauf',
         failed: 'Die Änderung konnte nicht gespeichert werden.',
+        eraseWaiting: 'Es warten noch Änderungen an Kursen oder Noten auf die Übertragung. Sie sind verschlüsselt und können die Person nennen. Senden oder verwerfen Sie sie zuerst und löschen Sie dann erneut; bis jetzt wurde nichts gelöscht.',
+        eraseUnreadable: 'Die Person ist gelöscht. {count} Kurs- oder Notendaten ließen sich nicht entschlüsseln; ob sie darin vorkommt, kann die App nicht prüfen.',
         seatsLeft: 'Die Schüler:innen sind gelöscht, aber ihre Plätze in Sitzplänen konnten nicht freigegeben werden. Entfernen Sie sie dort von Hand oder löschen Sie erneut, sobald die Verbindung steht.',
     },
     leave: {

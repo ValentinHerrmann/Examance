@@ -3,12 +3,14 @@
 
 import { db } from '#lib/db/db';
 import { joinKey } from '#lib/crypto/pseudonymKey';
-import type { GradingReviewItem, StudentRecord } from '#lib/db/schema';
+import type { ExamRecord, GradingReviewItem, StudentRecord } from '#lib/db/schema';
 import { examRepository } from '#lib/repositories/examRepository';
 import { reviewRepository } from '#lib/repositories/reviewRepository';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
+import { examOwner, listResultDeliveries, listResultShares } from '#lib/api/resultShares';
+import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { requireSessionKey, sealAuditEntry } from './audit';
 
 async function reviewOf(examId: string, submissionId: string, key: CryptoKey | null): Promise<SubjectAccessSubmission['gradingReview']> {
@@ -24,7 +26,10 @@ export interface SubjectAccessSubmission {
   createdAt: string | null;
   hasScan: boolean;
   hasAnnotations: boolean;
-  exerciseScores: { exerciseId: string; score: number | null }[];
+  /** The exam version the student wrote; null for the first one. */
+  version: string | null;
+  /** `tickedAnswers` are the option numbers read from the sheet or set by the teacher, `parts` the points per part. */
+  exerciseScores: { exerciseId: string; score: number | null; tickedAnswers: number[] | null; parts: Record<string, number | null> | null }[];
   /** The student's objections and the teacher's replies (issue #226); null when there is none. */
   gradingReview: { items: GradingReviewItem[]; submittedAt: string | null; repliedAt: string | null } | null;
 }
@@ -38,11 +43,40 @@ export interface SubjectAccessExport {
     studentNumber: string | null;
     email: string | null;
     fallbackCode: string | null;
+    mebisId: string | null;
+    artemisId: string | null;
+    /** The number in the class list. */
+    classPosition: number | null;
+    timeExtension: unknown;
+    largePrint: boolean;
+    /** The exam version the student is planned to write. */
+    plannedVersion: string | null;
   };
+  /** Links to the graded PDF on the server; null when they could not be read. */
+  resultLinks: { createdAt: string; expiresAt: string; contentUpdatedAt: string | null; reviewUntil: string | null }[] | null;
+  /** What became of sending them; null when it could not be read. */
+  deliveries: { channel: string; status: string; detail: string | null; updatedAt: string }[] | null;
   submissions: SubjectAccessSubmission[];
   /** Plain-language notes required by Art. 15(1)(a)-(h). */
   notes: string[];
 }
+
+/** The student's links and delivery statuses, which the server holds in both storage modes; null (and a note in the export) when it cannot be asked. */
+async function sharingOf(examId: string, studentKey: string): Promise<Pick<SubjectAccessExport, 'resultLinks' | 'deliveries'>> {
+  const own = <T extends { studentKey: string }>(rows: T[]) => rows.filter((r) => r.studentKey === studentKey);
+  const [links, deliveries] = await Promise.all([
+    listResultShares(examOwner(examId)).then(own).catch(() => null),
+    listResultDeliveries(examOwner(examId)).then(own).catch(() => null),
+  ]);
+  return {
+    resultLinks: links?.map(({ createdAt, expiresAt, contentUpdatedAt, reviewUntil }) => ({ createdAt, expiresAt, contentUpdatedAt, reviewUntil })) ?? null,
+    deliveries: deliveries?.map(({ channel, status, detail, updatedAt }) => ({ channel, status, detail, updatedAt })) ?? null,
+  };
+}
+
+/** The version's letter, or its id when the exam no longer has it. */
+const versionLabel = (exam: ExamRecord | undefined, id: string | undefined): string | null =>
+  id ? (exam?.versions?.find((v) => v.id === id)?.label ?? id) : null;
 
 /** Build a decrypted export of everything held about one student (a stored record, within its exam), through the repositories so it works in both storage modes (F1). @throws if the session is locked or the student is unknown. */
 export async function exportStudentData(
@@ -73,15 +107,20 @@ export async function exportStudentData(
       examTitle: exam?.title ?? null,
       totalScore: sub.totalScore ?? null,
       createdAt: sub.createdAt ?? null,
+      version: versionLabel(exam, sub.versionId),
       hasScan: sub.hasScan ?? Boolean(sub.scanCt),
       hasAnnotations: sub.hasAnnotations ?? Boolean(sub.annotationCt),
       exerciseScores: (await scoreRepository.getBySubmissionId(examId, sub.id, key)).map((score) => ({
         exerciseId: score.exerciseId,
         score: score.score ?? null,
+        tickedAnswers: score.selectedOptions ?? null,
+        parts: score.partScores ?? null,
       })),
       gradingReview: await reviewOf(examId, sub.id, key),
     })),
   );
+
+  const sharing = await sharingOf(examId, pseudonymHmac);
 
   // Record the disclosure under the same target as an erasure (the pseudonym's HMAC).
   await db.auditLog.add(await sealAuditEntry('EXPORT', pseudonymHmac, 'GDPR Art. 15 subject access export', key));
@@ -94,11 +133,21 @@ export async function exportStudentData(
       studentNumber: student.studentNumber ?? null,
       email: student.email ?? null,
       fallbackCode: student.fallbackCode ?? null,
+      mebisId: student.mebisId ?? null,
+      artemisId: student.artemisId ?? null,
+      classPosition: student.classPosition ?? null,
+      timeExtension: student.timeExtension ?? null,
+      largePrint: !!student.largePrint,
+      plannedVersion: versionLabel(exam, student.versionId),
     },
+    ...sharing,
     submissions,
     notes: [
       'Scan images and grading annotations are stored encrypted; they are not included inline. Request them separately if needed.',
-      'Submissions are linked to a pseudonym, not to a name. The mapping is held only in this browser and is what identifies you here.',
+      resultsAreLocal()
+        ? 'Submissions are linked to a pseudonym, not to a name. The mapping is stored encrypted and only in the browser that keeps the results.'
+        : 'Submissions are linked to a pseudonym, not to a name. The mapping is stored encrypted on the server; only the teacher\'s key opens it.',
+      ...(sharing.resultLinks && sharing.deliveries ? [] : ['The result links or their delivery status could not be read from the server; request the export again with a connection.']),
       'Retention: exam data is deleted after the retention date set for each exam.',
     ],
   };

@@ -143,6 +143,7 @@ export default withMermaid(defineConfig({
           { text: 'Data flow and security', link: '/data_flow_and_security' },
           { text: 'REST API reference', link: '/api_reference' },
           { text: 'Storage modes', link: '/dev/storage_modes' },
+          { text: 'Offline queue', link: '/dev/offline_queue' },
           { text: 'App modules (feature toggles)', link: '/dev/app_modules' },
           { text: 'Pseudonym HMAC and AAD', link: '/dev/pseudonym_hmac_and_aad' },
           { text: 'Session keys across reloads', link: '/dev/session_key_wrap' },

@@ -71,6 +71,23 @@ describe('sending again keeps the link (issue #310)', () => {
     await expect(openSealedShare(again!.link, 'code', 'OLDCODE1', sent.sealed as never)).rejects.toThrow();
   });
 
+  it.each([
+    ['blocked by an admin', true, true],
+    ['only switched off by the teacher', false, false],
+  ])('keeps the exercises for the promised objection form while the module is %s', async (_what, blocked, kept) => {
+    const { capabilitiesStore } = await import('#lib/stores/capabilities');
+    const items = () => [{ id: 'ex-1', label: '1', points: 2, max: 4 }] as never;
+    await storeStudentShare({ ...input(undefined, request({ reviewUntil: new Date('2099-01-01') }), 'CODE2345'), items });
+    const old = { ...listed(mocks.created[0], '2099-01-02T00:00:00Z'), reviewUntil: '2099-01-01T00:00:00Z' };
+    capabilitiesStore.set({ modules: [{ name: 'objections', parent: null, needs: [], blocked, choice: null, enabled: false }] } as never);
+    const again = await storeStudentShare({ ...input(old, request({ expiryDays: 'keep' }), 'CODE2345'), items });
+    capabilitiesStore.set(null);
+    // The server refuses a new deadline while blocked and keeps the old one itself.
+    expect(mocks.created[1].reviewUntil).toBeNull();
+    const { header } = await openSealedShare(again!.link, 'code', 'CODE2345', mocks.created[1].sealed as never);
+    expect(!!header.items?.length).toBe(kept);
+  });
+
   it('gives a share made before updatable links a new link', async () => {
     const legacy = { id: crypto.randomUUID(), studentKey: 'k1', factor: 'none', expiresAt: '2026-12-24T00:00:00Z', updatable: false, wrappedKey: null } as unknown as ResultShareInfo;
     const stored = await storeStudentShare(input(legacy, request(), 'CODE2345'));

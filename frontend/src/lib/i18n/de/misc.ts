@@ -58,7 +58,11 @@ export const misc = {
     rejectedWrites: {
         heading: 'Änderungen vom Server abgelehnt',
         body: '{count} offline gespeicherte Änderung(en) hat der Server beim Nachsenden abgelehnt; sie wurden verworfen. ' +
-            'Bitte prüfen Sie die betroffenen Daten und geben Sie sie bei Bedarf erneut ein. Letzter Fehler: {message}',
+            'Bitte prüfen Sie die betroffenen Daten und geben Sie sie bei Bedarf erneut ein.',
+        affected: 'Betroffen: {affected}.',
+        exam: '„{title}“ ({names})',
+        reason: 'Grund: {message}',
+        kinds: { students: 'Schüler:innen', papers: 'Abgaben', points: 'Punkte', exam: 'Prüfungsdaten', courses: 'Kurse und Noten', other: 'Sonstiges' },
     },
     vaultIntegrity: {
         heading: 'Achtung: Daten konnten nicht entschlüsselt werden',

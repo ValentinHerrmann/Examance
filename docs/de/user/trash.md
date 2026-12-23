@@ -37,16 +37,16 @@ Für jeden Eintrag können Sie:
 - **Eine inzwischen geänderte Bewertung.** Haben Sie die Bewertung eines Bogens zurückgesetzt und ihn danach neu bewertet, überschreibt das Wiederherstellen die neue Bewertung nicht.
 - **Eine Aufgabenversion, die nicht mehr die neueste ist.** Ist inzwischen eine andere Version der Aufgabe aktuell, kommt die wiederhergestellte als ältere Version zurück.
 - **Ergebnisse aus der Zeit vor einer Umstellung der Pseudonyme.** Nachdem Examance die Pseudonyme einer Prüfung umgestellt hat, passen ältere Einträge ihrer Schüler:innen zu niemandem mehr und werden übersprungen.
-- **Ergebnisse, wenn Ihr Konto sie nicht auf dem Server speichern darf.** Schüler:innen, Bögen und Punkte wiederherzustellen braucht wie das Speichern von Ergebnissen die Berechtigung „Ergebnisse auf dem Server“ Ihres Kontos.
+- **Ergebnisse vom Server, solange Ihr Konto im Hybrid-Modus ist.** Schüler:innen, Bögen und Punkte, die noch auf dem Server lagen, bleiben im Papierkorb; alles andere, etwa die Prüfung selbst, kommt zurück. Nach einem Wechsel zu „Alles auf dem Server“ stellt derselbe Eintrag auch sie wieder her.
 - **Alles, was älter als 7 Tage ist.** Es ist endgültig gelöscht.
 
 ## Hybrid-Modus {#hybrid}
 
-Speichern Sie Ihre Ergebnisse im Browser („Hybrid“), liegt der Papierkorb für diese Ergebnisse ebenfalls in diesem Browser. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser wiederherstellen und nur, solange Ihr Konto im Hybrid-Modus ist. Ist der Server beim Wiederherstellen nicht erreichbar, zeigt die Seite einen Fehler und der Eintrag bleibt im Papierkorb, sodass Sie es später erneut versuchen können. Sichern Sie Ihre Ergebnisse wie gewohnt mit einem `.examance`-Archiv; der Papierkorb ersetzt keine Sicherung.
+Speichern Sie Ihre Ergebnisse im Browser („Hybrid“), liegt der Papierkorb für diese Ergebnisse ebenfalls in diesem Browser. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser wiederherstellen und nur, solange Ihr Konto im Hybrid-Modus ist. Ist der Server beim Wiederherstellen nicht erreichbar, zeigt die Seite einen Fehler und der Eintrag bleibt im Papierkorb, sodass Sie es später erneut versuchen können. Wechseln Sie zu Hybrid und löschen die Kopie auf dem Server, ziehen gelöschte Ergebnisse, die dort noch im Papierkorb liegen, für ihre restlichen Tage in den Papierkorb dieses Browsers um. Sichern Sie Ihre Ergebnisse wie gewohnt mit einem `.examance`-Archiv; der Papierkorb ersetzt keine Sicherung.
 
 ## Löschen auf Antrag {#gdpr}
 
-Das Löschen der Daten einer Person in den **Einstellungen** (Recht auf Löschung nach DSGVO) wirkt sofort und läuft **nicht** über den Papierkorb. Es lässt sich nicht rückgängig machen. Wenn Sie Ihr Konto löschen, wird auch Ihr Papierkorb gelöscht.
+Das Löschen der Daten einer Person in den **Einstellungen** (Recht auf Löschung nach DSGVO) wirkt sofort und läuft **nicht** über den Papierkorb. Es entfernt die Person auch aus Einträgen, die schon im Papierkorb liegen. Es lässt sich nicht rückgängig machen. Wenn Sie Ihr Konto löschen, wird auch Ihr Papierkorb gelöscht.
 
 ## Brauchen Sie etwas Älteres? {#older}
 
