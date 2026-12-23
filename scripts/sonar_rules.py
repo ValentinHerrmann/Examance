@@ -1,6 +1,8 @@
 """SonarCloud rules no linter here covers, for `sonar-check.sh`: Python S3776 and S3358, shell S7679. Stdin: one file per line; stdout: `path:first-last: rule message`, the lines whose change makes the finding new."""
 import ast
+import os
 import re
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -26,15 +28,26 @@ def nested_conditionals(tree: ast.AST) -> Iterator[Finding]:
                     yield inner.lineno, inner.end_lineno or inner.lineno, "S3358 Extract this nested conditional expression."
 
 
-def complex_functions(tree: ast.AST) -> Iterator[Finding]:
-    """The whole function counts: SonarCloud reports it as new when any line of it changed."""
+def complex_functions(tree: ast.AST, before: frozenset[str] = frozenset()) -> Iterator[Finding]:
+    """The whole function counts: SonarCloud reports it as new when any line of it changed, unless it was too complex *before*."""
     from cognitive_complexity.api import get_cognitive_complexity
 
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             score = get_cognitive_complexity(node)
-            if score > MAX_COMPLEXITY:
+            if score > MAX_COMPLEXITY and node.name not in before:
                 yield node.lineno, node.end_lineno or node.lineno, f"S3776 {node.name}: cognitive complexity {score}, allowed {MAX_COMPLEXITY}."
+
+
+def _complex_before(path: str) -> frozenset[str]:
+    """The names of the functions that were too complex at `SONAR_BASE` (set by `sonar-check.sh`)."""
+    base = os.environ.get("SONAR_BASE")
+    if not base:
+        return frozenset()
+    shown = subprocess.run(["git", "show", f"{base}:{path}"], capture_output=True, text=True, check=False)  # noqa: S603, S607
+    if shown.returncode != 0:
+        return frozenset()  # a new file
+    return frozenset(message.split()[1].rstrip(":") for _, _, message in complex_functions(ast.parse(shown.stdout)))
 
 
 def _uses_positional(code: str) -> bool:
@@ -71,7 +84,7 @@ def findings(path: str, text: str) -> list[Finding]:
         found = list(positional_parameters(text))
     else:
         tree = ast.parse(text)
-        found = [*nested_conditionals(tree), *complex_functions(tree)]
+        found = [*nested_conditionals(tree), *complex_functions(tree, _complex_before(path))]
     lines = text.splitlines()
     return [f for f in found if "NOSONAR" not in lines[f[0] - 1]]
 

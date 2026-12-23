@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { relative } from 'node:path';
+import { Linter } from 'eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
 import base from './eslint.config.js';
 
@@ -12,13 +15,40 @@ function functionAt(sourceCode, start) {
   return isFunction(node?.value) ? node.value : node;
 }
 
+/** What names the reported function: its own name, or the line of a nameless one. */
+function labelAt(sourceCode, start) {
+  const token = sourceCode.getTokenByRangeStart(sourceCode.getIndexFromLoc(start));
+  return token?.type === 'Identifier' ? token.value : sourceCode.lines[start.line - 1].trim();
+}
+
+/** The functions that were too complex before this change (`SONAR_BASE`, set by `scripts/sonar-check.sh`): SonarCloud does not count them as new. */
+function complexBefore(context) {
+  const base = process.env.SONAR_BASE;
+  if (!base) return new Set();
+  let text;
+  try {
+    text = execFileSync('git', ['show', `${base}:./${relative(import.meta.dirname, context.filename)}`], { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return new Set(); // a new file
+  }
+  const linter = new Linter();
+  const { parser, parserOptions } = context.languageOptions;
+  const { projectService: _types, ...options } = parserOptions;
+  const messages = linter.verify(text, [{ files: ['**/*'], languageOptions: { parser, parserOptions: options }, plugins: { sonarjs }, rules: { 'sonarjs/cognitive-complexity': 'error' } }], { filename: relative(import.meta.dirname, context.filename) });
+  const source = linter.getSourceCode();
+  return new Set(messages.filter((m) => !m.fatal).map((m) => labelAt(source, { line: m.line, column: m.column - 1 })));
+}
+
 /** The same rule, reported for the whole function: `scripts/changed_lines.py` then finds it whichever line of the function changed, as SonarCloud does. */
 const wholeFunctionComplexity = {
   ...complexity,
   create(context) {
+    let before;
     const report = (descriptor) => {
       const { start } = descriptor.loc;
       if (context.sourceCode.lines[start.line - 1].includes('NOSONAR')) return;
+      before ??= complexBefore(context);
+      if (before.has(labelAt(context.sourceCode, start))) return;
       const end = functionAt(context.sourceCode, start)?.loc.end ?? descriptor.loc.end;
       context.report({ ...descriptor, loc: { start, end } });
     };

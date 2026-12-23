@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 base="${BASE:-origin/main}"
 merge_base="$(git merge-base "$base" HEAD)"
+export SONAR_BASE="$merge_base"
 changed() {
   git diff --name-only --diff-filter=d "$merge_base" -- "$@"
   git ls-files --others --exclude-standard -- "$@"
