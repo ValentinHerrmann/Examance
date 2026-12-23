@@ -58,6 +58,7 @@ jobs:
       - name: LaTeX tests
         run: |
           docker run --rm --read-only --tmpfs /tmp:size=512m --cap-drop ALL --security-opt no-new-privileges:true \
+            --memory 1g --memory-swap 1g --pids-limit 256 \
             --network none -e HOME=/tmp -e REQUIRE_TEX=1 -v "$PWD/backend/tests:/app/tests:ro" examance-backend:test \
             python -m pytest -p no:cacheprovider -q -rs \
             tests/test_tex_box.py tests/test_latex.py tests/test_latex_isolation.py tests/test_latex_worker.py

@@ -44,6 +44,11 @@ RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
  && rm /tmp/requirements.txt
 ENV PYTHONPATH=/app
 
+# PID 1 of every service on this image: it collects the ended helper processes TeX tools leave behind, which would otherwise count against `pids_limit`.
+RUN apt-get update && apt-get install -y --no-install-recommends tini \
+    && rm -rf /var/lib/apt/lists/*
+ENTRYPOINT ["tini", "--"]
+
 # Drop privileges. uvicorn and every TeX subprocess it spawns run as this
 # user, so a compiler bug or a future path-traversal cannot read the host as
 # root. LATEX_FORMAT_DIR (formats built from template preambles, issue #341) must be writable by it.

@@ -120,8 +120,8 @@ async def test_a_timeout_ends_everything_the_tool_started(tmp_path: Path) -> Non
             state = Path(f"/proc/{child}/stat").read_text().rpartition(")")[2].split()[0]
         except (FileNotFoundError, ProcessLookupError):
             return
-        # Without an init process the ended child stays as a zombie.
-        if state == "Z":
+        # The image's init collects ended children (REQUIRE_TEX: these tests run in the image); elsewhere one may stay as a zombie.
+        if state == "Z" and not os.environ.get("REQUIRE_TEX"):
             return
         await asyncio.sleep(0.1)
     pytest.fail("the child still runs")
