@@ -81,6 +81,7 @@ def capabilities_for(teacher: Teacher) -> Capabilities:
         ),
         features={
             **account_features(teacher),
+            "server_latex": teacher.allow_server_latex and settings.server_latex_available,
             # Donated crops come from the MC detection, so a blocked OMR module withdraws the offer.
             "training_donation": settings.TRAINING_DONATION_ENABLED and not module_blocked(teacher, "omr"),
             "result_mail": teacher.allow_result_delivery and mail_configured(),

@@ -110,7 +110,9 @@ async def compile_latex(
     seed_aux: dict[str, bytes] | None = None,
     synctex: bool = False,
 ) -> TexResult:
-    """Compile *latex_source* and return the PDF and aux files (with *synctex* also the gzipped SyncTeX, issue #347). *binary_files* are teacher resources by flat name, validated so they cannot escape the workdir or shadow a .sty; *logo* is the logo; *seed_aux* the previous compile's aux files (TeX reads them as code, so they pass the same path tripwire)."""
+    """Compile *latex_source* (OSError when this server compiles no LaTeX) and return the PDF and aux files (with *synctex* also the gzipped SyncTeX, issue #347). *binary_files* are teacher resources by flat name, validated so they cannot escape the workdir or shadow a .sty; *logo* is the logo; *seed_aux* the previous compile's aux files (TeX reads them as code, so they pass the same path tripwire)."""
+    if not settings.server_latex_available:
+        raise OSError("LATEX_WORKER_URL is not set, so this server compiles no LaTeX")
     reject_unsafe_paths(latex_source)
     seed_aux = seed_aux or {}
     for blob in seed_aux.values():

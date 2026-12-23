@@ -73,7 +73,7 @@ Whatever you delete in the app (exams, exercises, files, logos, students, scans,
 *Stored in this browser.* Decides where exams and exercises are typeset, independently of the storage location:
 
 - **In the browser** (recommended, the default): fastest, with a live preview while you type; the LaTeX source does not leave your device to compile. It uses the same TeX Live as the server, so a document looks the same either way. The engine and the files the exam template needs (about 30 MB) download once in the background after sign-in (or when you switch to this option); until then the first run takes longer. A package your documents use for the first time is fetched from your Examance server when needed, then kept in the browser. If the engine cannot run on your device (not enough memory, or it fails to load), Examance compiles on the server instead, where your account allows it, and asks whether this browser should compile on the server from now on. A LaTeX error in your document is shown as usual; it would fail on the server too.
-- **Server**: slower and without a live preview; the LaTeX source is sent to the server. Available only if your account allows it.
+- **Server**: slower and without a live preview; the LaTeX source is sent to the server. Available only if your account allows it and your server offers it.
 
 Browsers that compiled on the server were switched to the browser once, with a short note after sign-in; **Keep compiling on the server** in that note, or this setting, switches back.
 
