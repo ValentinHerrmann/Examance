@@ -146,7 +146,8 @@
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0 flex-1">
               <ul class="m-0 list-none p-0">
-                {#each group.items as item (item.id)}
+                <!-- An entry moved into this browser keeps its server id, and both can be in one group. -->
+                {#each group.items as item (`${item.local}:${item.id}`)}
                   <li class="mb-1 min-w-0">
                     <span class="font-medium text-content break-words">{itemTitle(item)}</span>
                     {#if item.local}

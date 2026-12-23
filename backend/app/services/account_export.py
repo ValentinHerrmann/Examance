@@ -15,6 +15,8 @@ from app.models.course import Course
 from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
 from app.models.exam_contribution import ExamContribution
+from app.models.exam_exercise import ExamExercise
+from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution
@@ -35,6 +37,8 @@ from app.services.logo import get_teacher_logo
 # Columns the exports below leave out; every other column of the table is exported, so a new one never goes missing.
 EXAM_NOT_EXPORTED = frozenset({"teacher_id", "synced_fingerprint", "network_root_id", "compilation_status"})
 EXERCISE_NOT_EXPORTED = frozenset({"teacher_id", "synced_fingerprint"})
+# Named by the exam version that holds the row.
+_VERSION_KEYS = frozenset({"exam_id", "version_id"})
 
 
 def _columns(row: Base, leave_out: frozenset[str]) -> dict[str, Any]:
@@ -94,6 +98,29 @@ async def _own_exercises(teacher: Teacher, db: AsyncSession) -> list[dict[str, A
         {**_columns(ex, EXERCISE_NOT_EXPORTED), "group_name": group_name, "files": files.get(ex.id, [])}
         for ex, group_name in rows
     ]
+
+
+async def _exam_contents(exam_ids: list[uuid.UUID], db: AsyncSession) -> dict[uuid.UUID, dict[str, Any]]:
+    """What each exam version contains, in print order: the ids of its exercises with their points, and its multiple-choice blocks. Names and LaTeX of own exercises are in `exercises`."""
+    contents: dict[uuid.UUID, dict[str, Any]] = {}
+    groups = await db.scalars(
+        select(ExamMcGroup).where(ExamMcGroup.exam_id.in_(exam_ids)).order_by(ExamMcGroup.order_index, ExamMcGroup.id)
+    )
+    links = await db.execute(
+        select(ExamExercise, Exercise.max_points)
+        .join(Exercise, Exercise.id == ExamExercise.exercise_id)
+        .where(ExamExercise.exam_id.in_(exam_ids))
+        .order_by(ExamExercise.order_index, ExamExercise.sub_index, ExamExercise.exercise_id)
+    )
+
+    def of(version_id: uuid.UUID) -> dict[str, Any]:
+        return contents.setdefault(version_id, {"exercises": [], "mc_groups": []})
+
+    for group in groups:
+        of(group.version_id)["mc_groups"].append(_columns(group, _VERSION_KEYS))
+    for link, points in links:
+        of(link.version_id)["exercises"].append({**_columns(link, _VERSION_KEYS), "max_points": points})
+    return contents
 
 
 async def _layout_reports(teacher: Teacher, db: AsyncSession) -> list[dict[str, Any]]:
@@ -177,6 +204,7 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
         ).scalars()
     }
     versions_by_exam = await fetch_versions_for_exams([e.id for e in exams], db)
+    contents = await _exam_contents([e.id for e in exams], db)
     audit_entries = (
         await db.execute(
             select(AuditLog)
@@ -283,9 +311,15 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "shared_at": _iso(exam.shared_at) if exam.is_public else None,
                 # "account": prints the account's exam_logo; "none": no logo; "custom": own file.
                 "logo": _exam_logo_export(exam_logos.get(exam.id)),
-                # Printed versions (A/B groups, retakes) with their own page breaks and dates.
+                # Printed versions (A/B groups, retakes) with their own page breaks, dates and contents.
                 "versions": [
-                    {"label": v.label, "kind": v.kind, "datum": v.datum, "page_breaks": v.page_breaks}
+                    {
+                        "label": v.label,
+                        "kind": v.kind,
+                        "datum": v.datum,
+                        "page_breaks": v.page_breaks,
+                        **contents.get(v.id, {"exercises": [], "mc_groups": []}),
+                    }
                     for v in versions_by_exam.get(exam.id, [])
                 ],
             }
