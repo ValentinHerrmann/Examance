@@ -97,18 +97,22 @@ async function writeLink(use: SignupUse, scopeKey: string, link: ShareLink, cont
   });
 }
 
+const freeSet = (use: SignupUse) => new Set(freeStudentIds(planOf(use.items), idsOf(use), use.gradedIds));
+
+const stateOf = (use: SignupUse, o: Opened, settings: SignupSettings, info = o.info): SignupLinkState => ({ url: signupUrl(location.origin, o.link), settings, free: freeSet(use).size, codesLeft: info.codesLeft, expiresAt: info.expiresAt });
+
 /** Grouped students are claimed, the rest are free; the header is rewritten only when it changed. */
 async function publish(use: SignupUse, o: Opened, settings: SignupSettings): Promise<SignupLinkState> {
   const plan = planOf(use.items);
   const handleOf = await handles(o.link.shareId, use);
-  const free = new Set(freeStudentIds(plan, idsOf(use), use.gradedIds));
+  const free = freeSet(use);
   const grouped = idsOf(use).filter((id) => !free.has(id)).map((id) => handleOf.get(id) ?? '');
   const diff = claimDiff(o.info.claims, grouped);
   if (diff.add.length || diff.remove.length) await changeSignupClaims(use.courseId, o.scopeKey, diff);
   const header = headerFor(use, plan, handleOf, settings);
   const same = JSON.stringify(header) === JSON.stringify(o.header) && settings.expiresAt === o.info.expiresAt && settings.codesRequired === o.info.codesRequired;
   const info = same ? o.info : await writeLink(use, o.scopeKey, o.link, o.contentKey, header, settings);
-  return { url: signupUrl(location.origin, o.link), settings, free: header.students.length, codesLeft: info.codesLeft, expiresAt: info.expiresAt };
+  return stateOf(use, o, settings, info);
 }
 
 export interface SignupSync {
@@ -118,8 +122,7 @@ export interface SignupSync {
   skipped: number;
   /** Members left out because they got a grade meanwhile. */
   graded: number;
-  /** Null when the account may not run the link any more: it takes no more teams. */
-  state: SignupLinkState | null;
+  state: SignupLinkState;
 }
 
 /** What a sync changed, for the teacher; empty when nothing. */
@@ -165,10 +168,11 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
     }
     // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
     for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
-    const state = await publish({ ...use, items }, o, settingsOf(o)).catch((err: unknown) => {
-      // The added teams are stored: the caller must get them, or its next save would write the plan without them.
+    const now = { ...use, items };
+    const state = await publish(now, o, settingsOf(o)).catch((err: unknown) => {
+      // The added teams are stored: the caller must get them, or its next save would write the plan without them. The link takes no more teams, but can still be closed.
       if (!(err instanceof ApiError) || err.code !== 'ERR_FEATURE_NOT_ALLOWED') throw err;
-      return null;
+      return stateOf(now, o, settingsOf(o));
     });
     return { items, added: applied.added, skipped: applied.skipped, graded: applied.graded, state };
   });

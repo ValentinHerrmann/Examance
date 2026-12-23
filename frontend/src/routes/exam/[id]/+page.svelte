@@ -249,6 +249,7 @@
   {#if exercises.some((ex) => ex.codeWithheld)}
     <!-- Imported from another teacher's results-only archive: grading and statistics work, compiling doesn't. -->
     <Alert severity="info" title={$t("exam.resultsOnly.badge")} class="mb-3 xl:mb-6">{$t("exam.resultsOnly.noCompile")}</Alert>
+    {#if exam?.isShared}<Alert severity="warning" class="mb-3 xl:mb-6">{$t("examSharing.notice.hiddenWithheld", { names: exercises.filter((ex) => ex.codeWithheld).map((ex) => ex.name || "?").join(", ") })}</Alert>{/if}
   {/if}
 
   {#if !exam && !loadError}

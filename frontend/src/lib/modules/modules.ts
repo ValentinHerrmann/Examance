@@ -14,6 +14,11 @@ export function moduleEnabled(name: ModuleName): boolean {
   return moduleEnabledIn(get(capabilitiesStore), name);
 }
 
+/** True when an admin blocked *name*; a module the teacher only switched off is not blocked. */
+export function moduleBlocked(name: ModuleName): boolean {
+  return get(moduleStates).some((m) => m.name === name && m.blocked) ?? false;
+}
+
 /** Reactive lookup for markup: `$moduleOn("courses")`. */
 export const moduleOn = derived(capabilitiesStore, ($caps) => (name: ModuleName) => moduleEnabledIn($caps, name));
 

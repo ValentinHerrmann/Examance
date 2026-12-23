@@ -330,6 +330,8 @@ export const gradebook: Translations['gradebook'] = {
         validUntil: 'Open until {date}',
         codesLeft: 'Unused codes: {count}',
         liveHint: 'Show the QR code in the projector view or share the link. New teams join the next time you open or save the plan.',
+        off: 'Team sign-up by link is switched off at the moment.',
+        offLive: 'Team sign-up by link is switched off at the moment; the link takes no more teams. Teams already signed up join the plan when you open this page. You can close the link.',
         failed: 'The team link could not be loaded or saved.',
         added: 'New teams taken over from the link: {count}.',
         skipped: 'Not taken over because all members are in groups already: {count}.',

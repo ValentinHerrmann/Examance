@@ -637,7 +637,7 @@ Pupils can object to the grading of each (sub)exercise through their result link
 
 ### Team sign-up links (issue #434)
 
-Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher can still read the waiting teams and close it). Full design: [dev/team_signup.md](dev/team_signup.md).
+Pupils form their own teams for a criterion-sheet use through one class link (`/teams#<id>.<token>`), behind the per-account switch `student_signup` (on by default; off, or with the `team_signup` module blocked by an admin, a new link answers `403 ERR_FEATURE_NOT_ALLOWED` and an existing one the uniform 404, while the teacher's app still takes over the waiting teams and can close it). Full design: [dev/team_signup.md](dev/team_signup.md).
 
 * **What the server stores** (`team_signup_*`): the sealed header (names of the pupils not yet in a group, size limits, the teacher's question), the token wrapped under `K_wrap`, the SHA-256 of the lookup secret, opaque per-link handles of the pupils already in a team (`HMAC(K_sticker, …)`), SHA-256 hashes of one-time codes and the sealed teams waiting to be added. No name in plaintext, no key.
 * **Graded pupils** are never on the link: their names stay out of the header and their handles are claimed.
@@ -772,9 +772,9 @@ An admin sets three switches per account (issues #53, #65), and all are enforced
   `403 ERR_FEATURE_NOT_ALLOWED` for an account that has the switch off and is not
   currently in `all-server`; reads and deletes are never refused, because the
   move and erasure need them. For a `hybrid` account with the switch on it
-  answers `503 ERR_RESULTS_IN_BROWSER`: result data reaches the server only while
-  the browser moves it or takes a person out of a kept copy, announced on each
-  request (dev/storage_modes.md "The server follows the mode").
+  answers `503 ERR_RESULTS_IN_BROWSER`. This is a safeguard for the app's own
+  saves: the app announces a move or an erasure on each request, and the server
+  turns away results sent without it (dev/storage_modes.md "The server follows the mode").
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and
