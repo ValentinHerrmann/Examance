@@ -71,6 +71,7 @@ export const storagePolicy = {
         body: '{count} Änderung(en) hat der Server nicht übernommen. Sie bleiben in diesem Browser gespeichert, bis Sie sie verwerfen oder der Server sie annimmt.',
         refused: 'Beim letzten Senden abgelehnt: {reason}',
         moduleBlocked: 'Ihre Administration hat diese Funktion für Ihr Konto abgeschaltet: {names}. Senden gelingt erst, wenn sie wieder eingeschaltet ist.',
+        erasure: 'Nach diesen Änderungen an Sitzplätzen oder Teams wurde auf einem anderen Gerät ein:e Schüler:in endgültig gelöscht. Die Änderungen können die Person noch nennen. Wenn Sie sie senden, prüfen Sie danach Sitzplätze und Teams.',
         decide: 'Sie können die Änderungen erneut senden oder verwerfen.',
         sendHint: 'Ihr Konto speichert alles auf dem Server: Senden Sie die Änderungen jetzt oder verwerfen Sie sie.',
         notAllowedHint: 'Das Speichern von Ergebnissen auf dem Server ist für Ihr Konto nicht freigeschaltet. Erst nach einer Freischaltung durch Ihre Administration können Sie sie senden.',

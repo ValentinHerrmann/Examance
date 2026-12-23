@@ -56,6 +56,16 @@ describe('the notice about changes waiting in this browser', () => {
     expect(render(HeldWritesBanner).container.textContent).toContain(translate('storagePolicy.held.sendHint'));
   });
 
+  it('says that a student was erased since, and leaves the decision to the teacher', () => {
+    storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
+    offlineQueue.update((q) => q.map((req) => ({ ...req, url: '/courses/c', heldReason: { kind: 'erasure' as const } })));
+    const { container } = render(HeldWritesBanner);
+    expect(container.textContent).toContain(translate('storagePolicy.held.erasure'));
+    expect(container.textContent).toContain(translate('storagePolicy.held.decide'));
+    expect(screen.getByText(text('send'))).toBeTruthy();
+    expect(screen.getByText(text('discard'))).toBeTruthy();
+  });
+
   it('discards only after a confirmation', async () => {
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
     render(HeldWritesBanner);

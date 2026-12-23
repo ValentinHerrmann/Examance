@@ -16,7 +16,14 @@ from app.models.student_identity import StudentIdentity
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, encode_b64
 from app.schemas.student import StudentIdentityCreate, StudentIdentityResponse
 from app.services import audit as audit_svc
-from app.services import result_deliveries, result_shares, scan_storage, trash, trash_snapshots
+from app.services import (
+    erasures,
+    result_deliveries,
+    result_shares,
+    scan_storage,
+    trash,
+    trash_snapshots,
+)
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
 from app.services.sealed_rows import insert_or_winner
@@ -40,11 +47,14 @@ async def _stored(db: AsyncSession, key: tuple[str, uuid.UUID]) -> StudentIdenti
 )
 async def upload_student_identity(
     body: StudentIdentityCreate,
+    request: Request,
     db: DB,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
+    teacher: TeachingTeacher,
 ) -> StudentIdentityResponse:
     """Upload encrypted student identity ciphertext. Handles upsert for duplicate pseudonym_hmac."""
     await require_pseudonym_version(db, exam.id, body.pseudonym_version)
+    await erasures.require_not_erased(db, request, teacher, erasures.exam_student(exam.id, body.pseudonym_hmac))
     pii_bytes = decode_b64(body.pii_ciphertext_b64, "pii_ciphertext_b64")
     iv_bytes = decode_b64(body.iv_b64, "iv_b64", expected_len=GCM_IV_BYTES)
     salt_bytes = decode_b64(
@@ -106,6 +116,7 @@ async def erase_student_identity(
     if permanent:
         # First: copies count too (Art. 17), and a restore still running must finish before the live rows are read.
         await trash.purge_student(db, teacher, exam.id, pseudonym_hmac)
+        await erasures.begin(db, teacher)
     elif await _stored(db, (pseudonym_hmac, exam.id)) is None:
         raise api_error(
             status.HTTP_404_NOT_FOUND,
@@ -129,6 +140,7 @@ async def erase_student_identity(
         ).scalars().all()
         scan_storage.forget_scans(db, submissions)
         await audit_svc.log(db, request, teacher, "DELETE", pseudonym_hmac)
+        await erasures.record(db, request, teacher, erasures.exam_student(exam.id, pseudonym_hmac))
     else:
         await trash_scope.capture(
             db,
