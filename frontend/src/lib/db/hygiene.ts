@@ -8,6 +8,8 @@ import { storagePolicyStore } from '#lib/stores/storagePolicy';
 import { workspaceStatusStore } from '#lib/stores/workspaceState';
 import { clearCapabilities } from '#lib/stores/capabilities';
 import { get, writable } from 'svelte/store';
+import { queueStored } from '#lib/services/offlineQueue';
+import { clearRecentValues } from '#lib/utils/recentValues';
 import { safeLocalStorage } from '#lib/utils/storage';
 
 import { endServerSession } from '#lib/auth/signOut';
@@ -36,6 +38,13 @@ async function strayLocalTables(): Promise<Table[]> {
   return stray ? [...localResultTables(), db.trash] : [];
 }
 
+/** A tab locked from another tab never runs `lockSession` itself; it goes to /unlock without a reload (a save under way still finishes), so what it holds in memory goes here. */
+function forgetMemory(): void {
+  clearCapabilities();
+  workspaceStatusStore.set({ state: 'unchecked' });
+  clearCompileCache().catch((err) => console.warn('[hygiene] Compile cache not cleared:', err));
+}
+
 export interface LockOptions {
   /** False only for the idle lock: the server session stays so `/unlock` can resume it with one factor (docs/dev/fast_reopen.md). */
   signOut?: boolean;
@@ -47,6 +56,8 @@ export async function lockSession(opts?: LockOptions): Promise<void> {
   const signOut = opts?.signOut !== false;
   const allServer = get(storagePolicyStore).storageMode === 'all-server';
   timeUntilLock.set(null);
+  // Before anything that can fail; the idle lock keeps the suggestions, since the same person comes back.
+  if (signOut) clearRecentValues();
   sessionStore.lock();
   clearCapabilities();
   // The next unlock decides afresh whether its session owns the workspace.
@@ -56,6 +67,8 @@ export async function lockSession(opts?: LockOptions): Promise<void> {
     if (allServer) await wipeDatabase({ keepAuditLog: true, keep: await strayLocalTables() });
     else await clearCompileCache();
   } finally {
+    // Writes queued a moment ago are sealed and stored before the page goes; storage that hangs must not keep it open.
+    await Promise.race([queueStored(), new Promise((resolve) => setTimeout(resolve, 3000))]);
     if (typeof window !== 'undefined' && window.location.pathname !== '/unlock') {
       window.location.href = '/unlock';
     }
@@ -136,7 +149,13 @@ export function registerHygieneListeners(): void {
   // Inactivity timeout — reset on any user interaction
   const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'pointerdown', 'scroll', 'touchstart'];
   ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
-  isUnlocked.subscribe((unlocked) => (unlocked ? arm() : disarm()));
+  let wasUnlocked = false;
+  isUnlocked.subscribe((unlocked) => {
+    if (unlocked) arm();
+    else disarm();
+    if (wasUnlocked && !unlocked) forgetMemory();
+    wasUnlocked = unlocked;
+  });
 
   window.addEventListener('beforeunload', (event) => {
     const session = get(sessionStore);

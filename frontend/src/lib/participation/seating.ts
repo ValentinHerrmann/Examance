@@ -189,6 +189,12 @@ function filterSeatNames(names: SeatNames | undefined, keep: (id: string) => boo
   return Object.keys(next).length ? next : undefined;
 }
 
+/** Every student a course's seats, day changes and seat names hold. */
+export function seatedStudents(course: CourseSeating): Set<string> {
+  const seated = (course.seatingPlans ?? []).flatMap((plan) => [...Object.values(plan.seats), ...Object.values(plan.dayChange?.seats ?? {})]);
+  return new Set([...seated, ...Object.keys(course.seatNames ?? {})]);
+}
+
 /** The course's seating without *studentIds* in any seat, day change or seat name (student delete, GDPR erasure). */
 export function seatingWithout(course: CourseSeating, studentIds: ReadonlySet<string>): CourseSeating {
   const plans = [...studentIds].reduce((p, id) => stripStudent(p, id), course.seatingPlans ?? []);

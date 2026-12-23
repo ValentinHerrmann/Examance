@@ -4,12 +4,13 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import (
     DB,
+    agent_write_time,
     get_exam_for_teacher,
     get_submission_for_teacher,
     get_teaching_teacher,
@@ -51,6 +52,7 @@ def _to_response(row: ExerciseScore) -> ExerciseScoreResponse:
         payload_ciphertext_b64=encode_b64_or_none(row.payload_ciphertext),
         payload_iv_b64=encode_b64_or_none(row.payload_iv),
         updated_at=row.updated_at,
+        agent_token_at=row.agent_token_at,
     )
 
 
@@ -136,6 +138,7 @@ async def _insert(
     dependencies=[Depends(require_server_results_writable)],
 )
 async def put_scores(
+    request: Request,
     body: ExerciseScoreBulkPut,
     db: DB,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
@@ -189,6 +192,7 @@ async def put_scores(
             existing[item.exercise_id] = row
         row.payload_ciphertext = payload
         row.payload_iv = iv
+        row.agent_token_at = agent_write_time(request)
 
     await db.flush()
     return await list_scores(submission=submission, db=db)

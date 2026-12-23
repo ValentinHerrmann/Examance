@@ -63,7 +63,7 @@ class SignupLinkOut(BaseModel):
 
 
 class SignupOpen(BaseModel):
-    lookup_b64: str
+    lookup_b64: str = Field(max_length=128)
     # Required when the link asks for one-time codes: checked here, spent only on submit.
     code: str | None = Field(default=None, max_length=16)
 
@@ -80,7 +80,7 @@ class SignupContent(BaseModel):
 
 
 class SignupSubmit(BaseModel):
-    lookup_b64: str
+    lookup_b64: str = Field(max_length=128)
     id: uuid.UUID
     members: list[str] = Field(min_length=1, max_length=MAX_TEAM_SIZE)
     code: str | None = Field(default=None, max_length=16)

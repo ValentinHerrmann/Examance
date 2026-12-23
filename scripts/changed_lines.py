@@ -1,11 +1,13 @@
-"""Filter `path:line:...` findings (or ESLint JSON) to changed lines; stdin carries the diff, the untracked files and the findings, split by markers (sonar-check.sh), so no path comes from the command line."""
+"""Filter `path:line:...` or `path:first-last:...` findings (or ESLint JSON) to changed lines; stdin carries the diff, the untracked files and the findings, split by markers (sonar-check.sh), so no path comes from the command line."""
 import json
 import os
 import re
 import sys
 
 _HUNK = re.compile(r"\+(\d+)(?:,(\d+))?")
-_FINDING = re.compile(r"(?:\./)?([^:\s]+):(\d+):")
+_FINDING = re.compile(r"(?:\./)?([^:\s]+):(\d+)(?:-(\d+))?:")
+# Reported for the whole function (`eslint.sonar.config.js`): SonarCloud counts it as new when any line of it changed.
+WHOLE_FUNCTION = "sonar-check/cognitive-complexity"
 UNTRACKED = "@@SONAR-CHECK-UNTRACKED@@"
 FINDINGS = "@@SONAR-CHECK-FINDINGS@@"
 
@@ -33,7 +35,9 @@ def as_lines(text: str) -> list[str]:
     for report in json.loads(text):
         path = os.path.relpath(report["filePath"])
         for m in report["messages"]:
-            where = f"{path}:{m.get('line', 0)}:{m.get('column', 0)}"
+            first = m.get("line", 0)
+            lines_of = f"{first}-{m.get('endLine', first)}" if m.get("ruleId") == WHOLE_FUNCTION else first
+            where = f"{path}:{lines_of}:{m.get('column', 0)}"
             lines.append(f"{where}: {m.get('ruleId')} {m['message']}")
     return lines
 
@@ -51,8 +55,9 @@ def main(prefix: str) -> int:
         path = finding.group(1)
         full = path if path.startswith(prefix) else prefix + path
         number = int(finding.group(2))
+        last = int(finding.group(3) or number)
         # Line 0 is a file-level failure (a parse error), which always counts.
-        if full in untracked or number == 0 or number in changed.get(full, set()):
+        if full in untracked or number == 0 or any(number <= line_no <= last for line_no in changed.get(full, set())):
             print(line)
             found += 1
     return 1 if found else 0

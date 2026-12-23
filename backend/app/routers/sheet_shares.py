@@ -99,5 +99,6 @@ async def revoke_roster_student_sheet_shares(
     student_key: Annotated[str, Path(pattern=_HEX64)], request: Request, db: DB, teacher: TeachingTeacher
 ) -> None:
     """A deleted roster student: their sheet links in all of the teacher's courses end (the key is the same in every sheet use)."""
+    await result_deliveries.drop_roster_student(db, teacher.id, student_key)
     if await result_shares.revoke_roster_student(db, teacher.id, student_key):
         await audit_svc.log(db, request, teacher, "RESULT_SHARE_REVOKED", None)

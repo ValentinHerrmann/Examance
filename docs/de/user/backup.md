@@ -4,7 +4,7 @@ editLink: false
 
 # Sicherung und Übertragung
 
-Ein passwortgeschütztes Archiv sichert Ihre Arbeit, überträgt sie in ein anderes Konto oder eine andere Installation oder teilt Ergebnisse mit einer Kollegin oder einem Kollegen. Es wird unabhängig von Ihrem Konto mit Ihrem eigenen Passwort verschlüsselt (Argon2id + AES-256-GCM).
+Ein passwortgeschütztes Archiv sichert Ihre Arbeit, überträgt sie in ein anderes Konto oder eine andere Installation oder teilt Ergebnisse mit einer Kollegin oder einem Kollegen. Es wird unabhängig von Ihrem Konto mit Ihrem eigenen Passwort verschlüsselt (Argon2id + AES-256-GCM). Das Passwort braucht mindestens 12 Zeichen; ältere Archive mit einem kürzeren lassen sich weiterhin importieren.
 
 Im **Hybrid-Modus** ist dieses Archiv die **wichtigste Sicherung** Ihrer Ergebnisse, weil sie nur in einem Browser liegen. Erstellen Sie regelmäßig eines.
 

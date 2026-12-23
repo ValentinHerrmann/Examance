@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
@@ -20,7 +21,7 @@ from app.models.teacher import Teacher
 from app.services import maintenance
 from app.services.exam_queries import find_own_exam, find_own_exercise
 from app.services.exercise_sharing import readable_clause
-from app.services.jwt import decode_token, predates_password_change
+from app.services.jwt import decode_token, session_ended
 
 # One request session; see DbDep for why the scope is fixed.
 DB = Annotated[AsyncSession, DbDep]
@@ -61,8 +62,8 @@ async def _decode_session(
     # A pending account never receives a token (auth.advance_sign_in); refusing one here too keeps a token minted by any other path from reaching anything.
     if teacher is None or teacher.approved_at is None:
         raise credentials_exc
-    # A password change ends every session from before it at once; the session that made the change is re-issued.
-    if predates_password_change(payload, teacher.password_changed_at):
+    # Ended access counts at once, on every device; the session that made the change is re-issued.
+    if session_ended(payload, teacher.sessions_valid_from):
         raise credentials_exc
     if expected_account and expected_account != str(teacher.id):
         raise api_error(
@@ -80,6 +81,11 @@ class AgentContext:
     token: AgentToken
     teacher: Teacher
     scopes: tuple[str, ...]
+
+
+def agent_write_time(request: Request) -> datetime | None:
+    """What a write records as its agent time: now for an agent token, None for a signed-in session. Assigned on every score and grade write, so a row names its last writer (docs/dev/agent_bridge.md)."""
+    return datetime.now(UTC) if getattr(request.state, "agent_token", None) is not None else None
 
 
 def agent_lacks(request: Request, scope: str) -> bool:

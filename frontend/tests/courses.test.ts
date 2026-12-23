@@ -4,7 +4,7 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, enrolmentRepository: {}, rosterStudentRepository: {} }));
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
 vi.mock('#lib/students/classList', () => ({ listedStudent: vi.fn() }));
-vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn(async () => undefined) }));
+vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn(async () => ({ unreadable: 0 })) }));
 
 const { applyRollover, continueRollover, courseSectionYear, courseSpan, courseYearsText, newRolloverProgress, nextSchoolYear, nextTitle, rolloverSuccessor, schoolYearText } = await import('#lib/courses/rollover');
 const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
@@ -314,7 +314,7 @@ describe('runRosterAction (#448)', () => {
       trashed.push(id);
     });
     rosterRepos.courseRepository.dropFromSeats = vi.fn(async () => undefined);
-    await expect(runRosterAction('delete', members, null)).resolves.toBe(true);
+    await expect(runRosterAction('delete', members, null)).resolves.toEqual({});
     expect(trashed).toEqual(['a', 'b']);
     expect(eraseRosterStudent).not.toHaveBeenCalled();
   });
@@ -326,7 +326,7 @@ describe('runRosterAction (#448)', () => {
       removed.push(id);
     });
     rosterRepos.rosterStudentRepository.delete = vi.fn(async () => undefined);
-    await expect(runRosterAction('remove', members, null)).resolves.toBe(true);
+    await expect(runRosterAction('remove', members, null)).resolves.toEqual({});
     expect(removed).toEqual(['e-a', 'e-b']);
     expect(rosterRepos.rosterStudentRepository.delete).not.toHaveBeenCalled();
     expect(eraseRosterStudent).not.toHaveBeenCalled();
@@ -335,8 +335,10 @@ describe('runRosterAction (#448)', () => {
   it('erases only on erase', async () => {
     vi.mocked(eraseRosterStudent).mockClear();
     rosterRepos.rosterStudentRepository.delete = vi.fn(async () => undefined);
-    await expect(runRosterAction('erase', members.slice(0, 1), null)).resolves.toBe(true);
+    await expect(runRosterAction('erase', members.slice(0, 1), null)).resolves.toEqual({});
     expect(eraseRosterStudent).toHaveBeenCalledWith('a');
+    vi.mocked(eraseRosterStudent).mockResolvedValueOnce({ unreadable: 2 });
+    await expect(runRosterAction('erase', members, null)).resolves.toEqual({ unreadable: 2 });
     expect(rosterRepos.rosterStudentRepository.delete).not.toHaveBeenCalled();
   });
 });

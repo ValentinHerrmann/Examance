@@ -1,6 +1,6 @@
 /** Factor steps shared by sign-in (`routes/unlock`) and password reset (`routes/reset-password`); each page keeps its own flow. A passkey's PRF secret (`unwrap`) can also open the vault. */
 import { ApiError } from "#lib/api/client";
-import type { AuthStep } from "#lib/api/mfa";
+import type { AuthStep, FactorConfirmation } from "#lib/api/mfa";
 import { loginOptions, verifyLogin, type CeremonyOptions } from "#lib/api/webauthn";
 import { timed } from "#lib/auth/unlockTrace";
 import { translate } from "#lib/i18n";
@@ -35,6 +35,12 @@ export async function passkeyAssertion(
     ? { credentialIdB64: assertedCredentialId(assertion), prfOutput: assertion.prfOutput }
     : null;
   return { options, assertion, unwrap };
+}
+
+/** A passkey proven again inside a request that asks for it (`FactorConfirmation`). */
+export async function passkeyConfirmation(opts: { legacy?: boolean } = {}): Promise<FactorConfirmation> {
+  const { options, assertion } = await passkeyAssertion(opts);
+  return { factor: 'passkey', handle: options.handle, challenge_b64: options.challenge_b64, credential_json: assertion.credentialJson };
 }
 
 /** The server's verdict on an assertion made as a sign-in factor. */

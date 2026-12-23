@@ -1,5 +1,6 @@
 import type { MaybeUndecryptable } from './decryptGuard';
 import type { StepChecks } from '#lib/exam/examChecks';
+import type { ModuleName } from '#lib/stores/capabilities';
 import type { TimeExtension } from '#lib/students/timeExtension';
 import type { OmrPageStats, OmrRunInfo } from '#lib/grading/omrSettings';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, ParticipationNoteRecord } from './schemaGradebook';
@@ -279,6 +280,8 @@ export interface OmrScoreMeta {
   reviewedAt?: string;
   /** Agent rows with parts: when each part (letter or `REST_KEY`) was confirmed on its own. */
   partsReviewedAt?: Record<string, string>;
+  /** Agent rows: when the teacher set the points of an open suggestion or confirmed them before the agent's last write (the whole row, single parts). The app still asks for confirmation; AI tools never change these points (`isHeldFromAgent`). */
+  earlierReview?: { row?: string; parts?: Record<string, string> };
     /** Detection batch that produced this row (when, params, algorithm version). Absent on rows detected before settings existed ("not recorded", don't assume current defaults). Carried through review actions (mcScore.ts spreads `omrMeta`) so a verified row keeps its detection provenance. */
   run?: OmrRunInfo;
   /** Registration diagnostics of the page this exercise sits on. */
@@ -316,6 +319,8 @@ export interface ExerciseScoreRecord extends MaybeUndecryptable {
   id: string;               // UUID
   submissionId: string;
   exerciseId: string;
+  /** When an agent token last wrote the row, as the server recorded it; only on rows as stored, opening turns it into an open suggestion (`openedAgentScore`). */
+  agentTokenAt?: string;
   score?: number;
   selectedOptions?: number[];
   omrMeta?: OmrScoreMeta;
@@ -503,6 +508,8 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   /** AES-256-GCM ciphertext of annotation JSON vector layer. */
   annotationCt?: Uint8Array;
   annotationIv?: Uint8Array;
+  /** When an agent token last wrote the annotation layer, as the server recorded it; gone once this app saves the layer. */
+  annotationAgentAt?: string;
   createdAt: string;
   /** Presence flags, set in both modes even when a list read left `scanCt`/`annotationCt` out (`submissionRepository.getByExamId` options); hybrid keeps them on the `submissions` row (issue #414). */
   hasScan?: boolean;
@@ -559,6 +566,9 @@ export interface WorkspaceManifestRecord {
 }
 
 /** A server write waiting for the connection (`services/offlineQueue.ts`); kept out of `vaultTables()`. */
+/** Why the server did not take a write: the account stores no results there, an admin blocked an app module, or another refusal of a write sent again; `erasure`: a student was erased after this change to seats or teams was made. */
+export type HeldReason = { kind: 'storage' } | { kind: 'module'; module: ModuleName } | { kind: 'erasure' } | { kind: 'refused'; message: string };
+
 export interface QueuedRequest {
   id: string;
   url: string;
@@ -573,6 +583,26 @@ export interface QueuedRequest {
   workspaceId?: string;
   /** Refused as saved elsewhere meanwhile (#465): stays stored, holding back everything queued behind it, until the teacher chooses keep mine or take theirs. */
   awaitingDecision?: true;
+  /** The server takes no results of this account: stays stored without holding back later writes, until the teacher sends or discards it (`HeldWritesBanner.svelte`). */
+  held?: true;
+  /** In memory only: the body is sealed and not opened (the tab is locked), so the entry is never sent. */
+  closed?: true;
+  /** In memory only: closed because this account's key does not open it; stays stored until the teacher discards it. */
+  unreadable?: true;
+  /** The row a POST creates, for readers while the body is closed (`createdRow`). */
+  rowId?: string;
+  /** A held write the teacher sent again: any refusal holds it again, so it is never dropped without an answer. */
+  released?: true;
+  /** The teacher sends seats or teams although a student was erased since: the waiting time is left out. */
+  erasureSeen?: true;
+  /** Why it is held; missing on a write that only waits behind another held one. */
+  heldReason?: HeldReason;
+}
+
+/** A queued write at rest (`services/queueStore.ts`): its body is sealed with the AAD `queue:v1:<id>`; without `ct` it has none. */
+export interface SealedQueueRow extends Omit<QueuedRequest, 'body' | 'closed' | 'unreadable'> {
+  ct?: Uint8Array;
+  iv?: Uint8Array;
 }
 
 /** A delete held in this browser's trash (hybrid results, issue #125; `lib/trash/localTrash.ts`). Rows are kept exactly as stored, still sealed under their row-bound AAD, so a restore re-inserts them without re-encrypting. */
@@ -580,11 +610,13 @@ export interface LocalTrashRecord {
   id: string;
   /** One UI action; shared with the server trash entries of the same action. */
   groupId: string;
-  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'course' | 'roster_student' | 'enrolment' | 'grade_item' | 'grade_entry' | 'participation_note';
+  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'annotations' | 'exercise' | 'course' | 'roster_student' | 'enrolment' | 'grade_item' | 'grade_entry' | 'participation_note';
   /** Missing on course, roster and gradebook entries (issues #374, #375), which belong to no exam. */
   examId?: string;
   /** Plain course title of a course entry, for the Trash page. */
   courseTitle?: string;
+  /** Plain exercise name of an `exercise` entry (its scores; the exercise itself is in the server trash). */
+  exerciseName?: string;
   /** Plain index values the stored rows already carry (never a name). */
   pseudonymHmac?: string;
   submissionId?: string;

@@ -69,7 +69,7 @@ export const help = {
             },
             s4: {
                 h: 'Arbeitsbereich sichern und Ergebnisse teilen',
-                p1: '„Arbeitsbereich sichern oder teilen“ im Arbeitsbereich-Menü erstellt ein passwortgeschütztes .examance-Archiv mit allen Prüfungen, Aufgaben und Ergebnissen; „Exportieren“ an einer Prüfung sichert nur diese. Im Hybrid-Modus ist das die wichtigste Sicherung. Mit „Ohne Aufgabentexte (zum Teilen der Ergebnisse)“ geben Sie Ergebnisse weiter, ohne Ihre Aufgaben mitzugeben.',
+                p1: '„Arbeitsbereich sichern oder teilen“ im Arbeitsbereich-Menü erstellt ein passwortgeschütztes .examance-Archiv mit allen Prüfungen, Aufgaben und Ergebnissen; „Exportieren“ an einer Prüfung sichert nur diese. Das Passwort braucht mindestens 12 Zeichen. Im Hybrid-Modus ist das die wichtigste Sicherung. Mit „Ohne Aufgabentexte (zum Teilen der Ergebnisse)“ geben Sie Ergebnisse weiter, ohne Ihre Aufgaben mitzugeben.',
             },
             s5: {
                 h: 'Mehrere Prüfungen auf einmal',
@@ -79,9 +79,9 @@ export const help = {
         agents: {
             title: 'KI-Agenten (MCP)',
             summary: 'Einen KI-Agenten wie Claude Code über einen Connector mit Aufgaben und Prüfungen arbeiten lassen.',
-            s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem Befehl, den der Dialog mit Ihrem Zugang zeigt, in Ihrem KI-Client ein; für Schülerdaten steht --allow-student-data nach dem Dateipfad. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter.' },
+            s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem Befehl, den der Dialog mit Ihrem Zugang zeigt, in Ihrem KI-Client ein; für Schülerdaten steht --allow-student-data nach dem Dateipfad. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter. Starten Sie ihn in einem eigenen Ordner und bewahren Sie den Zugang außerhalb davon auf; vorhandene Dateien ersetzt der Connector nie.' },
             s2: { h: 'Berechtigungen', p1: 'Jeder Zugang hat eigene Berechtigungen und läuft nach 1 bis 90 Tagen ab. Änderungen an Aufgaben werden als neue Version gespeichert, Gelöschtes landet im Papierkorb, Prüfungen kann ein Agent nicht löschen.' },
-            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs dieser Person, bis Sie sie bestätigen oder ändern.' },
+            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; ein Hinweis über dem Blatt bittet Sie, es durchzusehen („Durchgesehen“), darauf warten auch PDFs; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs dieser Person, bis Sie sie bestätigen oder ändern.' },
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },
         },
         storageModes: {
@@ -107,7 +107,7 @@ export const help = {
             },
             s5: {
                 h: 'Gelöschtes zurückholen',
-                p1: 'Was Sie löschen, liegt 7 Tage im Papierkorb (Kontomenü) und lässt sich dort wiederherstellen. Die Server-Kopie, die nach einem Wechsel zu „Hybrid“ übrig bleibt, wird nach 7 Tagen gelöscht und lässt sich in der App nicht zurückholen.',
+                p1: 'Was Sie löschen, liegt 7 Tage im Papierkorb (Kontomenü) und lässt sich dort wiederherstellen. Die Server-Kopie, die nach einem Wechsel zu „Hybrid“ übrig bleibt, wird nach 7 Tagen gelöscht und lässt sich in der App nicht zurückholen. Was dort noch im Papierkorb liegt, übernimmt beim Löschen der Kopie der Papierkorb dieses Browsers.',
             },
         },
         exercises: {
@@ -437,11 +437,11 @@ export const help = {
             },
             s3: {
                 h: 'Hybrid-Modus',
-                p1: 'Im Hybrid-Modus liegen die Ergebnisse nur in diesem Browser, und ihr Papierkorb ebenfalls. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser und nur so lange wiederherstellen, wie Ihr Konto im Hybrid-Modus bleibt. Er ersetzt keine .examance-Sicherung.',
+                p1: 'Im Hybrid-Modus liegen die Ergebnisse nur in diesem Browser, und ihr Papierkorb ebenfalls. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser und nur so lange wiederherstellen, wie Ihr Konto im Hybrid-Modus bleibt. Er ersetzt keine .examance-Sicherung. Gibt es eine Prüfung auf dem Server nicht mehr, fragt Examance auf der Startseite, ob ihre Ergebnisse in diesem Browser gelöscht werden sollen.',
             },
             s4: {
                 h: 'Was sofort gelöscht wird',
-                p1: 'Die Löschung einer Person nach DSGVO in den Einstellungen wirkt sofort und läuft nicht über den Papierkorb, ebenso das Löschen des Kontos und das Leeren des lokalen Arbeitsbereichs. Auch Ergebnisse, deren Aufbewahrungsfrist abläuft, werden direkt gelöscht.',
+                p1: 'Die Löschung einer Person nach DSGVO in den Einstellungen wirkt sofort, läuft nicht über den Papierkorb und entfernt die Person auch aus Einträgen, die schon darin liegen. Ebenso sofort wirken das Löschen des Kontos und das Leeren des lokalen Arbeitsbereichs. Auch Ergebnisse, deren Aufbewahrungsfrist abläuft, werden direkt gelöscht.',
                 p2: 'Für ältere Einträge wenden Sie sich an Ihre Administration: Sie kann Einträge aus der nächtlichen Sicherung in Ihren Papierkorb zurückkopieren, solange eine Sicherung aus dieser Zeit noch existiert. Von dort stellen Sie sie wie gewohnt wieder her.',
             },
         },
@@ -503,6 +503,10 @@ export const help = {
             s4: {
                 h: 'Faktor entfernen',
                 p1: 'Ein Faktor lässt sich nur entfernen, wenn danach noch zwei bleiben und mindestens einer davon Ihre Daten öffnen kann.',
+            },
+            s5: {
+                h: 'Zweiten Faktor verloren',
+                p1: 'Melden Sie sich mit einem Backup-Code oder einem anderen eingerichteten Faktor an. Haben Sie beides nicht, setzt die Administration Ihre Anmeldefaktoren zurück. Vermuten Sie, dass jemand anderes Ihr Konto nutzt, sagen Sie das dazu: Dann wird auch Ihr bisheriges Passwort gesperrt.',
             },
         },
         accounts: {

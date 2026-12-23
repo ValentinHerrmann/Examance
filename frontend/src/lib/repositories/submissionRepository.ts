@@ -31,10 +31,12 @@ const SCAN_IV_HEADER = 'X-Scan-Iv';
 /** Scans fetched at once by a list read with `includeScans`: bounded memory and no wall of parallel downloads. */
 const SCAN_FETCH_BATCH = 4;
 
-/** One submission's sealed scan as raw bytes from the binary endpoint (issue #414), never base64 inside JSON; null when it has none. */
-async function fetchServerScan(examId: string, id: string): Promise<SealedScan | null> {
+const fetchServerScan = (examId: string, id: string) => fetchScanAt(`/exams/${examId}/submissions/${id}/scan`);
+
+/** One submission's sealed scan as raw bytes from a binary endpoint (issue #414; the trash has its own path), never base64 inside JSON; null when it has none. */
+export async function fetchScanAt(path: string): Promise<SealedScan | null> {
   try {
-    const res = await api.getBinaryWithHeaders(`/exams/${examId}/submissions/${id}/scan`, [SCAN_IV_HEADER], { silentError: true });
+    const res = await api.getBinaryWithHeaders(path, [SCAN_IV_HEADER], { silentError: true });
     const iv = res.headers[SCAN_IV_HEADER];
     if (!iv) throw new Error('The scan arrived without its IV.');
     return { ct: new Uint8Array(res.bytes), iv: base64ToUint8Array(iv) };
@@ -76,6 +78,8 @@ export class AnnotationsChangedError extends Error {
 
 type PayloadOpts = {
   clearAnnotations?: boolean;
+  /** The teacher looked through the marks an AI agent wrote. */
+  annotationsChecked?: boolean;
   omitScan?: boolean;
   /** IV of the layer the writer started from (null = none); absent skips the server's compare-and-set. */
   ifAnnotationIv?: Uint8Array | null;
@@ -102,6 +106,7 @@ export async function submissionServerPayload(submission: SubmissionRecord, opts
     annotation_ciphertext_b64: submission.annotationCt ? uint8ArrayToBase64(submission.annotationCt) : undefined,
     annotation_iv_b64: submission.annotationIv ? uint8ArrayToBase64(submission.annotationIv) : undefined,
     clear_annotations: opts.clearAnnotations ?? false,
+    ...(opts.annotationsChecked ? { annotations_checked: true } : {}),
     ...(opts.ifAnnotationIv === undefined ? {} : { if_annotation_iv_b64: opts.ifAnnotationIv ? uint8ArrayToBase64(opts.ifAnnotationIv) : null }),
   };
 }
@@ -111,16 +116,19 @@ function mergeStoredRow(
   stored: SubmissionRecord | undefined,
   encrypted: SubmissionRecord,
   plain: SubmissionRecord,
-  opts: { clearAnnotations?: boolean; clearTotal?: boolean; omitScan?: boolean }
+  opts: { clearAnnotations?: boolean; annotationsChecked?: boolean; clearTotal?: boolean; omitScan?: boolean }
 ): SubmissionRecord {
   if (!stored) return encrypted;
-  const merged = { ...encrypted };
+  const keepsLayer = !plain.annotationCt && !opts.clearAnnotations;
+  // Like the server: the agent's time stays until the teacher looked through the sheet or the layer is gone.
+  const settled = keepsLayer ? false : !plain.annotationCt || opts.annotationsChecked;
+  const merged = { ...encrypted, annotationAgentAt: settled ? undefined : stored.annotationAgentAt };
   // A grading save carries the scan it loaded, which a later scan may have extended; `omitScan` keeps the stored one.
   if (!plain.scanCt || opts.omitScan) {
     merged.scanCt = stored.scanCt;
     merged.scanIv = stored.scanIv;
   }
-  if (!plain.annotationCt && !opts.clearAnnotations) {
+  if (keepsLayer) {
     merged.annotationCt = stored.annotationCt;
     merged.annotationIv = stored.annotationIv;
   }
@@ -324,6 +332,7 @@ export const submissionRepository = {
       sub.totalScore = undefined;
       sub.annotationCt = undefined;
       sub.annotationIv = undefined;
+      sub.annotationAgentAt = undefined;
       sub.hasAnnotations = false;
       const encrypted = await encryptSubmission(sub, key);
       await putSubmissionRows([encrypted]);

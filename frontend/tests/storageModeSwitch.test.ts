@@ -154,7 +154,7 @@ describe('cleanup after a move to the server (F11)', () => {
       { id: 'sc-kept', submissionId: 's-kept', exerciseId: 'e' },
     ] as never[]);
 
-    expect(await deleteOldCopy('to-server', ['moved'])).toEqual({ students: 1, submissions: 1 });
+    expect(await deleteOldCopy('to-server', ['moved'])).toEqual({ students: 1, submissions: 1, trashTaken: 0, trashLeft: 0 });
     expect((await db.examStudents.toArray()).map((s) => s.examId)).toEqual(['skipped']);
     expect((await db.submissions.toArray()).map((s) => s.id)).toEqual(['s-kept']);
     expect((await db.exerciseScores.toArray()).map((s) => s.id)).toEqual(['sc-kept']);

@@ -8,7 +8,7 @@ import { loadExamEncrypted, loadExamExercisesEncrypted } from '#lib/db/dbEncrypt
 import { exercisesForSubmission, uniqueExercises } from '#lib/exam/versions';
 import { sessionStore } from '#lib/stores/session';
 import { hasPartValues, type PartScores } from '#lib/grading/partScores';
-import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
+import { heldFromAgent, isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import { completeTotal } from '#lib/grading/examTotals';
 import { ivOf, knownVersion, samePoints, type SheetRead } from '#lib/grading/scoreVersions';
 
@@ -30,7 +30,9 @@ type SaveOpts = {
   /** IV of the annotation layer the grade page loaded (null = none): the save then never writes over AI marks added meanwhile (`AnnotationsChangedError`, issue #361). */
   ifAnnotationIv?: Uint8Array | null;
   /** The grade page's new annotation layer; like the total it reaches `submission` only once the save succeeded, so a retry still sees the stored layer. */
-  annotation?: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'hasAnnotations'>;
+  annotation?: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'annotationAgentAt' | 'hasAnnotations'>;
+  /** The teacher looked through the sheet an agent marked (`AgentLayerNotice`). */
+  annotationsChecked?: boolean;
 };
 
 /** What a save does with one exercise: write `row`, delete the stored row, or keep it; `effective` is the score it ends up with. */
@@ -61,7 +63,8 @@ function planRow(
         exerciseId,
         score,
         selectedOptions: mc?.selectedOptions ?? row?.selectedOptions,
-        omrMeta: mc?.omrMeta ?? row?.omrMeta,
+        // Without the grading page's state (score grid, paste import) every changed value was typed.
+        omrMeta: mc?.omrMeta ?? (row?.omrMeta && !opts.mc && score !== row.score ? heldFromAgent(row.omrMeta) : row?.omrMeta),
         partScores: keptParts,
       },
       effective: score ?? null,
@@ -122,6 +125,7 @@ export async function saveSubmissionScores(
   // Grading never changes the scan: re-sending it would upload the whole PDF on every autosave, or write a stale copy over pages scanned since.
   await submissionRepository.save(saved, key, {
     clearAnnotations: opts.clearAnnotations,
+    annotationsChecked: opts.annotationsChecked,
     ifAnnotationIv: opts.ifAnnotationIv,
     clearTotal: saved.totalScore === undefined,
     group,

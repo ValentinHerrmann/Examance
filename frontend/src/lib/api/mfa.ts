@@ -4,6 +4,12 @@ import { api } from './client';
 
 export type FactorKind = 'password' | 'passkey' | 'totp';
 
+/** One factor proven again inside a request (`FactorConfirmation` in the API). */
+export type FactorConfirmation =
+  | { factor: 'password'; password: string }
+  | { factor: 'totp' | 'backup_code'; code: string }
+  | { factor: 'passkey'; handle: string; challenge_b64: string; credential_json: string };
+
 export interface AuthStep {
   id: string;
   email: string;

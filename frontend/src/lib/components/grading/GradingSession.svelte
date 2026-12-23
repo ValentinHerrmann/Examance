@@ -48,6 +48,7 @@
   import { isSaveConflict } from "#lib/utils/saveConflict";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
   import { AnnotationsChangedError } from "#lib/repositories/submissionRepository";
+  import AgentLayerNotice from "#lib/components/grading/AgentLayerNotice.svelte";
   import GradingWorkspace from "#lib/components/grading/GradingWorkspace.svelte";
   import { loadScoreBoxContext, type ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { t, translate } from "#lib/i18n";
@@ -297,6 +298,7 @@
     // Overlapping loads (fast Next clicks) must not let an older one win.
     const seq = ++loadSeq;
     sheet.clear();
+    checkedLayer = null;
     const subExercises = exercisesFor(sub);
     selectFirstTargetIfForeign(subExercises);
     const key = get(sessionStore).sessionKey;
@@ -368,6 +370,8 @@
   /** The marks of the stored layer the current submission's annotation IV names: what an AI agent's later changes are told apart from (issue #361). */
   let baseStrokes: VectorStroke[] = [];
   let loadSeq = 0;
+  /** The sheet the teacher marked as looked through (`AgentLayerNotice`), until a save has stored it; no other change counts. */
+  let checkedLayer: string | null = null;
   /** Set when the current submission's scores failed to load; saving is refused meanwhile. */
   let scoresLoadError = $state("");
   /** Set when the submission list failed to load: shown instead of the "no submissions" text. */
@@ -418,6 +422,9 @@
     sub.annotationCt = layer.fresh.annotationCt;
     sub.annotationIv = layer.fresh.annotationIv;
     sub.hasAnnotations = Boolean(layer.fresh.annotationCt);
+    // The marks that came with it are new to the teacher.
+    sub.annotationAgentAt = layer.fresh.annotationAgentAt;
+    checkedLayer = null;
     baseStrokes = layer.serverStrokes;
     const mcState = { ...get(gradingStore).mcState };
     for (const row of layer.agentRows) {
@@ -457,8 +464,9 @@
     if (!$sessionStore.sessionKey) {
       throw new Error(translate("grading.page.saveLocked"));
     }
+    const annotationsChecked = checkedLayer === sub.id;
     // The new layer reaches `sub` only through a successful save: a failed one must leave the stored IV and "has marks" for the retry.
-    const { annotation, clearAnnotations } = await annotationWrite(sub, strokes, ownsStrokes, $sessionStore.sessionKey);
+    const { annotation, clearAnnotations } = await annotationWrite(sub, strokes, ownsStrokes, $sessionStore.sessionKey, annotationsChecked);
 
     // One path for rows, total and the all-server total (M2); OMR rows are carried forward, never cleared.
     await saveSubmissionScores(
@@ -466,10 +474,11 @@
       sub,
       subExercises.map((ex) => ex.id),
       values,
-      { mc, existing: sheet.loadedScores, read: sheet.read, clearAnnotations, parts, ifAnnotationIv, annotation },
+      { mc, existing: sheet.loadedScores, read: sheet.read, clearAnnotations, parts, ifAnnotationIv, annotation, annotationsChecked },
     );
     if (ownsStrokes) baseStrokes = strokes;
     sheet.saved = state;
+    if (annotationsChecked) checkedLayer = null;
     if (scope?.open !== null) updateOpen(sub, subExercises, values, parts, mcState);
     submissions = submissions.map((s) => (s.id === sub.id ? { ...sub } : s));
     // An edit made while this save ran is saved by the autosave's next run.
@@ -587,6 +596,7 @@
         {/snippet}
       </Alert>
     {/if}
+    <AgentLayerNotice sub={currentSub} onConfirm={() => { checkedLayer = currentSub.id; gradingStore.markDirty(); }} />
     <GradingWorkspace
       bind:this={workspace}
       {examId}

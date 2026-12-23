@@ -8,7 +8,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student). One read shared by two readers of the same record → `createKeyedOnce({ keepLast: true })` (the grade page's annotation layer).
 - Both manual-grading directions → `manual-grading/ScoreGrid` (`orientation`).
 - Grading score rows (exercise and part) → `grading/ScoreRow`.
-- Score edits → `grading/scoreEdits.ts`.
+- Score edits (typed, reset, recalculated from marks) → `grading/scoreEdits.ts`.
 - Every export → `export/ExportOptionsModal` (readable ZIP and/or the password-protected backup with "without exercise texts").
 - Backup inputs → `export/BackupFields` (also used by the Archive tab).
 - Checkbox list, progress bar and ZIP run of a raw export → `export/ExportOptionList`, `ExportProgressBar`, `runZipExport` (modal and the Results Archive tab).
@@ -28,7 +28,11 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Stored hybrid submissions (row plus scan/annotation blob, #414) → only `db/submissionRows.ts` (`getSubmissionRow(s)`, `putSubmissionRows`, `deleteSubmissionRows`, `submissionTables()` for a transaction scope); callers go through `submissionRepository` (list option `SubmissionListOpts`, `docs/dev/storage_modes.md` "Submission blobs").
 - Telling exam pages that an exam's data changed (#414) → `stores/examChanges.ts`: `emitExamChanged(examId)` after every write of exam-scoped data (repositories, result shares, deliveries, the offline-queue replay; `emitAllExamsChanged()` for exercise library writes), `watchExamChanges(examId, reload, { minGapMs, staleAfterMs })` to reload debounced and throttled (`flush()` runs a pending reload now, or a stale one with `staleAfterMs`; `loaded()` marks a successful load). The exam sidebar's data → `exam/examHeader.ts` `loadExamHeader` (one `GET /exams/{id}` with its embedded exercises via `examRepository.getWithExercises`).
 - A submission's scan → `submissionRepository.getScan` (server: raw bytes from `GET …/submissions/{id}/scan` through `api.getBinaryWithHeaders`, IV in `X-Scan-Iv`; hybrid: the blob) or `getById` (whole; `{ scan: false }` for the annotation layer only); scans never come inside JSON. The next student's scan ahead of time → `grading/scanPrefetch.ts` `ScanPrefetch` (one held, ciphertext only). The MC check's next items with their crops already drawn, plus the crop key/options card and prefetch share → `grading/mcItemPrefetch.ts` (`McItemPrefetch`, `mcCropKey`, `mcCropOptions`, `neighbourRectsOf`; #444). Pan/pinch/wheel zoom of one image → `ZoomableImage` (pointer events).
-- A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `mustQueueBehind` for a sheet's save behind its waiting ones (`services/sheetWrites.ts`), `resultWriteRefused` for a results write the `server_results` gate refused; the older repositories still hand-roll it).
+- A GDPR erasure against the offline queue → `services/offlineQueue.ts` (`withQueueHeld` around it, `dropWritesAbout`, `isErasureQueued`), deletes with `permanent: 'erasure'`; server trash results into this browser's trash → `trash/takeOver.ts`; a sealed scan from any binary endpoint → `submissionRepository.fetchScanAt`.
+- Sending held changes → `courses/heldCourseWrites.ts` `sendHeldWrites` (seats and teams with roster students only; ids via `seatedStudents`, `studentsInTeams`), never `releaseHeldWrites` from a component; refused changes → `RejectedWritesNotice.svelte`, `services/rejectedWrites.ts` `rejectedGroups`.
+- Removing localStorage entries by prefix → `utils/storage.ts` `removeLocalByPrefix`; suggestions → `recentValues.clearRecentValues`; what a deleted account leaves → `auth/accountTraces.ts`; a shortened address → `utils/maskEmail.ts`.
+- A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `mustQueueBehind` for a sheet's save behind its waiting ones (`services/sheetWrites.ts`), `resultWriteRefused` for a results write the `server_results` gate refused, `RESULTS_MOVE` and `RESULTS_ERASURE` (`trash/group.ts`) headers for the results mover and the GDPR erasure only; the older repositories still hand-roll it).
+- Deleting a grade item from the UI → `gradebook/deleteGradeItems.ts` (`deleteItemPage`, `deleteGradeColumn`), asked through `DeleteQuestion` (`gradebook/deleteQuestion.svelte.ts`): a sheet use's result and sign-up links end first.
 - GDPR audit entries → `gdpr/audit.ts` (`requireSessionKey`, `sealAuditEntry`).
 - CSV bytes → `csvBytes` (`analytics/csvExport.ts`).
 
@@ -79,6 +83,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Field hint, error and required state reach the control through `ui/Field` (`aria-describedby`, `aria-invalid`, `aria-required`, set on the element with the field's id).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
+- Asking a signed-in teacher for the second factor again → `security/FactorConfirmDialog` `confirm(send)`; the passkey as a confirmation → `services/secondFactor.ts` `passkeyConfirmation`.
 - Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).
 - Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix` (hidden app modules per row: `admin/ModuleBlocks`).
 - Whether a part of the app shows (app modules, #219) → `modules/modules.ts` (`$moduleOn`, `moduleEnabled`, `modulesForPath`, `applyModuleSwitch`, `moduleNeeds`; course tabs `courseTabsShown`, grade tabs `GRADE_TAB_MODULES`); the switch tree → `modules/ModuleToggles`; exam steps of switched-off modules → `visibleExamSteps`/`stepHidden` in `lib/exam/steps.ts`; main menu → `layout/mainNav.ts`; home tasks → `home/homeData.ts` `shownTasks` (`docs/dev/app_modules.md`).
@@ -117,7 +122,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Pointer input, strokes, palm guard, scratch-out, undo: see "Grading input and saving" in `docs/dev/grading_by_exercise.md`.
 - Strokes → only `grading/strokeRenderer.ts` (any `StrokeContext`: a canvas, or the connector's pdf-lib writer `bridge/pdfStrokes.ts`); mark fonts, extents and text wrapping only `grading/strokeGeometry.ts`.
 - Closing remark → only `grading/closingRemark.ts` (placement below the score table, flush right, the PDF gate).
-- AI marks: unconfirmed ones orange and dropped from every PDF; told apart, confirmed (per part through `partsReviewedAt`, `confirmAgentPart`, #237) and merged only through `grading/agentSuggestions.ts`; a 412 on the layer through `grading/annotationMerge.ts` (#361).
+- AI marks: unconfirmed ones orange and dropped from every PDF; told apart, confirmed (per part through `partsReviewedAt`, `confirmAgentPart`, #237) and merged only through `grading/agentSuggestions.ts`; a 412 on the layer through `grading/annotationMerge.ts` (#361). What the server recorded about the last writer → `db/agentWritten.ts`, applied by `decryptScore`/`decryptGradeEntry`.
 - Connector start commands → `agents/connectorSnippets.ts` + `settings/ConnectorSnippets`.
 - Strokes glowing before they vanish → `drawGlow` (`grading/strokeRenderer.ts`).
 - Annotation undo/redo → `grading/strokeHistory.ts` + `grading/annotationUndo.ts`.

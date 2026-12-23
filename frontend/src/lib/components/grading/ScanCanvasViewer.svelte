@@ -10,7 +10,7 @@
   import { ScanPrefetch } from "#lib/grading/scanPrefetch";
   import { sessionStore } from "#lib/stores/session";
   import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
-  import { recalculateAutoScores } from "#lib/grading/autoScore";
+  import { applyStampScores } from "#lib/grading/scoreEdits";
   import { loadLocalMcGroups, openAnnotation, openScan } from "#lib/db/dbEncryption";
   import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
   import { drawOmrOverlayForPage } from "#lib/grading/omrOverlay";
@@ -179,7 +179,7 @@
   const input: StrokeInput = new StrokeInput({
     strokes: () => strokes,
     persist: persistStrokes,
-    recalcScores,
+    recalcScores: () => recalcScores(),
     exercises: () => exercises,
     pageFromEvent,
     mapper: canvasMapper,
@@ -230,19 +230,14 @@
     gradingStore.setCurrentStrokes(next);
   }
 
-  function recalcScores() {
-    const state = get(gradingStore);
-    const next = recalculateAutoScores(exercises, strokes, state.scoreInputs, state.manualOverride, state.partInputs);
-    gradingStore.setPartInputs(next.partInputs);
-    gradingStore.setScoreInputs(next.scoreInputs);
-  }
+  const recalcScores = (byTeacher = true) => applyStampScores(exercises, strokes, byTeacher);
 
   /** Takes over a merged layer (AI marks an agent added while this page was open, issue #361); the history restarts, so an undo cannot drop them unseen. */
   export function replaceStrokes(next: VectorStroke[]) {
     input.discard();
     undoer.reset();
     persistStrokes(next);
-    recalcScores();
+    recalcScores(false);
     painter.redrawAll();
   }
 
@@ -320,7 +315,7 @@
       persistStrokes(parseStrokeLayer(annBytes));
       painter.redrawAll();
       if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser" && s.tool !== "text")) {
-        recalcScores();
+        recalcScores(false);
       }
     } else {
       persistStrokes([]);

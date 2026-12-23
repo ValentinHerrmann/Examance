@@ -58,7 +58,11 @@ export const misc: Translations['misc'] = {
     rejectedWrites: {
         heading: 'Changes refused by the server',
         body: 'The server refused {count} change(s) saved while offline when they were sent again; they were discarded. ' +
-            'Please check the affected data and enter it again if needed. Last error: {message}',
+            'Please check the affected data and enter it again if needed.',
+        affected: 'Affected: {affected}.',
+        exam: '“{title}” ({names})',
+        reason: 'Reason: {message}',
+        kinds: { students: 'students', papers: 'submissions', points: 'points', exam: 'exam details', courses: 'courses and grades', other: 'other' },
     },
     vaultIntegrity: {
         heading: 'Warning: some data could not be decrypted',

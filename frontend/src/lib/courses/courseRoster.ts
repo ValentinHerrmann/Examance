@@ -184,10 +184,14 @@ export async function deleteStudents(students: readonly RosterStudentRecord[], k
 
 export type RosterAction = 'remove' | 'delete' | 'erase';
 
-/** Runs a confirmed roster selection action; only `erase` deletes permanently (#448). Resolves false when a delete went through but left seats behind. */
-export async function runRosterAction(kind: RosterAction, members: readonly CourseMember[], key: CryptoKey | null): Promise<boolean> {
+/** Runs a confirmed roster selection action; only `erase` deletes permanently (#448). Resolves with what stayed behind: seats a delete could not free, or how many course rows an erasure could not read. */
+export async function runRosterAction(kind: RosterAction, members: readonly CourseMember[], key: CryptoKey | null): Promise<{ seatsLeft?: true; unreadable?: number }> {
   if (kind === 'remove') await removeFromCourse(members);
-  else if (kind === 'delete') return deleteStudents(members.map((m) => m.student), key);
-  else for (const m of members) await eraseRosterStudent(m.student.id); // NOSONAR: one student at a time, each audited
-  return true;
+  else if (kind === 'delete') return (await deleteStudents(members.map((m) => m.student), key)) ? {} : { seatsLeft: true };
+  else {
+    let unreadable = 0;
+    for (const m of members) unreadable = Math.max(unreadable, (await eraseRosterStudent(m.student.id)).unreadable); // NOSONAR: one student at a time, each audited
+    return unreadable ? { unreadable } : {};
+  }
+  return {};
 }

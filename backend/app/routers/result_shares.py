@@ -24,6 +24,7 @@ from app.schemas.result_share import (
 )
 from app.services import account_mail, bounces, ephemeral_store, result_deliveries, result_shares
 from app.services import audit as audit_svc
+from app.services.app_modules import module_blocked
 from app.services.capabilities import ensure_module, mail_configured
 from app.services.share_owner import ShareOwner
 
@@ -49,7 +50,10 @@ async def create_result_share(
     ensure_module(teacher, "result_sharing")
     if body.review_until is not None:
         ensure_module(teacher, "objections")
-    share = await result_shares.create_or_replace(db, teacher.id, ShareOwner.exam(exam.id), body)
+    # A blocked module offers no deadline to send, so a resend keeps the one the student was promised.
+    share = await result_shares.create_or_replace(
+        db, teacher.id, ShareOwner.exam(exam.id), body, keep_review=module_blocked(teacher, "objections")
+    )
     await audit_svc.log(db, request, teacher, "RESULT_SHARED", exam.id)
     return result_shares.to_out(share)
 
@@ -126,12 +130,13 @@ async def revoke_all_result_shares(
     teacher: TeachingTeacher,
     student_key: Annotated[
         str | None,
-        Query(pattern=r"^[0-9a-f]{64}$", description="Only this student's link (a deleted student)."),
+        Query(pattern=r"^[0-9a-f]{64}$", description="Only this student's link and delivery status (a deleted student)."),
     ] = None,
 ) -> None:
     """Revoke every link of the exam, or only one student's."""
     if student_key is not None:
         revoked = await result_shares.revoke_student(db, ShareOwner.exam(exam.id), student_key)
+        await result_deliveries.drop_student(db, ShareOwner.exam(exam.id), student_key)
     else:
         revoked = await result_shares.revoke(db, ShareOwner.exam(exam.id), None)
     if revoked:
@@ -191,7 +196,7 @@ async def submit_result_share_review(
             and await ephemeral_store.incr(f"review-mail:{share.id}", REVIEW_MAIL_INTERVAL_SECONDS) == 1
         ):
             mail = account_mail.review_notice_mail(
-                teacher.email, exam.title, account_mail.frontend_link(f"/exam/{exam.id}/results/share")
+                teacher.email, exam.title, account_mail.frontend_link(f"/exam/{exam.id}/review/objections")
             )
             background_tasks.add_task(account_mail.send_all, [mail])
     return Response(status_code=status.HTTP_204_NO_CONTENT)

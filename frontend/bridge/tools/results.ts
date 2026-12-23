@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { computeExamResults, exercisesOfRecord, gradingState } from '#lib/analytics/examResults';
 import { round2 } from '#lib/utils/decimals';
 import { calculateGradeFromPercentage } from '#lib/analytics/gradingKey';
-import { countUnconfirmedAgentScores, isAgentPartConfirmed, isAgentSuggestion, isScoreReviewed } from '#lib/grading/agentSuggestions';
+import { countUnconfirmedAgentScores, isAgentPartConfirmed, isAgentSuggestion, isHeldFromAgent, isScoreReviewed } from '#lib/grading/agentSuggestions';
 import { exerciseParts, restMax } from '#lib/grading/partScores';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { findVersion, hasSeveralVersions, versionIdOf } from '#lib/exam/versions';
@@ -12,7 +12,7 @@ import { base64ToUint8Array } from '#lib/crypto/aesGcm';
 import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
 import { loadExam, loadScores, loadStudents, loadSubmission, loadSubmissions, studentName, studentsBySubmission, submissionLabel } from '../results';
 import { answer, idPart, READ_TOOL } from './common';
-import { blockedBy } from './scores';
+import { blockedExercise } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 
@@ -27,7 +27,7 @@ function provenance(row: ExerciseScoreRecord | undefined): string | undefined {
 
 /** Whether the exercise's points are settled (the teacher's, or a confirmed AI suggestion) and whether AI tools may still write it (never MC questions). */
 export function lockState(ex: ExerciseRecord, row: ExerciseScoreRecord | undefined) {
-  const blocked = blockedBy(row);
+  const blocked = blockedExercise(ex, row);
   const confirmed = !!row && !row.decryptFailed && (isAgentSuggestion(row.omrMeta) ? !!row.omrMeta?.reviewedAt : blocked !== null);
   return { confirmed, locked_for_ai: isMcQuestion(ex) || blocked !== null };
 }
@@ -37,7 +37,7 @@ export function exerciseView(ex: ExerciseRecord, row: ExerciseScoreRecord | unde
   const rest = parts.length ? restMax(ex) : 0;
   // A lock is per exercise; a part the teacher confirmed alone is locked on its own (issue #237).
   const lock = lockState(ex, row);
-  const partLock = (key: string) => (isAgentSuggestion(row?.omrMeta) && isAgentPartConfirmed(row?.omrMeta, key) ? { confirmed: true, locked_for_ai: true } : lock);
+  const partLock = (key: string) => (isAgentSuggestion(row?.omrMeta) && isHeldFromAgent(row?.omrMeta, key) ? { confirmed: isAgentPartConfirmed(row?.omrMeta, key), locked_for_ai: true } : lock);
   return {
     exercise_id: ex.id,
     name: ex.title || ex.name,
@@ -54,7 +54,7 @@ export function exerciseView(ex: ExerciseRecord, row: ExerciseScoreRecord | unde
 /** Ids of the free-text exercises AI tools may no longer write (MC questions are always locked and left out); undefined when none. */
 function lockedExercises(own: ExerciseRecord[], rows: ExerciseScoreRecord[]): string[] | undefined {
   const byExercise = new Map(rows.map((r) => [r.exerciseId, r]));
-  const ids = own.filter((ex) => !isMcQuestion(ex) && blockedBy(byExercise.get(ex.id)) !== null).map((ex) => ex.id);
+  const ids = own.filter((ex) => !isMcQuestion(ex) && blockedExercise(ex, byExercise.get(ex.id)) !== null).map((ex) => ex.id);
   return ids.length ? ids : undefined;
 }
 
