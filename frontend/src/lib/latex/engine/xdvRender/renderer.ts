@@ -5,6 +5,18 @@ import { FontStore, type FontTree, type OutlineSource, type PathLike } from './f
 import { NotDrawable } from './pdfObjects';
 import { parseXdv, type ParsedXdv } from './xdv';
 
+/** Longest side and largest area of a drawn page's canvas in pixels; a larger page is shown from the PDF (A4 at 500 % on a 2x screen still fits). */
+export const MAX_CANVAS_SIDE = 16384;
+export const MAX_CANVAS_AREA = 64 * 2 ** 20;
+
+/** The canvas size of a page at *scale*; throws NotDrawable above the limits. */
+function canvasSize(size: PageSize, scale: number): [number, number] {
+  const width = Math.ceil(size.width * scale);
+  const height = Math.ceil(size.height * scale);
+  if (Math.max(width, height) > MAX_CANVAS_SIDE || width * height > MAX_CANVAS_AREA) throw new NotDrawable(`page size ${width}x${height}`);
+  return [width, height];
+}
+
 /** A canvas of the host: OffscreenCanvas in the worker, @napi-rs/canvas under Node. */
 export interface CanvasHost<B> {
   create(width: number, height: number): { ctx: DrawContext; finish(): B };
@@ -48,11 +60,12 @@ export class PageRenderer<B> {
   async render({ doc, scan }: PreparedXdv, number: number, scale: number): Promise<RenderedPage<B>> {
     const size = scan.sizes[number] ?? { width: 595.276, height: 841.89 };
     try {
+      const [width, height] = canvasSize(size, scale);
       for (const { font, glyph } of glyphsOf(doc, scan, number)) {
         const f = doc.fonts.get(font);
         if (!f || !(await this.fonts.prepare(f, glyph))) throw new NotDrawable(`glyph ${glyph} of ${f?.kind === 'tfm' ? f.name : (f?.path ?? font)}`); // NOSONAR: glyphs load one by one from one font instance
       }
-      const canvas = this.host.create(Math.ceil(size.width * scale), Math.ceil(size.height * scale));
+      const canvas = this.host.create(width, height);
       drawPage(canvas.ctx, doc, scan, number, this.fonts, scale);
       return { drawable: true, image: canvas.finish(), size };
     } catch (err) {
