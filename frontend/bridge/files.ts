@@ -41,13 +41,16 @@ async function realPath(full: string): Promise<string> {
   }
 }
 
-/** The file *target* names with its folder's links resolved; a link in the file's own place is refused. */
-async function realTarget(target: string, label: string): Promise<string> {
+/** The file *target* names with its folder's links resolved (its own name as given, see `refuseLink`). */
+async function realTarget(target: string): Promise<string> {
   const full = path.resolve(target);
-  const real = path.join(await realPath(path.dirname(full)), path.basename(full));
-  const link = await fs.lstat(real).then((s) => s.isSymbolicLink(), () => false);
+  return path.join(await realPath(path.dirname(full)), path.basename(full));
+}
+
+/** Refuses a link in the file's own place; *full* is inside its folder by then. */
+async function refuseLink(full: string, label: string): Promise<void> {
+  const link = await fs.lstat(full).then((s) => s.isSymbolicLink(), () => false);
   if (link) throw new Error(`${label} is a symbolic link; use the file it points to, or another name.`);
-  return real;
 }
 
 /** Whether *full* (links resolved) lies inside *root*; the root itself does not count. */
@@ -58,10 +61,11 @@ async function within(full: string, root: string): Promise<boolean> {
 /** Writes *bytes* to *target* (creating its folder, owner-only permissions) and returns the absolute path. */
 export async function writeLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<string> {
   if (!exts.includes(path.extname(target).toLowerCase())) throw refused(config, exts, label);
-  const full = await realTarget(target, label);
+  const full = await realTarget(target);
   const roots = [process.cwd(), ...(opts.cache === false ? [] : [config.cacheDir]), ...(opts.extraRoot ? [opts.extraRoot] : [])];
   for (const root of roots) {
     if (await within(full, root)) { // NOSONAR: at most three folders
+      await refuseLink(full, label); // NOSONAR: at most three folders
       await writeOwnerOnly(full, bytes, opts.overwrite === true, label);
       return full;
     }
@@ -112,9 +116,10 @@ export async function privateTempDir(): Promise<string> {
 /** Reads *target* (at most *maxBytes*) and returns its absolute path and content. */
 export async function readLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, maxBytes: number): Promise<{ path: string; content: Buffer }> {
   if (!exts.includes(path.extname(target).toLowerCase())) throw refused(config, exts, label);
-  const full = await realTarget(target, label);
+  const full = await realTarget(target);
   for (const root of [process.cwd(), config.cacheDir]) {
     if (await within(full, root)) { // NOSONAR: two folders
+      await refuseLink(full, label); // NOSONAR: two folders
       if ((await fs.stat(full)).size > maxBytes) throw new Error(`${label} is larger than ${Math.round(maxBytes / 1048576)} MB.`);
       return { path: full, content: await fs.readFile(full, { flag: O_RDONLY | O_NOFOLLOW }) };
     }
