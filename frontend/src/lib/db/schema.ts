@@ -279,7 +279,7 @@ export interface OmrScoreMeta {
   reviewedAt?: string;
   /** Agent rows with parts: when each part (letter or `REST_KEY`) was confirmed on its own. */
   partsReviewedAt?: Record<string, string>;
-  /** Agent rows: confirmations from before the agent's last write (the whole row, single parts). The app asks for them again; AI tools never change these points (`isHeldFromAgent`). */
+  /** Agent rows: when the teacher set the points of an open suggestion or confirmed them before the agent's last write (the whole row, single parts). The app still asks for confirmation; AI tools never change these points (`isHeldFromAgent`). */
   earlierReview?: { row?: string; parts?: Record<string, string> };
     /** Detection batch that produced this row (when, params, algorithm version). Absent on rows detected before settings existed ("not recorded", don't assume current defaults). Carried through review actions (mcScore.ts spreads `omrMeta`) so a verified row keeps its detection provenance. */
   run?: OmrRunInfo;

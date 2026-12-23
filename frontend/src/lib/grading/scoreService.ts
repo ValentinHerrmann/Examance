@@ -6,7 +6,7 @@ import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { sessionStore } from '#lib/stores/session';
 import { hasPartValues, type PartScores } from '#lib/grading/partScores';
-import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
+import { heldFromAgent, isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import { completeTotal } from '#lib/grading/examTotals';
 
 /** Live MC state of the grade page; other views carry the stored row's values forward. */
@@ -57,7 +57,8 @@ function planRow(
         exerciseId,
         score,
         selectedOptions: mc?.selectedOptions ?? row?.selectedOptions,
-        omrMeta: mc?.omrMeta ?? row?.omrMeta,
+        // Without the grading page's state (score grid, paste import) every changed value was typed.
+        omrMeta: mc?.omrMeta ?? (row?.omrMeta && !opts.mc && score !== row.score ? heldFromAgent(row.omrMeta) : row?.omrMeta),
         partScores: keptParts,
       },
       effective: score ?? null,

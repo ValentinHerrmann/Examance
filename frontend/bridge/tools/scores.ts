@@ -32,16 +32,16 @@ type Suggestion = z.infer<typeof suggestion>;
 export function blockedBy(row: ExerciseScoreRecord | undefined): string | null {
   if (!row) return null;
   if (row.decryptFailed) return 'unreadable: the stored row could not be opened';
-  if (isAgentSuggestion(row.omrMeta)) return isHeldFromAgent(row.omrMeta) ? 'already_confirmed: the teacher confirmed the points here' : null;
+  if (isAgentSuggestion(row.omrMeta)) return isHeldFromAgent(row.omrMeta) ? 'already_confirmed: the teacher set or confirmed the points here' : null;
   if (row.omrMeta || hasValues(row)) return 'already_confirmed: the exercise has points from the teacher or the scan';
   return null;
 }
 
-/** Why AI tools may not write one part (*key*, or `REST_KEY` for marks without a part) of an exercise: the row's lock, or the teacher confirmed that part alone (issue #237). */
+/** Why AI tools may not write one part (*key*, or `REST_KEY` for marks without a part) of an exercise: the row's lock, or the teacher set or confirmed that part alone (issue #237). */
 export function blockedPart(row: ExerciseScoreRecord | undefined, key: string): string | null {
   const reason = blockedBy(row);
   if (reason || !isAgentSuggestion(row?.omrMeta) || !isHeldFromAgent(row?.omrMeta, key)) return reason;
-  return `already_confirmed: the teacher confirmed ${key === REST_KEY ? 'the points outside the parts' : `part ${key}`} of this AI suggestion`;
+  return `already_confirmed: the teacher set or confirmed ${key === REST_KEY ? 'the points outside the parts' : `part ${key}`} of this AI suggestion`;
 }
 
 /** Why AI tools may not write anything of an exercise: the row's lock, or each of its parts is confirmed on its own (the row may still wait for the teacher). */
@@ -49,7 +49,7 @@ export function blockedExercise(ex: ExerciseRecord, row: ExerciseScoreRecord | u
   const keys = agentPartKeys(ex);
   const reason = blockedBy(row);
   if (reason || keys.length === 0 || keys.some((key) => blockedPart(row, key) === null)) return reason;
-  return 'already_confirmed: the teacher confirmed every part of this exercise';
+  return 'already_confirmed: the teacher set or confirmed every part of this exercise';
 }
 
 /** A cleared value is stored as null (sealed JSON), so only a number, a ticked option or a part value counts. */

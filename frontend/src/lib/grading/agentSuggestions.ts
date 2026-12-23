@@ -26,11 +26,11 @@ export function agentPartKeys(ex: PartExercise & { questionType?: string }): str
 /** Whether one part of an agent row is confirmed (the whole row, or that part alone). */
 export const isAgentPartConfirmed = (meta: Meta, key: string): boolean => !!meta?.reviewedAt || !!meta?.partsReviewedAt?.[key];
 
-/** Whether AI tools must keep the points of an agent row, or of its part *key*: the teacher confirmed them, also before the agent's last write (`earlierReview`). */
+/** Whether AI tools must keep the points of an agent row, or of its part *key*: the teacher set or confirmed them, also before the agent's last write (`earlierReview`). */
 export const isHeldFromAgent = (meta: Meta, key?: string): boolean =>
   !!meta?.reviewedAt || !!meta?.earlierReview?.row || (key !== undefined && !!(meta?.partsReviewedAt?.[key] ?? meta?.earlierReview?.parts?.[key]));
 
-/** The parts of an agent row AI tools must keep, confirmed now or before. */
+/** The parts of an agent row AI tools must keep, set or confirmed now or before. */
 export const partsHeldFromAgent = (meta: Meta): string[] => Object.keys({ ...meta?.earlierReview?.parts, ...meta?.partsReviewedAt });
 
 /** An agent suggestion whose part *key* the teacher has not confirmed yet. */
@@ -164,4 +164,11 @@ export function collectAgentSuggestions(
     }
   });
   return [...items.filter((it) => !it.reviewedAt), ...items.filter((it) => it.reviewedAt)];
+}
+
+/** The teacher set these points of an open suggestion (the whole row, or part *key*): AI tools keep them, the suggestion stays open. */
+export function heldFromAgent<T extends NonNullable<Meta>>(meta: T, key?: string, at = new Date().toISOString()): T {
+  if (!isAgentSuggestion(meta) || isHeldFromAgent(meta, key)) return meta;
+  const held = meta.earlierReview;
+  return { ...meta, earlierReview: key === undefined ? { ...held, row: at } : { ...held, parts: { ...held?.parts, [key]: at } } };
 }
