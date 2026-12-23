@@ -98,7 +98,7 @@
   </Modal>
 {:else if current?.kind === "saveConflict"}
   <Modal open topmost size="small" role="alertdialog" title={$t("common.saveConflict.title")} onClose={close}>
-    <p class="m-0 whitespace-pre-line leading-normal text-muted">{$t("common.saveConflict.message")}</p>
+    <p class="m-0 whitespace-pre-line leading-normal text-muted">{$t(current.gradedSheet ? "common.saveConflict.sheetMessage" : "common.saveConflict.message")}</p>
     {#snippet footer()}
       <Button variant="text" onClick={close}>{$t("common.saveConflict.later")}</Button>
       <Button variant="outlined" onClick={() => choose("theirs")}>{$t("common.saveConflict.takeTheirs")}</Button>
