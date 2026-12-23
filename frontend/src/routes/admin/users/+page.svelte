@@ -14,6 +14,8 @@
     rejectUser,
     removeAllowedDomain,
     resendSetPasswordLink,
+    resetFactors,
+    type FactorResetReason,
     updateAllowedDomain,
     updateUserFeatures,
     type AccountFeatures,
@@ -28,6 +30,7 @@
   import { safeLocalStorage } from "#lib/utils/storage";
   import PendingAccounts from "#lib/components/admin/PendingAccounts.svelte";
   import AccountList from "#lib/components/admin/AccountList.svelte";
+  import ResetFactorsDialog from "#lib/components/admin/ResetFactorsDialog.svelte";
   import InviteForm from "#lib/components/admin/InviteForm.svelte";
   import AllowedDomains from "#lib/components/admin/AllowedDomains.svelte";
   import MaintenanceControl from "#lib/components/admin/MaintenanceControl.svelte";
@@ -50,6 +53,8 @@
   let notices = $state<Record<Section, Notice>>({ pending: null, accounts: null, invite: null, domains: null, maintenance: null, reports: null });
   let rejecting = $state.raw<AdminUser | null>(null);
   let deleting = $state.raw<AdminUser | null>(null);
+  /** The account whose sign-in factors are about to be reset. */
+  let resettingFactors = $state<AdminUser | null>(null);
   let deleteKeepsExercises = $state(false);
 
   // One task per tab, so a phone shows one short screen at a time. The choice is remembered per browser.
@@ -175,10 +180,23 @@
   function handleResendInvite(user: AdminUser) {
     return run("accounts", user.id, "admin.accounts.failed", async () => {
       const res = await resendSetPasswordLink(user.id);
+      const sent = user.password_blocked ? "admin.accounts.linkResent" : "admin.accounts.resent";
       notices.accounts = res.password_reset_sent
-        ? success(translate("admin.accounts.resent", { email: user.email }))
+        ? success(translate(sent, { email: user.email }))
         : { severity: "warning", text: translate("admin.accounts.resendMailFailed", { email: user.email }) };
     });
+  }
+
+  async function confirmResetFactors(user: AdminUser, reason: FactorResetReason) {
+    await run("accounts", user.id, "admin.accounts.failed", async () => {
+      const res = await resetFactors(user.id, reason);
+      replaceUser(res.user);
+      const vars = { email: user.email };
+      if (res.password_reset_sent === null) notices.accounts = success(translate("admin.resetFactors.done", vars));
+      else if (res.password_reset_sent) notices.accounts = success(translate("admin.resetFactors.doneBlocked", vars));
+      else notices.accounts = { severity: "warning", text: translate("admin.resetFactors.doneMailFailed", vars) };
+    });
+    resettingFactors = null;
   }
 
   async function handleInvite(email: string, role: "teacher" | "admin", features: AccountFeatures): Promise<boolean> {
@@ -292,6 +310,7 @@
               {busy}
               onToggleFeature={handleToggleUserFeature}
               onResendInvite={handleResendInvite}
+              onResetFactors={(user) => (resettingFactors = user)}
               ownId={$sessionStore.teacherId}
               onDelete={(user) => {
                 deleteKeepsExercises = false;
@@ -360,3 +379,5 @@
 >
   <Checkbox bind:checked={deleteKeepsExercises} disabled={busy.size > 0} label={$t("admin.accounts.keepExercises")} />
 </ConfirmDialog>
+
+<ResetFactorsDialog user={resettingFactors} busy={busy.size > 0} onConfirm={confirmResetFactors} onCancel={() => (resettingFactors = null)} />

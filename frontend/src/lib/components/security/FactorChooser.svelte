@@ -16,6 +16,8 @@
     onPasskey: () => Promise<void>;
     /** Passkey of the old address during a domain move (issue #198); shown only on the new address. */
     onLegacyPasskey?: () => Promise<void>;
+    /** Replaces the sign-in's line under the heading. */
+    intro?: string;
     errorMsg?: string;
     /** The page's automatic passkey prompt is open. */
     passkeyPending?: boolean;
@@ -27,6 +29,7 @@
     onPassword,
     onPasskey,
     onLegacyPasskey,
+    intro,
     errorMsg = $bindable(""),
     passkeyPending = false
   }: Props = $props();
@@ -101,7 +104,7 @@
       <h2 class="m-0 text-xl font-medium text-content">
         {$t("security.factors.chooserTitle")}
       </h2>
-      <p class="mt-1 text-sm text-muted">{$t("security.factors.chooserIntro")}</p>
+      <p class="mt-1 text-sm text-muted">{intro ?? $t("security.factors.chooserIntro")}</p>
     </div>
 
     {#if passkeyPending}

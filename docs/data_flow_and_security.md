@@ -94,7 +94,8 @@ factor.
   key (`409 ERR_KEY_ENVELOPE_EXISTS`) unless it names the one it replaces, which
   only "start fresh" does; that also ends the account's other sessions and agent
   tokens. When two devices sign in for the first time at once, both open the stored
-  key. The browser writes a key copy only for the data key in use.
+  key. The browser writes a key copy only for the data key in use. Replacing the data
+  key or the recovery copy needs the second factor again (`403 ERR_CONFIRMATION_REQUIRED`).
 * **Missing key copies.** If an account holds data but its key copies are missing on
   the server, nothing is stored unless an existing record opens; the sign-in then
   says to contact the administrator (`docs/backup_and_restore.md`).
@@ -235,7 +236,7 @@ code twice, and Argon2 hashing runs off the event loop.
 
 ### Session lifetime and fast reopen (#424)
 
-The access cookie lives 15 minutes and is refreshed silently; the refresh cookie rotates on every use. Since #424 a session has an **absolute cap of 7 days** (`SESSION_MAX_DAYS`) counted from the last full sign-in (`auth_time` on the refresh token, carried over every rotation); past it `/auth/refresh` revokes the row and answers 401, and the cookie's max-age never outlasts the cap. A new sign-in revokes the refresh row the browser presented, and removing a factor (authenticator app or passkey) revokes every other session of the account.
+The access cookie lives 15 minutes and is refreshed silently; the refresh cookie rotates on every use. Since #424 a session has an **absolute cap of 7 days** (`SESSION_MAX_DAYS`) counted from the last full sign-in (`auth_time` on the refresh token, carried over every rotation); past it `/auth/refresh` revokes the row and answers 401, and the cookie's max-age never outlasts the cap. A new sign-in revokes the refresh row the browser presented, and a password change, removing a factor (authenticator app or passkey), an admin's factor reset, a role change and starting with a new data key end every other session of the account at once: each token carries the account's `sessions_valid_from` it was issued under and is valid only while that is unchanged.
 
 The **idle lock** (60 minutes, `db/hygiene.ts`) drops the tab's keys but keeps the server session, so `/unlock` can **resume** it: one factor (password, PRF passkey or recovery code) unwraps the data key from the envelope the live session can already fetch. This adds no exposure: a live full-scope cookie plus the password opens the data through the API today. The navbar's lock button stays a full sign-out that revokes the session. Details: `docs/dev/session_key_wrap.md` "Fast reopen".
 
