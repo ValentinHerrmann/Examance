@@ -107,7 +107,7 @@ export const help = {
             },
             s5: {
                 h: 'Gelöschtes zurückholen',
-                p1: 'Was Sie löschen, liegt 7 Tage im Papierkorb (Kontomenü) und lässt sich dort wiederherstellen. Die Server-Kopie, die nach einem Wechsel zu „Hybrid“ übrig bleibt, wird nach 7 Tagen gelöscht und lässt sich in der App nicht zurückholen.',
+                p1: 'Was Sie löschen, liegt 7 Tage im Papierkorb (Kontomenü) und lässt sich dort wiederherstellen. Die Server-Kopie, die nach einem Wechsel zu „Hybrid“ übrig bleibt, wird nach 7 Tagen gelöscht und lässt sich in der App nicht zurückholen. Was dort noch im Papierkorb liegt, übernimmt beim Löschen der Kopie der Papierkorb dieses Browsers.',
             },
         },
         exercises: {
@@ -441,7 +441,7 @@ export const help = {
             },
             s4: {
                 h: 'Was sofort gelöscht wird',
-                p1: 'Die Löschung einer Person nach DSGVO in den Einstellungen wirkt sofort und läuft nicht über den Papierkorb, ebenso das Löschen des Kontos und das Leeren des lokalen Arbeitsbereichs. Auch Ergebnisse, deren Aufbewahrungsfrist abläuft, werden direkt gelöscht.',
+                p1: 'Die Löschung einer Person nach DSGVO in den Einstellungen wirkt sofort, läuft nicht über den Papierkorb und entfernt die Person auch aus Einträgen, die schon darin liegen. Ebenso sofort wirken das Löschen des Kontos und das Leeren des lokalen Arbeitsbereichs. Auch Ergebnisse, deren Aufbewahrungsfrist abläuft, werden direkt gelöscht.',
                 p2: 'Für ältere Einträge wenden Sie sich an Ihre Administration: Sie kann Einträge aus der nächtlichen Sicherung in Ihren Papierkorb zurückkopieren, solange eine Sicherung aus dieser Zeit noch existiert. Von dort stellen Sie sie wie gewohnt wieder her.',
             },
         },

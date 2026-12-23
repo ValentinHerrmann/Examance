@@ -108,7 +108,7 @@ export const help: Translations['help'] = {
             },
             s5: {
                 h: 'Getting deleted data back',
-                p1: 'Whatever you delete spends 7 days in the trash (account menu), where you can restore it. The server copy left behind by a switch to “Hybrid” is removed after 7 days and cannot be brought back from the app.',
+                p1: 'Whatever you delete spends 7 days in the trash (account menu), where you can restore it. The server copy left behind by a switch to “Hybrid” is removed after 7 days and cannot be brought back from the app. What is still in the trash there moves to this browser’s trash when you delete that copy.',
             },
         },
         exercises: {
@@ -442,7 +442,7 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'What is deleted immediately',
-                p1: 'Erasing a student under the GDPR in the settings takes effect at once and does not go through the trash, and neither do deleting your account and clearing the local workspace. Results whose retention period expires are removed directly as well.',
+                p1: 'Erasing a student under the GDPR in the settings takes effect at once and does not go through the trash; it also removes the student from entries already in it. Deleting your account and clearing the local workspace take effect at once as well. Results whose retention period expires are removed directly as well.',
                 p2: 'For older entries, ask your administrator: they can copy entries from the nightly backup back into your trash as long as a backup from that time still exists. You then restore them from there as usual.',
             },
         },

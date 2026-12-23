@@ -117,6 +117,7 @@ async def delete_grade_item(
         await _refuse_agent_delete(db, row.id, permanent)
     snap = await trash_snapshots.snapshot_grade_item(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("grade_item", "grade_entry"), item_id=row.id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         label = await sealed_rows.course_label(db, row.course_id)
@@ -182,6 +183,7 @@ async def delete_grade_entry(
         raise sealed_rows.not_found(*_ENTRY_MISSING)
     snap = await trash_snapshots.snapshot_grade_entry(db, row.id)
     if permanent:
+        await trash.purge_copies(db, teacher, ("grade_entry",), item_id=row.item_id, student_id=row.student_id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
         item = await db.get(GradeItem, row.item_id)

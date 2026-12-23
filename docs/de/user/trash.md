@@ -42,11 +42,11 @@ Für jeden Eintrag können Sie:
 
 ## Hybrid-Modus {#hybrid}
 
-Speichern Sie Ihre Ergebnisse im Browser („Hybrid“), liegt der Papierkorb für diese Ergebnisse ebenfalls in diesem Browser. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser wiederherstellen und nur, solange Ihr Konto im Hybrid-Modus ist. Ist der Server beim Wiederherstellen nicht erreichbar, zeigt die Seite einen Fehler und der Eintrag bleibt im Papierkorb, sodass Sie es später erneut versuchen können. Sichern Sie Ihre Ergebnisse wie gewohnt mit einem `.examance`-Archiv; der Papierkorb ersetzt keine Sicherung.
+Speichern Sie Ihre Ergebnisse im Browser („Hybrid“), liegt der Papierkorb für diese Ergebnisse ebenfalls in diesem Browser. Er erscheint auf derselben Seite, lässt sich aber nur in diesem Browser wiederherstellen und nur, solange Ihr Konto im Hybrid-Modus ist. Ist der Server beim Wiederherstellen nicht erreichbar, zeigt die Seite einen Fehler und der Eintrag bleibt im Papierkorb, sodass Sie es später erneut versuchen können. Wechseln Sie zu Hybrid und löschen die Kopie auf dem Server, ziehen gelöschte Ergebnisse, die dort noch im Papierkorb liegen, für ihre restlichen Tage in den Papierkorb dieses Browsers um. Sichern Sie Ihre Ergebnisse wie gewohnt mit einem `.examance`-Archiv; der Papierkorb ersetzt keine Sicherung.
 
 ## Löschen auf Antrag {#gdpr}
 
-Das Löschen der Daten einer Person in den **Einstellungen** (Recht auf Löschung nach DSGVO) wirkt sofort und läuft **nicht** über den Papierkorb. Es lässt sich nicht rückgängig machen. Wenn Sie Ihr Konto löschen, wird auch Ihr Papierkorb gelöscht.
+Das Löschen der Daten einer Person in den **Einstellungen** (Recht auf Löschung nach DSGVO) wirkt sofort und läuft **nicht** über den Papierkorb. Es entfernt die Person auch aus Einträgen, die schon im Papierkorb liegen. Es lässt sich nicht rückgängig machen. Wenn Sie Ihr Konto löschen, wird auch Ihr Papierkorb gelöscht.
 
 ## Brauchen Sie etwas Älteres? {#older}
 

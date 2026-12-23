@@ -29,10 +29,12 @@ const SCAN_IV_HEADER = 'X-Scan-Iv';
 /** Scans fetched at once by a list read with `includeScans`: bounded memory and no wall of parallel downloads. */
 const SCAN_FETCH_BATCH = 4;
 
-/** One submission's sealed scan as raw bytes from the binary endpoint (issue #414), never base64 inside JSON; null when it has none. */
-async function fetchServerScan(examId: string, id: string): Promise<SealedScan | null> {
+const fetchServerScan = (examId: string, id: string) => fetchScanAt(`/exams/${examId}/submissions/${id}/scan`);
+
+/** One submission's sealed scan as raw bytes from a binary endpoint (issue #414; the trash has its own path), never base64 inside JSON; null when it has none. */
+export async function fetchScanAt(path: string): Promise<SealedScan | null> {
   try {
-    const res = await api.getBinaryWithHeaders(`/exams/${examId}/submissions/${id}/scan`, [SCAN_IV_HEADER], { silentError: true });
+    const res = await api.getBinaryWithHeaders(path, [SCAN_IV_HEADER], { silentError: true });
     const iv = res.headers[SCAN_IV_HEADER];
     if (!iv) throw new Error('The scan arrived without its IV.');
     return { ct: new Uint8Array(res.bytes), iv: base64ToUint8Array(iv) };
