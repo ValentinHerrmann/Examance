@@ -83,6 +83,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     forbid_environ_reads()  # before the first compile can spawn TeX
 
+    if not settings.server_latex_available:
+        logger.warning(
+            "LATEX_WORKER_URL is not set: LaTeX compiles only in the browser (docs/hosting.md, 4.5)."
+        )
+
     if not settings.SMTP_HOST:
         if not settings.is_dev:
             logger.warning(

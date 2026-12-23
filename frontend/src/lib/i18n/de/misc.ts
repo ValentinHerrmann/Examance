@@ -6,6 +6,7 @@ export const misc = {
         prepare: 'Wird entpackt…',
         prepareStep: 'Paket {step} von {steps} wird entpackt…',
         engineUnavailable: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und für Ihr Konto ist die Kompilierung auf dem Server nicht freigeschaltet. Schließen Sie andere Tabs oder fragen Sie Ihre Administration nach der Server-Kompilierung.',
+        engineUnavailableNoServer: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und auf diesem Server ist die Server-Kompilierung nicht eingerichtet. Schließen Sie andere Tabs oder verwenden Sie ein Gerät mit mehr Arbeitsspeicher.',
         locationExercise: 'Aufgabe „{label}“, Zeile {line}',
         locationGenerated: 'Vom Programm erzeugter Rahmen (Kopf, Präambel), Zeile {line}',
         showLog: 'Vollständiges LaTeX-Log',
