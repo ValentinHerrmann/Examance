@@ -80,6 +80,23 @@ const isWritten = (planned: ExerciseScoreRecord, stored: ExerciseScoreRecord | u
 const isStored = (submissionId: string, exerciseId: string, stored: ExerciseScoreRecord | undefined, read: SheetRead | undefined): boolean =>
   read ? ivOf(knownVersion(read, submissionId, exerciseId)) !== null : stored !== undefined;
 
+/** The rows one save writes and deletes, and the score every exercise ends up with. */
+function planSave(submissionId: string, exerciseIds: readonly string[], existing: ReadonlyMap<string, ExerciseScoreRecord>, values: ReadonlyMap<string, number | null>, opts: SaveOpts) {
+  const toSave: ExerciseScoreRecord[] = [];
+  const toClear: string[] = [];
+  const effective = new Map<string, number | null>();
+  for (const exerciseId of exerciseIds) {
+    const row = existing.get(exerciseId);
+    const plan: RowPlan = values.has(exerciseId)
+      ? planRow(submissionId, exerciseId, row, values.get(exerciseId), opts)
+      : { effective: row?.score ?? null };
+    if (plan.row && isWritten(plan.row, row, opts.read)) toSave.push(plan.row);
+    if (plan.clear && isStored(submissionId, exerciseId, row, opts.read)) toClear.push(exerciseId);
+    effective.set(exerciseId, plan.effective);
+  }
+  return { toSave, toClear, effective };
+}
+
 /** Saves `values` (exercise id -> score; `null` clears, a missing id stays as it is) and the submission's total, which is set only when every exercise of `exerciseIds` has a score. Never deletes a row carrying OMR data (an AI suggestion is not), part scores of a partly graded exercise, or one that failed to decrypt: they only look ungraded (frontend `CLAUDE.md`). Returns the effective score per exercise. */
 export async function saveSubmissionScores(
   examId: string,
@@ -93,19 +110,7 @@ export async function saveSubmissionScores(
     opts.existing ??
     new Map((await scoreRepository.getBySubmissionId(examId, submission.id, key)).map((r) => [r.exerciseId, r]));
 
-  const toSave: ExerciseScoreRecord[] = [];
-  const toClear: string[] = [];
-  const effective = new Map<string, number | null>();
-  for (const exerciseId of exerciseIds) {
-    const row = existing.get(exerciseId);
-    const plan: RowPlan = values.has(exerciseId)
-      ? planRow(submission.id, exerciseId, row, values.get(exerciseId), opts)
-      : { effective: row?.score ?? null };
-    if (plan.row && isWritten(plan.row, row, opts.read)) toSave.push(plan.row);
-    if (plan.clear && isStored(submission.id, exerciseId, row, opts.read)) toClear.push(exerciseId);
-    effective.set(exerciseId, plan.effective);
-  }
-
+  const { toSave, toClear, effective } = planSave(submission.id, exerciseIds, existing, values, opts);
   await scoreRepository.saveMany(examId, submission.id, toSave, key, opts.read ? { sheet: { read: opts.read, exerciseIds } } : {});
   if (opts.read) for (const row of toSave) opts.existing?.set(row.exerciseId, row);
   // Cleared scores and annotations of one save are one trash entry (issue #125).
