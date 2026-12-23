@@ -719,7 +719,7 @@ describe("grouping one student's pages (personalised copies)", () => {
 
   it("stores a scan of only such a page with that one page, its MC answers unread", async () => {
     const omrPool = { dispatch: vi.fn() };
-    const result = await upload([[pc(9999)]], omrPool, [{ ...blankPages, bubbles: [{}] }]);
+    const result = await upload([[pc(9999, STUDENTS[0].id)]], omrPool, [{ ...blankPages, bubbles: [{}] }]);
     expect(Object.values(await scans())).toEqual([[0]]);
     expect(omrPool.dispatch).not.toHaveBeenCalled();
     expect(result.pageCount).toBe(1);
