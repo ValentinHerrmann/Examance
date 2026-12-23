@@ -172,7 +172,9 @@ Self-registration is always available; it needs working mail delivery (`SMTP_HOS
 - **Limits**: this route is rate-limited to 10
   per minute per IP (`429`). At most `LATEX_MAX_CONCURRENT_COMPILES` (default 2) TeX runs
   happen at once per LaTeX worker; a request waits for a slot up to its own compile timeout
-  (30 s preview, 120 s exam) and then gets `504 ERR_COMPILE_TIMEOUT`.
+  (30 s preview, 120 s exam) and then gets `504 ERR_COMPILE_TIMEOUT`. A compile that needs more than
+  1 GB of memory, a file over 100 MB, 200 MB of files in total or a PDF over 64 MB gets
+  `422 ERR_COMPILE_FAILED` with a message that says so.
 
 ---
 

@@ -188,6 +188,8 @@ The limit per run uses Landlock, part of the Linux kernel since 5.13 (for exampl
 $COMPOSE logs latex | grep "TeX runs"
 ```
 
+The `latex` container may use at most 1536 MB of memory, so a runaway document ends its own compile instead of slowing the other services. `LATEX_MEMORY_LIMIT` in `.env` changes that (for example `1g` on a small server with `LATEX_MAX_CONCURRENT_COMPILES=1`, or `3g` with more compiles at once: plan about 500 MB per compile plus 500 MB).
+
 The backend image contains a pinned TeX Live 2026 (XeLaTeX) in `/opt/texlive`, installed by `backend/latex-texlive/install.sh` from a dated snapshot of the TeX Live repository. The image is about 2.0 GB. Per document preamble, the runner dumps a precompiled format once and stores it in the `latex_formats` volume (`LATEX_FORMAT_DIR`, at most 64 formats or 2 GB, least recently used first), which makes later compiles of the same preamble faster. A missing or empty volume is rebuilt on demand and a failed format build falls back to a plain compile. After an update, warm it up once (the image build already compiles the warm-up document, which also seeds a new volume):
 
 ```bash

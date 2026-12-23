@@ -1,8 +1,9 @@
-"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but os, sys and ctypes, never the app: it runs before every TeX pass, and any other module doubles its start time."""
+"""Starts one TeX tool in its own box: `python tex_box.py [--read=PATH …] [--limit=NAME:VALUE …] [--open] [--self-test] JOB_DIR TOOL ARGS…` (docs/dev/latex.md, "The TeX box"). Linux only. Imports nothing but os, sys, ctypes and resource, never the app: it runs before every TeX pass, and any other module doubles its start time."""
 from __future__ import annotations
 
 import ctypes
 import os
+import resource
 import sys
 
 # Exit codes TeX tools never use, so the runner can tell "TeX failed" from "TeX never ran".
@@ -20,6 +21,8 @@ _CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
 _ASK_VERSION = 1
 _RULE_PATH_BENEATH = 1
 _PR_SET_NO_NEW_PRIVS = 38
+_SIGXFSZ = 25
+_OOM_SCORE = "500"
 
 _EXECUTE, _WRITE_FILE, _READ_FILE, _READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 _REMOVE_DIR, _REMOVE_FILE, _MAKE_DIR, _MAKE_REG = 1 << 4, 1 << 5, 1 << 7, 1 << 8
@@ -83,9 +86,25 @@ def _tex_tree(tool: str) -> list[str]:
     return []
 
 
-def confine(job: str, read: list[str]) -> None:
+def _limit(libc: ctypes.CDLL, limits: list[str]) -> None:
+    """Apply `NAME:VALUE` resource limits (AS, CORE, CPU, FSIZE), never above what this process already has."""
+    for name, value in (item.split(":") for item in limits):
+        which = getattr(resource, f"RLIMIT_{name}")
+        hard = resource.getrlimit(which)[1]
+        allowed = int(value) if hard == resource.RLIM_INFINITY else min(int(value), hard)
+        resource.setrlimit(which, (allowed, allowed))
+    # Python ignores the "file too large" signal and the tool would inherit that; its default ends the tool.
+    libc.signal(_SIGXFSZ, None)
+    # When the container runs out of memory, the kernel ends TeX before the worker.
+    try:
+        with open("/proc/self/oom_score_adj", "w", encoding="ascii") as file:
+            file.write(_OOM_SCORE)
+    except OSError:
+        pass
+
+
+def confine(libc: ctypes.CDLL, job: str, read: list[str]) -> None:
     """Limit this process and all it starts to *job* (read and write), *read* and the system's programs, libraries and fonts; OSError when the system cannot."""
-    libc = ctypes.CDLL(None, use_errno=True)
     create = ctypes.c_long(_CREATE_RULESET)
     version = _call(libc, "syscall", create, None, ctypes.c_size_t(0), _ASK_VERSION)
     known = (1 << _RIGHTS_BY_VERSION.get(version, _ALL_RIGHTS)) - 1
@@ -111,29 +130,27 @@ def _reads(path: str) -> bool:
 
 
 def main(argv: list[str]) -> int:
-    read: list[str] = []
-    flags: set[str] = set()
+    options: dict[str, list[str]] = {}
     while argv and argv[0].startswith("--"):
         name, _, value = argv.pop(0).partition("=")
-        if name == "--read":
-            read.append(value)
-        else:
-            flags.add(name)
-    if len(argv) < 2 or not flags <= {"--open", "--self-test"}:
+        options.setdefault(name, []).append(value)
+    if len(argv) < 2 or not options.keys() <= {"--read", "--limit", "--open", "--self-test"}:
         print("TeX box: wrong arguments", file=sys.stderr)
         return BOX_FAILED
     job, *command = argv
     tool = _which(command[0])
+    libc = ctypes.CDLL(None, use_errno=True)
     try:
-        if "--open" not in flags:
-            confine(job, [*read, *(_tex_tree(tool) if tool else [])])
+        _limit(libc, options.get("--limit", []))
+        if "--open" not in options:
+            confine(libc, job, [*options.get("--read", []), *(_tex_tree(tool) if tool else [])])
             # This file lies outside every granted path.
-            if "--self-test" in flags and _reads(__file__):
+            if "--self-test" in options and _reads(__file__):
                 return BOX_FAILED
         if tool is None:
             return TOOL_MISSING
         os.execv(tool, command)  # noqa: S606 - the runner's fixed tool names, never a shell
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"TeX box: {exc}", file=sys.stderr)
     return BOX_FAILED
 

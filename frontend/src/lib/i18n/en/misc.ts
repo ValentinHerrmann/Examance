@@ -40,6 +40,7 @@ export const misc: Translations['misc'] = {
             missingItem: String.raw`A list (itemize/enumerate) lacks \item, or \item (also \multi, \Lmulti) is used outside a list.`,
             tooDeeplyNested: 'Too many nested lists or environments: reduce the nesting.',
             dimensionTooLarge: 'A length is too large (e.g. graphics or TikZ coordinates): check the values or the scaling.',
+            serverLimit: 'The document needs more memory or writes larger files than the server allows for one PDF. Common causes: a loop that never ends, very large pictures (scale them down) or very fine TikZ drawings.',
             packageError: 'A package reports an error: the message usually names the wrong option or usage.',
             emergencyStop: 'LaTeX stopped without a more specific message: usually a missing file or an error further up in the log.',
         },
