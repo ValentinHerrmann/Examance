@@ -89,6 +89,42 @@ describe('changes that waited while a person was erased', () => {
     expect(get(offlineQueue)).toEqual([]);
   });
 
+  it.each([
+    ['grades on a new grade item', ['/gradebook/items/i', 'PUT', { v: 1 }], [['/gradebook/entries/e1', { item_id: 'i', student_id: 's1' }], ['/gradebook/entries/e2', { item_id: 'i', student_id: 's2' }]]],
+    ['enrolments and notes of a new course', ['/courses', 'POST', { id: 'i', details: 1 }], [['/roster/enrolments/e1', { course_id: 'i', student_id: 's1' }], ['/participation/notes/n1', { course_id: 'i', student_id: 's1' }]]],
+  ] as const)('%s wait with it and follow it in order', async (_what, [url, method, body], dependents) => {
+    const stored = new Set<string>();
+    const order: string[] = [];
+    const server = async (path: string, sent: Record<string, unknown>, opts: Call[2]) => {
+      if (path === url) await asksAboutSeats(path, sent, opts);
+      else if (!stored.has('i')) throw new ApiError(404, 'ERR_NOT_FOUND', 'missing');
+      stored.add('i');
+      order.push(path);
+    };
+    api.post.mockImplementation(server);
+    api.put.mockImplementation(server);
+    enqueueRequest(url, method, body);
+    for (const [path, row] of dependents) enqueueRequest(path, 'PUT', row);
+    enqueueRequest('/gradebook/entries/gone', 'PUT', { item_id: 'deleted-item' });
+    now += HOUR;
+    await flushOfflineQueue();
+    // Only the one whose item is nowhere is given up.
+    expect(get(rejectedWritesStore).count).toBe(1);
+    expect(get(offlineQueue).map((r) => r.url)).toEqual([url, ...dependents.map(([path]) => path)]);
+    expect(get(heldWritesCount)).toBe(3);
+    await releaseHeldWrites();
+    expect(order).toEqual([url, ...dependents.map(([path]) => path)]);
+    expect(get(offlineQueue)).toEqual([]);
+  });
+
+  it('grades on an item that exists go out while its change waits', async () => {
+    api.put.mockImplementation(async (path: string, sent: unknown, opts: Call[2]) => (path.startsWith('/gradebook/items/') ? asksAboutSeats(path, sent, opts) : undefined));
+    enqueueRequest('/gradebook/items/i', 'PUT', { v: 1 });
+    enqueueRequest('/gradebook/entries/e', 'PUT', { item_id: 'i' });
+    await flushOfflineQueue();
+    expect(get(offlineQueue).map((r) => r.url)).toEqual(['/gradebook/items/i']);
+  });
+
   it('a confirmation of seats never creates an erased person', async () => {
     api.patch.mockImplementation(asksAboutSeats);
     enqueueRequest('/courses/c', 'PATCH', { details: 1 });

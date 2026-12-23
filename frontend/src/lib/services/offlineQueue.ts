@@ -382,6 +382,12 @@ function behindHeld(req: QueuedRequest, heldWrites: readonly QueuedRequest[]): {
   return { hold: outside || inside.length > 0, supersedes: [] };
 }
 
+/** True when the server missed a row (404) that a held write creates, e.g. grades on a new grade item: the write waits with it. */
+function needsHeldRow(req: QueuedRequest, err: unknown, heldWrites: readonly QueuedRequest[]): boolean {
+  if ((err as { status?: unknown } | null)?.status !== 404) return false;
+  return isAbout(req, new Set(heldWrites.map((h) => targetOf(h).split('/').at(-1) ?? '')));
+}
+
 /** *ask*: an entry still awaiting the teacher's answer is sent (and asked about) again; otherwise it stops the replay unsent. */
 async function replay(ask: boolean): Promise<QueuedConflict | null> {
   let conflict: QueuedConflict | null = null;
@@ -412,6 +418,10 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
       if (failure?.outcome === 'keep') break;
       if (failure?.outcome === 'held') {
         hold(req, notTakenReason(failure.err) ?? { kind: 'refused', message: apiErrorMessage(failure.err, String(failure.err)) });
+        continue;
+      }
+      if (failure?.outcome === 'rejected' && needsHeldRow(req, failure.err, heldWrites)) {
+        hold(req);
         continue;
       }
       if (failure?.outcome === 'conflict') {
