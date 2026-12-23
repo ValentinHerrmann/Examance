@@ -9,6 +9,7 @@ import type { HeldReason, QueuedRequest } from '#lib/db/schema';
 import type { ModuleName } from '#lib/stores/capabilities';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
+import { sameSheet, sheetOf, unconditionalBody } from '#lib/services/sheetWrites';
 
 export type { QueuedRequest };
 
@@ -310,31 +311,37 @@ const askingNow = new Set<string>();
 /** Without its compare-and-set precondition and the open question: sent again, it overwrites the version saved elsewhere. */
 export function withoutPrecondition(req: QueuedRequest): QueuedRequest {
   const { awaitingDecision: _asked, ...rest } = req;
-  if (!rest.body || typeof rest.body !== 'object' || !('expected_updated_at' in rest.body)) return rest;
-  const { expected_updated_at: _dropped, ...body } = rest.body as Record<string, unknown>;
-  return { ...rest, body };
+  return { ...rest, body: unconditionalBody(rest.body) };
 }
 
-/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it; deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
+/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it (for a graded sheet: all of its waiting saves, so the question comes once); deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
 export async function settleQueuedConflict(conflict: QueuedConflict | null): Promise<void> {
   if (!conflict) return;
   const { req, err } = conflict;
   let answered = false;
+  let kept = false;
+  const concerned = (entry: QueuedRequest) => entry.id === req.id || sameSheet(req, entry);
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
     keepMine: () =>
       withQueueHeld(() => {
-        offlineQueue.update((q) => q.map((entry) => (entry.id === req.id ? withoutPrecondition(entry) : entry)));
-        answered = true;
+        offlineQueue.update((q) => q.map((entry) => (concerned(entry) ? withoutPrecondition(entry) : entry)));
+        answered = kept = true;
       }),
     takeTheirs: () =>
       withQueueHeld(async () => {
-        await removeWrites(new Set([req.id]));
+        await removeWrites(new Set(get(offlineQueue).filter(concerned).map((entry) => entry.id)));
         answered = true;
       }),
   }).finally(() => askingNow.delete(req.id));
   // Outside the held lock (the replay waits for it); also releases the writes held behind the answered one.
-  if (answered) void flushOfflineQueue();
+  if (!answered) return;
+  await flushOfflineQueue();
+  const sheet = kept ? sheetOf(req) : null;
+  if (!sheet) return;
+  // The waiting total belongs to the older sheet; the points are now a mix of both. Imported here: grading sits on top of this queue.
+  const { refreshTotal } = await import('#lib/grading/scoreService');
+  await refreshTotal(sheet.examId, sheet.submissionId).catch((err) => console.warn('[offlineQueue] Could not refresh a total:', err));
 }
 
 const isPersonErased = ({ err }: { err: unknown }) => (err as { code?: unknown } | null)?.code === 'ERR_PERSON_ERASED';

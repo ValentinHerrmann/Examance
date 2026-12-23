@@ -42,7 +42,10 @@
   import { nextOpenIndex, studentNeedsGrading, unitKeeps, unitNeedsGrading } from "#lib/grading/exercisePass";
   import { fullReviewWalk } from "#lib/grading/exercisePassLoad";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
-  import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
+  import { carriedMcState } from "#lib/grading/gradingSheet";
+  import { OpenSheet } from "#lib/grading/openSheet";
+  import { now } from "#lib/grading/scoreVersions";
+  import { isSaveConflict } from "#lib/utils/saveConflict";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
   import { AnnotationsChangedError } from "#lib/repositories/submissionRepository";
   import AgentLayerNotice from "#lib/components/grading/AgentLayerNotice.svelte";
@@ -212,7 +215,11 @@
 
   /** Grading saves itself a few seconds after the last edit (issue #233): small, frequent saves lose little on a disruption. */
   const GRADING_AUTOSAVE_MS = 3000;
-  const autosave = createAutosave({ run: saveCurrent, delayMs: GRADING_AUTOSAVE_MS });
+  const autosave = createAutosave({
+    run: () => saveCurrent(),
+    delayMs: GRADING_AUTOSAVE_MS,
+    conflict: { rebase: () => rebase().then(() => undefined), reload: reloadStored },
+  });
   /** Bumped per edit, so a save marks clean only when nothing changed while it ran. */
   let editRev = 0;
   /** Set once the page is gone: a queued re-run must not save the reset store over the last student. */
@@ -268,6 +275,8 @@
     // A running save re-runs after it ends, when the store below is already reset: it saves this snapshot instead.
     if (hasUnsaved() && currentSub) final = { sub: currentSub, state: get(gradingStore) };
     if (final) void autosave.flush();
+    // A question left open is given up with the page, or closing the tab would warn forever.
+    autosave.dispose();
     disposed = true;
     // A score load still running must not fill the reset store.
     loadSeq++;
@@ -288,26 +297,20 @@
     void reviewsReady.then(() => showReview(examId, sub));
     // Overlapping loads (fast Next clicks) must not let an older one win.
     const seq = ++loadSeq;
-    loadedFor = null;
+    sheet.clear();
     checkedLayer = null;
-    gradingStore.setScoresSubmissionId(null);
-    gradingStore.setManualOverride({});
-    gradingStore.setScoreInputs({});
-    gradingStore.setPartInputs({});
-    gradingStore.setMcState({});
-    gradingStore.markClean();
     const subExercises = exercisesFor(sub);
     selectFirstTargetIfForeign(subExercises);
     const key = get(sessionStore).sessionKey;
     scoresLoadError = "";
     gradingStore.setScoresLoadFailed(false);
     let existingScores: ExerciseScoreRecord[];
+    const readAt = now();
     try {
       existingScores = await scoreRepository.getBySubmissionId(examId, sub.id, key);
     } catch (err) {
       if (seq !== loadSeq) return;
       // Saving now would read every stored score as ungraded and delete it: block until a reload works.
-      loadedScores = new Map();
       scoresLoadError = errorText(err);
       gradingStore.setScoresLoadFailed(true);
       return;
@@ -321,7 +324,6 @@
     } catch (err) {
       if (seq !== loadSeq) return;
       console.error("[grade] annotations did not open:", err);
-      loadedScores = new Map();
       scoresLoadError = translate("grading.page.annotationsUnreadable");
       gradingStore.setScoresLoadFailed(true);
       return;
@@ -329,26 +331,44 @@
     if (seq !== loadSeq) return;
 
     baseStrokes = subStrokes;
-    const sheet = buildGradingSheet(sub.id, existingScores, subExercises, subStrokes);
-    loadedScores = sheet.loadedScores;
-    loadedFor = sub.id;
-    // Typed scores are not stored as such; flag them so the viewer's recalculation keeps them.
-    gradingStore.setManualOverride(sheet.manualOverride);
-    gradingStore.setScoreInputs(sheet.scoreInputs);
-    gradingStore.setPartInputs(sheet.partInputs);
-    gradingStore.setMcState(sheet.mcState);
-    gradingStore.setScoresSubmissionId(sub.id);
+    sheet.open(sub.id, existingScores, readAt, subExercises, subStrokes);
     // Anything marked dirty while the scores loaded could not save yet (scoresNotLoaded): save it now.
     if (get(gradingStore).isDirty) autosave.schedule();
   }
 
-  /** Score rows as loaded for the current submission — lets a save keep an MC row it would otherwise have deleted (see saveCurrent). */
-  let loadedScores = new Map<string, ExerciseScoreRecord>();
+  /** Goes on with this page's changes over the rows stored meanwhile (the next save then writes them); false when *silent* and the teacher has to be asked. */
+  async function rebase(silent = false): Promise<boolean> {
+    const sub = disposed ? final?.sub : currentSub;
+    if (!sub) return false;
+    const readAt = now();
+    const rows = await scoreRepository.getBySubmissionId(examId, sub.id, get(sessionStore).sessionKey);
+    const state = final?.state ?? get(gradingStore);
+    const strokes = state.strokesSubmissionId === sub.id ? state.currentStrokes : baseStrokes;
+    const inputs = sheet.rebase(rows, readAt, exercisesFor(sub), strokes, state, { suggestionsOnly: silent, hidden: disposed });
+    // After leaving, the store is reset: the snapshot is what gets saved.
+    if (inputs && final) final = { sub, state: { ...final.state, ...inputs } };
+    return inputs !== null;
+  }
+
+  /** Drops this page's unsaved changes and shows the points and marks as stored. */
+  async function reloadStored(): Promise<void> {
+    const sub = currentSub;
+    if (disposed || !sub) return;
+    const fresh = await submissionRepository.getById(examId, sub.id, get(sessionStore).sessionKey, { scan: false });
+    if (!fresh) throw new Error(translate("grading.page.scoresNotLoaded"));
+    const stored = { ...fresh, hasAnnotations: Boolean(fresh.annotationCt) };
+    submissions = submissions.map((s) => (s.id === sub.id ? stored : s));
+    layerReads.forget();
+    await initExerciseScores(stored);
+    if (scoresLoadError) throw new Error(scoresLoadError);
+    workspace?.replaceStrokes(baseStrokes);
+    gradingStore.markClean();
+  }
+
+  const sheet = new OpenSheet();
   let workspace: ReturnType<typeof GradingWorkspace> | undefined = $state();
   /** The marks of the stored layer the current submission's annotation IV names: what an AI agent's later changes are told apart from (issue #361). */
   let baseStrokes: VectorStroke[] = [];
-  /** Submission the loaded sheet belongs to; a save under any other id is refused (issue #85). */
-  let loadedFor: string | null = null;
   let loadSeq = 0;
   /** The sheet the teacher marked as looked through (`AgentLayerNotice`), until a save has stored it; no other change counts. */
   let checkedLayer: string | null = null;
@@ -375,12 +395,17 @@
   }
 
   /** Saves the current student's annotations and scores; throws for the autosave's status line. An AI agent's marks written meanwhile are merged in and the save runs once more (issue #361). */
-  async function saveCurrent() {
+  async function saveCurrent(again = false): Promise<void> {
     const sub = disposed ? final?.sub : currentSub;
     if (!sub) return;
     try {
       await saveOnce(sub);
     } catch (err) {
+      if (isSaveConflict(err)) {
+        // Suggestions of an AI agent join the sheet; anything else is the teacher's decision (the autosave asks).
+        if (again || !(await rebase(true))) throw err;
+        return saveCurrent(true);
+      }
       if (!(err instanceof AnnotationsChangedError)) throw err;
       await adoptServerLayer(sub);
       await saveOnce(sub);
@@ -391,6 +416,7 @@
   async function adoptServerLayer(sub: SubmissionRecord) {
     const { sessionKey, fallbackSessionKey } = get(sessionStore);
     if (!sessionKey) throw new Error(translate("grading.page.scoresNotLoaded"));
+    const readAt = now();
     const layer = await mergeServerLayer(examId, sub.id, get(gradingStore).currentStrokes, baseStrokes, { sessionKey, fallbackSessionKey });
     if (disposed || currentSub?.id !== sub.id || get(gradingStore).strokesSubmissionId !== sub.id) throw new Error(translate("grading.page.scoresNotLoaded"));
     sub.annotationCt = layer.fresh.annotationCt;
@@ -405,7 +431,7 @@
       // The page's own copy wins: it may hold the teacher's confirmation.
       if (isAgentSuggestion(mcState[row.exerciseId]?.omrMeta)) continue;
       mcState[row.exerciseId] = { selectedOptions: row.selectedOptions ?? [], omrMeta: row.omrMeta };
-      loadedScores.set(row.exerciseId, row);
+      sheet.adopt(row, readAt);
     }
     gradingStore.setMcState(mcState);
     workspace?.replaceStrokes(layer.merged);
@@ -429,7 +455,7 @@
     if (scoresLoadError) {
       throw new Error(translate("grading.page.scoresLoadFailed", { message: scoresLoadError }));
     }
-    if (loadedFor !== sub.id) {
+    if (sheet.loadedFor !== sub.id) {
       throw new Error(translate("grading.page.scoresNotLoaded"));
     }
     // The layer this page started from: the server refuses the write when an AI agent changed it since (412).
@@ -448,9 +474,10 @@
       sub,
       subExercises.map((ex) => ex.id),
       values,
-      { mc, existing: loadedScores, clearAnnotations, parts, ifAnnotationIv, annotation, annotationsChecked },
+      { mc, existing: sheet.loadedScores, read: sheet.read, clearAnnotations, parts, ifAnnotationIv, annotation, annotationsChecked },
     );
     if (ownsStrokes) baseStrokes = strokes;
+    sheet.saved = state;
     if (annotationsChecked) checkedLayer = null;
     if (scope?.open !== null) updateOpen(sub, subExercises, values, parts, mcState);
     submissions = submissions.map((s) => (s.id === sub.id ? { ...sub } : s));
@@ -462,7 +489,12 @@
   async function settleBeforeSwitch(confirmKey: "grading.page.unsavedNext" | "grading.page.unsavedPrev"): Promise<boolean> {
     if (!hasUnsaved()) return true;
     await autosave.flush();
-    return get(autosave).state !== "error" || askConfirm(translate(confirmKey), { severity: "danger" });
+    if (get(autosave).state !== "error") return true;
+    if (!(await askConfirm(translate(confirmKey), { severity: "danger" }))) return false;
+    // The next student must not inherit the question about this one.
+    gradingStore.markClean();
+    autosave.discard();
+    return true;
   }
 
   async function nextStudent() {

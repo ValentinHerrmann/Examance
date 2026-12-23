@@ -149,4 +149,6 @@ Diese Ergebnisse fließen wie gescannte in Statistik, Auswertung und Export ein.
 
 Punkte und Markierungen speichern sich wenige Sekunden nach Ihrer letzten Änderung selbst, verschlüsselt. Das Symbol neben **Nächste:r Schüler:in** in der Kopfzeile zeigt, ob gespeichert wird oder ist; schlägt das Speichern fehl, steht dort der Grund. Beim Wechsel zu einer anderen Person oder beim Verlassen der Seite wird zuerst gespeichert. Nur wenn das fehlschlägt, fragt Examance, ob die Änderungen verworfen werden sollen.
 
+Haben Sie dieselbe Arbeit auf einem anderen Gerät oder in einem anderen Tab bewertet, während sie hier offen war, fragt Examance beim nächsten Speichern, welche Fassung gilt: **Meine Änderungen behalten** behält die Aufgaben, die Sie hier geändert haben, und übernimmt alle anderen Punkte von dort (die Markierungen auf dem Scan bleiben, wie sie hier sind); **Gespeicherte Fassung übernehmen** verwirft Ihre Änderungen hier und zeigt den gespeicherten Stand.
+
 Bricht die Verbindung ab, werden Änderungen, die nicht gesendet werden konnten, im Browser zwischengespeichert und später automatisch gesendet.

@@ -12,6 +12,7 @@ export const common: Translations['common'] = {
     saveConflict: {
         title: 'Saved elsewhere in the meantime',
         message: 'This was saved elsewhere in the meantime (in another tab, on another device or by the agent). Your changes here are not saved yet.\n\nKeep my changes: your changes overwrite the newer saved version.\nTake the saved version: your changes here are discarded.',
+        sheetMessage: 'This was saved elsewhere in the meantime (in another tab, on another device or by the agent). Your changes here are not saved yet.\n\nKeep my changes: the exercises you changed here and the marks on this page stay; all other points come from the saved version.\nTake the saved version: your changes here are discarded.',
         keepMine: 'Keep my changes',
         takeTheirs: 'Take the saved version',
         later: 'Decide later',

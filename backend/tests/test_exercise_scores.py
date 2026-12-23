@@ -431,6 +431,32 @@ async def test_put_with_a_stale_iv_writes_nothing(client: AsyncClient, db: Async
     assert stored[0]["payload_ciphertext_b64"] == base64.b64encode(b"teacher").decode()
 
 
+async def test_the_same_put_twice_is_no_change(client: AsyncClient, db: AsyncSession) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-precondition-repeat@example.com"
+    )
+    url = f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores"
+    body = {"scores": [_row(exercise_id, b"points", IV_B64, if_payload_iv_b64=None)]}
+    # The answer to the first one was lost, so the app sends it again.
+    for _ in range(2):
+        assert (await client.put(url, json=body)).status_code == 200
+
+
+async def test_a_row_expected_empty_is_only_compared(client: AsyncClient, db: AsyncSession) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-precondition-compare@example.com"
+    )
+    url = f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores"
+    compare = {"scores": [{"exercise_id": exercise_id, "if_payload_iv_b64": None}]}
+    empty = await client.put(url, json=compare)
+    assert (empty.status_code, empty.json()) == (200, [])
+
+    stored = (await client.put(url, json={"scores": [_row(exercise_id, b"points", IV_B64)]})).json()
+    refused = await client.put(url, json=compare)
+    assert (refused.status_code, refused.headers["code"]) == (412, "ERR_SCORES_CHANGED")
+    assert (await client.get(url)).json() == stored
+
+
 async def test_put_without_an_iv_overwrites_as_before(
     client: AsyncClient, db: AsyncSession
 ) -> None:
