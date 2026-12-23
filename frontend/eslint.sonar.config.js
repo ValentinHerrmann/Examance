@@ -34,9 +34,9 @@ function complexBefore(context) {
   const linter = new Linter();
   const { parser, parserOptions } = context.languageOptions;
   const { projectService: _types, ...options } = parserOptions;
-  const messages = linter.verify(text, [{ files: ['**/*'], languageOptions: { parser, parserOptions: options }, plugins: { sonarjs }, rules: { 'sonarjs/cognitive-complexity': 'error' } }], { filename: relative(import.meta.dirname, context.filename) });
+  const messages = linter.verify(text, [{ files: ['**/*.{ts,svelte}'], languageOptions: { parser, parserOptions: options }, plugins: { sonarjs }, rules: { 'sonarjs/cognitive-complexity': 'error' } }], { filename: relative(import.meta.dirname, context.filename) });
   const source = linter.getSourceCode();
-  return new Set(messages.filter((m) => !m.fatal).map((m) => labelAt(source, { line: m.line, column: m.column - 1 })));
+  return new Set(messages.filter((m) => m.ruleId === 'sonarjs/cognitive-complexity').map((m) => labelAt(source, { line: m.line, column: m.column - 1 })));
 }
 
 /** The same rule, reported for the whole function: `scripts/changed_lines.py` then finds it whichever line of the function changed, as SonarCloud does. */

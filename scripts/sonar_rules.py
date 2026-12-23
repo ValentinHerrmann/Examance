@@ -2,7 +2,7 @@
 import ast
 import os
 import re
-import subprocess
+import subprocess  # noqa: S404
 import sys
 from collections.abc import Iterator
 from pathlib import Path

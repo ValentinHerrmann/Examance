@@ -45,7 +45,8 @@ fi
 # Only files the root TypeScript project covers (src, tests, e2e): the type-aware rules need it.
 mapfile -t fe < <(changed 'frontend/src/*.ts' 'frontend/src/*.svelte' 'frontend/tests/*.ts' 'frontend/e2e/*.ts' | grep -v 'src/lib/api/schema.d.ts' | sed 's#^frontend/##' | sort -u)
 if ((${#fe[@]})); then
-  (cd frontend && npx --no-install eslint --config eslint.sonar.config.js --format json "${fe[@]}" || true) | only_changed frontend/ || status=1
+  # Exit code 1 means findings; anything above is a crash, which must not read as clean.
+  (cd frontend && { npx --no-install eslint --config eslint.sonar.config.js --format json "${fe[@]}" || (($? == 1)); }) | only_changed frontend/ || status=1
 fi
 
 exit "$status"
