@@ -71,9 +71,10 @@ def capabilities_for(teacher: Teacher) -> Capabilities:
     if teacher.role != "teacher":
         return Capabilities(
             allowed_storage_modes=(),
-            features=dict.fromkeys(
-                (*ACCOUNT_FEATURES, "training_donation", "result_mail", "result_bounces"), False
-            ),
+            features={
+                **dict.fromkeys((*ACCOUNT_FEATURES, "training_donation", "result_mail", "result_bounces"), False),
+                "server_latex_installed": settings.server_latex_available,
+            },
         )
     return Capabilities(
         allowed_storage_modes=(
@@ -82,6 +83,8 @@ def capabilities_for(teacher: Teacher) -> Capabilities:
         features={
             **account_features(teacher),
             "server_latex": teacher.allow_server_latex and settings.server_latex_available,
+            # About the server, not the account: the reason to show when `server_latex` is off, and whether the admin's switch does anything.
+            "server_latex_installed": settings.server_latex_available,
             # Donated crops come from the MC detection, so a blocked OMR module withdraws the offer.
             "training_donation": settings.TRAINING_DONATION_ENABLED and not module_blocked(teacher, "omr"),
             "result_mail": teacher.allow_result_delivery and mail_configured(),
@@ -101,7 +104,7 @@ def _not_allowed(detail: str) -> HTTPException:
 async def require_server_latex(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503)
     """The signed-in teacher, if their account may compile LaTeX on the server."""
     if not capabilities_for(teacher).features.get("server_latex"):
-        raise _not_allowed("Server-side LaTeX compilation is not enabled for this account.")
+        raise _not_allowed("Server-side LaTeX compilation is not enabled for this account or not available on this server.")
     return teacher
 
 

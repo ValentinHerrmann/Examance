@@ -188,3 +188,7 @@ async def test_the_server_compiles_only_through_its_worker_outside_development(
     )
     assert capabilities_for(account).features["server_latex"] is available
     assert account_features(account)["server_latex"] is True
+    assert capabilities_for(account).features["server_latex_installed"] is available
+    # An admin gets the fact as well, for the switch in the account list.
+    account.role = "admin"
+    assert capabilities_for(account).features["server_latex_installed"] is available

@@ -8,6 +8,7 @@ export const misc: Translations['misc'] = {
         prepare: 'Unpacking…',
         prepareStep: 'Unpacking package {step} of {steps}…',
         engineUnavailable: 'This device does not have enough memory for the LaTeX preview in the browser, and compiling on the server is not enabled for your account. Close other tabs or ask your administrator to enable server compilation.',
+        engineUnavailableNoServer: 'This device does not have enough memory for the LaTeX preview in the browser, and compiling on the server is not set up here. Close other tabs or use a device with more memory.',
         locationExercise: 'Exercise “{label}”, line {line}',
         locationGenerated: 'Generated frame (header, preamble), line {line}',
         showLog: 'Full LaTeX log',

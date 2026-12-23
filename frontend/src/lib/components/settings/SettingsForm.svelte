@@ -4,7 +4,7 @@
   import { themePreference, setThemePreference, THEME_PREFERENCES } from "#lib/stores/theme";
   import { Alert, Badge, Card, OptionTile } from "#lib/components/ui";
   import { apiErrorMessage } from "#lib/api/client";
-  import { capabilitiesStore, savePreviewDrawnPages } from "#lib/stores/capabilities";
+  import { capabilitiesStore, savePreviewDrawnPages, serverLatexInstalled } from "#lib/stores/capabilities";
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import HelpButton from "#lib/components/help/HelpButton.svelte";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
@@ -140,7 +140,7 @@
       </OptionTile>
     </div>
     {#if !serverLatexEnabled}
-      <p class="m-0 mt-3 text-xs text-muted">{$t("storagePolicy.notEnabled")}</p>
+      <p class="m-0 mt-3 text-xs text-muted">{$t($serverLatexInstalled ? "storagePolicy.notEnabled" : "settings.latex.notInstalled")}</p>
     {/if}
     {#if $capabilitiesStore}
       <div class="mt-4 border-t border-line pt-4">
