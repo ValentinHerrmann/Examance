@@ -26,6 +26,7 @@ import { fetchServerSubmissions, submissionServerPayload } from '#lib/repositori
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
 import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
 import { newTrashGroup } from '#lib/trash/group';
+import { listServerTrashResults } from '#lib/trash/api';
 import { takeOverServerTrash } from '#lib/trash/takeOver';
 import { RESULTS_MOVE } from '#lib/repositories/serverWrite';
 import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
@@ -61,7 +62,7 @@ export interface MoveResult {
   skippedExams: string[];
   /** Exams whose results arrived and verified: the only ones `deleteOldCopy` may clear (F11). */
   movedExams: string[];
-  /** Course rows that reached the server as sent: the only ones `deleteOldCopy` may clear (#474). */
+  /** Course rows that arrived; towards the server these are the only ones `deleteOldCopy` may clear (#474). */
   movedCourseRows: MovedCourseRows;
 }
 
@@ -308,7 +309,7 @@ async function moveRoster(direction: MoveDirection): Promise<{ students: number;
     if (missing.some(Boolean)) throw new MoveVerificationError('roster', 'students');
     await moveGradebook(direction);
     await moveParticipation(direction);
-    return { students: students.length, moved: {} };
+    return { students: students.length, moved: { courseDetails: details.map((d) => d.id) } };
   }
   const [details, students, enrolments] = await Promise.all([db.courseDetails.toArray(), db.rosterStudents.toArray(), db.courseEnrolments.toArray()]);
   const live = new Set((await rosterServerReads.courses()).map((c) => c.id));
@@ -460,6 +461,13 @@ async function moveUnderLock(from: StorageMode | null, to: StorageMode): Promise
   } finally {
     finishModeSwitch();
   }
+}
+
+/** Without exam results to move, whether the server still holds something of its own to delete: course data, or deleted results in its trash. An unreadable trash list counts as yes, so the choice is never skipped silently. */
+export async function serverCopyLeft(direction: MoveDirection, moved: Pick<MoveResult, 'rosterStudents' | 'movedCourseRows'>): Promise<boolean> {
+  if (direction !== 'to-browser') return false;
+  if (moved.rosterStudents > 0 || Object.values(moved.movedCourseRows).some((ids) => ids.length > 0)) return true;
+  return listServerTrashResults().then((ids) => ids.length > 0, () => true);
 }
 
 export interface OldCopyDeleted {

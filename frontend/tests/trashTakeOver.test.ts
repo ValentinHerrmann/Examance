@@ -11,7 +11,7 @@ import { clearAllTables, db } from '../src/lib/db/db';
 import { decryptScore, decryptStudent, decryptSubmission, encryptScore, encryptStudent, encryptSubmission } from '../src/lib/db/dbEncryption';
 import type { StudentRecord } from '../src/lib/db/schema';
 import { getSubmissionRow } from '../src/lib/db/submissionRows';
-import { deleteOldCopy } from '../src/lib/services/resultsMover';
+import { deleteOldCopy, serverCopyLeft } from '../src/lib/services/resultsMover';
 import { sessionStore } from '../src/lib/stores/session';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import { restoreLocalGroup } from '../src/lib/trash/localTrash';
@@ -124,6 +124,18 @@ describe('taking the server trash over into this browser', () => {
     vi.spyOn(clientModule.api, 'get').mockRejectedValue(new Error('offline'));
     await expect(deleteOldCopy('to-browser', [])).rejects.toThrow('offline');
     expect(purges()).toBe(0);
+  });
+
+  it('offers the choice also when only the trash on the server holds results', async () => {
+    const nothing = { rosterStudents: 0, movedCourseRows: {} };
+    expect(await serverCopyLeft('to-browser', nothing)).toBe(false);
+    expect(await serverCopyLeft('to-browser', { rosterStudents: 0, movedCourseRows: { courseDetails: ['c1'] } })).toBe(true);
+    fakeServer.state.trashResults = [entry('t1', { submissions: [paper('s1')] })];
+    expect(await serverCopyLeft('to-browser', nothing)).toBe(true);
+    expect(await serverCopyLeft('to-server', nothing)).toBe(false);
+    const { clientModule } = await import('./helpers/fakeServer');
+    vi.spyOn(clientModule.api, 'get').mockRejectedValue(new Error('offline'));
+    expect(await serverCopyLeft('to-browser', nothing)).toBe(true);
   });
 
   it('skips an entry restored on another device meanwhile', async () => {
