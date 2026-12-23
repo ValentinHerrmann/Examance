@@ -291,7 +291,7 @@ export class BlindGradeDB extends Dexie {
         await moveFrom(undefined);
       });
 
-    // v22: queued writes rest sealed, in a table of their own, so a tab with another app version never meets a row it cannot open. Not in `vaultTables()`: a lock must not clear unsent work.
+    // v22: the queue's own table; not in `vaultTables()`, a lock must not clear unsent work.
     this.version(22).stores({
       sealedQueue: 'id, timestamp, workspaceId',
     });

@@ -145,7 +145,7 @@ export const heldWritesCount = derived([offlineQueue, workspaceIdStore], ([$queu
   $id ? $queue.filter((req) => req.workspaceId === $id && req.held && !req.unreadable).length : 0
 );
 
-/** Writes this account's key does not open (it started over with a new key meanwhile): never sent, and like held ones they block nothing. */
+/** Writes this account's key does not open: never sent, and like held ones they block nothing. */
 export const unreadableWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
   $id ? $queue.filter((req) => req.workspaceId === $id && req.unreadable).length : 0
 );

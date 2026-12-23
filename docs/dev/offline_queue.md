@@ -10,11 +10,11 @@ A server write that fails for want of a connection waits in the browser and is s
 - **In memory** bodies are readable while the tab is unlocked. A lock replaces every stored entry by its closed form (`closed`); the next unlock opens it again. `lockSession` waits for `queueStored()` before it leaves the page.
 - **Sealing outlives the lock.** The queue keeps an encrypt-only, non-extractable copy of the key, so a save that fails while the tab locks is still stored. It cannot open anything.
 - **Without a key nothing with a body is stored**; the entry stays in this tab's memory. A body is only written sealed.
-- **An entry that does not open** (`unreadable`, after the account started over with a new key) stays stored, is never sent, holds nothing back, does not block a move and is shown by `HeldWritesBanner.svelte`, which offers to discard it.
+- **An entry that does not open** (`unreadable`) stays stored, is never sent, holds nothing back, does not block a move and is shown by `HeldWritesBanner.svelte`, which offers to discard it. A GDPR erasure matches it by its path and `rowId` only. After starting over with a new key the owner check comes first and blocks the browser while such entries wait.
 
-## Moving entries in
+## Further sources
 
-Entries found in the table `db.offlineQueue` or the localStorage key `bg_offline_queue` move into `sealedQueue` once the owner is confirmed: `withQueueHeld` stamps those without a workspace, seals those of the current one and deletes the source row in the same transaction. Entries of another workspace stay untouched, because this account's key would lock their owner out. A tab with an older app version uses only `offlineQueue` and never sees a sealed row, so it cannot send one without its body; what it writes moves over at the next replay.
+`offlineQueue` and `bg_offline_queue` (localStorage) are read as further sources and emptied: once the owner is confirmed, `withQueueHeld` stamps entries without a workspace, stores those of the current one in `sealedQueue` and deletes the source row in the same transaction. Entries of another workspace stay untouched, because this account's key would lock their owner out.
 
 ## Rules
 
