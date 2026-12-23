@@ -1,71 +1,73 @@
 import { derived, get, writable } from 'svelte/store';
 import { api, apiErrorMessage } from '#lib/api/client';
 import { httpErrorStore } from '#lib/stores/httpErrorStore';
-import { isUnlocked, isAuthenticated } from '#lib/stores/session';
+import { isUnlocked, isAuthenticated, sessionFallbackKeys, sessionStore } from '#lib/stores/session';
+import { clearStored, closeStored, createdRow, forgetStored, readQueue, storeQueue } from '#lib/services/queueStore';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
-import { db } from '#lib/db/db';
 import { translate } from '#lib/i18n';
 import type { HeldReason, QueuedRequest } from '#lib/db/schema';
 import type { ModuleName } from '#lib/stores/capabilities';
-import { safeLocalStorage } from '#lib/utils/storage';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
 
 export type { QueuedRequest };
 
-/** Former localStorage home of the queue; read once and moved into IndexedDB. */
-const LEGACY_QUEUE_KEY = 'bg_offline_queue';
-const hasIdb = () => typeof indexedDB !== 'undefined' && Boolean(db.offlineQueue);
-
-/** In-memory mirror for synchronous readers; IndexedDB (`db.offlineQueue`) is what survives a reload. */
+/** In-memory mirror for synchronous readers; `queueStore.ts` is what survives a reload. */
 export const offlineQueue = writable<QueuedRequest[]>([]);
 
-/** What IndexedDB holds, as this tab last wrote or read it; object identity tells changed entries apart. */
-let persisted = new Map<string, QueuedRequest>();
+/** One storage step after another, so none works on a half-updated picture. */
 let persisting: Promise<void> = Promise.resolve();
+function nextStep(step: () => Promise<void> | void): Promise<void> {
+  persisting = persisting.then(step).catch((err) => console.warn('[offlineQueue] Storage step failed:', err));
+  return persisting;
+}
 
-async function persist(queue: QueuedRequest[]): Promise<void> {
-  if (!hasIdb()) return;
-  const ids = new Set(queue.map((req) => req.id));
-  const removed = [...persisted.keys()].filter((id) => !ids.has(id));
-  const changed = queue.filter((req) => persisted.get(req.id) !== req);
-  if (removed.length === 0 && changed.length === 0) return;
+/** Resolves once everything queued so far is stored; a lock waits for it before it leaves the page. */
+export const queueStored = (): Promise<void> => persisting;
+
+let openKey: CryptoKey | null = null;
+/** An encrypt-only copy of the data key. It outlives a lock on purpose: a save that fails while the tab locks is still stored sealed, and it opens nothing. */
+let sealKey: Promise<CryptoKey | null> = Promise.resolve(null);
+
+async function encryptOnly(key: CryptoKey): Promise<CryptoKey> {
   try {
-    await db.transaction('rw', db.offlineQueue, async () => {
-      await db.offlineQueue.bulkDelete(removed);
-      await db.offlineQueue.bulkPut(changed);
-    });
-    persisted = new Map(queue.map((req) => [req.id, req]));
-  } catch (err) {
-    // Storage full: the writes stay queued in this tab, they just do not survive a reload.
-    console.warn('[offlineQueue] Could not persist queued writes:', err);
+    return await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', key), { name: 'AES-GCM' }, false, ['encrypt']);
+  } catch {
+    return key;
   }
 }
 
-/** Re-reads the stored queue: entries another tab replayed disappear here too, entries only this tab holds (never persisted) stay, and the legacy localStorage queue moves in once. */
-async function hydrate(): Promise<void> {
-  let legacy: QueuedRequest[] = [];
-  try {
-    legacy = JSON.parse(safeLocalStorage.getItem(LEGACY_QUEUE_KEY) ?? '[]');
-  } catch {
-    legacy = [];
-  }
-  const stored = hasIdb() ? await db.offlineQueue.toArray().catch(() => null) : null;
-  if (stored === null && legacy.length === 0) return;
-  const before = persisted;
-  if (stored) persisted = new Map(stored.map((req) => [req.id, req]));
-  offlineQueue.update((q) => {
-    const onlyHere = q.filter((req) => !before.has(req.id) && !persisted.has(req.id));
-    const byId = new Map([...legacy, ...(stored ?? q), ...onlyHere].map((req) => [req.id, req]));
-    return [...byId.values()].sort((a, b) => a.timestamp - b.timestamp);
+/** Stores the queue as it is when the step runs, never an older snapshot: that would bring back what another tab sent. */
+async function persist(moveIn = false): Promise<void> {
+  const ownerConfirmed = isFlushable(get(workspaceStatusStore).state);
+  const key = await sealKey;
+  await storeQueue(get(offlineQueue), { sealKey: key, workspaceId: get(workspaceIdStore), ownerConfirmed }, moveIn);
+}
+
+/** Re-reads the stored queue: entries another tab replayed disappear here too, entries only this tab holds (never stored) stay. */
+function hydrate(): Promise<void> {
+  return nextStep(async () => {
+    const stored = await readQueue(openKey, get(workspaceIdStore), sessionFallbackKeys());
+    if (!stored) return;
+    const ids = new Set(stored.entries.map((req) => req.id));
+    offlineQueue.update((q) => {
+      const here = new Set(q.map((req) => req.id));
+      // Removed here while the read ran: the next step deletes it from storage as well.
+      const kept = stored.entries.filter((req) => !stored.wasStored(req.id) || here.has(req.id));
+      const onlyHere = q.filter((req) => !ids.has(req.id) && !stored.wasStored(req.id));
+      return [...kept, ...onlyHere].sort((a, b) => a.timestamp - b.timestamp);
+    });
   });
-  await persisting;
-  if (legacy.length > 0) safeLocalStorage.removeItem(LEGACY_QUEUE_KEY);
 }
 
 if (typeof window !== 'undefined') {
-  offlineQueue.subscribe((queue) => {
-    persisting = persisting.then(() => persist(queue));
+  offlineQueue.subscribe(() => void nextStep(persist));
+  sessionStore.subscribe(({ sessionKey }) => {
+    if (sessionKey === openKey) return;
+    openKey = sessionKey;
+    if (sessionKey) sealKey = encryptOnly(sessionKey);
+    // Locked: what is stored needs no readable copy here any more.
+    else void nextStep(() => offlineQueue.update(closeStored));
   });
   void hydrate(); // NOSONAR: top-level await would block every importer
 }
@@ -137,12 +139,17 @@ export function hasQueuedWrites(workspaceId: string): boolean {
 
 /** Writes waiting for the server in the current workspace (the switch wizard refuses to start over them). */
 export const pendingWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
-  $id ? $queue.filter((req) => req.workspaceId === $id && !req.held).length : 0
+  $id ? $queue.filter((req) => req.workspaceId === $id && !req.held && !req.unreadable).length : 0
 );
 
 /** Held writes of the current workspace; they neither block a move nor count as waiting for a connection. */
 export const heldWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
-  $id ? $queue.filter((req) => req.workspaceId === $id && req.held).length : 0
+  $id ? $queue.filter((req) => req.workspaceId === $id && req.held && !req.unreadable).length : 0
+);
+
+/** Writes this account's key does not open: never sent, and like held ones they block nothing. */
+export const unreadableWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
+  $id ? $queue.filter((req) => req.workspaceId === $id && req.unreadable).length : 0
 );
 
 /** Why the held writes of the current workspace wait: storage location, a student erased since, blocked modules, and the last other refusal. */
@@ -169,29 +176,33 @@ export async function releaseHeldWrites(): Promise<void> {
   await flushOfflineQueue();
 }
 
-/** Drops the held writes: discarded by the teacher. */
-export async function dropHeldWrites(): Promise<void> {
-  const id = get(workspaceIdStore) ?? undefined;
-  const isDropped = (req: QueuedRequest) => !!req.held && req.workspaceId === id;
-  if (!get(offlineQueue).some((req) => req.held)) return;
-  await withQueueHeld(async () => {
-    const dropped = get(offlineQueue).filter(isDropped).map((req) => req.id);
-    offlineQueue.update((q) => q.filter((req) => !dropped.includes(req.id)));
-    // persist() deletes only ids this tab knows as stored.
-    if (hasIdb()) await db.offlineQueue.bulkDelete(dropped).catch(() => {});
-  });
+/** Removes entries here and from storage, also those only another tab knows as stored. Call inside `withQueueHeld`. */
+async function removeWrites(ids: ReadonlySet<string>): Promise<void> {
+  if (ids.size === 0) return;
+  offlineQueue.update((q) => q.filter((req) => !ids.has(req.id)));
+  await forgetStored([...ids]);
 }
+
+/** Discarded by the teacher: every write of this workspace that *picked* names. */
+function discardWrites(picked: (req: QueuedRequest) => boolean): Promise<void> {
+  const id = get(workspaceIdStore) ?? undefined;
+  return withQueueHeld(() => removeWrites(new Set(get(offlineQueue).filter((req) => req.workspaceId === id && picked(req)).map((req) => req.id))));
+}
+
+export const dropHeldWrites = (): Promise<void> => discardWrites((req) => !!req.held && !req.unreadable);
+export const dropUnreadableWrites = (): Promise<void> => discardWrites((req) => !!req.unreadable);
 
 /** Binds entries queued before the workspace manifest existed to the workspace just created. */
 export function stampUnboundQueueEntries(workspaceId: string): void {
   offlineQueue.update((q) =>
-    q.some((req) => !req.workspaceId) ? q.map((req) => ({ ...req, workspaceId: req.workspaceId ?? workspaceId })) : q
+    q.some((req) => !req.workspaceId) ? q.map((req) => (req.workspaceId ? req : { ...req, workspaceId })) : q
   );
 }
 
 /** Drops every queued write; called when the workspace they belong to is replaced. */
-export function clearOfflineQueue(): void {
+export function clearOfflineQueue(): Promise<void> {
   offlineQueue.set([]);
+  return nextStep(clearStored);
 }
 
 /** Every string in a JSON value. */
@@ -201,7 +212,7 @@ function stringsIn(value: unknown): string[] {
 }
 
 /** True when the write's path, query or body carries one of *ids* as a whole value. */
-const isAbout = (req: QueuedRequest, ids: ReadonlySet<string>) => [...req.url.split(/[/?&=]/), ...stringsIn(req.body)].some((value) => ids.has(value));
+const isAbout = (req: QueuedRequest, ids: ReadonlySet<string>) => [...req.url.split(/[/?&=]/), ...stringsIn(req.body), req.rowId ?? ''].some((value) => ids.has(value));
 
 const isPermanentDelete = (req: QueuedRequest) => req.method === 'DELETE' && req.url.includes('permanent=true');
 
@@ -216,10 +227,7 @@ export async function dropWritesAbout(ids: readonly string[]): Promise<void> {
     const created = (req.body as { id?: unknown } | null | undefined)?.id;
     if (typeof created === 'string') about.add(created);
   }
-  if (picked.size === 0) return;
-  offlineQueue.update((q) => q.filter((req) => !picked.has(req.id)));
-  // persist() deletes only ids this tab knows as stored.
-  if (hasIdb()) await db.offlineQueue.bulkDelete([...picked]);
+  await removeWrites(picked);
 }
 
 /** True while a permanent delete naming any of *ids* still waits for the server. */
@@ -287,7 +295,8 @@ function replayableEntries(): QueuedRequest[] {
   const workspaceId = get(workspaceIdStore);
   if (!workspaceId) return [];
   // Entries of another workspace stay untouched (never replayed here, dropped when it is replaced).
-  return get(offlineQueue).filter((req) => req.workspaceId === workspaceId);
+  // Without its body a write is not the write: an unreadable one never goes out.
+  return get(offlineQueue).filter((req) => req.workspaceId === workspaceId && !req.unreadable);
 }
 
 export interface QueuedConflict {
@@ -320,9 +329,7 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
       }),
     takeTheirs: () =>
       withQueueHeld(async () => {
-        offlineQueue.update((q) => q.filter((entry) => entry.id !== req.id));
-        // persist() deletes only ids this tab knows as stored.
-        if (hasIdb()) await db.offlineQueue.delete(req.id).catch(() => {});
+        await removeWrites(new Set([req.id]));
         answered = true;
       }),
   }).finally(() => askingNow.delete(req.id));
@@ -353,8 +360,7 @@ async function storeReplayed(processed: Set<string>, asked: string | undefined, 
   };
   // update(), not set(): writes queued while this ran must survive. A new object for the flagged entry, so persist() writes it.
   offlineQueue.update((q) => q.filter((req) => !processed.has(req.id)).map(flag));
-  // Entries another tab queued are not in this tab's `persisted` set, so they are deleted from IndexedDB explicitly.
-  if (hasIdb()) await db.offlineQueue.bulkDelete([...processed]).catch(() => {});
+  await forgetStored([...processed]).catch(() => {});
   await persisting;
   // Replayed writes changed what exam pages show (issue #414).
   if (processed.size > 0) emitAllExamsChanged();
@@ -364,9 +370,8 @@ async function storeReplayed(processed: Set<string>, asked: string | undefined, 
 function targetOf(req: QueuedRequest): string {
   const path = req.url.split('?')[0];
   if (req.method !== 'POST') return path.replace(/\/grading$/, '');
-  const { id, pseudonym_hmac: pseudonym } = (req.body ?? {}) as { id?: unknown; pseudonym_hmac?: unknown };
-  const row = id ?? pseudonym;
-  return typeof row === 'string' ? `${path}/${row}` : path;
+  const row = createdRow(req);
+  return row ? `${path}/${row}` : path;
 }
 
 const covers = (outer: string, inner: string) => inner === outer || inner.startsWith(`${outer}/`);
@@ -404,7 +409,8 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
   };
   try {
     for (const req of pending) {
-      if (!get(isUnlocked)) break;
+      // A closed entry (the tab locked and reopened meanwhile) waits for the next replay, and so does everything behind it.
+      if (!get(isUnlocked) || req.closed) break;
       if (req.held) continue;
       const behind = behindHeld(req, heldWrites);
       if (behind.hold) {
@@ -441,25 +447,25 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
   return conflict;
 }
 
-/** One replay per browser (F4): tabs share the stored queue, so two concurrent runs would send entries twice. */
-async function replayExclusively(ask: boolean): Promise<QueuedConflict | null> {
-  if (typeof navigator === 'undefined' || !navigator.locks) return replay(ask);
-  return navigator.locks.request('examance-offline-queue', async () => {
-    await hydrate();
-    return replay(ask);
-  });
-}
+let lastTurn: Promise<unknown> = Promise.resolve();
 
-/** Runs `op` while no tab replays the queue (the replay's own Web Lock), on a freshly read queue, and waits until its rewrites are stored; for the pseudonym re-key (issue #177). Never call `flushOfflineQueue` inside `op`: it waits for this lock. */
+/** Runs `op` as the only tab that works on the queue (F4: two replays would send entries twice), on freshly read entries, and waits until its changes are stored; also for the pseudonym re-key (issue #177). Never call `flushOfflineQueue` inside `op`: it waits for this lock. */
 export async function withQueueHeld<T>(op: () => T | Promise<T>): Promise<T> {
   const run = async () => {
     await hydrate();
+    // The stamp of the owner check may not have been stored: the read above then brought the entry back without it.
+    const workspaceId = get(workspaceIdStore);
+    if (workspaceId && isFlushable(get(workspaceStatusStore).state)) stampUnboundQueueEntries(workspaceId);
+    await nextStep(() => persist(true));
     const result = await op();
     await persisting;
     return result;
   };
-  if (typeof navigator === 'undefined' || !navigator.locks) return run();
-  return navigator.locks.request('examance-offline-queue', run);
+  if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('examance-offline-queue', run);
+  // Without Web Locks at least this tab works on the queue one after another.
+  const turn = lastTurn.then(run);
+  lastTurn = turn.catch(() => undefined);
+  return turn;
 }
 
 /** Rewrites queued writes in place, keeping their id and order; `next` returns the new url and body, or null to leave an entry. */
@@ -476,7 +482,7 @@ let flushing: Promise<void> | null = null;
 
 /** Replays the current workspace's queued writes in order; concurrent callers share one run. *ask*: a write whose conflict the teacher left for later is sent and asked about again (an opened workspace, an explicit "sync now"); background replays never ask twice. */
 export function flushOfflineQueue({ ask = false }: { ask?: boolean } = {}): Promise<void> {
-  flushing ??= replayExclusively(ask)
+  flushing ??= withQueueHeld(() => replay(ask))
     .then((conflict) => void settleQueuedConflict(conflict))
     .finally(() => {
       flushing = null;

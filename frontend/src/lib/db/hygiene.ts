@@ -8,6 +8,7 @@ import { storagePolicyStore } from '#lib/stores/storagePolicy';
 import { workspaceStatusStore } from '#lib/stores/workspaceState';
 import { clearCapabilities } from '#lib/stores/capabilities';
 import { get, writable } from 'svelte/store';
+import { queueStored } from '#lib/services/offlineQueue';
 import { clearRecentValues } from '#lib/utils/recentValues';
 import { safeLocalStorage } from '#lib/utils/storage';
 
@@ -66,6 +67,8 @@ export async function lockSession(opts?: LockOptions): Promise<void> {
     if (allServer) await wipeDatabase({ keepAuditLog: true, keep: await strayLocalTables() });
     else await clearCompileCache();
   } finally {
+    // Writes queued a moment ago are sealed and stored before the page goes; storage that hangs must not keep it open.
+    await Promise.race([queueStored(), new Promise((resolve) => setTimeout(resolve, 3000))]);
     if (typeof window !== 'undefined' && window.location.pathname !== '/unlock') {
       window.location.href = '/unlock';
     }

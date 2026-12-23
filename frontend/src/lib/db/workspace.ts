@@ -128,7 +128,7 @@ export async function replaceWorkspace(mode: StorageMode | null): Promise<Worksp
   });
   const { clearCompileCache } = await import('#lib/latex/compileCache');
   clearCompileCache();
-  clearOfflineQueue();
+  await clearOfflineQueue();
   // The suggestions belong to whoever used the old workspace.
   clearRecentValues();
   publishId(manifest);

@@ -579,12 +579,24 @@ export interface QueuedRequest {
   awaitingDecision?: true;
   /** The server takes no results of this account: stays stored without holding back later writes, until the teacher sends or discards it (`HeldWritesBanner.svelte`). */
   held?: true;
+  /** In memory only: the body is sealed and not opened (the tab is locked), so the entry is never sent. */
+  closed?: true;
+  /** In memory only: closed because this account's key does not open it; stays stored until the teacher discards it. */
+  unreadable?: true;
+  /** The row a POST creates, for readers while the body is closed (`createdRow`). */
+  rowId?: string;
   /** A held write the teacher sent again: any refusal holds it again, so it is never dropped without an answer. */
   released?: true;
   /** The teacher sends seats or teams although a student was erased since: the waiting time is left out. */
   erasureSeen?: true;
   /** Why it is held; missing on a write that only waits behind another held one. */
   heldReason?: HeldReason;
+}
+
+/** A queued write at rest (`services/queueStore.ts`): its body is sealed with the AAD `queue:v1:<id>`; without `ct` it has none. */
+export interface SealedQueueRow extends Omit<QueuedRequest, 'body' | 'closed' | 'unreadable'> {
+  ct?: Uint8Array;
+  iv?: Uint8Array;
 }
 
 /** A delete held in this browser's trash (hybrid results, issue #125; `lib/trash/localTrash.ts`). Rows are kept exactly as stored, still sealed under their row-bound AAD, so a restore re-inserts them without re-encrypting. */
