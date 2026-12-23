@@ -13,6 +13,9 @@ const { translate } = await import('../src/lib/i18n');
 const { enqueueRequest, flushOfflineQueue, heldReasons, heldWritesCount, offlineQueue, rejectedWritesStore, releaseHeldWrites } = await import('../src/lib/services/offlineQueue');
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 
+const { sessionStore } = await import('../src/lib/stores/session');
+const { hkdfMasterKey } = await import('./helpers/keys');
+
 const HOUR = 3_600_000;
 const erasedSince = () => new ApiError(409, 'ERR_ERASED_SINCE', 'A student was deleted.');
 const personErased = () => new ApiError(410, 'ERR_PERSON_ERASED', 'This person was deleted.');
@@ -31,9 +34,11 @@ describe('changes that waited while a person was erased', () => {
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
     offlineQueue.set([]);
-    await vi.waitFor(async () => expect(await db.offlineQueue.count()).toBe(0));
+    await vi.waitFor(async () => expect(await db.sealedQueue.count()).toBe(0));
     rejectedWritesStore.set({ count: 0, lastMessage: '', urls: [] });
     workspaceIdStore.set('w');
+    const sessionKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(7), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey, sessionNonce: new Uint8Array(12) });
     workspaceStatusStore.set({ state: 'ok' });
     await flushOfflineQueue();
   });
@@ -94,7 +99,7 @@ describe('changes that waited while a person was erased', () => {
     expect(get(heldWritesCount)).toBe(3);
     expect(get(heldReasons)).toMatchObject({ erasure: true, storage: false, message: '' });
     expect(get(rejectedWritesStore).count).toBe(0);
-    await vi.waitFor(async () => expect((await db.offlineQueue.toArray()).map((r) => r.held)).toEqual([true, true, true]));
+    await vi.waitFor(async () => expect((await db.sealedQueue.toArray()).map((r) => r.held)).toEqual([true, true, true]));
 
     api.patch.mockClear();
     await releaseHeldWrites();

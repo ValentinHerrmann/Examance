@@ -149,4 +149,4 @@ Diese Ergebnisse fließen wie gescannte in Statistik, Auswertung und Export ein.
 
 Punkte und Markierungen speichern sich wenige Sekunden nach Ihrer letzten Änderung selbst, verschlüsselt. Das Symbol neben **Nächste:r Schüler:in** in der Kopfzeile zeigt, ob gespeichert wird oder ist; schlägt das Speichern fehl, steht dort der Grund. Beim Wechsel zu einer anderen Person oder beim Verlassen der Seite wird zuerst gespeichert. Nur wenn das fehlschlägt, fragt Examance, ob die Änderungen verworfen werden sollen.
 
-Bricht die Verbindung ab, werden Änderungen, die nicht gesendet werden konnten, im Browser zwischengespeichert und später automatisch gesendet.
+Bricht die Verbindung ab, werden Änderungen, die nicht gesendet werden konnten, sicher im Browser aufbewahrt und später automatisch gesendet. Auch ein Sperren oder Neuladen überstehen sie: Sie werden gesendet, sobald Sie sich im selben Browser wieder angemeldet haben.

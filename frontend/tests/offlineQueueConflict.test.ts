@@ -10,8 +10,10 @@ vi.mock('../src/lib/stores/session', async (orig) => ({ ...(await orig<object>()
 
 const { api } = await import('../src/lib/api/client');
 const { db } = await import('../src/lib/db/db');
-const { flushOfflineQueue, offlineQueue } = await import('../src/lib/services/offlineQueue');
+const { flushOfflineQueue, offlineQueue, queueStored: flushed } = await import('../src/lib/services/offlineQueue');
 const { dialogQueue } = await import('../src/lib/stores/appDialogs');
+const { sessionStore } = await import('../src/lib/stores/session');
+const { hkdfMasterKey } = await import('./helpers/keys');
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 import type { QueuedRequest } from '../src/lib/db/schema';
 import type { SaveConflictChoice } from '../src/lib/stores/appDialogs';
@@ -27,7 +29,13 @@ async function answer(choice: SaveConflictChoice | null) {
   if (request?.kind === 'saveConflict') request.settle(choice);
 }
 
-const stored = () => db.offlineQueue.orderBy('timestamp').toArray();
+/** What a reload would find, opened. */
+const stored = async () => {
+  const rows = await db.sealedQueue.orderBy('timestamp').toArray();
+  await flushed();
+  const memory = new Map(get(offlineQueue).map((req) => [req.id, req]));
+  return rows.map(({ ct: _ct, iv: _iv, ...row }) => ({ ...row, body: memory.get(row.id)?.body }));
+};
 const sent = () => vi.mocked(api.patch).mock.calls.map(([, body]) => body);
 
 /** The older write meets a conflict, the teacher decides later. */
@@ -42,6 +50,8 @@ async function deferConflict() {
 
 describe('a queued write saved elsewhere meanwhile (#465)', () => {
   beforeAll(async () => {
+    const sessionKey = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(7), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey, sessionNonce: new Uint8Array(12) });
     workspaceIdStore.set('w');
     workspaceStatusStore.set({ state: 'ok' });
     await flushOfflineQueue();
