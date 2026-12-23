@@ -38,7 +38,7 @@ Unter **Konten** legen Sie für jedes Konto fest, was es nutzen darf:
 | Funktion | Wenn aus |
 |---|---|
 | **Schülerdaten und Ergebnisse auf dem Server** | Ergebnisse bleiben im Browser der Lehrkraft (nur Hybrid-Modus) |
-| **LaTeX auf dem Server kompilieren** | der Browser kompiliert |
+| **LaTeX auf dem Server kompilieren** | der Browser kompiliert; der Schalter ist ohne Wirkung und ausgegraut, wenn auf dieser Installation der LaTeX-Dienst nicht eingerichtet ist |
 | **Aufgaben teilen und übernehmen** | kein Teilen, kein Übernehmen geteilter Aufgaben |
 | **Korrigierte Arbeiten per E-Mail und Artemis verschicken** | nur Zettel; eingeschaltet laufen E-Mail-Adressen und Artemis-Tokens über den Server, siehe [Per E-Mail verschicken](./students#email); E-Mail braucht außerdem einen auf dieser Installation eingerichteten Mailserver (sonst sehen Lehrkräfte sie ausgegraut) |
 | **Schüler:innen bilden Gruppen selbst über einen Link** | der Reiter Plan bietet keinen Gruppen-Link, offene Links funktionieren nicht mehr; die Namen der Schüler:innen ohne Gruppe kann lesen, wer einen Link hat, siehe [Schüler:innen bilden Gruppen selbst](./criterion-sheets#team-signup) |

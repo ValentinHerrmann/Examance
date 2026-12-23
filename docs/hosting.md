@@ -180,7 +180,17 @@ $COMPOSE exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT 
 
 ### 4.5 LaTeX worker and format cache
 
-TeX documents are untrusted: `backend/latex-texlive/texmf.cnf` forbids shell escape and any read or write outside the compile's working directory, and as a second line LaTeX never runs inside the API. The `latex` service runs the same image without secrets in its environment, with a read-only file system, no capabilities and only its format-cache volume; its network is internal, so it reaches neither the internet nor the database or Redis (TeX Live needs no downloads). If it is down, server compiles answer `503 ERR_COMPILE_UNAVAILABLE` and the browser engine still works.
+TeX documents are untrusted, so LaTeX never runs inside the API and every run gets its own job folder and, with Landlock (below), opens only that and the TeX installation. The `latex` service runs the same image without secrets in its environment, with a read-only file system, no capabilities and only its format-cache volume; its network is internal, so it reaches neither the internet nor the database or Redis (TeX Live needs no downloads). If it is down, server compiles answer `503 ERR_COMPILE_UNAVAILABLE` and the browser engine still works.
+
+**Without the `latex` service** the server compiles no LaTeX: the backend uses it only through `LATEX_WORKER_URL`, which the supplied compose file sets. If you run your own setup without that variable, accounts see "Server" switched off under Settings and compile in the browser; to offer server compiles, add the `latex` service from `deploy/docker-compose.deploy.yml` and set `LATEX_WORKER_URL=http://latex:8001` for the backend. Only `ENVIRONMENT=development` compiles inside the backend process.
+
+The limit per run uses Landlock, part of the Linux kernel since 5.13 (for example Debian 12 or Ubuntu 22.04), with a current Docker; nothing has to be set up. Without it the service compiles one document at a time, so compiles queue longer when several teachers work at once. To see which mode a server uses:
+
+```bash
+$COMPOSE logs latex | grep "TeX runs"
+```
+
+The `latex` container may use at most 1 GB of memory, so a runaway document ends its own compile instead of slowing the other services. `LATEX_MEMORY_LIMIT` in `.env` changes that; raise it together with `LATEX_MAX_CONCURRENT_COMPILES` (about 400 MB for each further compile).
 
 The backend image contains a pinned TeX Live 2026 (XeLaTeX) in `/opt/texlive`, installed by `backend/latex-texlive/install.sh` from a dated snapshot of the TeX Live repository. The image is about 2.0 GB. Per document preamble, the runner dumps a precompiled format once and stores it in the `latex_formats` volume (`LATEX_FORMAT_DIR`, at most 64 formats or 2 GB, least recently used first), which makes later compiles of the same preamble faster. A missing or empty volume is rebuilt on demand and a failed format build falls back to a plain compile. After an update, warm it up once (the image build already compiles the warm-up document, which also seeds a new volume):
 
@@ -188,7 +198,7 @@ The backend image contains a pinned TeX Live 2026 (XeLaTeX) in `/opt/texlive`, i
 $COMPOSE exec latex sh /app/latex-warmup/warmup.sh
 ```
 
-To start from scratch: stop the stack, `docker volume rm examance_latex_formats`, and `up -d` again. The cache holds only public TeX data, never exam content. Servers updated from the Tectonic engine can remove the unused `examance_tectonic_cache` volume with `docker volume rm`.
+To start from scratch: stop the stack, `docker volume rm examance_latex_formats`, and `up -d` again. The cache holds formats built from the part of a document before its content (layout options and packages) and is rebuilt on demand. Servers updated from the Tectonic engine can remove the unused `examance_tectonic_cache` volume with `docker volume rm`.
 
 **The browser engine reads the same tree.** The API serves `/opt/texlive` read-only at `GET /api/v1/texlive/*` (signed-in accounts only; documentation, sources and scripts are left out). A browser fetches only the files its documents read (about 18 MB for the exam template) and keeps them until the image's tree changes. A host without the image's TeX Live answers `503 ERR_TEXLIVE_UNAVAILABLE`, and the browser engine then cannot compile.
 

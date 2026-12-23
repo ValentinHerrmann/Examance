@@ -63,7 +63,7 @@ export const agents: Translations['agents'] = {
     reasons: {
         agent_access: 'AI agents are not enabled for your account.',
         exercise_sharing: 'Sharing exercises is not enabled for your account.',
-        server_latex: 'Compiling on the server is not enabled for your account.',
+        server_latex: 'Compiling on the server is not enabled for your account or not set up on this server.',
         agent_student_data: 'Your administrator has not enabled student data for AI agents.',
         storage_mode: 'Your results are stored only in this browser; an agent cannot reach them.',
         unknown_scope: 'Unknown permission.',

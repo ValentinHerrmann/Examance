@@ -11,6 +11,7 @@ from httpx import AsyncClient
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -348,6 +349,19 @@ async def test_a_kept_graded_link_returns_in_its_mc_block_after_the_last_item(se
     assert group is not None
     assert (group.title, group.version_id) == ("MC", version_id)
     assert (link.order_index, group.order_index, link.sub_index) == (2, 2, 0)
+
+
+@pytest.mark.asyncio
+async def test_the_shared_list_is_limited_per_account(setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    try:
+        codes = [(await setup["b"].get(f"{EXAMS}/shared")).status_code for _ in range(61)]
+        assert codes == [200] * 60 + [429]
+        # A colleague behind the same connection keeps their own count.
+        assert (await setup["c"].get(f"{EXAMS}/shared")).status_code == 200
+    finally:
+        limiter.reset()
 
 
 @pytest.mark.asyncio

@@ -38,7 +38,7 @@ Under **Accounts** you decide for every account what it may use:
 | Feature | When off |
 |---|---|
 | **Student data and results on the server** | results stay in the teacher's browser (hybrid mode only) |
-| **Compile LaTeX on the server** | the browser compiles |
+| **Compile LaTeX on the server** | the browser compiles; the switch has no effect and is greyed out when the LaTeX service is not set up on this installation |
 | **Share and copy exercises** | no sharing, no copying of shared exercises |
 | **Send graded exams by e-mail and Artemis** | only slips; with it on, e-mail addresses and Artemis tokens pass through the server, see [Send by e-mail](./students#email); e-mail also needs a mail server configured on this installation (teachers see it greyed out otherwise) |
 | **Students form their own teams through a link** | the Plan tab offers no team link and open links stop working; names of pupils without a team are readable by anyone holding a link, see [Students form their own teams](./criterion-sheets#team-signup) |

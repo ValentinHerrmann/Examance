@@ -62,6 +62,7 @@ export const settings: Translations['settings'] = {
         recommended: 'Recommended',
         serverTitle: 'Server',
         serverText: 'Compiles on the server: slower and without a live preview. For devices where compiling in the browser does not work.',
+        notInstalled: 'Compiling on the server is not set up on this installation.',
         previewHeading: 'Preview in the exercise editor',
         previewDrawn: 'Drawn pages (fast)',
         previewExact: 'Exact PDF',
