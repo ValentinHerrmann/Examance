@@ -99,6 +99,9 @@ describe('a layer an agent token wrote last', () => {
     const { annotationCt: _ct, annotationIv: _iv, annotationAgentAt: _at, ...bare } = first;
     await submissionRepository.save({ ...bare, totalScore: 3 }, key);
     expect((await submissionRepository.getById('exam', 'sub', key))?.annotationAgentAt).toBe(AT);
+    const same = (await submissionRepository.getById('exam', 'sub', key))!;
+    await submissionRepository.save({ ...same, totalScore: 4 }, key);
+    expect((await submissionRepository.getById('exam', 'sub', key))?.annotationAgentAt).toBe(AT);
     await submissionRepository.save({ ...first, ...(await layer([])) }, key);
     expect((await submissionRepository.getById('exam', 'sub', key))?.annotationAgentAt).toBeUndefined();
   });

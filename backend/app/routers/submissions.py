@@ -298,14 +298,15 @@ async def _apply_annotations(
         return
     if ann_bytes is None:
         await _capture_annotations(db, trash_scope, exam, sub)
+    # The stored layer sent back unchanged (a save of something else carries it) is no new write and keeps its time.
+    agent_at = sub.annotation_agent_at if ann_iv is not None and ann_iv == sub.annotation_iv else None
     if "if_annotation_iv_b64" in body.model_fields_set:
         await db.flush()
-        await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ann_bytes, ann_iv)
+        await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ann_bytes, ann_iv, agent_at)
         return
     sub.annotation_ciphertext = ann_bytes
     sub.annotation_iv = ann_iv if ann_bytes is not None else None
-    # Only signed-in sessions reach the upsert; agents write layers through PUT …/annotations.
-    sub.annotation_agent_at = None
+    sub.annotation_agent_at = agent_at
 
 
 async def _upsert_existing(

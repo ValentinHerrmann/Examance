@@ -112,6 +112,10 @@ async def test_layer_and_scores_keep_their_writer_through_the_trash(
     base = {"id": url.rsplit("/", 1)[1], "pseudonym_hmac": "a" * 64}
     collection = url.rsplit("/", 1)[0]
     assert (await cookie.post(collection, json={**base, "total_score": 3})).json()["annotation_agent_at"] == layer_time
+    same = {"annotation_ciphertext_b64": layer["annotation_ciphertext_b64"], "annotation_iv_b64": layer["annotation_iv_b64"], "total_score": 4}
+    for body in (same, {**same, "if_annotation_iv_b64": layer["annotation_iv_b64"]}):
+        sent = await cookie.post(collection, json={**base, **body})
+        assert sent.json()["annotation_agent_at"] == layer_time, "the same layer sent back is no new write"
     saved = await cookie.post(
         collection,
         json={**base, "annotation_ciphertext_b64": _b64(b"own"), "annotation_iv_b64": _b64(b"C" * 12), "if_annotation_iv_b64": _b64(b"B" * 12)},

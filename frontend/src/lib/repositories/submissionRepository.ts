@@ -14,6 +14,7 @@ import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { emitExamChanged } from '#lib/stores/examChanges';
+import { bytesEqual } from '#lib/utils/bytes';
 import { mapInBatches } from '#lib/utils/batches';
 import type { ApiSchemas } from '#lib/api/schemas';
 
@@ -111,9 +112,10 @@ function mergeStoredRow(
   opts: { clearAnnotations?: boolean; clearTotal?: boolean; omitScan?: boolean }
 ): SubmissionRecord {
   if (!stored) return encrypted;
-  // Like the server: a layer this app writes or clears is no longer the agent's; a kept one keeps its time.
+  // Like the server: a layer this app writes or clears is no longer the agent's; a kept one, or the same one sent back, keeps its time.
   const keepsLayer = !plain.annotationCt && !opts.clearAnnotations;
-  const merged = { ...encrypted, annotationAgentAt: keepsLayer ? stored.annotationAgentAt : undefined };
+  const sameLayer = !!plain.annotationIv && bytesEqual(plain.annotationIv, stored.annotationIv);
+  const merged = { ...encrypted, annotationAgentAt: keepsLayer || sameLayer ? stored.annotationAgentAt : undefined };
   // A grading save carries the scan it loaded, which a later scan may have extended; `omitScan` keeps the stored one.
   if (!plain.scanCt || opts.omitScan) {
     merged.scanCt = stored.scanCt;
