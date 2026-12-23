@@ -92,7 +92,7 @@ def capabilities_for(teacher: Teacher) -> Capabilities:
     )
 
 
-def _not_allowed(detail: str) -> HTTPException:
+def _not_allowed(detail: str | dict[str, str]) -> HTTPException:
     return api_error(status.HTTP_403_FORBIDDEN, detail, "ERR_FEATURE_NOT_ALLOWED")
 
 
@@ -204,7 +204,10 @@ def agent_extra_scopes(teacher: Teacher, token_scopes: Collection[str]) -> froze
 def ensure_module(teacher: Teacher, name: str) -> None:
     """403 if an admin blocked app module *name* for *teacher* (issue #219). Only for modules that load the server or write personal data; the teacher's own choice is never enforced here."""
     if module_blocked(teacher, name):
-        raise _not_allowed("This feature is turned off for this account by an administrator.")
+        # Named, so the app can tell a blocked module from an account that stores no results on the server.
+        raise _not_allowed(
+            {"message": "This feature is turned off for this account by an administrator.", "module": name}
+        )
 
 
 def require_module(*names: str) -> Callable[..., Awaitable[Teacher]]:

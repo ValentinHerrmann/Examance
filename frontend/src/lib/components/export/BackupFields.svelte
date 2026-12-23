@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  /** The file can be tried offline without limit, so a short password would not protect it. */
+  /** Minimum length for new archives; importing accepts any. */
   export const MIN_BACKUP_PASSWORD = 12;
 
   /** A backup can start once a long enough password is set and repeated identically. */

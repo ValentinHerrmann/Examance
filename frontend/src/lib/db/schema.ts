@@ -1,5 +1,6 @@
 import type { MaybeUndecryptable } from './decryptGuard';
 import type { StepChecks } from '#lib/exam/examChecks';
+import type { ModuleName } from '#lib/stores/capabilities';
 import type { TimeExtension } from '#lib/students/timeExtension';
 import type { OmrPageStats, OmrRunInfo } from '#lib/grading/omrSettings';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, ParticipationNoteRecord } from './schemaGradebook';
@@ -559,6 +560,9 @@ export interface WorkspaceManifestRecord {
 }
 
 /** A server write waiting for the connection (`services/offlineQueue.ts`); kept out of `vaultTables()`. */
+/** Why the server did not take a write: the account stores no results there, an admin blocked an app module, or another refusal of a write sent again. */
+export type HeldReason = { kind: 'storage' } | { kind: 'module'; module: ModuleName } | { kind: 'refused'; message: string };
+
 export interface QueuedRequest {
   id: string;
   url: string;
@@ -583,8 +587,8 @@ export interface QueuedRequest {
   rowId?: string;
   /** A held write the teacher sent again: any refusal holds it again, so it is never dropped without an answer. */
   released?: true;
-  /** Why the server refused a held write when it was sent again. */
-  refusal?: string;
+  /** Why it is held; missing on a write that only waits behind another held one. */
+  heldReason?: HeldReason;
 }
 
 /** A queued write at rest (`services/queueStore.ts`): its body is sealed with the AAD `queue:v1:<id>`; without `ct` it has none. */

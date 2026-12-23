@@ -175,7 +175,7 @@ describe('queued writes at rest', () => {
   it('a changed flag or path of a closed entry keeps its body', async () => {
     const tab = await openTab();
     await tab.unlock();
-    tab.queue.enqueueRequest('/exams/e/submissions', 'POST', { id: 's1' }, undefined, true);
+    tab.queue.enqueueRequest('/exams/e/submissions', 'POST', { id: 's1' }, undefined, { kind: 'storage' });
     tab.sessionStore.lock();
     await tab.queue.queueStored();
     tab.queue.rewriteQueued((req) => ({ url: '/exams/e/papers', body: req.body }));

@@ -4,7 +4,8 @@ import { httpErrorStore } from '#lib/stores/httpErrorStore';
 import { isUnlocked, isAuthenticated, sessionFallbackKeys, sessionStore } from '#lib/stores/session';
 import { clearStored, closeStored, createdRow, forgetStored, readQueue, storeQueue } from '#lib/services/queueStore';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
-import type { QueuedRequest } from '#lib/db/schema';
+import type { HeldReason, QueuedRequest } from '#lib/db/schema';
+import type { ModuleName } from '#lib/stores/capabilities';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
 
@@ -77,7 +78,7 @@ export function enqueueRequest(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
   headers?: Record<string, string>,
-  held = false
+  heldReason?: HeldReason
 ): void {
   lastTimestamp = Math.max(Date.now(), lastTimestamp + 1);
   const req: QueuedRequest = {
@@ -88,14 +89,20 @@ export function enqueueRequest(
     ...(headers ? { headers } : {}),
     timestamp: lastTimestamp,
     workspaceId: get(workspaceIdStore) ?? undefined,
-    ...(held ? { held: true as const } : {}),
+    ...(heldReason ? { held: true as const, heldReason } : {}),
   };
   offlineQueue.update((q) => [...q, req]);
 }
 
-/** The server takes no such data of this account, whose mode or switches changed elsewhere: never drop such a write, never retry it on its own. */
-const HELD_CODES: readonly unknown[] = ['ERR_RESULTS_IN_BROWSER', 'ERR_FEATURE_NOT_ALLOWED'];
-const isHeldRefusal = (err: unknown): boolean => HELD_CODES.includes((err as { code?: unknown } | null)?.code);
+/** The server takes no such data of this account, whose mode or switches changed elsewhere: never drop a queued write for it, never retry it on its own. Null for any other failure. */
+function notTakenReason(err: unknown): HeldReason | null {
+  const { code, body } = (err ?? {}) as { code?: unknown; body?: { detail?: { module?: ModuleName } } | null };
+  if (code === 'ERR_RESULTS_IN_BROWSER') return { kind: 'storage' };
+  if (code !== 'ERR_FEATURE_NOT_ALLOWED') return null;
+  // `ensure_module` names the blocked module; without one it is the account's `server_results` switch.
+  const module = body?.detail?.module;
+  return module ? { kind: 'module', module } : { kind: 'storage' };
+}
 
 /** No response, a server-side failure or an explicit "later": a replay can succeed. Any other 4xx is refused again. */
 export function isTransientError(err: unknown): boolean {
@@ -114,12 +121,13 @@ export function enqueueOrThrow(
 ): void {
   const { status, message, code } = (err ?? {}) as { status?: unknown; message?: string; code?: string };
   if (method === 'DELETE' && status === 404) return; // already gone: the requested state
-  const held = isHeldRefusal(err);
-  if (!held && !isTransientError(err)) {
+  const reason = notTakenReason(err);
+  // A blocked module is reported at once: the account still stores its results on the server, so nothing moves this write on.
+  if (reason?.kind !== 'storage' && !isTransientError(err)) {
     if (typeof status === 'number') httpErrorStore.showError(status, message, code);
     throw err;
   }
-  enqueueRequest(url, method, body, headers, held);
+  enqueueRequest(url, method, body, headers, reason ?? undefined);
 }
 
 /** True when the workspace still has writes waiting for the server. */
@@ -142,16 +150,22 @@ export const unreadableWritesCount = derived([offlineQueue, workspaceIdStore], (
   $id ? $queue.filter((req) => req.workspaceId === $id && req.unreadable).length : 0
 );
 
-/** Why the server refused the last held write sent again; empty when none was. */
-export const heldRefusal = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
-  $id ? ($queue.filter((req) => req.workspaceId === $id && req.held && req.refusal).at(-1)?.refusal ?? '') : ''
-);
+/** Why the held writes of the current workspace wait: storage location, blocked modules, and the last other refusal. */
+export const heldReasons = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) => {
+  const out = { storage: false, modules: [] as ModuleName[], message: '' };
+  for (const { heldReason: reason } of $id ? $queue.filter((req) => req.workspaceId === $id && req.held) : []) {
+    if (reason?.kind === 'storage') out.storage = true;
+    else if (reason?.kind === 'module' && !out.modules.includes(reason.module)) out.modules.push(reason.module);
+    else if (reason?.kind === 'refused') out.message = reason.message;
+  }
+  return out;
+});
 
 /** Sends the held writes again, in their old order; whatever the server refuses is held again, with its reason. */
 export async function releaseHeldWrites(): Promise<void> {
   await withQueueHeld(() => {
     const id = get(workspaceIdStore) ?? undefined;
-    offlineQueue.update((q) => q.map((req) => (req.held && req.workspaceId === id ? { ...req, held: undefined, refusal: undefined, released: true } : req)));
+    offlineQueue.update((q) => q.map((req) => (req.held && req.workspaceId === id ? { ...req, held: undefined, heldReason: undefined, released: true } : req)));
   });
   await flushOfflineQueue();
 }
@@ -228,7 +242,7 @@ type ReplayOutcome = 'keep' | 'applied' | 'rejected' | 'conflict' | 'held';
 /** keep: stop here and retry this entry and everything behind it later; conflict: saved elsewhere since it was read, stop here too and let the teacher choose (`settleQueuedConflict`); held: set aside, later entries go on. */
 export function replayOutcome(req: Pick<QueuedRequest, 'method' | 'released'>, err: unknown): ReplayOutcome {
   const { status, code } = (err ?? {}) as { status?: unknown; code?: unknown };
-  if (isHeldRefusal(err)) return 'held';
+  if (notTakenReason(err)) return 'held';
   if (isTransientError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'keep';
   if (typeof status !== 'number' || status === 0) return 'keep';
   // A lapsed session or a sign-in in another tab is not the write's fault: wait for it to be fixed.
@@ -317,9 +331,9 @@ async function replayOne(req: QueuedRequest): Promise<{ outcome: ReplayOutcome; 
 }
 
 /** Removes the replayed entries and flags the conflicting one and the held ones, which stay stored until the teacher answers. */
-async function storeReplayed(processed: Set<string>, asked: string | undefined, held: ReadonlyMap<string, string | undefined>): Promise<void> {
+async function storeReplayed(processed: Set<string>, asked: string | undefined, held: ReadonlyMap<string, HeldReason | undefined>): Promise<void> {
   const flag = (req: QueuedRequest): QueuedRequest => {
-    if (held.has(req.id)) return { ...req, held: true, released: undefined, refusal: held.get(req.id) };
+    if (held.has(req.id)) return { ...req, held: true, released: undefined, heldReason: held.get(req.id) };
     return req.id === asked && !req.awaitingDecision ? { ...req, awaitingDecision: true } : req;
   };
   // update(), not set(): writes queued while this ran must survive. A new object for the flagged entry, so persist() writes it.
@@ -359,10 +373,10 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
 
   const processed = new Set<string>();
   const rejected: string[] = [];
-  const held = new Map<string, string | undefined>();
+  const held = new Map<string, HeldReason | undefined>();
   const heldWrites = pending.filter((req) => req.held);
-  const hold = (req: QueuedRequest, refusal?: string) => {
-    held.set(req.id, refusal);
+  const hold = (req: QueuedRequest, reason?: HeldReason) => {
+    held.set(req.id, reason);
     heldWrites.push(req);
   };
   try {
@@ -381,7 +395,7 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
       // Keep this request *and everything queued behind it*, in order.
       if (failure?.outcome === 'keep') break;
       if (failure?.outcome === 'held') {
-        hold(req, req.released && !isHeldRefusal(failure.err) ? apiErrorMessage(failure.err, String(failure.err)) : undefined);
+        hold(req, notTakenReason(failure.err) ?? { kind: 'refused', message: apiErrorMessage(failure.err, String(failure.err)) });
         continue;
       }
       if (failure?.outcome === 'conflict') {

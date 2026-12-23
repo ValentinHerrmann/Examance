@@ -60,7 +60,7 @@ If an administrator turns off "student data on the server" for your account, the
 ### Notices about local data {#notices}
 
 - A browser in "All on the server" mode that still holds local results (for example from earlier hybrid use) offers to **upload** them.
-- **Changes are waiting in this browser**: if you changed the storage location to hybrid on another device, or your administrator switched off storing results on the server, the server no longer takes results this browser still wanted to send. They stay stored here; you can discard them, or send them after switching to "All on the server". Switch first on the device that holds the results. Whatever the server refuses when you send it stays here with the reason until you discard it.
+- **Changes are waiting in this browser**: if you changed the storage location to hybrid on another device, or your administrator switched off storing results on the server, the server no longer takes results this browser still wanted to send. They stay stored here; you can discard them, or send them after switching to "All on the server". Switch first on the device that holds the results. If your administrator turned a feature off, the notice names it. Whatever the server refuses when you send it stays here with the reason until you discard it.
 - In hybrid mode, a browser without results says so: the results live only in the browser where they were recorded.
 - A browser's local storage belongs to exactly **one account on one server**. Data of another account is not opened; the notice explains how to sign in with the matching account or reset the storage.
 - Data from the former purely local mode (without an account) can no longer be opened. You can delete it and carry on; it is not migrated.
@@ -159,14 +159,14 @@ The session **locks itself** after a period of inactivity; afterwards the conten
 
 ## Deleting data {#deletion}
 
-- **Single students**: erase a student record, for example for a GDPR access or erasure request. A subject access export is available before you erase; it also contains the time extension, ids, ticked answers, result links and delivery status. Erasing also ends the student's result links and drops changes to their data that still wait to be sent. If the server cannot be reached, either everything stays in place and you repeat it, or Examance tells you that the deletion runs once the connection is back. Bring your other devices online before erasing, so changes waiting there are sent first. The exam's statistics stay intact.
+- **Single students**: erase a student record, for example for a GDPR access or erasure request. A subject access export is available before you erase; it also contains the time extension, ids, ticked answers, result links and delivery status. Erasing also ends the student's result links and drops changes to their data that still wait to be sent. If the server cannot be reached, either everything stays in place and you repeat it, or Examance tells you that the deletion runs once the connection is back. Erase a student when all your devices are connected. The exam's statistics stay intact.
 - **Session data hygiene**: clears everything cached in this browser and signs you out.
 
 These deletions are final and do not go through the [Trash](./trash).
 
 ### Your account data {#account-data}
 
-**Download my account data** saves everything the server stores about your account as a JSON file: your account details, your exams (without student data), all your own exercises with their full LaTeX, the layout problems you reported, names and dates of your sign-in factors, sessions and AI access (never keys) and the log of your actions. Use it to see what is stored, or to take your data along. Student data is not part of it: only you can read it, after unlocking, and the server cannot. Export it per student under [Deleting data](#deletion).
+**Download my account data** saves a JSON file with your account details, your exams with the exercises each one contains (without student data), your own exercises with their full LaTeX, the layout problems you reported, names and dates of your sign-in factors, sessions and AI access (never keys) and the log of your actions. Use it to look through this data or to take it along. Student data is not part of it: only you can read it, after unlocking, and the server cannot. Export it per student under [Deleting data](#deletion).
 
 ### Delete your account {#delete-account}
 

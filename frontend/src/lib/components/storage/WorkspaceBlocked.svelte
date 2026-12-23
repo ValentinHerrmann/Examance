@@ -58,7 +58,7 @@
     return summary?.accountEmail ? 'accountOwned' : 'unknownOwner';
   });
   let copy = $derived(COPY[variant]);
-  // Shortened: its owner recognises it, and whoever else signs in here does not learn the address.
+  // Shortened: enough for its owner to recognise.
   let owner = $derived(summary?.accountEmail ? maskEmail(summary.accountEmail) : '?');
   // Results kept only in this browser are lost for good by a reset.
   let losesLocalResults = $derived((summary?.localResults ?? 0) > 0);
