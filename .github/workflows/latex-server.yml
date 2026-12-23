@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           sed "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=$BACKEND_IMAGE|" deploy/env.preview.example > "$RUNNER_TEMP/stack.env"
-          for name in SECRET_KEY POSTGRES_PASSWORD; do
+          for name in SECRET_KEY POSTGRES_PASSWORD INITIAL_ADMIN_PASSWORD; do
             sed -i "/^$name=/d" "$RUNNER_TEMP/stack.env"
             echo "$name=$(openssl rand -hex 32)" >> "$RUNNER_TEMP/stack.env"
           done
