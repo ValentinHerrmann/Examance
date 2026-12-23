@@ -286,7 +286,7 @@ describe('tabs of two neighbouring releases on one browser', () => {
     expect(await counts(a)).toEqual([0, 0]);
   });
 
-  it('one release back: everything waiting is seen, counted, sent in order and stays as protected as it was', async () => {
+  it('one release back: everything waiting is seen, counted, sent in order and stays in its table', async () => {
     const later = await open('sealedTable');
     await later.edit('1');
     await later.edit('2');

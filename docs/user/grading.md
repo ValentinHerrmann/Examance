@@ -149,4 +149,4 @@ These results take part in statistics, analytics and export like scanned ones.
 
 Points and marks save themselves, encrypted, a few seconds after your last change. The icon next to **Next student** in the header shows whether it is saving or saved; if saving fails, the reason appears there. Switching to another student or leaving the page saves first. Only if that save fails does Examance ask whether to discard the changes.
 
-If the connection drops, changes that could not be sent are queued in the browser, encrypted, and sent automatically later. They also survive a lock or a reload: they are sent once you have signed in again in the same browser.
+If the connection drops, changes that could not be sent are kept safely in the browser and sent automatically later. They also survive a lock or a reload: they are sent once you have signed in again in the same browser.
