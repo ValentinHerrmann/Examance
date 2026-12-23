@@ -15,7 +15,7 @@ A server write that fails for want of a connection waits in the browser and is s
 `db.sealedQueue` (Dexie v22) holds one row per write. The body is sealed with AES-256-GCM under the data key, AAD `queue:v1:<id>`. Plain are the id, method, path, headers, order, workspace, the flags, and `rowId`: the id (or pseudonym) of the row a POST creates. The exam mirror and the replay order need these while no key is there.
 
 - **Not one of `vaultTables()`.** A lock clears those tables in `all-server`; the queue is work that exists nowhere else.
-- **In memory** bodies are readable while the tab is unlocked. A lock replaces every stored entry by its closed form (`closed`); the next unlock opens it again. `lockSession` waits for `queueStored()` before it leaves the page. An entry of `offlineQueue` is not closed.
+- **In memory** bodies are readable while the tab is unlocked. A lock replaces every stored entry by its closed form (`closed`); the next unlock opens it again. `lockSession` waits for `queueStored()` before it leaves the page.
 - **Sealing outlives the lock.** The queue keeps an encrypt-only, non-extractable copy of the key, so a save that fails while the tab locks is still stored. It cannot open anything.
 - **Without a key nothing with a body is stored here**; the entry stays in this tab's memory.
 - **An entry that does not open** (`unreadable`) stays stored, is never sent, holds nothing back, does not block a move and is shown by `HeldWritesBanner.svelte`, which offers to discard it. A GDPR erasure matches it by its path and `rowId` only. After starting over with a new key the owner check comes first and blocks the browser while such entries wait.

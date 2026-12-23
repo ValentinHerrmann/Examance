@@ -221,7 +221,10 @@ function shareLock() {
 
 describe('tabs of two neighbouring releases on one browser', () => {
   let server: string[] = [];
-  const online = () => send.mockReset().mockImplementation(async (_url, body) => void server.push((body as { title: string }).title));
+  const online = () => send.mockReset().mockImplementation(async (_url, body) => {
+    server.push((body as { title: string }).title);
+    return undefined;
+  });
   const open = async (place: Place) => {
     const tab = await openTab(PLACES[place]);
     await tab.unlock();
@@ -240,7 +243,9 @@ describe('tabs of two neighbouring releases on one browser', () => {
     server = [];
     send.mockReset().mockRejectedValue(offline);
   });
-  afterEach(() => void Reflect.deleteProperty(navigator, 'locks'));
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
 
   const PAIRS = [['table', 'sealedTable'], ['sealedTable', 'table']] as const;
   const RUNS = PAIRS.flatMap(([first, second]) => (['first', 'second'] as const).flatMap((sender) => [true, false].map((looks) => ({ first, second, sender, looks }))));
