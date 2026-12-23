@@ -4,6 +4,7 @@ import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import type { EnvelopeKind, EnvelopeSet, KeyEnvelope } from '#lib/crypto/keyEnvelope';
 import { timed } from '#lib/auth/unlockTrace';
 import { api } from './client';
+import type { FactorConfirmation } from './mfa';
 
 interface KeyEnvelopeDto {
   id: string;
@@ -72,10 +73,14 @@ export async function fetchEnvelopes(): Promise<EnvelopeSet | null> {
   return (await fetchKeyState()).set;
 }
 
-/** Replace the whole envelope set. Wholesale on purpose: a merge could leave the password wrap on a new DEK and the recovery wrap on the old one, unnoticed until recovery is needed. A set for another data key answers 409 (`ENVELOPE_EXISTS_CODE`) unless `replacesKeyId` names the stored one. */
-export async function saveEnvelopes(set: EnvelopeSet, replacesKeyId: Uint8Array | null = null): Promise<void> {
+/** Replace the whole envelope set. Wholesale on purpose: a merge could leave the password wrap on a new DEK and the recovery wrap on the old one, unnoticed until recovery is needed. A set for another data key answers 409 (`ENVELOPE_EXISTS_CODE`) unless `replacesKeyId` names the stored one. Replacing the data key or the recovery copy needs `confirmation`, the second factor proven again (403 otherwise). */
+export async function saveEnvelopes(
+  set: EnvelopeSet,
+  { replacesKeyId, confirmation }: { replacesKeyId?: Uint8Array; confirmation?: FactorConfirmation } = {},
+): Promise<void> {
   // Silent, like the fetch: callers report an envelope write failure in the dialog the teacher is looking at. The global HTTP modal on top of that is one error reported twice.
   const body = envelopeSetToDto(set);
+  if (confirmation) body.confirmation = confirmation;
   if (replacesKeyId) body.replaces_key_id_b64 = uint8ArrayToBase64(replacesKeyId);
   await api.put('/keys/envelopes', body, { silentError: true });
 }

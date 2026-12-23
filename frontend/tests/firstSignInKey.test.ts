@@ -19,11 +19,14 @@ vi.mock('../src/lib/api/keyEnvelopes', () => ({
   ENVELOPE_EXISTS_CODE: 'ERR_KEY_ENVELOPE_EXISTS',
   fetchEnvelopes: async () => server.set,
   fetchKeyState: async () => ({ set: server.set, freshAccount: server.set === null ? server.freshAccount : false }),
-  saveEnvelopes: async (set: EnvelopeSet, replacesKeyId: Uint8Array | null = null) => {
+  saveEnvelopes: async (set: EnvelopeSet, { replacesKeyId, confirmation }: { replacesKeyId?: Uint8Array; confirmation?: unknown } = {}) => {
     await server.beforeSave();
     const current = server.set?.keyId.join();
     if (current !== undefined && current !== set.keyId.join() && current !== replacesKeyId?.join()) {
       throw new ApiError(409, 'ERR_KEY_ENVELOPE_EXISTS', 'exists');
+    }
+    if (current !== undefined && current !== set.keyId.join() && !confirmation) {
+      throw new ApiError(403, 'ERR_CONFIRMATION_REQUIRED', 'confirm');
     }
     server.set = set;
     server.saves++;
@@ -245,7 +248,7 @@ describe('two first sign-ins at once', () => {
 
 it('starting fresh replaces the stored key', async () => {
   const first = await signIn();
-  const fresh = await startFreshVault(TEACHER_ID, 'pw');
+  const fresh = await startFreshVault(TEACHER_ID, 'pw', (send) => send({ factor: 'totp', code: '123456' }));
   expect(fresh.dek).not.toEqual(first.dek);
   expect((await signIn()).dek).toEqual(fresh.dek);
 });

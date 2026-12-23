@@ -46,9 +46,14 @@ def _columns(row: Base, leave_out: frozenset[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for attr in inspect(type(row)).column_attrs:
         if attr.key not in leave_out:
-            value = getattr(row, attr.key)
-            out[attr.key] = str(value) if isinstance(value, uuid.UUID) else _iso(value) if isinstance(value, date) else value
+            out[attr.key] = _plain(getattr(row, attr.key))
     return out
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    return _iso(value) if isinstance(value, date) else value
 
 
 def _iso(value: date | datetime | None) -> str | None:

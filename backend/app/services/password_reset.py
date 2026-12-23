@@ -17,7 +17,7 @@ from app.services import account_mail
 from app.services.account_lock import lock_account
 from app.services.account_mail import Mail
 from app.services.auth_session import end_all_access
-from app.services.crypto import hash_password_async
+from app.services.crypto import hash_password_async, verify_password_async
 from app.services.key_envelope import invalidate_password_wrap
 from app.services.tokens import aware, rowcount, sha256_hex
 
@@ -32,8 +32,25 @@ async def drop_unused_reset_links(db: AsyncSession, teacher_id: uuid.UUID) -> No
     )
 
 
+def password_blocked(teacher: Teacher) -> bool:
+    """True for an account whose password was taken away (`services/factor_reset.py`), unlike an invited one that never had any."""
+    return teacher.blocked_password_hash is not None
+
+
+async def is_blocked_password(teacher: Teacher, password: str) -> bool:
+    """True when *password* is the one an admin blocked: it may not be chosen again as the new one."""
+    blocked = teacher.blocked_password_hash
+    return blocked is not None and await verify_password_async(password, blocked)
+
+
+def _link_kind(teacher: Teacher) -> Literal["reset", "invite", "blocked"]:
+    if teacher.password_hash is not None:
+        return "reset"
+    return "blocked" if password_blocked(teacher) else "invite"
+
+
 async def create_reset_token(db: AsyncSession, teacher: Teacher) -> tuple[str, Mail]:
-    """Generate a single-use reset token, persist its hash, invalidate prior unused tokens. Returns the raw token and the unsent mail carrying it. An account without a password (admin created, never signed in) gets the invitation wording."""
+    """Generate a single-use reset token, persist its hash, invalidate prior unused tokens. Returns the raw token and the unsent mail carrying it. The wording follows `_link_kind`."""
     raw_token = secrets.token_urlsafe(32)
     token_hash = sha256_hex(raw_token)
     expires_at = datetime.now(UTC) + timedelta(hours=settings.PASSWORD_RESET_TOKEN_TTL_HOURS)
@@ -49,8 +66,7 @@ async def create_reset_token(db: AsyncSession, teacher: Teacher) -> tuple[str, M
     await db.flush()
 
     link = account_mail.frontend_link(f"/reset-password?token={raw_token}")
-    kind: Literal["reset", "invite"] = "invite" if teacher.password_hash is None else "reset"
-    return raw_token, account_mail.set_password_mail(teacher.email, link, kind)
+    return raw_token, account_mail.set_password_mail(teacher.email, link, _link_kind(teacher))
 
 
 async def create_and_send_reset_token(
@@ -95,6 +111,7 @@ async def apply_new_password(
     password_hash = await hash_password_async(new_password)
     await lock_account(db, teacher.id)
     teacher.password_hash = password_hash
+    teacher.blocked_password_hash = None
     teacher.password_changed_at = datetime.now(UTC)
     # The server never sees the data key, so it cannot re-wrap it for the new password: a stale wrap makes the client offer the recovery code, not a vault of blank fields. The recovery and passkey wraps still hold the same key.
     await invalidate_password_wrap(db, teacher.id)

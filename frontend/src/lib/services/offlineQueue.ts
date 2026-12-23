@@ -403,56 +403,71 @@ function needsHeldRow(req: QueuedRequest, err: unknown, heldWrites: readonly Que
   return isAbout(req, new Set(heldWrites.map((h) => targetOf(h).split('/').at(-1) ?? '')));
 }
 
+/** What one replay did so far. */
+interface ReplayRun {
+  ask: boolean;
+  processed: Set<string>;
+  rejected: { url: string; err: unknown }[];
+  held: Map<string, HeldReason | undefined>;
+  /** Every held write, those from before this run included. */
+  heldWrites: QueuedRequest[];
+  conflict: QueuedConflict | null;
+}
+
+function holdWrite(run: ReplayRun, req: QueuedRequest, reason?: HeldReason): void {
+  run.held.set(req.id, reason);
+  run.heldWrites.push(req);
+}
+
+/** Books how sending *req* ended (`null`: it went through); false when it stays, *and everything queued behind it*, in order. */
+function bookOutcome(run: ReplayRun, req: QueuedRequest, supersedes: readonly string[], failure: Awaited<ReturnType<typeof replayOne>>): boolean {
+  if (failure?.outcome === 'keep') return false;
+  if (failure?.outcome === 'conflict') {
+    run.conflict = { req, err: failure.err };
+    return false;
+  }
+  if (failure?.outcome === 'held') {
+    holdWrite(run, req, notTakenReason(failure.err) ?? { kind: 'refused', message: apiErrorMessage(failure.err, String(failure.err)) });
+    return true;
+  }
+  if (failure?.outcome === 'rejected') {
+    if (needsHeldRow(req, failure.err, run.heldWrites)) {
+      holdWrite(run, req);
+      return true;
+    }
+    run.rejected.push({ url: req.url, err: failure.err });
+  }
+  [req.id, ...supersedes].forEach((id) => run.processed.add(id));
+  return true;
+}
+
+/** Sends one entry or sets it aside; false when the replay ends here. */
+async function replayEntry(run: ReplayRun, req: QueuedRequest): Promise<boolean> {
+  // A closed entry (the tab locked and reopened meanwhile) waits for the next replay, and so does everything behind it.
+  if (!get(isUnlocked) || req.closed) return false;
+  if (req.held) return true;
+  const behind = behindHeld(req, run.heldWrites);
+  if (behind.hold) {
+    holdWrite(run, req);
+    return true;
+  }
+  // An open question holds back everything queued behind it: sending later writes first would break their order.
+  if (req.awaitingDecision && (!run.ask || askingNow.has(req.id))) return false;
+  return bookOutcome(run, req, behind.supersedes, await replayOne(req));
+}
+
 /** *ask*: an entry still awaiting the teacher's answer is sent (and asked about) again; otherwise it stops the replay unsent. */
 async function replay(ask: boolean): Promise<QueuedConflict | null> {
-  let conflict: QueuedConflict | null = null;
   const pending = replayableEntries();
   if (pending.length === 0) return null;
-
-  const processed = new Set<string>();
-  const rejected: { url: string; err: unknown }[] = [];
-  const held = new Map<string, HeldReason | undefined>();
-  const heldWrites = pending.filter((req) => req.held);
-  const hold = (req: QueuedRequest, reason?: HeldReason) => {
-    held.set(req.id, reason);
-    heldWrites.push(req);
-  };
+  const run: ReplayRun = { ask, processed: new Set(), rejected: [], held: new Map(), heldWrites: pending.filter((req) => req.held), conflict: null };
   try {
-    for (const req of pending) {
-      // A closed entry (the tab locked and reopened meanwhile) waits for the next replay, and so does everything behind it.
-      if (!get(isUnlocked) || req.closed) break;
-      if (req.held) continue;
-      const behind = behindHeld(req, heldWrites);
-      if (behind.hold) {
-        hold(req);
-        continue;
-      }
-      // An open question holds back everything queued behind it: sending later writes first would break their order.
-      if (req.awaitingDecision && (!ask || askingNow.has(req.id))) break;
-      const failure = await replayOne(req);
-      // Keep this request *and everything queued behind it*, in order.
-      if (failure?.outcome === 'keep') break;
-      if (failure?.outcome === 'held') {
-        hold(req, notTakenReason(failure.err) ?? { kind: 'refused', message: apiErrorMessage(failure.err, String(failure.err)) });
-        continue;
-      }
-      if (failure?.outcome === 'rejected' && needsHeldRow(req, failure.err, heldWrites)) {
-        hold(req);
-        continue;
-      }
-      if (failure?.outcome === 'conflict') {
-        conflict = { req, err: failure.err };
-        break;
-      }
-      if (failure?.outcome === 'rejected') rejected.push({ url: req.url, err: failure.err });
-      processed.add(req.id);
-      behind.supersedes.forEach((id) => processed.add(id));
-    }
+    for (const req of pending) if (!(await replayEntry(run, req))) break;
   } finally {
-    await storeReplayed(processed, conflict?.req.id, held);
+    await storeReplayed(run.processed, run.conflict?.req.id, run.held);
   }
-  reportRejected(rejected);
-  return conflict;
+  reportRejected(run.rejected);
+  return run.conflict;
 }
 
 let lastTurn: Promise<unknown> = Promise.resolve();
