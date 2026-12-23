@@ -236,7 +236,7 @@ export const sealedCourseWritesWaiting = (): boolean =>
   get(offlineQueue).some((req) => req.workspaceId === (get(workspaceIdStore) ?? undefined) && isSealedCourseWrite(req));
 
 /** Queued writes the server refused on replay; dropped (a replay cannot succeed) and shown by the root layout. */
-export const rejectedWritesStore = writable<{ count: number; lastMessage: string }>({ count: 0, lastMessage: '' });
+export const rejectedWritesStore = writable<{ count: number; lastMessage: string; urls: string[] }>({ count: 0, lastMessage: '', urls: [] });
 
 type ReplayOutcome = 'keep' | 'applied' | 'rejected' | 'conflict' | 'held';
 
@@ -251,7 +251,7 @@ export function replayOutcome(req: Pick<QueuedRequest, 'method' | 'released'>, e
   if (code === 'ERR_ACCOUNT_MISMATCH') return 'keep';
   if (isSaveConflict(err)) return 'conflict';
   if (req.method === 'DELETE' && status === 404) return 'applied'; // the target is already gone
-  // The person was erased after this change: not even a write sent again on purpose creates them; the teacher enters them anew.
+  // The person was erased after this change: reported, and the teacher enters them anew.
   if (code === 'ERR_PERSON_ERASED') return 'rejected';
   // Never dropped unasked; a 409 included, since the server refused it before: the row there is another one.
   if (req.released) return 'held';
@@ -330,10 +330,20 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
   if (answered) void flushOfflineQueue();
 }
 
-const rejectionText = (err: unknown): string => {
-  const { code, message } = (err ?? {}) as { code?: unknown; message?: string };
-  return code === 'ERR_PERSON_ERASED' ? translate('errors.code.ERR_PERSON_ERASED') : message || String(err);
-};
+const isPersonErased = ({ err }: { err: unknown }) => (err as { code?: unknown } | null)?.code === 'ERR_PERSON_ERASED';
+
+/** Shows what was refused; the erased person is the reason to name, since their papers and points then answer 404. */
+function reportRejected(rejected: readonly { url: string; err: unknown }[]): void {
+  if (rejected.length === 0) return;
+  const erased = translate('errors.code.ERR_PERSON_ERASED');
+  const last = rejected.at(-1)?.err;
+  const text = rejected.some(isPersonErased) ? erased : (last as { message?: string } | null)?.message || String(last);
+  rejectedWritesStore.update(({ count, lastMessage, urls }) => ({
+    count: count + rejected.length,
+    lastMessage: lastMessage === erased ? erased : text,
+    urls: [...urls, ...rejected.map(({ url }) => url)],
+  }));
+}
 
 /** Sends one entry; null when it went through. */
 async function replayOne(req: QueuedRequest): Promise<{ outcome: ReplayOutcome; err: unknown } | null> {
@@ -395,7 +405,7 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
   if (pending.length === 0) return null;
 
   const processed = new Set<string>();
-  const rejected: string[] = [];
+  const rejected: { url: string; err: unknown }[] = [];
   const held = new Map<string, HeldReason | undefined>();
   const heldWrites = pending.filter((req) => req.held);
   const hold = (req: QueuedRequest, reason?: HeldReason) => {
@@ -428,16 +438,14 @@ async function replay(ask: boolean): Promise<QueuedConflict | null> {
         conflict = { req, err: failure.err };
         break;
       }
-      if (failure?.outcome === 'rejected') rejected.push(rejectionText(failure.err));
+      if (failure?.outcome === 'rejected') rejected.push({ url: req.url, err: failure.err });
       processed.add(req.id);
       behind.supersedes.forEach((id) => processed.add(id));
     }
   } finally {
     await storeReplayed(processed, conflict?.req.id, held);
   }
-  if (rejected.length > 0) {
-    rejectedWritesStore.update(({ count }) => ({ count: count + rejected.length, lastMessage: rejected.at(-1) ?? '' }));
-  }
+  reportRejected(rejected);
   return conflict;
 }
 

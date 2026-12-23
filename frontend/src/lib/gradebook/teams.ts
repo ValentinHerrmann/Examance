@@ -41,6 +41,9 @@ export function teamEntries(
 /** The team of a student on an item, if any. */
 export const teamOf = (teams: readonly GradeTeam[] | undefined, studentId: string): GradeTeam | undefined => teams?.find((t) => t.memberIds.includes(studentId));
 
+/** Every student an item's teams and exam-row picks hold. */
+export const studentsInTeams = (item: GradeItemRecord): Set<string> => new Set([...(item.teams ?? []).flatMap((t) => t.memberIds), ...Object.keys(item.examRowPicks ?? {})]);
+
 /** The item without *studentId* in any team or exam-row pick (GDPR erasure), or null when nothing holds them. */
 export function withoutTeamMember(item: GradeItemRecord, studentId: string): GradeItemRecord | null {
   const inTeam = !!item.teams?.some((t) => t.memberIds.includes(studentId));

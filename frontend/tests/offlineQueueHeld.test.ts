@@ -28,7 +28,7 @@ describe('writes the server refuses because results stay in the browser', () => 
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
     offlineQueue.set([]);
     await vi.waitFor(async () => expect(await db.offlineQueue.count()).toBe(0));
-    rejectedWritesStore.set({ count: 0, lastMessage: '' });
+    rejectedWritesStore.set({ count: 0, lastMessage: '', urls: [] });
     workspaceIdStore.set('w');
     workspaceStatusStore.set({ state: 'ok' });
     finishModeSwitch();
