@@ -35,8 +35,10 @@ export interface AdminUser {
   /** The registrant's note for the approving admin; only present while pending. */
   registration_note: string | null;
   features: AccountFeatures;
-  /** False for an invitation nobody has accepted yet. */
+  /** False for an invitation nobody has accepted yet and for a blocked password. */
   password_set: boolean;
+  /** An admin blocked the password after suspected misuse; the owner sets a new one through the mailed link. */
+  password_blocked: boolean;
 }
 
 export interface AllowedDomain {
@@ -78,6 +80,14 @@ export async function deleteUser(id: string, keepExercises: boolean): Promise<vo
 
 export async function updateUserFeatures(id: string, features: Partial<AccountFeatures>): Promise<AdminUser> {
   return api.patch<AdminUser>(`/admin/users/${id}/features`, features, { silentError: true });
+}
+
+/** Why an admin resets the sign-in factors; `suspected_misuse` also blocks the password. */
+export type FactorResetReason = 'device_lost' | 'suspected_misuse';
+
+/** Removes authenticator, backup codes and passkeys and signs the account out everywhere. `password_reset_sent` is null when no link was needed. */
+export async function resetFactors(id: string, reason: FactorResetReason): Promise<{ user: AdminUser; password_reset_sent: boolean | null }> {
+  return api.post(`/admin/users/${id}/reset-factors`, { reason }, { silentError: true });
 }
 
 /** Re-sends the set-password link (for an invitation: the invitation itself). */

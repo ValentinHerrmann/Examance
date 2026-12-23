@@ -31,6 +31,7 @@ from app.services.key_envelope import replace_envelope_set
 from app.services.password_reset import (
     complete_password_reset,
     create_reset_token,
+    is_blocked_password,
     verify_reset_token,
 )
 from app.services.tokens import sha256_hex
@@ -144,6 +145,14 @@ async def reset_password(
             status.HTTP_403_FORBIDDEN,
             "Another sign-in factor is required.",
             "ERR_MFA_REQUIRED",
+        )
+
+    # Before the step is spent, so another password can be chosen right away.
+    if await is_blocked_password(teacher, body.new_password):
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "This password has been blocked. Choose a different one.",
+            "ERR_PASSWORD_BLOCKED",
         )
 
     if not await pending_token.consume(session.jti):

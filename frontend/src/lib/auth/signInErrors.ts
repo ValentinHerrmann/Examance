@@ -1,7 +1,7 @@
 import { ApiError } from "#lib/api/client";
 import { httpErrorStore } from "#lib/stores/httpErrorStore";
 import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
-import { EnvelopeChangedError, EnvelopeFactorMissingError, KeyCopiesMissingError, KeyStateUnknownError, OtherDataKeyError, SessionLockedError } from "#lib/services/keyEnvelopeService";
+import { EnvelopeChangedError, EnvelopeFactorMissingError, KeyCopiesMissingError, KeyStateUnknownError, OtherDataKeyError, SaveUnclearError, SessionLockedError } from "#lib/services/keyEnvelopeService";
 import { translate } from "#lib/i18n";
 import type { AuthStep } from "#lib/api/mfa";
 
@@ -39,6 +39,7 @@ export function vaultFailureMessage(err: unknown): string | null {
 export function keyCopyFailureText(err: unknown): string | null {
   if (err instanceof Argon2UnavailableError) return translate("security.vaultUnlock.kdfUnavailable");
   if (err instanceof SessionLockedError) return translate("security.envelope.lockedMeanwhile");
+  if (err instanceof SaveUnclearError) return translate("security.envelope.saveUnclear");
   const otherKey = err instanceof OtherDataKeyError || (err instanceof ApiError && err.code === "ERR_KEY_ENVELOPE_EXISTS");
   return otherKey ? translate("security.envelope.otherDataKey") : null;
 }

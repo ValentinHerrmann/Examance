@@ -29,9 +29,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import Base
 from app.models.refresh_token import RefreshToken
 from app.models.teacher import Teacher
-from app.services.key_envelope import _NO_CONTENT_TABLES
+from app.services import mfa
+from app.services.key_envelope import _NO_CONTENT_TABLES, invalidate_password_wrap
 
-from .factors import sign_in
+from .factors import DEFAULT_PASSWORD, create_teacher, sign_in, unique_email
 
 _PASSWORD = "s3cr3t!!-min12"  # noqa: S105 - test fixture credential
 
@@ -39,6 +40,14 @@ _PASSWORD = "s3cr3t!!-min12"  # noqa: S105 - test fixture credential
 async def _login(client: AsyncClient, db: AsyncSession, email: str) -> None:
     # Two factors, because one no longer produces a session. See tests/factors.py.
     await sign_in(client, db, email, password=_PASSWORD)
+
+
+async def _backup_confirmation(db: AsyncSession, email: str) -> dict[str, str]:
+    """The second factor proven again; a backup code, because the authenticator's current code went into the sign-in."""
+    teacher = (await db.execute(select(Teacher).where(Teacher.email == email))).scalar_one()
+    [code, *_] = await mfa.issue_backup_codes(db, teacher)
+    await db.commit()
+    return {"factor": "backup_code", "code": code}
 
 
 def _b64(value: bytes) -> str:
@@ -169,8 +178,6 @@ async def test_enrolling_session_may_add_passkey_wraps_but_not_replace_secret_wr
     client: AsyncClient, db: AsyncSession
 ) -> None:
     """S8: one proven factor must never swap the data key or rewrite the password/recovery wraps."""
-    from .factors import DEFAULT_PASSWORD, create_teacher
-
     email = "enrol-envelopes@example.com"
     await create_teacher(db, email)
     login = await client.post(
@@ -260,9 +267,12 @@ async def test_another_data_key_must_name_the_one_it_replaces(client: AsyncClien
         assert refused.headers["code"] == "ERR_KEY_ENVELOPE_EXISTS"
     assert (await client.get("/api/v1/keys/envelopes")).json()["key_id_b64"] == base["key_id_b64"]
 
-    replaced = await client.put(
-        "/api/v1/keys/envelopes", json=dict(other, replaces_key_id_b64=base["key_id_b64"])
+    swap = dict(
+        other,
+        replaces_key_id_b64=base["key_id_b64"],
+        confirmation=await _backup_confirmation(db, "one-key@example.com"),
     )
+    replaced = await client.put("/api/v1/keys/envelopes", json=swap)
     assert replaced.status_code == 200
     assert (await client.get("/api/v1/keys/envelopes")).json()["key_id_b64"] == _KEY_2
 
@@ -360,7 +370,12 @@ async def test_replacing_the_data_key_ends_the_other_sessions(client: AsyncClien
     before = set((await db.scalars(live)).all())
     assert before
 
-    swap = dict(base, key_id_b64=_KEY_2, replaces_key_id_b64=base["key_id_b64"])
+    swap = dict(
+        base,
+        key_id_b64=_KEY_2,
+        replaces_key_id_b64=base["key_id_b64"],
+        confirmation=await _backup_confirmation(db, email),
+    )
     replaced = await client.put("/api/v1/keys/envelopes", json=swap)
     assert replaced.status_code == 200
     client.cookies.update(replaced.cookies)
@@ -368,5 +383,119 @@ async def test_replacing_the_data_key_ends_the_other_sessions(client: AsyncClien
     after = set((await db.scalars(live)).all())
     assert len(after) == 1
     assert not after & before
+    # The other device's access cookie counts no more either: it still holds the replaced key.
+    assert (await other.get("/api/v1/exams")).status_code == 401
     assert (await other.post("/api/v1/auth/refresh")).status_code == 401
     assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+
+
+_SET = "/api/v1/keys/envelopes"
+
+
+async def _copies(client: AsyncClient) -> dict[str, dict[str, Any]]:
+    return {c["kind"]: c for c in (await client.get(_SET)).json()["envelopes"]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["password", "recovery"])
+@pytest.mark.parametrize(
+    "change", [{"kdf_salt_b64": _b64(b"\x05" * 16)}, {"kdf_params": {"t": 1}}, {"wrap_iv_b64": _b64(b"\x05" * 12)}]
+)
+async def test_enrolling_keeps_every_column_of_the_secret_wraps(
+    client: AsyncClient, db: AsyncSession, kind: str, change: dict[str, object]
+) -> None:
+    email = unique_email("enrol-columns")
+    await create_teacher(db, email)
+    await client.post("/api/v1/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+    base = {"password": _envelope("password"), "recovery": _envelope("recovery")}
+    assert (await client.put(_SET, json=_payload(*base.values()))).status_code == 200
+    before = await _copies(client)
+
+    body = _payload(*{**base, kind: {**base[kind], **change}}.values())
+    assert (await client.put(_SET, json=body)).status_code == 403
+    assert (await client.put(_SET, json=_payload(base["recovery"]))).status_code == 403
+    assert await _copies(client) == before
+
+    passkey = _envelope("passkey", credential_id=b"\x09" * 16)
+    assert (await client.put(_SET, json=_payload(*base.values(), passkey))).status_code == 200
+    after = await _copies(client)
+    assert {k: after[k] for k in base} == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scope", ["enroll", "full"])
+async def test_an_invalidated_password_copy_stays_invalidated(
+    client: AsyncClient, db: AsyncSession, scope: str
+) -> None:
+    email = unique_email("stay-invalid")
+    if scope == "full":
+        await _login(client, db, email)
+    else:
+        await create_teacher(db, email)
+        await client.post("/api/v1/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+    base = [_envelope("password"), _envelope("recovery")]
+    assert (await client.put(_SET, json=_payload(*base))).status_code == 200
+    teacher_id = (await db.execute(select(Teacher.id).where(Teacher.email == email))).scalar_one()
+    await invalidate_password_wrap(db, teacher_id)
+    await db.commit()
+
+    passkey = _envelope("passkey", credential_id=b"\x09" * 16)
+    assert (await client.put(_SET, json=_payload(*base, passkey))).status_code == 200
+    assert (await _copies(client))["password"]["invalidated_at"] is not None
+    if scope == "enroll":
+        # Left out, it stays stored: only a full session drops it.
+        assert (await client.put(_SET, json=_payload(base[1], passkey))).status_code == 200
+        assert (await _copies(client))["password"]["invalidated_at"] is not None
+
+
+@pytest.mark.asyncio
+async def test_a_new_recovery_code_needs_the_second_factor_again(client: AsyncClient, db: AsyncSession) -> None:
+    email = unique_email("confirm-recovery")
+    await _login(client, db, email)
+    base = [_envelope("password"), _envelope("recovery")]
+    assert (await client.put(_SET, json=_payload(*base))).status_code == 200
+    before = await _copies(client)
+    renewed = dict(base[1], kdf_salt_b64=_b64(b"\x05" * 16))
+
+    refusals = {
+        "ERR_CONFIRMATION_REQUIRED": (None, {"factor": "password", "password": _PASSWORD}),
+        "ERR_MFA_INVALID_CODE": ({"factor": "backup_code", "code": "AAAAA-AAAAA"}, {"factor": "totp", "code": "AAAAAA"}),
+        "ERR_PASSKEY_FAILED": ({"factor": "passkey"},),
+    }
+    for code, confirmations in refusals.items():
+        for confirmation in confirmations:
+            body = dict(_payload(base[0], renewed), confirmation=confirmation)
+            refused = await client.put(_SET, json=body)
+            assert (refused.status_code, refused.headers["code"]) == (403, code)
+    assert await _copies(client) == before
+
+    confirmation = await _backup_confirmation(db, email)
+    done = await client.put(_SET, json=dict(_payload(base[0], renewed), confirmation=confirmation))
+    assert done.status_code == 200, done.text
+    after = await _copies(client)
+    assert after["recovery"]["kdf_salt_b64"] == renewed["kdf_salt_b64"]
+    assert after["password"] == before["password"]
+    # One code, one change.
+    again = await client.put(_SET, json=dict(_payload(*base), confirmation=confirmation))
+    assert again.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_a_password_change_keeps_data_key_and_recovery_copy(client: AsyncClient, db: AsyncSession) -> None:
+    await _login(client, db, unique_email("change-keeps"))
+    base = [_envelope("password"), _envelope("recovery")]
+    assert (await client.put(_SET, json=_payload(*base))).status_code == 200
+    new_wrap = dict(base[0], kdf_salt_b64=_b64(b"\x05" * 16))
+    change = {"current_password": _PASSWORD, "new_password": "another-long-one-7"}
+
+    renewed = dict(base[1], kdf_salt_b64=_b64(b"\x05" * 16))
+    other_key = dict(_payload(new_wrap, base[1]), key_id_b64=_KEY_2, replaces_key_id_b64=_payload()["key_id_b64"])
+    for envelope in (_payload(new_wrap, renewed), other_key):
+        refused = await client.post("/api/v1/auth/change-password", json={**change, "envelope": envelope})
+        assert (refused.status_code, refused.headers["code"]) == (403, "ERR_CONFIRMATION_REQUIRED")
+
+    done = await client.post(
+        "/api/v1/auth/change-password", json={**change, "envelope": _payload(new_wrap, base[1])}
+    )
+    assert done.status_code == 200, done.text
+    assert (await _copies(client))["password"]["kdf_salt_b64"] == new_wrap["kdf_salt_b64"]

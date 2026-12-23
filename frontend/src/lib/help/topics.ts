@@ -315,6 +315,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { headingKey: "help.topics.security.s2.h", bodyKeys: ["help.topics.security.s2.p1"], docs: "security#change-password" },
       { headingKey: "help.topics.security.s3.h", bodyKeys: ["help.topics.security.s3.p1"], docs: "security#codes" },
       { headingKey: "help.topics.security.s4.h", bodyKeys: ["help.topics.security.s4.p1"], docs: "security#remove-factor" },
+      { headingKey: "help.topics.security.s5.h", bodyKeys: ["help.topics.security.s5.p1"], docs: "security#lost-factor" },
     ],
   },
   {

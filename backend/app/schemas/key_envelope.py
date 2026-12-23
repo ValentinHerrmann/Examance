@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.step_up import FactorConfirmation
+
 EnvelopeKind = Literal["password", "recovery", "passkey"]
 
 # 16 random bytes identifying a DEK generation.
@@ -33,6 +35,13 @@ class KeyEnvelopeSetIn(BaseModel):
     replaces_key_id_b64: str | None = None
     envelope_version: int = 1
     envelopes: list[KeyEnvelopeIn] = Field(min_length=1)
+
+
+class KeyEnvelopeReplaceIn(KeyEnvelopeSetIn):
+    """A set written from a signed-in session."""
+
+    # The second factor proven again; required when the data key or the recovery copy of an existing set changes (403 `ERR_CONFIRMATION_REQUIRED` otherwise).
+    confirmation: FactorConfirmation | None = None
 
 
 class KeyEnvelopeOut(BaseModel):
