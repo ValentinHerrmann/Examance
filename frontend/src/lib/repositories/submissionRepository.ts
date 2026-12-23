@@ -75,6 +75,8 @@ export class AnnotationsChangedError extends Error {
 
 type PayloadOpts = {
   clearAnnotations?: boolean;
+  /** The teacher looked through the marks an AI agent wrote. */
+  annotationsChecked?: boolean;
   omitScan?: boolean;
   /** IV of the layer the writer started from (null = none); absent skips the server's compare-and-set. */
   ifAnnotationIv?: Uint8Array | null;
@@ -101,6 +103,7 @@ export async function submissionServerPayload(submission: SubmissionRecord, opts
     annotation_ciphertext_b64: submission.annotationCt ? uint8ArrayToBase64(submission.annotationCt) : undefined,
     annotation_iv_b64: submission.annotationIv ? uint8ArrayToBase64(submission.annotationIv) : undefined,
     clear_annotations: opts.clearAnnotations ?? false,
+    ...(opts.annotationsChecked ? { annotations_checked: true } : {}),
     ...(opts.ifAnnotationIv === undefined ? {} : { if_annotation_iv_b64: opts.ifAnnotationIv ? uint8ArrayToBase64(opts.ifAnnotationIv) : null }),
   };
 }
@@ -110,16 +113,19 @@ function mergeStoredRow(
   stored: SubmissionRecord | undefined,
   encrypted: SubmissionRecord,
   plain: SubmissionRecord,
-  opts: { clearAnnotations?: boolean; clearTotal?: boolean; omitScan?: boolean }
+  opts: { clearAnnotations?: boolean; annotationsChecked?: boolean; clearTotal?: boolean; omitScan?: boolean }
 ): SubmissionRecord {
   if (!stored) return encrypted;
-  const merged = { ...encrypted };
+  const keepsLayer = !plain.annotationCt && !opts.clearAnnotations;
+  // Like the server: the agent's time stays until the teacher looked through the sheet or the layer is gone.
+  const settled = keepsLayer ? false : !plain.annotationCt || opts.annotationsChecked;
+  const merged = { ...encrypted, annotationAgentAt: settled ? undefined : stored.annotationAgentAt };
   // A grading save carries the scan it loaded, which a later scan may have extended; `omitScan` keeps the stored one.
   if (!plain.scanCt || opts.omitScan) {
     merged.scanCt = stored.scanCt;
     merged.scanIv = stored.scanIv;
   }
-  if (!plain.annotationCt && !opts.clearAnnotations) {
+  if (keepsLayer) {
     merged.annotationCt = stored.annotationCt;
     merged.annotationIv = stored.annotationIv;
   }
@@ -308,6 +314,7 @@ export const submissionRepository = {
       sub.totalScore = undefined;
       sub.annotationCt = undefined;
       sub.annotationIv = undefined;
+      sub.annotationAgentAt = undefined;
       sub.hasAnnotations = false;
       const encrypted = await encryptSubmission(sub, key);
       await putSubmissionRows([encrypted]);

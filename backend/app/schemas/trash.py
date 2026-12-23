@@ -62,6 +62,7 @@ class TrashSealedRow(BaseModel):
     key_id_b64: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    agent_token_at: datetime | None = None
 
 
 class TrashResultsOut(BaseModel):

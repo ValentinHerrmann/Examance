@@ -7600,6 +7600,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** ExerciseSharingUpdate */
         ExerciseSharingUpdate: {
@@ -7748,6 +7750,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** GradeItemIn */
         GradeItemIn: {
@@ -9961,6 +9965,11 @@ export interface components {
              */
             clear_annotations: boolean;
             /**
+             * Annotations Checked
+             * @default false
+             */
+            annotations_checked: boolean;
+            /**
              * Pseudonym Version
              * @default 1
              */
@@ -10005,6 +10014,8 @@ export interface components {
             annotation_ciphertext_b64?: string | null;
             /** Annotation Iv B64 */
             annotation_iv_b64?: string | null;
+            /** Annotation Agent At */
+            annotation_agent_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -10260,6 +10271,8 @@ export interface components {
             created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /**
          * TrashSkippedOut

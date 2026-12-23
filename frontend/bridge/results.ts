@@ -3,6 +3,7 @@ import { mapApiToExamRecord } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi } from '#lib/repositories/resultMapping';
 import { openRecord, SCORE_CODEC, STUDENT_CODEC } from '#lib/crypto/recordCodec';
+import { openedAgentScore } from '#lib/db/agentWritten';
 import { buildSubmissionMapWith } from '#lib/utils/submissionJoin';
 import { formatStudentName } from '#lib/utils/studentQr';
 import type { ApiSchemas, ExamApi } from '#lib/api/schemas';
@@ -49,7 +50,8 @@ export async function loadSubmission(ctx: ToolContext, examId: string, subId: st
 export async function loadScores(ctx: ToolContext, keys: KeyRing, examId: string, submissionId?: string): Promise<ExerciseScoreRecord[]> {
   const path = submissionId ? `/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores` : `/exams/${idPart(examId)}/scores`;
   const [rows, k] = await Promise.all([ctx.api.get<ApiSchemas['ExerciseScoreResponse'][]>(path), keys.get()]);
-  return Promise.all(rows.map((row) => openRecord({ ...scoreFromApi(row), ...(row.submission_id ? {} : { submissionId }) }, k.key, SCORE_CODEC, { fallbackKeys: k.fallbackKeys })));
+  // The same reading as the app's: the points are open or locked here exactly as the teacher sees them.
+  return Promise.all(rows.map(async (row) => openedAgentScore(await openRecord({ ...scoreFromApi(row), ...(row.submission_id ? {} : { submissionId }) }, k.key, SCORE_CODEC, { fallbackKeys: k.fallbackKeys }))));
 }
 
 /** Opened identities, or null without `students:read`. */

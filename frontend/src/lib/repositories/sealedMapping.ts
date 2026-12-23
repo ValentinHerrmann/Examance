@@ -42,6 +42,8 @@ export interface EntryApi extends SealedApi {
   item_id: string;
   student_id: string;
   updated_at?: string;
+  /** When an agent token last wrote the grade (server-recorded); null when no agent write is recorded. */
+  agent_token_at?: string | null;
 }
 
 /** A sealed record's payload as the API carries it, labelled with the data-key generation *keyId*. */
@@ -96,5 +98,6 @@ export const mapApiToGradeEntry = (row: EntryApi): GradeEntryRecord => ({
   itemId: row.item_id,
   studentId: row.student_id,
   updatedAt: row.updated_at,
+  ...(row.agent_token_at ? { agentTokenAt: row.agent_token_at } : {}),
   ...sealedFields(row),
 });
