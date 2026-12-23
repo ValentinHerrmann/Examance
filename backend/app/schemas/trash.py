@@ -74,6 +74,7 @@ class TrashResultsOut(BaseModel):
     pseudonym_hmac: str | None
     pseudonym_version: int
     course_title: str | None
+    exercise_name: str | None
     deleted_at: datetime
     purge_after: datetime
     students: list[StudentIdentityResponse]

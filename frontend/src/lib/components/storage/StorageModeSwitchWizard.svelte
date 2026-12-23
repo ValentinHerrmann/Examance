@@ -15,6 +15,7 @@
     moveProgressStore,
     moveResults,
     type MoveResult,
+    type OldCopyDeleted,
   } from '#lib/services/resultsMover';
   import { PendingWritesError } from '#lib/services/storageModeSwitch';
   import { flushOfflineQueue, pendingWritesCount } from '#lib/services/offlineQueue';
@@ -45,7 +46,7 @@
   let errorMsg = $state('');
   let blockedByPendingWrites = $state(false);
   let result = $state.raw<MoveResult | null>(null);
-  let deleted = $state.raw<{ students: number; submissions: number } | null>(null);
+  let deleted = $state.raw<OldCopyDeleted | null>(null);
   let backupDone = $state(false);
   let backupOpen = $state(false);
 
@@ -238,6 +239,8 @@
             ? $t('storagePolicy.switch.purgeDone', { students: deleted.students, submissions: deleted.submissions })
             : $t('storagePolicy.switch.localDeleted')}
         </p>
+        {#if deleted.trashTaken > 0}<p>{$t('storagePolicy.switch.trashTaken', { count: deleted.trashTaken })}</p>{/if}
+        {#if deleted.trashLeft > 0}<Alert severity="warning">{$t('storagePolicy.switch.trashLeft', { count: deleted.trashLeft })}</Alert>{/if}
       {/if}
     {/if}
 

@@ -821,7 +821,9 @@ every result has arrived, so an interrupted move leaves the old mode and its
 data intact and can be repeated. Afterwards the user decides each time whether to
 keep or delete the old copy; the server copy is soft-deleted with the existing
 7-day temporary retention and is not placed in the trash (the move is a deliberate
-decision, not a delete to undo). The retention run stamps the live exam when it
+decision, not a delete to undo). Results the teacher deleted shortly before and that
+still wait in the server's trash move into this browser's trash, sealed, for their
+remaining days; the server erases exactly the entries the browser read back. The retention run stamps the live exam when it
 erases such rows (`exams.results_purged_at`, a timestamp only, no content), which the
 account export reports. Deletes the teacher makes afterwards are restorable from the
 Trash page (issues #125 and #196; the old Settings card "Restore results deleted from

@@ -3,6 +3,7 @@
 import { api } from '#lib/api/client';
 import { errorStatus } from '#lib/utils/errorText';
 import { db } from '#lib/db/db';
+import { translate } from '#lib/i18n';
 import { decryptCourse, encryptCourse } from '#lib/db/dbEncryption';
 import type { CourseRecord, ParticipationNoteRecord, ParticipationNoteVersion } from '#lib/db/schema';
 import { courseRepository, enrolmentRepository, rosterServerReads, rosterServerWriters, rosterStudentRepository } from '#lib/repositories/rosterRepository';
@@ -11,7 +12,7 @@ import { participationNoteRepository } from '#lib/repositories/participationRepo
 import { seatingWithout, type CourseSeating } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
-import { dropHeldWritesAbout } from '#lib/services/offlineQueue';
+import { dropWritesAbout, flushOfflineQueue, sealedCourseWritesWaiting, withQueueHeld } from '#lib/services/offlineQueue';
 import { RESULTS_ERASURE, resultWriteRefused } from '#lib/repositories/serverWrite';
 import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/schema';
 import { gradeOf, rowsOf } from '#lib/gradebook/rubrics';
@@ -162,6 +163,11 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
   };
 }
 
+/** Course rows that did not open while a student was erased; whether they name the student cannot be said. */
+export interface RosterErasure {
+  unreadable: number;
+}
+
 /** The course's seating without the student; null when no seat or seat name held them. */
 function seatingOf(course: CourseRecord, studentId: string): CourseSeating | null {
   if (course.decryptFailed) return null;
@@ -169,20 +175,23 @@ function seatingOf(course: CourseRecord, studentId: string): CourseSeating | nul
   return JSON.stringify(next) === JSON.stringify({ seatingPlans: course.seatingPlans, seatNames: course.seatNames }) ? null : next;
 }
 
-/** Drops the student from the seating plans of every course in the results' home, and from the other place's copy, which can outlive a move (like `eraseTeamMember`). */
-async function eraseSeats(studentId: string, key: CryptoKey): Promise<void> {
+/** Drops the student from the seating plans of every course in the results' home, and from the other place's copy, which can outlive a move (like `eraseTeamMember`). @returns how many courses did not open. */
+async function eraseSeats(studentId: string, key: CryptoKey): Promise<number> {
   await courseRepository.dropFromSeats([studentId], key);
-  if (resultsAreLocal()) await eraseServerCopySeats(studentId, key);
-  else await eraseBrowserCopySeats(studentId, key);
+  const server = await eraseServerCopySeats(studentId, key);
+  return server + (await eraseBrowserCopySeats(studentId, key));
 }
 
-/** The server's copy of the course details, left behind by a move to hybrid. */
-async function eraseServerCopySeats(studentId: string, key: CryptoKey): Promise<void> {
+/** The server's course details; `dropFromSeats` freed them already unless a move to hybrid left them behind. */
+async function eraseServerCopySeats(studentId: string, key: CryptoKey): Promise<number> {
+  let unreadable = 0;
   for (const row of (await rosterServerReads.courses()).filter((c) => c.payloadCt)) {
     const course = await decryptCourse(row, key); // NOSONAR: one course at a time
+    if (course.decryptFailed) unreadable += 1;
     const seating = seatingOf(course, studentId);
     if (seating) await eraseFromServerCourse({ ...course, ...seating }, key); // NOSONAR: as above
   }
+  return unreadable;
 }
 
 /** Reseals the server's course details; an account that may not write results there clears them instead (clearing is never gated). */
@@ -195,18 +204,36 @@ async function eraseFromServerCourse(course: CourseRecord, key: CryptoKey): Prom
   }
 }
 
-/** This browser's copy of the course details, left behind by a move to the server. */
-async function eraseBrowserCopySeats(studentId: string, key: CryptoKey): Promise<void> {
+/** This browser's course details, also a copy a move to the server left behind. */
+async function eraseBrowserCopySeats(studentId: string, key: CryptoKey): Promise<number> {
+  let unreadable = 0;
   for (const row of await db.courseDetails.toArray()) {
     const course = await decryptCourse(row, key); // NOSONAR: one course at a time
+    if (course.decryptFailed) unreadable += 1;
     const seating = seatingOf(course, studentId);
     if (seating) await db.courseDetails.put(await encryptCourse({ ...course, ...seating }, key)); // NOSONAR: as above
   }
+  return unreadable;
 }
 
-/** Erases a persistent student, their course memberships, grades, participation notes and seats in both places, trash included; exam rows stay and are erased per exam. */
-export async function eraseRosterStudent(studentId: string): Promise<void> {
+/** What the audit note adds about an erasure that could not check everything. */
+function openPoint(failure: unknown, unreadable: number): string {
+  if (failure) return ', incomplete: teams or seats could not be cleared';
+  return unreadable > 0 ? `, ${unreadable} course rows could not be read` : '';
+}
+
+/** Erases a persistent student, their course memberships, grades, participation notes and seats in both places, trash included; exam rows stay and are erased per exam. @throws before anything is gone when the sheet links cannot be revoked or sealed course changes still wait for the server. */
+export async function eraseRosterStudent(studentId: string): Promise<RosterErasure> {
   const key = sessionKey();
+  await flushOfflineQueue();
+  // No replay meanwhile, in no tab: a write queued before the erasure must not bring the student back.
+  return withQueueHeld(() => {
+    if (sealedCourseWritesWaiting()) throw new Error(translate('courses.roster.eraseWaiting'));
+    return eraseHoldingQueue(studentId, key);
+  });
+}
+
+async function eraseHoldingQueue(studentId: string, key: CryptoKey): Promise<RosterErasure> {
   // A server copy can outlive a move to hybrid (the old copy may be kept); 404 means there is none.
   if (resultsAreLocal()) {
     try {
@@ -219,15 +246,17 @@ export async function eraseRosterStudent(studentId: string): Promise<void> {
   await rosterStudentRepository.delete(studentId, { permanent: true });
   await db.participationNotes.where('studentId').equals(studentId).delete();
   let failure: unknown = null;
+  let unreadable = 0;
   try {
-    await eraseTeamMember(studentId, key);
-    await eraseSeats(studentId, key);
+    unreadable = await eraseTeamMember(studentId, key);
+    unreadable += await eraseSeats(studentId, key);
   } catch (err) {
     failure = err;
   }
   // The trash purge and the audit entry never depend on the teams and seats: the student's own rows are already gone.
   await purgeLocalRosterStudent(studentId, key);
-  await dropHeldWritesAbout([studentId]);
-  await audit('DELETE', studentId, failure ? 'GDPR Art. 17 student erasure (courses), incomplete: teams or seats could not be cleared' : 'GDPR Art. 17 student erasure (courses)', key);
+  await dropWritesAbout([studentId]);
+  await audit('DELETE', studentId, `GDPR Art. 17 student erasure (courses)${openPoint(failure, unreadable)}`, key);
   if (failure) throw failure;
+  return { unreadable };
 }

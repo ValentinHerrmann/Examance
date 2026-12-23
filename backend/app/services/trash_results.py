@@ -127,6 +127,7 @@ async def results_of(db: AsyncSession, teacher: Teacher, entry_id: uuid.UUID) ->
             "pseudonym_hmac": label.get("pseudonym_hmac"),
             "pseudonym_version": version,
             "course_title": label.get("course_title"),
+            "exercise_name": label.get("exercise_name"),
             "deleted_at": item.deleted_at,
             "purge_after": item.purge_after,
             "students": rows("student_identities"),

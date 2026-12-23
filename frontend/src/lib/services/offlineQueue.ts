@@ -142,10 +142,10 @@ export async function releaseHeldWrites(): Promise<void> {
   await flushOfflineQueue();
 }
 
-/** Drops the held writes *matches* picks (all by default): discarded by the teacher, or about an erased person. */
-export async function dropHeldWrites(matches: (req: QueuedRequest) => boolean = () => true): Promise<void> {
+/** Drops the held writes: discarded by the teacher. */
+export async function dropHeldWrites(): Promise<void> {
   const id = get(workspaceIdStore) ?? undefined;
-  const isDropped = (req: QueuedRequest) => !!req.held && req.workspaceId === id && matches(req);
+  const isDropped = (req: QueuedRequest) => !!req.held && req.workspaceId === id;
   if (!get(offlineQueue).some((req) => req.held)) return;
   await withQueueHeld(async () => {
     const dropped = get(offlineQueue).filter(isDropped).map((req) => req.id);
@@ -167,19 +167,43 @@ export function clearOfflineQueue(): void {
   offlineQueue.set([]);
 }
 
-/** GDPR erasure: drops held writes that name any of *ids* (pseudonyms, student or submission ids), or a row such a write creates. */
-export async function dropHeldWritesAbout(ids: readonly string[]): Promise<void> {
+/** Every string in a JSON value. */
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  return value && typeof value === 'object' ? Object.values(value).flatMap(stringsIn) : [];
+}
+
+/** True when the write's path, query or body carries one of *ids* as a whole value. */
+const isAbout = (req: QueuedRequest, ids: ReadonlySet<string>) => [...req.url.split(/[/?&=]/), ...stringsIn(req.body)].some((value) => ids.has(value));
+
+const isPermanentDelete = (req: QueuedRequest) => req.method === 'DELETE' && req.url.includes('permanent=true');
+
+/** GDPR erasure: drops every queued write of this workspace, waiting or held, that names any of *ids* (pseudonyms, student or submission ids) or a row such a write creates; the erasure's own deletes stay. Call inside `withQueueHeld`, after the deletes succeeded or were queued. */
+export async function dropWritesAbout(ids: readonly string[]): Promise<void> {
   const about = new Set(ids);
-  const names = (req: QueuedRequest) => {
-    const text = JSON.stringify([req.url, req.body]);
-    return [...about].some((id) => text.includes(id));
-  };
-  for (const req of get(offlineQueue).filter((r) => r.held && names(r))) {
+  const workspaceId = get(workspaceIdStore) ?? undefined;
+  const picked = new Set<string>();
+  for (const req of get(offlineQueue)) {
+    if (req.workspaceId !== workspaceId || isPermanentDelete(req) || !isAbout(req, about)) continue;
+    picked.add(req.id);
     const created = (req.body as { id?: unknown } | null | undefined)?.id;
     if (typeof created === 'string') about.add(created);
   }
-  await dropHeldWrites(names);
+  if (picked.size === 0) return;
+  offlineQueue.update((q) => q.filter((req) => !picked.has(req.id)));
+  // persist() deletes only ids this tab knows as stored.
+  if (hasIdb()) await db.offlineQueue.bulkDelete([...picked]);
 }
+
+/** True while a permanent delete naming any of *ids* still waits for the server. */
+export function isErasureQueued(ids: readonly string[]): boolean {
+  const about = new Set(ids);
+  return get(offlineQueue).some((req) => isPermanentDelete(req) && isAbout(req, about));
+}
+
+/** True while sealed course rows (seats, teams) wait for the server: whom they name shows only after decrypting them. */
+export const sealedCourseWritesWaiting = (): boolean =>
+  get(offlineQueue).some((req) => req.workspaceId === get(workspaceIdStore) && req.method !== 'DELETE' && /^\/(courses|gradebook\/items)\//.test(req.url));
 
 /** Queued writes the server refused on replay; dropped (a replay cannot succeed) and shown by the root layout. */
 export const rejectedWritesStore = writable<{ count: number; lastMessage: string }>({ count: 0, lastMessage: '' });

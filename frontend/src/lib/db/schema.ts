@@ -582,11 +582,13 @@ export interface LocalTrashRecord {
   id: string;
   /** One UI action; shared with the server trash entries of the same action. */
   groupId: string;
-  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'course' | 'roster_student' | 'enrolment' | 'grade_item' | 'grade_entry' | 'participation_note';
+  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'annotations' | 'exercise' | 'course' | 'roster_student' | 'enrolment' | 'grade_item' | 'grade_entry' | 'participation_note';
   /** Missing on course, roster and gradebook entries (issues #374, #375), which belong to no exam. */
   examId?: string;
   /** Plain course title of a course entry, for the Trash page. */
   courseTitle?: string;
+  /** Plain exercise name of an `exercise` entry (its scores; the exercise itself is in the server trash). */
+  exerciseName?: string;
   /** Plain index values the stored rows already carry (never a name). */
   pseudonymHmac?: string;
   submissionId?: string;

@@ -26,6 +26,7 @@ import { fetchServerSubmissions, submissionServerPayload } from '#lib/repositori
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
 import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
 import { newTrashGroup } from '#lib/trash/group';
+import { takeOverServerTrash } from '#lib/trash/takeOver';
 import { RESULTS_MOVE } from '#lib/repositories/serverWrite';
 import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
 import { mapApiToStudentRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
@@ -461,19 +462,29 @@ async function moveUnderLock(from: StorageMode | null, to: StorageMode): Promise
   }
 }
 
-/** Optional last step: removes the copy the move left behind. Towards the browser that is the server's student data (`POST /user/purge-server-student-data`, soft delete with a 7-day grace period); towards the server it is this browser's results of the exams and course rows that moved and verified. */
+export interface OldCopyDeleted {
+  students: number;
+  submissions: number;
+  /** Server trash entries whose results this browser's trash now keeps. */
+  trashTaken: number;
+  /** Entries this browser could not take over: they wait out their days on the server. */
+  trashLeft: number;
+}
+
+/** Optional last step: removes the copy the move left behind. Towards the browser that is the server's student data (`POST /user/purge-server-student-data`, soft delete with a 7-day grace period) and the results in its trash, which this browser's trash takes over first for their remaining days; towards the server it is this browser's results of the exams and course rows that moved and verified. */
 export async function deleteOldCopy(
   direction: MoveDirection,
   movedExams: string[],
   movedCourseRows: MovedCourseRows = {},
-): Promise<{ students: number; submissions: number }> {
+): Promise<OldCopyDeleted> {
   if (direction === 'to-browser') {
+    const trash = await takeOverServerTrash();
     const res = await api.post<{ purged_student_identities: number; purged_submissions: number }>(
       '/user/purge-server-student-data',
-      undefined,
+      { trash_entries: trash.taken },
       { silentError: true }
     );
-    return { students: res.purged_student_identities, submissions: res.purged_submissions };
+    return { students: res.purged_student_identities, submissions: res.purged_submissions, trashTaken: trash.taken.length, trashLeft: trash.left };
   }
   // Only exams and course rows that moved: a skipped one (its course or exam gone from the server) exists nowhere else.
   await db.transaction('rw', courseResultTables(), async () => {
@@ -490,6 +501,6 @@ export async function deleteOldCopy(
     await db.exerciseScores.where('submissionId').anyOf(submissionIds).delete();
     await db.gradingReviews.where('submissionId').anyOf(submissionIds).delete();
     await deleteSubmissionRows(submissionIds as string[]);
-    return { students, submissions: submissionIds.length };
+    return { students, submissions: submissionIds.length, trashTaken: 0, trashLeft: 0 };
   });
 }

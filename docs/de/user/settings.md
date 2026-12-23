@@ -67,7 +67,7 @@ Schaltet eine Administratorin oder ein Administrator „Schülerdaten auf dem Se
 
 ### Gelöschtes zurückholen {#restore}
 
-Was Sie in der App löschen (Prüfungen, Aufgaben, Dateien, Logos, Schüler:innen, Scans, Punkte und Bewertungen), liegt 7 Tage lang im [Papierkorb](./trash) und lässt sich dort wiederherstellen. Anders ist es mit der **Kopie auf dem Server, die nach einem Wechsel zu Hybrid übrig bleibt**: Sie wird zur Sicherheit ebenfalls 7 Tage aufbewahrt, liegt aber nicht im Papierkorb und lässt sich in der App nicht zurückholen. Ihre Ergebnisse sind nach dem Wechsel in diesem Browser, es geht also nichts verloren.
+Was Sie in der App löschen (Prüfungen, Aufgaben, Dateien, Logos, Schüler:innen, Scans, Punkte und Bewertungen), liegt 7 Tage lang im [Papierkorb](./trash) und lässt sich dort wiederherstellen. Anders ist es mit der **Kopie auf dem Server, die nach einem Wechsel zu Hybrid übrig bleibt**: Sie wird zur Sicherheit ebenfalls 7 Tage aufbewahrt, liegt aber nicht im Papierkorb und lässt sich in der App nicht zurückholen. Ihre Ergebnisse sind nach dem Wechsel in diesem Browser, es geht also nichts verloren. Was Sie kurz vorher gelöscht hatten, übernimmt der Papierkorb dieses Browsers für seine restlichen Tage; die Kopie auf dem Server wird dabei gelöscht. Einträge, die sich nicht übernehmen lassen (etwa weil der Speicherplatz fehlt), bleiben bis zum Ende ihrer 7 Tage auf dem Server, und Examance nennt ihre Zahl.
 
 ## LaTeX-Kompilierung {#latex}
 
@@ -159,14 +159,14 @@ Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind
 
 ## Daten löschen {#deletion}
 
-- **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung. Die Statistik der Prüfung bleibt erhalten.
+- **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung; er enthält auch Zeitzuschlag, IDs, angekreuzte Antworten, Ergebnis-Links und den Versandstatus. Das Löschen beendet auch die Ergebnis-Links der Person und verwirft Änderungen an ihren Daten, die noch auf die Übertragung warten. Ist der Server nicht erreichbar, bleibt entweder alles bestehen und Sie wiederholen es, oder Examance meldet, dass die Löschung läuft, sobald die Verbindung steht. War ein zweites Gerät offline und hat noch ungesendete Änderungen zu dieser Person, kann es sie danach erneut anlegen: Bringen Sie solche Geräte vorher online. Die Statistik der Prüfung bleibt erhalten.
 - **Sitzungsdaten bereinigen**: leert alles, was in diesem Browser zwischengespeichert ist, und meldet Sie ab.
 
 Diese Löschungen sind endgültig und laufen nicht über den [Papierkorb](./trash).
 
 ### Ihre Kontodaten {#account-data}
 
-**Meine Kontodaten herunterladen** speichert alles, was der Server über Ihr Konto speichert, als JSON-Datei: Ihre Kontoangaben, Ihre Prüfungen (ohne Schülerdaten) und das Protokoll Ihrer Aktionen. So sehen Sie, was gespeichert ist, oder nehmen Ihre Daten mit. Schülerdaten gehören nicht dazu: Nur Sie können sie nach dem Entsperren lesen, der Server nicht. Exportieren Sie sie pro Schüler:in unter [Daten löschen](#deletion).
+**Meine Kontodaten herunterladen** speichert alles, was der Server über Ihr Konto speichert, als JSON-Datei: Ihre Kontoangaben, Ihre Prüfungen (ohne Schülerdaten), alle eigenen Aufgaben mit vollständigem LaTeX-Text, gemeldete Layoutfehler, Namen und Daten Ihrer Anmeldefaktoren, Sitzungen und KI-Zugänge (nie Schlüssel) und das Protokoll Ihrer Aktionen. So sehen Sie, was gespeichert ist, oder nehmen Ihre Daten mit. Schülerdaten gehören nicht dazu: Nur Sie können sie nach dem Entsperren lesen, der Server nicht. Exportieren Sie sie pro Schüler:in unter [Daten löschen](#deletion).
 
 ### Konto löschen {#delete-account}
 
