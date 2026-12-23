@@ -3235,7 +3235,7 @@ export interface paths {
         put?: never;
         /**
          * Restore Trash Group
-         * @description Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows need the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`).
+         * @description Put back what the group deleted, as far as possible, and report what could not come back. Never overwrites live data. Result rows of an account whose results live in the browser stay in the trash (`results_in_browser`).
          */
         post: operations["restore_trash_group_api_v1_trash__group_id__restore_post"];
         delete?: never;
@@ -10105,7 +10105,7 @@ export interface components {
         };
         /**
          * TrashSkippedOut
-         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
+         * @description A row that did not come back (`parent_missing`, `already_exists`, `changed_since`, `gone`, `waiting`, `results_in_browser`, `pseudonym_changed`) or came back changed (`detached`, `older_version`).
          */
         TrashSkippedOut: {
             /** Table */

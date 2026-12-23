@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.exam import (
     ExamContentFields,
@@ -13,6 +13,7 @@ from app.schemas.exam import (
     ExamResponse,
     ExamVersionResponse,
     PseudonymVersion,
+    validate_retention_until,
 )
 from app.schemas.exercise_sharing import ResyncOverride, SharedExerciseResponse
 from app.schemas.fork_network import NetworkInfo
@@ -94,6 +95,8 @@ class ExamCopyRequest(BaseModel):
 
     retention_until: date
     pseudonym_version: PseudonymVersion = 1
+
+    _check_retention = field_validator("retention_until")(validate_retention_until)
 
 
 SyncState = Literal["up_to_date", "update_available", "source_unavailable"]

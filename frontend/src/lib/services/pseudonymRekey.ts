@@ -96,7 +96,7 @@ async function rewriteQueuedFor(examId: string, renames: Map<string, string>): P
 }
 
 /** Re-keys one server exam from the server's own complete list (soft-deleted rows included) and rewrites its queued writes. @returns true when the exam is keyed afterwards. */
-export async function rekeyServerExam(examId: string): Promise<boolean> {
+export async function rekeyServerExam(examId: string, headers?: Record<string, string>): Promise<boolean> {
   return withQueueHeld(async () => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const list = await api.get<PseudonymList>(`/exams/${examId}/pseudonyms`, { silentError: true });
@@ -106,7 +106,7 @@ export async function rekeyServerExam(examId: string): Promise<boolean> {
       }
       const pairs = await Promise.all(list.values.map(async (old) => ({ old, new: await keyFromRaw(examId, old) })));
       try {
-        await api.post(`/exams/${examId}/pseudonyms/rekey`, { from_version: 1, to_version: 2, pairs }, { silentError: true });
+        await api.post(`/exams/${examId}/pseudonyms/rekey`, { from_version: 1, to_version: 2, pairs }, { silentError: true, headers });
       } catch (err) {
         // A write landed between the read and the rename: read again once.
         if (err instanceof ApiError && err.status === 422 && attempt === 0) continue;

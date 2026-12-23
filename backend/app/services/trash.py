@@ -37,7 +37,7 @@ from app.models.teacher import Teacher
 from app.models.trash_item import TrashItem
 from app.services import audit as audit_svc
 from app.services import blob_store, exam_contributions, exam_statistics
-from app.services.capabilities import require_server_results_writable
+from app.services.capabilities import server_results_writable
 from app.services.tokens import rowcount
 from app.services.trash_snapshots import (
     CHUNK,
@@ -50,7 +50,7 @@ from app.services.trash_snapshots import (
     table_of,
 )
 
-# Grading results: restoring them is a result write (server_results gate).
+# Grading results: they come back only where the account's results live on the server, else they stay in the trash.
 RESULT_TABLES = frozenset(
     {
         "student_identities",
@@ -64,6 +64,10 @@ RESULT_TABLES = frozenset(
         "participation_notes",
     }
 )
+
+# A course's sealed details are pupil data, gated like `PATCH /courses`.
+_COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
+_RESULTS_IN_BROWSER = "results_in_browser"
 
 # Rows that tie an exercise to an exam.
 _LINK_TABLES = ("exam_exercises", "exercise_scores")
@@ -499,29 +503,52 @@ def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) ->
     return before - set(item.blob_refs)
 
 
-def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
-    """True when a course row brings sealed details back (pupil data, gated like `PATCH /courses`)."""
-    return any(
-        course.get("details_ciphertext") is not None
-        for doc in docs
-        for course in doc.get("rows", {}).get("courses", [])
-    )
+def _keep_results(run: _RestoreRun, doc: dict[str, Any]) -> dict[str, Any]:
+    """Takes the result rows, fills and course details out of *doc* and reports them; returns them as what stays in the trash, so everything else of the group still comes back."""
+    left: dict[str, Any] = {"rows": {}, "fills": []}
+    rows: dict[str, list[dict[str, Any]]] = doc.get("rows", {})
+    for name in [n for n in rows if n in RESULT_TABLES and rows[n]]:
+        table = table_of(name)
+        left["rows"][name] = rows.pop(name)
+        for raw in left["rows"][name]:
+            row = decode_row(table, raw)
+            run.waiting.add((name, row_ref(table, row)))
+            run.report.skip(name, row_ref(table, row), _RESULTS_IN_BROWSER)
+    for raw in [c for c in rows.get("courses", []) if c.get("details_ciphertext") is not None]:
+        left["fills"].append(
+            {
+                "table": "courses",
+                "row": {"id": raw["id"], **{c: raw.get(c) for c in _COURSE_DETAIL_COLUMNS}},
+                "cols": list(_COURSE_DETAIL_COLUMNS),
+                "null": ["details_ciphertext"],
+                "equal": {},
+                "insert": False,
+            }
+        )
+        raw.update(dict.fromkeys(_COURSE_DETAIL_COLUMNS))
+    fills = doc.get("fills", [])
+    left["fills"] += [f for f in fills if f["table"] in RESULT_TABLES or f["cols"] == list(_COURSE_DETAIL_COLUMNS)]
+    doc["fills"] = [f for f in fills if f not in left["fills"]]
+    for fill in left["fills"]:
+        table = table_of(fill["table"])
+        run.report.skip(table.name, row_ref(table, decode_row(table, fill["row"])), _RESULTS_IN_BROWSER)
+    return left
 
 
 async def restore(
     db: AsyncSession, request: Request, teacher: Teacher, group_id: uuid.UUID
 ) -> RestoreReport:
-    """Put back the group's rows that are missing, parents first and only among the teacher's own rows; never update a live row except to undo the delete's own in-place clear or version promotion."""
+    """Put back the group's rows that are missing, parents first and only among the teacher's own rows (results only where the account keeps them on the server); never update a live row except to undo the delete's own in-place clear or version promotion."""
     items = await group_items(db, teacher, group_id)
     docs = [(decode_doc(item.payload)) for item in items]
-    # Only tables that bring rows back: a stripped course keeps empty pupil lists and must stay restorable.
-    tables = {name for doc in docs for name, rows in doc.get("rows", {}).items() if rows}
-    tables |= {f["table"] for doc in docs for f in doc.get("fills", [])}
-    if tables & RESULT_TABLES or _restores_course_details(docs):
-        await require_server_results_writable(teacher)
     run = _RestoreRun(db, teacher)
     # Per entry, only what still waits: the rest is back or never can be.
     waiting: dict[int, dict[str, Any]] = {}
+    if not server_results_writable(teacher):
+        for index, doc in enumerate(docs):
+            kept = _keep_results(run, doc)
+            if kept["rows"] or kept["fills"]:
+                waiting[index] = kept
     for name in TABLE_ORDER:
         table = table_of(name)
         for index, doc in enumerate(docs):
@@ -718,7 +745,6 @@ async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str
 
 # A trashed course keeps its title row; its sealed details, enrolments and gradebook are pupil data.
 _COURSE_PUPIL_TABLES = ("course_enrolments", "grade_items", "grade_entries", "participation_notes")
-_COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
 
 
 def _strip_course_pupil_data(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
@@ -771,10 +797,17 @@ async def purge_roster_trash(db: AsyncSession, teacher: Teacher) -> None:
             .options(defer(TrashItem.payload))
         )
     )
+    gone = [i for i in items if i.kind != "course"]
     for item in items:
-        if item.kind == "course":
+        if item.kind != "course":
+            continue
+        payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
+        # The course itself came back already: only pupil data still waits here.
+        if payload is not None and not decode_doc(payload)["rows"].get("courses"):
+            gone.append(item)
+        else:
             await _rewrite_rows(db, item, _strip_course_pupil_data)
-    await purge(db, [i for i in items if i.kind != "course"])
+    await purge(db, gone)
 
 
 async def _holds_exercise(db: AsyncSession, item: TrashItem, exercise_id: str) -> bool:

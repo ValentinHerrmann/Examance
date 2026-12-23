@@ -190,3 +190,47 @@ async def test_grade_rows_stay_writable_while_one_of_their_modules_is_allowed(
     res = await client.put(f"/api/v1/gradebook/items/{uuid.uuid4()}", json=body)
     assert res.status_code == 403
     assert res.headers.get("code") == "ERR_FEATURE_NOT_ALLOWED"
+    assert res.json()["detail"]["module"] == "gradebook"
+
+
+@pytest.mark.asyncio
+async def test_a_refused_write_names_the_blocked_module_but_not_the_storage_switch(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """The app keeps the change and tells the teacher the real reason, so the two refusals must differ."""
+    teacher = await sign_in(client, db, _email())
+    course_id = await _course(client)
+    until = (datetime.now(UTC) + timedelta(days=30)).date().isoformat()
+    created = await client.post("/api/v1/exams", json={"title": "E", "retention_until": until, "exercise_links": []})
+    assert created.status_code == 201, created.text
+    exam = created.json()["id"]
+    scan = {
+        "id": str(uuid.uuid4()),
+        "pseudonym_hmac": "a" * 64,
+        "scan_ciphertext_b64": "eA==",
+        "scan_iv_b64": "eA==",
+    }
+    writes = [
+        ("scans", "POST", f"/api/v1/exams/{exam}/submissions", scan),
+        (
+            "participation",
+            "PUT",
+            f"/api/v1/participation/notes/{uuid.uuid4()}",
+            {**SEALED, "course_id": course_id, "student_id": str(uuid.uuid4())},
+        ),
+        ("courses", "PUT", f"/api/v1/roster/students/{uuid.uuid4()}", SEALED),
+    ]
+    for module, method, url, body in writes:
+        teacher.blocked_modules = [module]
+        await db.commit()
+        res = await client.request(method, url, json=body)
+        assert res.status_code == 403, (module, res.text)
+        assert res.headers.get("code") == "ERR_FEATURE_NOT_ALLOWED"
+        assert res.json()["detail"]["module"] == module
+    teacher.allow_server_results = False
+    teacher.storage_mode = "hybrid"
+    await db.commit()
+    for _module, method, url, body in writes:
+        res = await client.request(method, url, json=body)
+        assert res.status_code == 403, res.text
+        assert isinstance(res.json()["detail"], str)
