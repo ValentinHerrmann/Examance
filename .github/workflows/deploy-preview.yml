@@ -237,7 +237,7 @@ jobs:
     needs: [version, backend-image]
     if: needs.version.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       # Moves the preview-backend marker after a healthy deploy.
       contents: write
@@ -268,6 +268,27 @@ jobs:
       - name: Prefetch drone-ssh
         continue-on-error: true
         run: .github/scripts/prefetch-drone-ssh.sh
+
+      # Before the announcement, so the download does not use up the warning or the window; the compose pull below then finds it there.
+      - name: Pull the image
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          BACKEND_IMAGE: ${{ steps.meta.outputs.image }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          # Host key pin (issue #296): without it the action accepts any host key. Empty secret = unpinned, as before.
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
+          port: ${{ secrets.DEPLOY_PORT || '22' }}
+          command_timeout: 30m
+          envs: BACKEND_IMAGE,REGISTRY_USER,REGISTRY_TOKEN
+          script: |
+            set -eu
+            echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${REGISTRY_USER}" --password-stdin
+            docker pull -q "${BACKEND_IMAGE}"
 
       - name: Encode announce script
         id: announce_script

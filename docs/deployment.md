@@ -31,7 +31,7 @@ Publishing a GitHub Release is the **only** action needed to ship production. No
 3. In the repository: the `DEPLOY_*` secrets, and the environments `production` and `preview` with their variables ([section 5](#_5-secrets-and-variables)). Set `BACKEND_PUBLIC_URL` in both: the workflows fall back to the maintainer's API addresses.
 4. Create the Cloudflare Pages project for `frontend/` with your own custom domains and build variables ([Cloudflare Pages](#cloudflare-pages-dashboard-managed)).
 5. Optional: the documentation site ([Documentation site](#documentation-site-issue-174)).
-6. Publish a release. It writes `VERSION`, pushes `release`, builds the image and deploys production.
+6. Publish a release. It builds the image, pushes `release`, deploys production and records `VERSION` on the default branch.
 
 ---
 
@@ -125,14 +125,13 @@ sequenceDiagram
     GA->>GA: Strip "v", assert [major].[minor].[patch]
     GA->>GR: build backend image --build-arg APP_VERSION=1.4.0<br/>push :1.4.0 and :latest
     par Frontend
-        GA->>GA: echo 1.4.0 > VERSION, release body > RELEASE_NOTES.md
-        GA->>GA: commit to main ("[skip ci]")
-        GA->>R: force-push same commit without [skip ci]
+        GA->>R: released commit + VERSION, RELEASE_NOTES.md, force-push
         R->>CF: build (CF_PAGES_BRANCH=release)
         CF->>CF: vite define __APP_VERSION__ = "1.4.0"
+        GA->>GA: same two files on the tip of main ("[skip ci]")
     and Backend deploy
+        GA->>S: ssh — docker login, pull the image
         GA->>S: ssh — cli maintenance start (5 min warning)
-        GA->>S: ssh — docker login, compose pull
         S->>S: cli maintenance freeze --wait, wait-backup
         S->>S: compose run --rm migrate (alembic upgrade head)
         S->>S: compose up -d --remove-orphans
@@ -141,7 +140,7 @@ sequenceDiagram
     end
 ```
 
-The `[skip ci]`-then-amend step matters: the commit landing on `main` carries `[skip ci]` so it does not re-trigger CI, but the copy force-pushed to `release` must **not** carry it, or Cloudflare Pages skips the production build.
+Frontend and image are built from the same commit, the one the run was started for (`GITHUB_SHA`: the tag's commit, or the chosen branch's on a manual run; a re-run keeps it). `.github/scripts/publish-release.sh` puts `VERSION` and `RELEASE_NOTES.md` on top of it and force-pushes `release`, then records the two files on the current tip of `main`, whatever was merged meanwhile; run again, it changes nothing there. The commit on `main` carries `[skip ci]`; the one on `release` must **not**, or Cloudflare Pages skips the production build. To deploy an older version by hand, choose its tag under "Run workflow", not only its number.
 
 After pushing, both deploy workflows' `frontend` job waits for Cloudflare Pages to finish (`.github/scripts/wait-for-cloudflare-pages.sh`, polling the `Cloudflare Pages: <project>` check run Cloudflare posts on the pushed commit; 15 min timeout). A run is therefore green only once the frontend is live, and a failed Pages build fails the run. It uses the job's own `GITHUB_TOKEN` (`checks: read`) — no Cloudflare API token.
 
@@ -158,7 +157,7 @@ The sources stay readable on GitHub; `docs/.vitepress/markdown.ts` fixes what on
 
 ### Maintenance window on every backend deploy (issue #130)
 
-The `backend-deploy` job starts once the "Build backend image" job has succeeded, so a slow or failed build announces nothing; a build that installs TeX Live anew can take over 20 minutes (limit: 60). On a release the frontend waits for the image too, so both sides go live together and a failed build ships neither. The job's first step announces a deployment maintenance window through the running backend's CLI (production: 5 minutes, second reminder 1 minute before; preview: 30 seconds, second reminder 10 seconds before). Signed-in teachers are reminded to save their work while the server pulls the image, sign-in pauses at the second reminder, and only the freeze, backup and restart are downtime. The job then pulls and runs `maintenance freeze --wait` (waits out the warning, then stops teaching writes) and `maintenance wait-backup` (the `maintenance-backup` service dumps the database). A failed backup aborts the deploy **before** `migrate`. A final `if: always()` step ends the window by revision (also after a failed deploy); deployment windows also end by themselves 15 minutes after the announced start if never frozen, or 45 minutes after the freeze. The announcement never replaces an open manual maintenance or a frozen deploy: it waits up to 25 minutes for it to end, else the deploy fails before touching anything. An admin who sees nobody online can cut the wait short ("Start now" in the maintenance tab). Frontend-only deploys announce nothing. The deploy that introduces this feature runs without a window (the old image has no `maintenance` command). Details: `docs/dev/maintenance_mode.md`.
+The `backend-deploy` job starts once the "Build backend image" job has succeeded, so a slow or failed build announces nothing; a build that installs TeX Live anew can take over 20 minutes (limit: 60). On a release the frontend waits for the image too, so both sides start together and a failed build ships neither. The job first pulls the image on the server, then announces a deployment maintenance window through the running backend's CLI (production: 5 minutes, second reminder 1 minute before; preview: 30 seconds, second reminder 10 seconds before). Signed-in teachers are reminded to save their work, sign-in pauses at the second reminder, and only the freeze, backup and restart are downtime. The job then runs `maintenance freeze --wait` (waits out the warning, then stops teaching writes) and `maintenance wait-backup` (the `maintenance-backup` service dumps the database). A failed backup aborts the deploy **before** `migrate`. A final `if: always()` step ends the window by revision (also after a failed deploy); deployment windows also end by themselves 15 minutes after the announced start if never frozen, or 45 minutes after the freeze. The announcement never replaces an open manual maintenance or a frozen deploy: it waits up to 25 minutes for it to end, else the deploy fails before touching anything. An admin who sees nobody online can cut the wait short ("Start now" in the maintenance tab). Frontend-only deploys announce nothing. The deploy that introduces this feature runs without a window (the old image has no `maintenance` command). Details: `docs/dev/maintenance_mode.md`.
 
 ## 3. Preview flow
 
@@ -183,8 +182,9 @@ sequenceDiagram
         GA->>CF: wait for the "Cloudflare Pages" check run
     and Backend (if changed)
         GA->>GR: build, push :sha-<full> and :preview
+        GA->>S: ssh — pull the image
         GA->>S: ssh — cli maintenance start (30 s warning)
-        GA->>S: ssh — pull, freeze + backup, migrate, up -d (project examance-preview)
+        GA->>S: ssh — freeze + backup, migrate, up -d (project examance-preview)
         GA->>S: poll /api/health until version matches
         GA->>GA: force-push PR head to marker branch preview-backend
     end
