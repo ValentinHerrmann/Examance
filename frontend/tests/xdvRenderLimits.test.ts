@@ -10,7 +10,7 @@ describe('PDF tokens of drawn pages', () => {
     expect(parseDict('<< /A <12> >>')).toEqual({ A: '<12>' });
   });
 
-  it('shows such a page from the PDF (string without an end)', () => {
+  it('shows such a page from the PDF', () => {
     expect(() => tokenize('q <ab')).toThrow(NotDrawable);
     expect(() => parseDict('<< /A <12')).toThrow(NotDrawable);
   });
