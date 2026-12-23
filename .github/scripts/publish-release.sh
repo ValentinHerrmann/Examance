@@ -6,9 +6,10 @@
 set -euo pipefail
 
 stamp() {
-  printf '%s\n' "$VERSION" > "$1/VERSION" &&
-    printf '%s\n' "$RELEASE_NOTES" > "$1/RELEASE_NOTES.md" &&
-    git -C "$1" add VERSION RELEASE_NOTES.md
+  local dir=$1
+  printf '%s\n' "$VERSION" > "$dir/VERSION" &&
+    printf '%s\n' "$RELEASE_NOTES" > "$dir/RELEASE_NOTES.md" &&
+    git -C "$dir" add VERSION RELEASE_NOTES.md
 }
 
 # Without [skip ci], or Cloudflare Pages skips the production build.

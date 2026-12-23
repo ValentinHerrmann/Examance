@@ -10,13 +10,18 @@ export VERSION=1.4.0 RELEASE_NOTES='## Notes' RETRY_SECONDS=0
 
 fails=0
 check() {
-  if [[ "$2" == "$3" ]]; then echo "ok: $1"; else echo "FAIL: $1 (got '$2', want '$3')"; fails=$((fails + 1)); fi
+  local name=$1 got=$2 want=$3
+  if [[ "$got" == "$want" ]]; then echo "ok: $name"; else echo "FAIL: $name (got '$got', want '$want')"; fails=$((fails + 1)); fi
 }
-on() { git -C "$WORK/origin.git" show "$1:$2"; }
+on() {
+  local branch=$1 file=$2
+  git -C "$WORK/origin.git" show "$branch:$file"
+}
 merge_pr() {
+  local text=$1
   git -C "$WORK/dev" pull --quiet origin main
-  echo "$1" > "$WORK/dev/app"
-  git -C "$WORK/dev" commit --quiet -am "$1" && git -C "$WORK/dev" push --quiet origin main
+  echo "$text" > "$WORK/dev/app"
+  git -C "$WORK/dev" commit --quiet -am "$text" && git -C "$WORK/dev" push --quiet origin main
 }
 
 git init --quiet --bare -b main "$WORK/origin.git"
