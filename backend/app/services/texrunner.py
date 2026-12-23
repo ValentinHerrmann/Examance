@@ -9,28 +9,36 @@ import logging
 import os
 import re
 import shutil
+import signal
+import subprocess  # noqa: S404
+import sys
 import tempfile
 import time
 import zlib
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from typing import Any
+
+from app.services import tex_box
 
 logger = logging.getLogger(__name__)
 
 PREVIEW_TIMEOUT_SECONDS = 30
 COMPILE_TIMEOUT_SECONDS = 120
 
-# Documents are untrusted: our texmf.cnf (read first through TEXMFCNF) forbids shell escape and reads or writes outside the working directory; secrets stay out of the child's environment anyway, and in production TeX runs in the worker.
-_CHILD_ENV_KEYS = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "XDG_CACHE_HOME")
+# Documents are untrusted: every tool starts through tex_box.py, which limits it to its job folder and the TeX installation; our texmf.cnf (read first through TEXMFCNF) forbids shell escape, and secrets stay out of the child's environment.
+_CHILD_ENV_KEYS = ("PATH", "LANG", "LC_ALL", "TZ")
+# Home and temporary files of the tools (font caches, generated bitmap fonts) live and die with the job folder.
+_JOB_HOME = ".home"
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 ASSETS_DIR = _BACKEND_DIR / "latex-assets"
 if not ASSETS_DIR.exists():
     ASSETS_DIR = Path("latex-assets")
 CONFIG_DIR = _BACKEND_DIR / "latex-texlive"
-# Formats built from template preambles; documents cannot write here (openout_any = p keeps their writes in the working directory).
+# Formats built from template preambles; a run reads the one it uses and writes none (`_store_format` does).
 FORMAT_DIR = Path(os.environ.get("LATEX_FORMAT_DIR", Path(tempfile.gettempdir()) / "examance-latex-formats"))
 FORMAT_CACHE_ENTRIES = 64
 FORMAT_CACHE_BYTES = 2 * 1024**3
@@ -100,31 +108,66 @@ class CompilationError(Exception):
         self.log = log
 
 
-def _child_env() -> dict[str, str]:
+def _child_env(job: Path) -> dict[str, str]:
     env = {key: value for key in _CHILD_ENV_KEYS if (value := os.environ.get(key)) is not None}
     # The trailing ":" appends the distribution's defaults after ours.
     env["TEXMFCNF"] = f"{CONFIG_DIR}:"
     env["TEXFORMATS"] = f"{FORMAT_DIR}:"
+    env["HOME"] = env["TMPDIR"] = str(job / _JOB_HOME)
     return env
+
+
+def _box_command(cmd: list[str], job: Path, options: list[str]) -> list[str]:
+    """*cmd* started through tex_box.py; as it is outside Linux (development only)."""
+    if not sys.platform.startswith("linux"):
+        return cmd
+    # -I -S: the interpreter reads neither the environment nor site-packages, which also keeps the start short.
+    return [sys.executable, "-I", "-S", tex_box.__file__, *options, str(job), *cmd]
+
+
+@cache
+def runs_confined() -> bool:
+    """Whether this system can limit each run to its own files (Landlock), tried with the real tool until it gives an answer. OSError when it gave none (e.g. a timeout): nothing runs then and the next call tries again. Blocking: call it off the event loop."""
+    if not sys.platform.startswith("linux"):
+        return False
+    job = Path(tempfile.mkdtemp(prefix="examance-box-"))
+    try:
+        (job / _JOB_HOME).mkdir()
+        cmd = _box_command(["xelatex", "--version"], job, [f"--read={CONFIG_DIR}", "--self-test"])
+        done = subprocess.run(cmd, cwd=job, env=_child_env(job), capture_output=True, timeout=30, check=False)  # noqa: S603
+    except subprocess.SubprocessError as exc:
+        raise OSError("The TeX box did not answer") from exc
+    finally:
+        shutil.rmtree(job, ignore_errors=True)
+    if done.returncode not in (0, tex_box.TOOL_MISSING, tex_box.NO_LANDLOCK):
+        raise OSError(f"The TeX box failed its test (code {done.returncode})")
+    return done.returncode != tex_box.NO_LANDLOCK
 
 
 # Process-wide cap on concurrent TeX runs; read from the environment, not app.config, so the worker never loads the backend settings.
 _compile_slots = asyncio.Semaphore(max(1, int(os.environ.get("LATEX_MAX_CONCURRENT_COMPILES", 2))))
+# Taken as well when runs cannot be confined: then only one job's files exist at a time.
+_only_job = asyncio.Semaphore(1)
 
 
 @contextlib.asynccontextmanager
 async def _compile_slot(wait_seconds: float) -> AsyncIterator[None]:
     """Hold one TeX slot; waiting longer than *wait_seconds* raises TimeoutError."""
+    needed = [_compile_slots] if await asyncio.to_thread(runs_confined) else [_only_job, _compile_slots]
+    held: list[asyncio.Semaphore] = []
     try:
-        async with asyncio.timeout(wait_seconds):
-            await _compile_slots.acquire()
-    except TimeoutError:
-        logger.warning("LaTeX compile waited %.0f s for a free slot and gave up", wait_seconds)
-        raise
-    try:
+        try:
+            async with asyncio.timeout(wait_seconds):
+                for slot in needed:
+                    await slot.acquire()
+                    held.append(slot)
+        except TimeoutError:
+            logger.warning("LaTeX compile waited %.0f s for a free slot and gave up", wait_seconds)
+            raise
         yield
     finally:
-        _compile_slots.release()
+        for slot in held:
+            slot.release()
 
 
 def safe_path(tmpdir: Path, rel_path: str) -> Path:
@@ -172,12 +215,25 @@ def _extract_tex_error(tmpdir: Path) -> str:
     return "No TeX diagnostic was produced; check the document for errors."
 
 
-async def _run(cmd: list[str], cwd: Path, deadline: float, label: str) -> tuple[int, bytes]:
-    """Run one TeX tool in *cwd* until *deadline* (monotonic); stderr goes to a file, so a run killed on timeout still shows how far it got."""
+def _kill(proc: asyncio.subprocess.Process) -> None:
+    """End *proc* and whatever it started (each tool leads its own process group)."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(proc.pid, signal.SIGKILL)
+
+
+async def _run(
+    cmd: list[str], cwd: Path, deadline: float, label: str, read: tuple[Path, ...] = (),
+) -> tuple[int, bytes]:
+    """Run one TeX tool in *cwd* until *deadline* (monotonic), with *read* as the only extra files it may open; stderr goes to a file, so a run killed on timeout still shows how far it got. OSError when the tool never started."""
     err_path = cwd / f"{label}.err"
+    (cwd / _JOB_HOME).mkdir(exist_ok=True)
+    options = [f"--read={path}" for path in (CONFIG_DIR, *read)]
+    if not await asyncio.to_thread(runs_confined):
+        options.append("--open")
     with err_path.open("wb") as err:
         proc = await asyncio.create_subprocess_exec(
-            *cmd, stdout=asyncio.subprocess.DEVNULL, stderr=err, cwd=str(cwd), env=_child_env(),
+            *_box_command(cmd, cwd, options), stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
+            stderr=err, cwd=str(cwd), env=_child_env(cwd), start_new_session=True,
         )
         try:
             await asyncio.wait_for(proc.wait(), timeout=max(0.1, deadline - time.monotonic()))
@@ -188,9 +244,10 @@ async def _run(cmd: list[str], cwd: Path, deadline: float, label: str) -> tuple[
         finally:
             # Also on CancelledError (client disconnect): never leave an orphaned TeX running.
             if proc.returncode is None:
-                with contextlib.suppress(ProcessLookupError):
-                    proc.kill()
+                _kill(proc)
                 await proc.wait()
+    if proc.returncode in (tex_box.NO_LANDLOCK, tex_box.BOX_FAILED, tex_box.TOOL_MISSING):
+        raise OSError(f"{cmd[0]} could not be started (code {proc.returncode})")
     return proc.returncode or 0, err_path.read_bytes()
 
 
@@ -360,14 +417,16 @@ def _prepare_workdir(tmpdir: Path, files: dict[str, bytes], seed_aux: dict[str, 
         (tmpdir / name).write_bytes(content)
 
 
-async def _run_passes(tmpdir: Path, tex_args: list[str], seeded: bool, deadline: float) -> int:
+async def _run_passes(
+    tmpdir: Path, tex_args: list[str], seeded: bool, deadline: float, read: tuple[Path, ...],
+) -> int:
     """XeLaTeX without PDF output until the aux files settle (at most MAX_TEX_PASSES); returns the number of passes."""
     aux = _read_aux_files(tmpdir)
     passes = 0
     while True:
         passes += 1
         cmd = ["xelatex", *_TEX_FLAGS, "-no-pdf", *tex_args, "main.tex"]
-        returncode, stderr = await _run(cmd, tmpdir, deadline, "xelatex")
+        returncode, stderr = await _run(cmd, tmpdir, deadline, "xelatex", read)
         if returncode != 0:
             raise CompilationError(
                 f"LaTeX compilation failed: {_extract_tex_error(tmpdir)}",
@@ -380,16 +439,18 @@ async def _run_passes(tmpdir: Path, tex_args: list[str], seeded: bool, deadline:
         aux = settled
 
 
-async def _run_passes_or_unseeded(tmpdir: Path, tex_args: list[str], seeded: bool, deadline: float) -> int:
+async def _run_passes_or_unseeded(
+    tmpdir: Path, tex_args: list[str], seeded: bool, deadline: float, read: tuple[Path, ...],
+) -> int:
     """``_run_passes``, retried once without the seeds when a seeded run fails: a stale seed (a macro the document no longer defines) must not fail the compile."""
     try:
-        return await _run_passes(tmpdir, tex_args, seeded, deadline)
+        return await _run_passes(tmpdir, tex_args, seeded, deadline, read)
     except CompilationError:
         if not seeded:
             raise
     for name in AUX_FILE_NAMES:
         (tmpdir / name).unlink(missing_ok=True)
-    return await _run_passes(tmpdir, tex_args, False, deadline)
+    return await _run_passes(tmpdir, tex_args, False, deadline, read)
 
 
 def _public_input_path(path: str, tmpdir: Path) -> str:
@@ -442,42 +503,49 @@ async def run_tex(
     synctex: bool = False,
 ) -> TexResult:
     """Compile *main_tex* with the bundled assets plus *files* (relative path -> bytes, written after the assets) and return the PDF and the aux files (and with *synctex* the gzipped SyncTeX). TeX runs until the aux files settle, starting from *seed_aux* (names from AUX_FILE_NAMES) when given; the PDF is written once at the end. Raises CompilationError or TimeoutError."""
-    tmpdir = Path(tempfile.mkdtemp(prefix="blindgrade-latex-"))
+    # The folder exists only while the job holds its slot, so waiting jobs have no files on disk.
+    async with _compile_slot(time_limit):
+        tmpdir = Path(tempfile.mkdtemp(prefix="blindgrade-latex-"))
+        try:
+            await _to_thread_settled(_prepare_workdir, tmpdir, files, seed_aux or {})
+            return await _compile_in(tmpdir, main_tex, time_limit, bool(seed_aux), synctex)
+        finally:
+            await asyncio.to_thread(shutil.rmtree, tmpdir, ignore_errors=True)
+
+
+async def _compile_in(tmpdir: Path, main_tex: str, time_limit: float, seeded: bool, synctex: bool) -> TexResult:
+    """`run_tex` in the prepared *tmpdir*: format, TeX passes, PDF."""
+    # The run gets the whole limit; the wait for a slot has its own.
+    started = time.monotonic()
+    deadline = started + time_limit
+    fmt_args: list[str] = []
+    fmt_files: tuple[Path, ...] = ()
+    parts = split_preamble(main_tex)
+    if parts is not None and (fmt := await _ensure_format(parts[0], deadline)) is not None:
+        fmt_args = [f"-fmt={fmt}"]
+        fmt_files = (FORMAT_DIR / f"{fmt}.fmt",)
+        main_tex = _BEFORE_DUMP + parts[0] + _AFTER_DUMP + parts[1]
+    (tmpdir / "main.tex").write_text(main_tex, encoding="utf-8")
+    format_ready = time.monotonic()
+    tex_args = [*fmt_args, "-synctex=1"] if synctex else fmt_args
     try:
-        await _to_thread_settled(_prepare_workdir, tmpdir, files, seed_aux or {})
-        async with _compile_slot(time_limit):
-            # The run gets the whole limit; the wait for a slot has its own.
-            started = time.monotonic()
-            deadline = started + time_limit
-            fmt_args: list[str] = []
-            parts = split_preamble(main_tex)
-            if parts is not None and (fmt := await _ensure_format(parts[0], deadline)) is not None:
-                fmt_args = [f"-fmt={fmt}"]
-                main_tex = _BEFORE_DUMP + parts[0] + _AFTER_DUMP + parts[1]
-            (tmpdir / "main.tex").write_text(main_tex, encoding="utf-8")
-            format_ready = time.monotonic()
-            tex_args = [*fmt_args, "-synctex=1"] if synctex else fmt_args
-            try:
-                passes = await _run_passes_or_unseeded(tmpdir, tex_args, bool(seed_aux), deadline)
-            except CompilationError as err:
-                if fmt_args and err.log:
-                    err.log = document_log(err.log, FORMAT_LINE_SHIFT, main_tex)
-                raise
-            returncode, stderr = await _run(
-                ["xdvipdfmx", "-q", "-E", "-o", _PDF_NAME, "main.xdv"], tmpdir, deadline, "xdvipdfmx",
-            )
-        # Durations and counts only: shows where the time goes; document content is never logged.
-        logger.info(
-            "LaTeX compile took %.1f s (format %s %.1f s, %d passes, seeded=%s)",
-            time.monotonic() - started, "used" if fmt_args else "none",
-            format_ready - started, passes, bool(seed_aux),
+        passes = await _run_passes_or_unseeded(tmpdir, tex_args, seeded, deadline, fmt_files)
+    except CompilationError as err:
+        if fmt_args and err.log:
+            err.log = document_log(err.log, FORMAT_LINE_SHIFT, main_tex)
+        raise
+    returncode, stderr = await _run(
+        ["xdvipdfmx", "-q", "-E", "-o", _PDF_NAME, "main.xdv"], tmpdir, deadline, "xdvipdfmx",
+    )
+    # Durations and counts only: shows where the time goes; document content is never logged.
+    logger.info(
+        "LaTeX compile took %.1f s (format %s %.1f s, %d passes, seeded=%s)",
+        time.monotonic() - started, "used" if fmt_args else "none",
+        format_ready - started, passes, seeded,
+    )
+    if returncode != 0 or not (tmpdir / _PDF_NAME).exists():
+        raise CompilationError(
+            "LaTeX compilation failed: the PDF could not be written.",
+            log=await asyncio.to_thread(_read_tex_log, tmpdir, stderr),
         )
-        pdf_path = tmpdir / _PDF_NAME
-        if returncode != 0 or not pdf_path.exists():
-            raise CompilationError(
-                "LaTeX compilation failed: the PDF could not be written.",
-                log=await asyncio.to_thread(_read_tex_log, tmpdir, stderr),
-            )
-        return await asyncio.to_thread(_collect_result, tmpdir, synctex, bool(fmt_args))
-    finally:
-        await asyncio.to_thread(shutil.rmtree, tmpdir, ignore_errors=True)
+    return await asyncio.to_thread(_collect_result, tmpdir, synctex, bool(fmt_args))

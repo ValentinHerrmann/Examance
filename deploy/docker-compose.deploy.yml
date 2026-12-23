@@ -132,7 +132,7 @@ services:
       - --ws
       - none
     healthcheck:
-      # Started with an empty environment: a LaTeX compile can read /proc of same-user processes.
+      # Started with an empty environment: only the server process itself holds the settings.
       test: ["CMD", "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status == 200 else 1)"]
       interval: 30s
       timeout: 5s
@@ -141,6 +141,7 @@ services:
 
   # TeX in its own container: documents are untrusted, so it gets no secrets, no database or Redis
   # network, no scan files and no internet (TeX Live is in the image). Reached only by the backend.
+  # Each run is limited to its own job folder (services/tex_box.py).
   latex:
     image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set}
     restart: unless-stopped
@@ -155,7 +156,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # Formats built from template preambles (issue #341): each saves about 1 s per TeX pass, and a
-    # new volume starts with the warm-up's. Compiled from template code only, never exam content.
+    # new volume starts with the warm-up's.
     volumes:
       - latex_formats:/var/cache/latex-formats
     healthcheck:

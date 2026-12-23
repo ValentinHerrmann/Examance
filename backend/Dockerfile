@@ -7,7 +7,8 @@ ARG TL_INSTALLER_SHA256=0ae16c4b38ed3877c7f126b3726f20ed1ad001751a556ad7b0014852
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl fontconfig gnupg perl xz-utils \
     && rm -rf /var/lib/apt/lists/*
-COPY latex-texlive/ /tmp/latex-texlive/
+# Only what the installation reads: a change to texmf.cnf must not reinstall TeX Live.
+COPY latex-texlive/install.sh latex-texlive/packages.txt latex-texlive/profile.txt /tmp/latex-texlive/
 RUN TL_SNAPSHOT=${TL_SNAPSHOT} TL_INSTALLER_SHA256=${TL_INSTALLER_SHA256} sh /tmp/latex-texlive/install.sh
 
 # Digest-pinned so rebuilds are reproducible and a retagged upstream image

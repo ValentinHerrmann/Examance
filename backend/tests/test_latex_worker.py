@@ -104,7 +104,7 @@ async def test_pass_timeout_logs_counts_never_document_names(
         stderr.flush()  # type: ignore[attr-defined]
         proc = AsyncMock()
         proc.returncode = None
-        proc.kill = lambda: setattr(proc, "returncode", -9)
+        proc.pid = 4711
 
         async def wait() -> int:
             if proc.returncode is None:
@@ -115,7 +115,12 @@ async def test_pass_timeout_logs_counts_never_document_names(
         procs.append(proc)
         return proc
 
+    def killpg(pid: int, _signal: int) -> None:
+        assert pid == 4711
+        procs[0].returncode = -9
+
     with patch("asyncio.create_subprocess_exec", side_effect=hanging_exec), \
+            patch("os.killpg", side_effect=killpg), \
             caplog.at_level("WARNING"), pytest.raises(TimeoutError):
         await texrunner.run_tex("\\documentclass{article}", {}, time_limit=0.05)
 
