@@ -31,7 +31,7 @@ export const admin: Translations['admin'] = {
     },
     reports: {
         title: 'Layout reports',
-        intro: 'Layout problems reported by teachers. The text under "For GitHub" contains no personal data and can be pasted directly into a new GitHub issue; then drag the PDFs into it.',
+        intro: 'Layout problems reported by teachers. Each report says how it may be published.',
     },
     maintenance: {
         title: 'Maintenance mode',

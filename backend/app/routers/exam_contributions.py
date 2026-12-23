@@ -48,6 +48,7 @@ from app.services.capabilities import require_exercise_sharing
 from app.services.exam_merge import LOGO_FIELD
 from app.services.exercise_contributions import Staleness
 from app.services.latex_resources import resource_response
+from app.services.logo import logo_filename
 
 router = APIRouter(tags=["exam-contributions"], dependencies=[Depends(get_teaching_teacher)])
 
@@ -257,7 +258,8 @@ async def download_exam_contribution_logo(contribution_id: uuid.UUID, db: DB, te
     content = await accepting.logo_content(row, db) if row.logo_mode == "custom" else None
     if content is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "Logo not found", "ERR_LOGO_NOT_FOUND")
-    return Response(content=content, media_type=row.logo_mime_type or "application/octet-stream")
+    mime_type = row.logo_mime_type or "application/octet-stream"
+    return resource_response(content, mime_type, logo_filename(mime_type), no_store=True)
 
 
 @router.get("/exam-contributions/{contribution_id}/parts/{part_id}/resources/{resource_id}")

@@ -5,8 +5,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadEnv } from 'vite';
-import { API_PLACEHOLDER, apiConnectSources } from './api-origins.mjs';
+import { API_PLACEHOLDER, apiConnectSources, buildEnv } from './api-origins.mjs';
 import { frontendPathArg } from './cli-path.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,8 +100,7 @@ function main() {
   }
 
   const sorted = [...hashes].sort((a, b) => Number(a > b) - Number(a < b));
-  const env = { ...loadEnv('production', root, 'PUBLIC_'), ...process.env };
-  const connect = apiConnectSources(env, process.env.CF_PAGES_BRANCH);
+  const connect = apiConnectSources(buildEnv(), process.env.CF_PAGES_BRANCH);
   writeFileSync(
     headersPath,
     template
@@ -110,7 +108,7 @@ function main() {
       .replaceAll(API_PLACEHOLDER, connect),
     'utf-8'
   );
-  console.log(`[CSP] connect-src API sources: ${connect === 'https:' ? 'https: (PUBLIC_API_URL unset)' : 'exact'}`);
+  console.log(`[CSP] connect-src API sources: ${connect}`);
 
   console.log(
     `[CSP] Pinned ${sorted.length} inline script hash(es) from ${pages.length} HTML file(s):`

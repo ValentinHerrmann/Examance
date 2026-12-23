@@ -74,7 +74,7 @@ async def create_and_send_reset_token(
 ) -> tuple[str, bool]:
     """`create_reset_token`, then send the mail now; returns (raw_token, email_sent). For callers that report delivery (admin endpoints). Public endpoints send from a background task instead, so response time does not reveal whether an account exists."""
     raw_token, mail = await create_reset_token(db, teacher)
-    return raw_token, await account_mail.send(mail)
+    return raw_token, bool(await account_mail.send(mail))
 
 
 async def verify_reset_token(

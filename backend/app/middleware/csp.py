@@ -9,7 +9,7 @@ from app.config import settings
 
 
 class CSPMiddleware(BaseHTTPMiddleware):
-    """Inject a strict Content-Security-Policy header on every response."""
+    """Inject a strict Content-Security-Policy header on every response; one a response sets itself (`resource_response`) stays."""
 
     def _build_csp(self) -> str:
         # Inline styles only for SvelteKit hydration; script-src 'self' (no eval, no inline scripts). connect-src covers only the API's own responses; CORS preflight is CORSMiddleware's job.
@@ -28,7 +28,7 @@ class CSPMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response: Response = await call_next(request)
-        response.headers["Content-Security-Policy"] = self._build_csp()
+        response.headers.setdefault("Content-Security-Policy", self._build_csp())
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

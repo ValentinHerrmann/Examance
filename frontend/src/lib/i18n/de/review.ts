@@ -90,6 +90,8 @@ export const review = {
         notifyNoFactor: 'Dieser Link öffnet sich ohne Code, deshalb wird er nie per E-Mail verschickt.',
         sent: 'Antwort gesendet.',
         mailFailed: 'Die Antwort wurde gespeichert, die E-Mail konnte aber nicht gesendet werden.',
+        mailQuota: 'Die Antwort wurde gespeichert, die E-Mail aber noch nicht gesendet: Ihr Tageskontingent für E-Mails an Schüler:innen war aufgebraucht. Senden Sie die E-Mail am nächsten Tag erneut.',
+        mailUnclear: 'Die Antwort wurde gespeichert. Ob die E-Mail gesendet wurde, ist unklar; beim erneuten Senden kommt sie unter Umständen doppelt an.',
         retry: 'Erneut versuchen',
         resendMail: 'E-Mail erneut senden',
         saveFailed: 'Die Punkte konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',

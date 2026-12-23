@@ -38,7 +38,7 @@ class ResultDelivery(Base):
     student_key: Mapped[str] = mapped_column(String(64), nullable=False)
     # "email" or "artemis".
     channel: Mapped[str] = mapped_column(String(16), nullable=False)
-    # "sent", "failed", "bounced" or "delayed".
+    # "waiting", "unclear", "sent", "failed", "bounced" or "delayed" (`DeliveryStatus`).
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     # Address-free reason: an SMTP enhanced status such as "5.1.1", or the Artemis relay's error text.
     detail: Mapped[str | None] = mapped_column(String(200), nullable=True)

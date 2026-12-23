@@ -39,13 +39,16 @@
   const source = (): SheetUseSource => ({ courseId, courseTitle, group, title, items, members, rows, scheme, entryOf: (i, s) => writer.entryOf(i, s) });
   const gradedKeys = (l: SheetShareListing) => new Set(l.students.filter((s) => s.state === "complete").map((s) => s.key));
 
-  async function reload() {
+  /** Loads the students again; false when that failed and the old list stays. */
+  async function reload(): Promise<boolean> {
     loading = true;
     try {
       listing = await loadSheetShareListing(source());
-      if (!form.selected.size) form.selected = gradedKeys(listing);
+      form.preselect(gradedKeys(listing));
+      return true;
     } catch (err) {
       error = failureText($t("sharing.errors.load"), err);
+      return false;
     } finally {
       loading = false;
     }
@@ -57,8 +60,8 @@
     error = "";
     try {
       const outcome = await form.run((progress) => shareSheets(source(), form.options(allowDowngrade), progress));
-      await reload();
-      if (outcome.channel === "email" && listing) void form.waitForBounces(listing.deliveries, (deliveries) => listing && (listing = withDeliveries(listing, deliveries)));
+      const current = await form.settle(outcome, reload);
+      if (current && outcome.channel === "email" && listing) void form.waitForBounces(listing.deliveries, (deliveries) => listing && (listing = withDeliveries(listing, deliveries)));
     } catch (err) {
       error = failureText($t("sharing.errors.share"), err);
     }
@@ -98,6 +101,7 @@
       studentsHref={courseHref(courseId)}
       blocked={loading || listing.unconfirmedAgent > 0}
       partialHint={$t("gradebook.sheetUse.send.partialHint")}
+      onReload={reload}
       onSelectGraded={() => listing && (form.selected = gradedKeys(listing))}
       onSend={send}
       onRevoke={(id) => revoke(id)}
