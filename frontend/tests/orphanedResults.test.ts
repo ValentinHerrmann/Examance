@@ -37,7 +37,7 @@ describe('results whose exam is gone from the server', () => {
 
   it('asks, and changes nothing by itself', async () => {
     server({ exam: 404 });
-    expect([...(await examIdsWithLocalResults())].sort()).toEqual(['e1', 'e2']);
+    expect([...(await examIdsWithLocalResults())].sort((a, b) => a.localeCompare(b))).toEqual(['e1', 'e2']);
     await checkOrphanedResults(['e1']);
     expect(get(orphanedResults)).toEqual([{ examId: 'e1', students: 1, papers: 1 }]);
     expect(await rows()).toEqual([2, 1, 1, 1]);

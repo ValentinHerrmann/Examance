@@ -15,7 +15,7 @@ import { getRecentValues, recordValue } from '../src/lib/utils/recentValues';
 import { get } from 'svelte/store';
 import { hkdfMasterKey } from './helpers/keys';
 
-const keys = () => Object.keys(localStorage).filter((k) => /^bg_(recent|envelope_fp|passkey)/.test(k)).sort();
+const keys = () => Object.keys(localStorage).filter((k) => /^bg_(recent|envelope_fp|passkey)/.test(k)).sort((a, b) => a.localeCompare(b));
 
 describe('what stays in the browser after a sign-out or an account deletion', () => {
   beforeEach(() => {

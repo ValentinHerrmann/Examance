@@ -86,7 +86,7 @@ describe('exam overview and mirror (issue #414)', () => {
     storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
     try {
       await syncExamMirror(key);
-      expect((await db.exams.toCollection().primaryKeys()).sort()).toEqual(['gone', 'live']);
+      expect((await db.exams.toCollection().primaryKeys()).sort((a, b) => a.localeCompare(b))).toEqual(['gone', 'live']);
       expect(await db.submissions.count()).toBe(1);
       expect(get(orphanedResults)).toMatchObject([{ examId: 'gone', papers: 1, students: 0 }]);
     } finally {
