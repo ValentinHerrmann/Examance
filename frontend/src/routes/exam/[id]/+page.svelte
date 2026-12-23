@@ -29,6 +29,7 @@
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
   import { faStopwatch } from "@fortawesome/free-solid-svg-icons";
   import ExamShareFlow from "#lib/components/exam/ExamShareFlow.svelte";
+  import ResultsOnlyNotice from "#lib/components/exam/ResultsOnlyNotice.svelte";
   import SharingButtons from "#lib/components/sharing/SharingButtons.svelte";
   import { examSyncStatus, type ExamSyncStatus } from "#lib/api/examSharing";
   import { capabilitiesStore, featuresStore } from "#lib/stores/capabilities";
@@ -246,11 +247,7 @@
   {#if loadError}<Alert severity="danger" class="mb-3 xl:mb-6">{loadError}</Alert>{/if}
   {#if submissionsLoadError}<Alert severity="danger" class="mb-3 xl:mb-6">{submissionsLoadError}</Alert>{/if}
   {#if notice}<Alert severity="success" class="mb-3 xl:mb-6">{notice}</Alert>{/if}
-  {#if exercises.some((ex) => ex.codeWithheld)}
-    <!-- Imported from another teacher's results-only archive: grading and statistics work, compiling doesn't. -->
-    <Alert severity="info" title={$t("exam.resultsOnly.badge")} class="mb-3 xl:mb-6">{$t("exam.resultsOnly.noCompile")}</Alert>
-    {#if exam?.isShared}<Alert severity="warning" class="mb-3 xl:mb-6">{$t("examSharing.notice.hiddenWithheld", { names: exercises.filter((ex) => ex.codeWithheld).map((ex) => ex.name || "?").join(", ") })}</Alert>{/if}
-  {/if}
+  <ResultsOnlyNotice {exercises} shared={exam?.isShared} class="mb-3 xl:mb-6" />
 
   {#if !exam && !loadError}
     <div class="text-muted">{$t("exam.page.loading")}</div>

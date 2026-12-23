@@ -137,7 +137,7 @@ export const heldWritesCount = derived([offlineQueue, workspaceIdStore], ([$queu
 
 /** Why the server refused the last held write sent again; empty when none was. */
 export const heldRefusal = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
-  $queue.filter((req) => req.workspaceId === $id && req.held && req.refusal).at(-1)?.refusal ?? ''
+  $id ? ($queue.filter((req) => req.workspaceId === $id && req.held && req.refusal).at(-1)?.refusal ?? '') : ''
 );
 
 /** Sends the held writes again, in their old order; whatever the server refuses is held again, with its reason. */
