@@ -107,11 +107,14 @@
   /** Reloads exercises and MC groups: they may have been edited elsewhere (another tab, the library) since this page loaded, and compiling the old copies would just hit the compile cache again (issue #135). */
   async function refreshExamSources() {
     if (!exam) return;
-    // A link edit that is waiting or failed to save would be replaced by the server's older links: save first, and keep them on a failure.
-    await linksSave.flush();
-    if (get(linksSave).state === "error") return;
+    // A link edit that is waiting or failed to save would be replaced by the server's older links: save it first, and keep it on a failure. Without one, nothing is written: this page's list may be the older one.
+    await linksSave.flushUnsaved();
+    // Still busy: the save failed and an edit made during it waits for the retry.
+    if (linksSave.busy || get(linksSave).state === "error") return;
+    const edits = linkEdits;
     const ctx = await loadExamCompileContext(exam.id, get(sessionStore).sessionKey);
-    if (!ctx) return;
+    // An edit made during the reload is newer than its answer.
+    if (!ctx || linkEdits !== edits) return;
     exam = ctx.exam;
     adoptVersions(ctx.exam, ctx.allExercises ?? ctx.exercises, ctx.allMcGroups ?? ctx.mcGroups, activeVersionId);
     libraryExercises = ctx.libraryExercises;
@@ -161,9 +164,9 @@
     if (!exam) return;
     if (kind === "retake") {
       // The dialog reads the saved links: flush the open edits first, and never open it on a failed save (the reload would drop them).
-      await linksSave.flush();
+      await linksSave.flushUnsaved();
       const saved = get(linksSave);
-      if (saved.state !== "saved") {
+      if (linksSave.busy || saved.state === "error") {
         versionError = saved.error || translate("exam.page.exerciseLinks.saveFailed");
         return;
       }
@@ -278,7 +281,11 @@
   /** The Exercises tab saves at once; its header shows the status (issue #228). One save at a time, the next one with the newest links: overlapping PATCHes could land out of order and revert an edit (#458). */
   const linksSave = createAutosave({ run: writeExerciseLinks, message: () => translate("exam.page.exerciseLinks.saveFailed") });
 
+  /** Counts link edits, so a reload that ran meanwhile knows its answer is older. */
+  let linkEdits = 0;
+
   function saveExerciseLinks(): Promise<void> {
+    linkEdits++;
     return linksSave.flush();
   }
 
