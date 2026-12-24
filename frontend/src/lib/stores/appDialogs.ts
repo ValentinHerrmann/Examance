@@ -6,7 +6,7 @@ export type DialogRequest =
   | { kind: 'confirm'; message: string; title?: string; confirmText?: string; severity: 'primary' | 'danger'; settle: (ok: boolean) => void }
   | { kind: 'prompt'; message: string; title?: string; confirmText?: string; type: 'text' | 'password'; settle: (value: string | null) => void }
   | { kind: 'notice'; message: string; title?: string; severity: 'info' | 'error'; settle: () => void }
-  | { kind: 'saveConflict'; gradedSheet?: boolean; settle: (choice: SaveConflictChoice | null) => void };
+  | { kind: 'saveConflict'; gradedSheet?: boolean; staysOnNavigation?: boolean; settle: (choice: SaveConflictChoice | null) => void };
 
 /** Keep the local edits (overwrite) or take the version saved elsewhere. */
 export type SaveConflictChoice = 'mine' | 'theirs';
@@ -31,10 +31,14 @@ export function dismissDialog(request: DialogRequest): void {
   dequeueDialog(request);
 }
 
-/** Cancels the shown and every queued request: a question asked on one page or session must not be answered on another. */
-export function dismissAllDialogs(): void {
-  const pending = get(dialogQueue);
-  dialogQueue.set([]);
+/** True for a question that belongs to no page (a waiting change of the offline queue). */
+export const staysOnNavigation = (request: DialogRequest): boolean => request.kind === 'saveConflict' && !!request.staysOnNavigation;
+
+/** Cancels the shown and every queued request: a question asked on one page or session must not be answered on another. *navigated*: only the page changed, so questions that belong to no page stay. */
+export function dismissAllDialogs({ navigated = false }: { navigated?: boolean } = {}): void {
+  const stays = (request: DialogRequest) => navigated && staysOnNavigation(request);
+  const pending = get(dialogQueue).filter((request) => !stays(request));
+  dialogQueue.update((queue) => queue.filter(stays));
   for (const request of pending) dismissDialog(request);
 }
 
@@ -53,7 +57,7 @@ export function tellUser(message: string, opts: { title?: string; severity?: 'in
   return new Promise((resolve) => enqueue({ kind: 'notice', message, severity: opts.severity ?? 'info', title: opts.title, settle: resolve }));
 }
 
-/** Asks whether a save refused as stale overwrites the newer version (`utils/saveConflict.ts`); null when closed without a choice (also on navigation and lock), which keeps the edits unsaved. *gradedSheet*: keeping mine keeps only what was changed here, and the text says so. */
-export function askSaveConflict(gradedSheet = false): Promise<SaveConflictChoice | null> {
-  return new Promise((resolve) => enqueue({ kind: 'saveConflict', gradedSheet, settle: resolve }));
+/** Asks whether a save refused as stale overwrites the newer version (`utils/saveConflict.ts`); null when closed without a choice (also on lock, and on navigation unless it *staysOnNavigation*), which keeps the edits unsaved. *gradedSheet*: keeping mine keeps only what was changed here, and the text says so. */
+export function askSaveConflict(opts: { gradedSheet?: boolean; staysOnNavigation?: boolean } = {}): Promise<SaveConflictChoice | null> {
+  return new Promise((resolve) => enqueue({ kind: 'saveConflict', ...opts, settle: resolve }));
 }

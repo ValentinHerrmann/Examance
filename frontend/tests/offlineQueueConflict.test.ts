@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
-import { get, writable } from 'svelte/store';
+import { get, writable, type Writable } from 'svelte/store';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/api/client', () => ({
@@ -10,8 +10,9 @@ vi.mock('../src/lib/stores/session', async (orig) => ({ ...(await orig<object>()
 
 const { api } = await import('../src/lib/api/client');
 const { db } = await import('../src/lib/db/db');
-const { flushOfflineQueue, offlineQueue } = await import('../src/lib/services/offlineQueue');
-const { dialogQueue } = await import('../src/lib/stores/appDialogs');
+const { flushOfflineQueue, offlineQueue, undecidedWritesCount } = await import('../src/lib/services/offlineQueue');
+const { dialogQueue, dismissAllDialogs } = await import('../src/lib/stores/appDialogs');
+const { isUnlocked } = (await import('../src/lib/stores/session')) as unknown as { isUnlocked: Writable<boolean> };
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 import type { QueuedRequest } from '../src/lib/db/schema';
 import type { SaveConflictChoice } from '../src/lib/stores/appDialogs';
@@ -88,5 +89,58 @@ describe('a queued write saved elsewhere meanwhile (#465)', () => {
     expect(sent()[2]).toEqual(newer.body);
     await vi.waitFor(async () => expect(await stored()).toEqual([]));
     expect(get(offlineQueue)).toEqual([]);
+  });
+
+  it('counts what waits for the answer until there is one', async () => {
+    expect(get(undecidedWritesCount)).toBe(0);
+    await deferConflict();
+    expect(get(undecidedWritesCount)).toBe(2);
+    vi.mocked(api.patch).mockRejectedValueOnce(stale());
+    const done = flushOfflineQueue({ ask: true });
+    await answer('mine');
+    await done;
+    await vi.waitFor(() => expect(get(undecidedWritesCount)).toBe(0));
+  });
+
+  it('the question outlives a page change; a lock closes it unanswered', async () => {
+    vi.mocked(api.patch).mockRejectedValueOnce(stale());
+    offlineQueue.set([older, newer]);
+    await flushOfflineQueue();
+    dismissAllDialogs({ navigated: true });
+    expect(get(dialogQueue)).toHaveLength(1);
+    dismissAllDialogs();
+    await vi.waitFor(async () => expect(await stored()).toEqual([{ ...older, awaitingDecision: true }, newer]));
+    expect(sent()).toEqual([older.body]);
+  });
+
+  it('asks nothing when the session was locked while the write was on its way', async () => {
+    vi.mocked(api.patch).mockImplementationOnce(async () => {
+      isUnlocked.set(false);
+      throw stale();
+    });
+    offlineQueue.set([older]);
+    await flushOfflineQueue();
+    isUnlocked.set(true);
+    expect(get(dialogQueue)).toEqual([]);
+    expect(get(offlineQueue)).toEqual([{ ...older, awaitingDecision: true }]);
+  });
+
+  it('waits with the question until a storage mode is chosen', async () => {
+    vi.mocked(api.patch).mockRejectedValue(stale());
+    offlineQueue.set([older]);
+    workspaceStatusStore.set({ state: 'needs-choice' });
+    await flushOfflineQueue();
+    expect(get(offlineQueue)[0]?.awaitingDecision).toBe(true);
+    expect(get(dialogQueue)).toEqual([]);
+    workspaceStatusStore.set({ state: 'ok' });
+    await answer(null);
+  });
+
+  it('a decision asked for during a background replay is not swallowed by it', async () => {
+    await deferConflict();
+    vi.mocked(api.patch).mockRejectedValueOnce(stale());
+    void flushOfflineQueue();
+    void flushOfflineQueue({ ask: true });
+    await answer(null);
   });
 });

@@ -3,16 +3,19 @@
   import { apiErrorMessage } from "#lib/api/client";
   import { sendHeldWrites } from "#lib/courses/heldCourseWrites";
   import { t } from "#lib/i18n";
-  import { dropHeldWrites, dropUnreadableWrites, heldReasons, heldWritesCount, unreadableWritesCount } from "#lib/services/offlineQueue";
+  import { dropHeldWrites, dropUnreadableWrites, flushOfflineQueue, heldReasons, heldWritesCount, undecidedWritesCount, unreadableWritesCount } from "#lib/services/offlineQueue";
   import { requestedModeSwitch } from "#lib/services/storageModeSwitch";
   import { refreshCapabilities } from "#lib/db/workspace";
+  import { dialogQueue } from "#lib/stores/appDialogs";
   import { allowedStorageModes } from "#lib/stores/capabilities";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
 
-  /** Changes the server did not take, with the reason (storage location, a blocked module, a student erased since, another refusal); they stay stored here until the teacher decides. */
+  /** Changes that wait for the answer to a save conflict, and changes the server did not take, with the reason (storage location, a blocked module, a student erased since, another refusal); they stay stored here until the teacher decides. */
   let question = $state<"send" | "discard" | "discardUnreadable" | null>(null);
   let busy = $state(false);
   let failed = $state("");
+  let deciding = $state(false);
+  let notReached = $state(false);
   let mode = $derived($storagePolicyStore.storageMode);
   let canSwitch = $derived($allowedStorageModes.includes("all-server"));
 
@@ -22,6 +25,15 @@
     // A held write is the first sign of a mode changed on another device: this tab takes over the current one.
     if ($heldWritesCount > 0) void refreshCapabilities();
   });
+
+  /** Sends the undecided change again, which asks if the versions still differ. */
+  async function decide() {
+    deciding = true;
+    notReached = false;
+    await flushOfflineQueue({ ask: true }).catch(() => undefined);
+    notReached = $undecidedWritesCount > 0 && !$dialogQueue.some((request) => request.kind === "saveConflict");
+    deciding = false;
+  }
 
   async function confirm() {
     if (!question) return;
@@ -37,6 +49,16 @@
     }
   }
 </script>
+
+{#if $undecidedWritesCount > 0}
+  <Alert severity="warning" title={$t("storagePolicy.held.heading")} class="mx-3 mt-2 sm:mx-4">
+    {$t("storagePolicy.held.undecidedBody", { count: $undecidedWritesCount })}
+    {#if notReached}{$t("storagePolicy.held.undecidedNotReached")}{/if}
+    {#snippet actions()}
+      <Button variant="outlined" severity="warning" size="sm" loading={deciding} onClick={decide}>{$t("storagePolicy.held.decideNow")}</Button>
+    {/snippet}
+  </Alert>
+{/if}
 
 {#if $heldWritesCount > 0}
   <Alert severity="warning" title={$t("storagePolicy.held.heading")} class="mx-3 mt-2 sm:mx-4">

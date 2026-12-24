@@ -148,6 +148,11 @@ export const heldWritesCount = derived([offlineQueue, workspaceIdStore], ([$queu
   $id ? $queue.filter((req) => req.workspaceId === $id && req.held && !req.unreadable).length : 0
 );
 
+/** Waiting writes of the current workspace while one of them needs the teacher's answer (`awaitingDecision`), which holds back all behind it; else 0. */
+export const undecidedWritesCount = derived([offlineQueue, workspaceIdStore, pendingWritesCount], ([$queue, $id, $pending]) =>
+  $id && $queue.some((req) => req.workspaceId === $id && req.awaitingDecision && !req.held && !req.unreadable) ? $pending : 0
+);
+
 /** Writes this account's key does not open: never sent, and like held ones they block nothing. */
 export const unreadableWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
   $id ? $queue.filter((req) => req.workspaceId === $id && req.unreadable).length : 0
@@ -316,13 +321,15 @@ export function withoutPrecondition(req: QueuedRequest): QueuedRequest {
 
 /** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it (for a graded sheet: all of its waiting saves, so the question comes once); deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
 export async function settleQueuedConflict(conflict: QueuedConflict | null): Promise<void> {
-  if (!conflict) return;
+  // Locked or signed out meanwhile: the entry is flagged, so the next opened workspace asks.
+  if (!conflict || !get(isUnlocked) || conflict.req.workspaceId !== (get(workspaceIdStore) ?? undefined)) return;
   const { req, err } = conflict;
   let answered = false;
   let kept = false;
   const concerned = (entry: QueuedRequest) => entry.id === req.id || sameSheet(req, entry);
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
+    staysOnNavigation: true,
     keepMine: () =>
       withQueueHeld(() => {
         offlineQueue.update((q) => q.map((entry) => (concerned(entry) ? withoutPrecondition(entry) : entry)));
@@ -508,16 +515,21 @@ export function rewriteQueued(next: (req: QueuedRequest) => Pick<QueuedRequest, 
   );
 }
 
-let flushing: Promise<void> | null = null;
+let flushing: { ask: boolean; done: Promise<void> } | null = null;
 
-/** Replays the current workspace's queued writes in order; concurrent callers share one run. *ask*: a write whose conflict the teacher left for later is sent and asked about again (an opened workspace, an explicit "sync now"); background replays never ask twice. */
+/** Replays the current workspace's queued writes in order; concurrent callers share one run, but one that may ask never joins one that may not. *ask*: a write whose conflict the teacher left for later is sent and asked about again (an opened workspace, an explicit "sync now" or "decide now"); background replays never ask twice. */
 export function flushOfflineQueue({ ask = false }: { ask?: boolean } = {}): Promise<void> {
-  flushing ??= withQueueHeld(() => replay(ask))
-    .then((conflict) => void settleQueuedConflict(conflict))
+  if (flushing) return ask && !flushing.ask ? flushing.done.then(() => flushOfflineQueue({ ask })) : flushing.done;
+  const done = withQueueHeld(() => replay(ask))
+    .then((conflict) => {
+      // Not over the first choice of a storage mode, which must be answered first: the opened workspace asks after it.
+      if (ask || get(workspaceStatusStore).state !== 'needs-choice') void settleQueuedConflict(conflict);
+    })
     .finally(() => {
       flushing = null;
     });
-  return flushing;
+  flushing = { ask, done };
+  return done;
 }
 
 const FLUSH_INTERVAL_MS = 60_000;
@@ -537,7 +549,7 @@ if (typeof window !== 'undefined') {
       flushTimer ??= setInterval(() => {
         if (navigator.onLine) void flushOfflineQueue();
       }, FLUSH_INTERVAL_MS);
-      void flushOfflineQueue({ ask: true });
+      void flushOfflineQueue({ ask: state === 'ok' });
     } else if (flushTimer !== null) {
       clearInterval(flushTimer);
       flushTimer = null;
