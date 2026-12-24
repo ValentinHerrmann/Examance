@@ -14,6 +14,7 @@
     report ? REPORT_OUTCOMES.filter((o) => rows.some((k) => (report.counts[k]?.[o] ?? 0) > 0)) : ([] as ReportOutcome[])
   );
   let failedCount = $derived(report ? rows.reduce((sum, k) => sum + (report.counts[k]?.failed ?? 0), 0) : 0);
+  let keptOwn = $derived(!!report && isImport && REPORT_KINDS.some((k) => (report.counts[k]?.keptExisting ?? 0) > 0));
   let hasGaps = $derived(!!report && (report.missing.length > 0 || failedCount > 0 || report.problems.length > 0));
 
   const kindLabel = (kind: string) => $tOptional(`workspace.archiveReport.kind.${kind}`) ?? kind;
@@ -38,6 +39,8 @@
         <Alert severity="warning">
           {isImport ? $t('workspace.archiveReport.importWithGaps') : $t('workspace.archiveReport.exportWithGaps')}
         </Alert>
+      {:else if keptOwn}
+        <Alert severity="info">{$t('workspace.archiveReport.importKeptExisting')}</Alert>
       {:else}
         <Alert severity="success">
           {isImport ? $t('workspace.archiveReport.importComplete') : $t('workspace.archiveReport.exportComplete')}
