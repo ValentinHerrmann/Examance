@@ -107,8 +107,8 @@
   /** Reloads exercises and MC groups: they may have been edited elsewhere (another tab, the library) since this page loaded, and compiling the old copies would just hit the compile cache again (issue #135). */
   async function refreshExamSources() {
     if (!exam) return;
-    // A link edit that is waiting or failed to save would be replaced by the server's older links: save first, and keep them on a failure.
-    await linksSave.flush();
+    // A link edit that is waiting or failed to save would be replaced by the server's older links: save it first, and keep it on a failure. Without one, nothing is written: this page's list may be the older one.
+    await linksSave.flushUnsaved();
     if (get(linksSave).state === "error") return;
     const ctx = await loadExamCompileContext(exam.id, get(sessionStore).sessionKey);
     if (!ctx) return;
@@ -161,9 +161,9 @@
     if (!exam) return;
     if (kind === "retake") {
       // The dialog reads the saved links: flush the open edits first, and never open it on a failed save (the reload would drop them).
-      await linksSave.flush();
+      await linksSave.flushUnsaved();
       const saved = get(linksSave);
-      if (saved.state !== "saved") {
+      if (saved.state === "error") {
         versionError = saved.error || translate("exam.page.exerciseLinks.saveFailed");
         return;
       }
