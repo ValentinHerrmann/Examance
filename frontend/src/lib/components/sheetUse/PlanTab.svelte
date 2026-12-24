@@ -129,7 +129,7 @@
     await autosave.flush();
   }
 
-  onDestroy(() => void autosave.flush());
+  onDestroy(() => void autosave.flushUnsaved());
 </script>
 
 <PlanBoard {plan} {members} {seating} {seatNames} schedule={$moduleOn("sheet_planning")} {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change}>

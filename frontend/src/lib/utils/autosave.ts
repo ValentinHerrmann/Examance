@@ -3,7 +3,7 @@
 import { translate } from "#lib/i18n";
 import { errorText } from "#lib/utils/errorText";
 import { isSaveConflict, resolveSaveConflict } from "#lib/utils/saveConflict";
-import { writable, type Readable } from 'svelte/store';
+import { get, writable, type Readable } from 'svelte/store';
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 
@@ -20,6 +20,8 @@ export interface Autosave extends Readable<AutosaveStatus> {
   schedule(delayMs?: number): void;
   /** Saves now; during a running save, once more after it. */
   flush(): Promise<void>;
+  /** Saves now only when an edit is unsaved (waiting, running or failed): before a reload or on leaving, where an idle form's older copy must never be written over a newer one. */
+  flushUnsaved(): Promise<void>;
   /** Shows an immediate save (one that does not go through `run`) in the status; rethrows its error. */
   track<T>(work: Promise<T>): Promise<T>;
   /** An edit is waiting, a save runs or a conflict was left for later: for leave guards. */
@@ -168,6 +170,7 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
       guardUnload(self);
     },
     flush,
+    flushUnsaved: () => (self.busy || get(status).state === 'error' ? flush() : Promise.resolve()),
     async track<T>(work: Promise<T>): Promise<T> {
       tracked++;
       set('saving');
