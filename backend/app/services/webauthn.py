@@ -105,21 +105,26 @@ def _rp_id_of_handle(handle: str) -> str:
     return rp_id
 
 
-async def _store_challenge(handle: str, challenge: bytes) -> None:
+def _registration_use(teacher: Teacher, confirmed: bool) -> str:
+    """What a registration challenge is good for: this account, and either its first set-up or a passkey another factor confirmed."""
+    return f"register:{teacher.id}:{'confirmed' if confirmed else 'first'}:"
+
+
+async def _store_challenge(handle: str, challenge: bytes, use: str = "") -> None:
     # The store holds integers, so the challenge is kept as its own key with a presence marker; the handle is what the client echoes back.
     await ephemeral_store.set(
-        _CHALLENGE_PREFIX + handle + ":" + _challenge_b64(challenge),
+        _CHALLENGE_PREFIX + use + handle + ":" + _challenge_b64(challenge),
         1,
         _CHALLENGE_TTL_SECONDS,
     )
 
 
-async def _take_challenge(handle: str, challenge_b64: str) -> bool:
-    return await ephemeral_store.take(_CHALLENGE_PREFIX + handle + ":" + challenge_b64)
+async def _take_challenge(handle: str, challenge_b64: str, use: str = "") -> bool:
+    return await ephemeral_store.take(_CHALLENGE_PREFIX + use + handle + ":" + challenge_b64)
 
 
 async def registration_options(
-    db: AsyncSession, teacher: Teacher, origin: str | None
+    db: AsyncSession, teacher: Teacher, origin: str | None, *, confirmed: bool
 ) -> tuple[str, str]:
     """Options for registering a new passkey, plus the handle that ties them to it. Existing credentials are excluded so an authenticator that already holds a passkey for this account says so rather than silently making a second one."""
     rp_id = rp_id_for_origin(origin)
@@ -149,7 +154,7 @@ async def registration_options(
         ),
     )
     handle = _issue_handle(rp_id)
-    await _store_challenge(handle, options.challenge)
+    await _store_challenge(handle, options.challenge, _registration_use(teacher, confirmed))
     return handle, options_to_json(options)
 
 
@@ -162,10 +167,11 @@ async def verify_registration(
     *,
     supports_prf: bool,
     nickname: str | None,
+    confirmed: bool,
 ) -> WebAuthnCredential:
-    """Verify a registration ceremony and store the resulting credential."""
+    """Verify a registration ceremony and store the resulting credential. *confirmed* asks for a challenge issued after a factor was confirmed."""
     rp_id = _rp_id_of_handle(handle)
-    if not await _take_challenge(handle, challenge_b64):
+    if not await _take_challenge(handle, challenge_b64, _registration_use(teacher, confirmed)):
         raise CeremonyError("This registration attempt has expired. Try again.")
 
     verified = verify_registration_response(

@@ -19,11 +19,13 @@ from app.schemas.mfa import (
     MfaStatusResponse,
     TotpConfirmRequest,
 )
+from app.schemas.step_up import FactorChangeRequest
 from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services import mfa as mfa_svc
 from app.services.account_lock import lock_current
 from app.services.auth_session import restart_as_only_session
+from app.services.step_up import confirm_factor_change
 
 router = APIRouter(prefix="/mfa", tags=["mfa"])
 
@@ -103,19 +105,23 @@ async def enroll_totp(
     "/totp/confirm",
     dependencies=[Depends(require_not_frozen)],
 )
-@limiter.limit("20/hour")
+@limiter.limit("40/hour")
 async def confirm_totp(
     body: TotpConfirmRequest,
     request: Request,
     db: DB,
     session: PendingTeacher,
 ) -> MfaBackupCodesResponse:
-    """Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third."""
+    """Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third. An account that already has its factors confirms with one of them."""
     _require_enrollment_scope(session)
     teacher = session.teacher
     await lock_current(db, teacher)
 
-    if not await mfa_svc.confirm_enrollment(db, teacher, body.code):
+    # The new code first, so a typo is answered before another factor is asked for or spent.
+    step = await mfa_svc.enrollment_step(db, teacher, body.code)
+    if step is not None:
+        await confirm_factor_change(db, request, session, body.confirmation)
+    if step is None or not await mfa_svc.confirm_enrollment(db, teacher, step):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             "Invalid authentication code.",
@@ -131,13 +137,14 @@ async def confirm_totp(
     "/backup-codes/regenerate",
     dependencies=[Depends(require_not_frozen)],
 )
-@limiter.limit("10/hour")
+@limiter.limit("20/hour")
 async def regenerate_backup_codes(
     request: Request,
     db: DB,
     session: PendingTeacher,
+    body: FactorChangeRequest | None = None,
 ) -> MfaBackupCodesResponse:
-    """Replace the backup codes. The previous set stops working immediately."""
+    """Replace the backup codes, confirmed with a second factor. The previous set stops working immediately."""
     if session.scope != "full":
         raise api_error(
             status.HTTP_403_FORBIDDEN,
@@ -145,6 +152,7 @@ async def regenerate_backup_codes(
             "ERR_MFA_REQUIRED",
         )
     await lock_current(db, session.teacher)
+    await confirm_factor_change(db, request, session, body.confirmation if body else None)
     codes = await mfa_svc.issue_backup_codes(db, session.teacher)
     return MfaBackupCodesResponse(backup_codes=codes)
 

@@ -10,11 +10,13 @@
   import { deletePasskey, type PasskeySummary } from "#lib/api/webauthn";
   import { isSupported } from "#lib/webauthn/client";
   import {
+    ConfirmationCancelledError,
     enablePasskeyUnlock,
     passkeyWrapIds,
     PrfUnavailableError,
     sameCredential,
   } from "#lib/services/keyEnvelopeService";
+  import FactorConfirmDialog from "./FactorConfirmDialog.svelte";
   import { addPasskey } from "#lib/services/passkeyRegistration";
   import { domainMove, newHost, onOldAddress } from "#lib/domainMove";
 
@@ -80,6 +82,7 @@
   }
   let errorMsg = $state("");
   let isWorking = $state(false);
+  let confirmDialog: FactorConfirmDialog;
   const supported = isSupported();
   // Domain move (issue #198): the old address makes no new passkeys, they would stop working with it.
   const oldAddress = onOldAddress();
@@ -91,7 +94,7 @@
     isWorking = true;
     errorMsg = "";
     try {
-      const { summary, wrap } = await addPasskey(teacherId, nickname.trim() || null);
+      const { summary, wrap } = await addPasskey(teacherId, nickname.trim() || null, confirmDialog.confirm);
       nickname = "";
       noticeMsg = "";
       if (wrap === "noPrf") {
@@ -103,6 +106,7 @@
 
       onChanged();
     } catch (err: unknown) {
+      if (err instanceof ConfirmationCancelledError) return;
       errorMsg =
         err instanceof ApiError && err.code === "ERR_PASSKEY_OLD_ADDRESS"
           ? err.message
@@ -238,3 +242,5 @@
     {/if}
   {/if}
 </FactorCard>
+
+<FactorConfirmDialog bind:this={confirmDialog} />

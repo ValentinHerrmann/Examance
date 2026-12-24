@@ -505,6 +505,10 @@ export const help: Translations['help'] = {
                 h: 'Removing a factor',
                 p1: 'A factor can only be removed while two remain afterwards and at least one of them can open your data.',
             },
+            s6: {
+                h: 'Confirming changes',
+                p1: 'You confirm new factors, backup codes and a new recovery code with a passkey, the authenticator app or a backup code. If you have lost your only second factor and have no backup code left, contact your administrator.',
+            },
             s5: {
                 h: 'Lost second factor',
                 p1: 'Sign in with a backup code or another factor you set up. If you have neither, your administrator resets your sign-in factors. If you suspect that someone else uses your account, say so: your current password is then blocked as well.',

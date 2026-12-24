@@ -324,13 +324,17 @@ for a self-registered account no admin has approved yet (no cookie is set), or
 | `POST` | `/auth/change-password` | In-session password change. Full scope only, verifies the current password through the login throttle, and writes the re-wrapped key in the same transaction. Ends every session and agent token, drops open reset links and re-issues this session. |
 | `GET` | `/mfa/status` | Enrolled factors, which of them are key-capable, backup codes left, whether a recovery code is on file, and when each factor was added and last used. |
 | `POST` | `/mfa/totp/enroll` | Returns the `otpauth://` URI. The secret is shown once and never retrievable. |
-| `POST` | `/mfa/totp/confirm` | First correct code confirms the factor; returns the backup codes once. |
-| `POST` | `/mfa/backup-codes/regenerate` | Replaces the set; the previous codes stop working. |
+| `POST` | `/mfa/totp/confirm` | First correct code confirms the factor; returns the backup codes once. Takes `confirmation`, see below. |
+| `POST` | `/mfa/backup-codes/regenerate` | Replaces the set; the previous codes stop working. Takes `confirmation`, see below. |
 | `DELETE` | `/mfa/totp` | Refused when it would drop the account below two factors, or below its last key-capable one. Ends every other session and all agent tokens. |
-| `POST` | `/webauthn/register/options` · `/register/verify` | Add a passkey. Reachable from enrollment as well as a session. |
+| `POST` | `/webauthn/register/options` · `/register/verify` | Add a passkey. Reachable from enrollment as well as a session. `options` takes `confirmation`, see below, and its handle is good for one passkey of this account. |
 | `POST` | `/webauthn/login/options` · `/login/verify` | Passkey sign-in, in either position. Unauthenticated; takes no account identifier. When a sign-in is already part-way through, the passkey must belong to the account that token names. |
 | `GET` | `/webauthn/credentials` | Registered passkeys, including whether each can open the encrypted data. |
 | `DELETE` | `/webauthn/credentials/{id}` | Same last-factor guard and sign-out as `DELETE /mfa/totp`. |
+
+Adding a factor or replacing the backup codes takes `confirmation`: a passkey,
+authenticator code or backup code the account already has, else
+`403 ERR_CONFIRMATION_REQUIRED`. The first set-up of an account needs none.
 
 `available` is only ever populated after a factor has been proven — answering it
 earlier would tell an unauthenticated caller which addresses have accounts here,

@@ -72,17 +72,17 @@ export async function startTotpEnrollment(): Promise<string> {
 }
 
 /** Confirm enrollment with a live code. Returns the backup codes, shown once. */
-export async function confirmTotpEnrollment(code: string): Promise<string[]> {
+export async function confirmTotpEnrollment(code: string, confirmation?: FactorConfirmation): Promise<string[]> {
   const res = await api.post<{ backup_codes: string[] }>(
     '/mfa/totp/confirm',
-    { code },
+    { code, confirmation },
     { silentError: true },
   );
   return res.backup_codes;
 }
 
-export async function regenerateBackupCodes(): Promise<string[]> {
-  const res = await api.post<{ backup_codes: string[] }>('/mfa/backup-codes/regenerate', undefined, {
+export async function regenerateBackupCodes(confirmation?: FactorConfirmation): Promise<string[]> {
+  const res = await api.post<{ backup_codes: string[] }>('/mfa/backup-codes/regenerate', { confirmation }, {
     silentError: true,
   });
   return res.backup_codes;
