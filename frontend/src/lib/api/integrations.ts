@@ -138,5 +138,6 @@ export async function sendResultMails(owner: ShareOwner, examTitle: string, loca
     // The server hands out the mails before it answers.
     { ...quiet, longTimeout: true }
   ).finally(() => ownerChanged(owner));
-  return { failed: res.failed, unlinked: res.unlinked, unclear: res.unclear };
+  // An API from before 0.11 answers without the last two.
+  return { failed: res.failed, unlinked: res.unlinked ?? [], unclear: res.unclear ?? [] };
 }

@@ -52,6 +52,15 @@ describe('RubricEditor (#465)', () => {
     expect(updateCriterionSheet.mock.calls[1][2]).toBe('after-Talk 2');
   });
 
+  it('closing without an edit writes nothing', async () => {
+    const onClose = vi.fn();
+    render(RubricEditor, { sheet, onSaved: vi.fn(), onClose });
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: translate('common.close') }));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateCriterionSheet).not.toHaveBeenCalled();
+  });
+
   it('asks before closing when an edit made during a refused save still waits', async () => {
     let refuse!: (err: Error) => void;
     updateCriterionSheet.mockImplementation(() => new Promise((_resolve, reject) => (refuse = reject)));
