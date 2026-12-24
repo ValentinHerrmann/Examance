@@ -392,6 +392,7 @@ export async function packProject(
   bump(report, 'auditLogs', 'included', auditLogs.length);
   bump(report, 'courses', 'included', roster.courses.length);
   bump(report, 'rosterStudents', 'included', roster.rosterStudents.length);
+  bump(report, 'gradeColumns', 'included', roster.gradeItems.length);
   bump(report, 'grades', 'included', roster.gradeEntries.length);
   bump(report, 'participationNotes', 'included', roster.participationNotes.length);
   bump(report, 'criterionSheets', 'included', sheetsAndRooms.criterionSheets.length);

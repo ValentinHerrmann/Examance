@@ -8,7 +8,7 @@ import { hkdfMasterKey } from './helpers/keys';
 import { setArgon2Available } from './mocks/argon2Mock';
 import { packProject } from '../src/lib/archive/packer';
 import { decryptArchive } from '../src/lib/archive/unpacker';
-import { importRoster } from '../src/lib/archive/rosterImport';
+import { importExamGradeItems, importRoster } from '../src/lib/archive/rosterImport';
 import { newReport } from '../src/lib/archive/report';
 import { db } from '../src/lib/db/db';
 import type { CourseRecord } from '../src/lib/db/schema';
@@ -103,16 +103,46 @@ describe('importing a backup into an account that already has the course', () =>
     expect(await state()).toEqual(before);
     expect(before.items).toHaveLength(1);
     expect(counts.courses).toEqual({ alreadyPresent: 1 });
+    expect(counts.gradeColumns).toEqual({ alreadyPresent: 1 });
     expect(counts.grades).toEqual({ alreadyPresent: 1 });
   });
 
-  it('all-server: a course already there is left alone, as before', async () => {
-    await setup('all-server');
+  it('all-server: details lost before the switch from hybrid come back, one entered since stays', async () => {
+    await setup('hybrid');
+    await clearBrowser();
+    mode('all-server');
     await courseRepository.save({ id: COURSE, title: '10a', subject: 'Chemistry' }, key);
-    const update = vi.spyOn(courseRepository, 'update');
-    expect((await restore()).courses).toEqual({ alreadyPresent: 1 });
-    expect(update).not.toHaveBeenCalled();
-    expect((await course()).schoolYear).toBeUndefined();
+    expect((await restore()).courses).toEqual({ completed: 1 });
+    expect(await course()).toMatchObject({ ...details, subject: 'Chemistry' });
+  });
+
+  it.each(['hybrid', 'all-server'] as const)('%s: a grade and a column that differ here stay and are reported as kept', async (storageMode) => {
+    await setup(storageMode);
+    const [item] = await gradeItemRepository.getAll(key);
+    const [entry] = await gradeEntryRepository.getAll(key);
+    await gradeItemRepository.save({ ...item, title: 'Quiz 1' }, key);
+    await gradeEntryRepository.save({ ...entry, value: 5 }, key);
+    const counts = await restore();
+    expect(counts.gradeColumns).toEqual({ keptExisting: 1 });
+    expect(counts.grades).toEqual({ keptExisting: 1 });
+    expect(await gradeItemRepository.getAll(key)).toEqual([expect.objectContaining({ id: ITEM, title: 'Quiz 1' })]);
+    expect(await gradeEntryRepository.getAll(key)).toEqual([expect.objectContaining({ value: 5 })]);
+  });
+
+  it('an exam column whose settings differ here stays and is reported as kept', async () => {
+    await setup('hybrid');
+    const pending = [{ courseId: COURSE, item: { id: uuid(60), courseId: COURSE, type: 'exam', examId: uuid(70), title: '', weight: 2 } as never }];
+    const run = async () => {
+      const report = newReport('import');
+      await importExamGradeItems(pending, key, (examId) => examId, () => undefined, report, []);
+      return report.counts.gradeColumns;
+    };
+    expect(await run()).toEqual({ newId: 1 });
+    expect(await run()).toEqual({ alreadyPresent: 1 });
+    const exam = (await gradeItemRepository.getAll(key)).find((i) => i.type === 'exam')!;
+    await gradeItemRepository.save({ ...exam, weight: 1 }, key);
+    expect(await run()).toEqual({ keptExisting: 1 });
+    expect((await gradeItemRepository.getAll(key)).find((i) => i.type === 'exam')?.weight).toBe(1);
   });
 
   it('another account: the course arrives as a new one with everything', async () => {

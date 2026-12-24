@@ -41,7 +41,7 @@ Whoever imports such an archive can grade and analyse the exams:
 **Import** (workspace menu, exam list or exercise library) reads an archive back, into the same or a different account, also on another Examance installation. You need the archive's password.
 
 - An exercise you already own on the server is **linked** instead of copied. Exercises other teachers share are never linked.
-- A **course** your account already has stays. If your results are kept only in this browser and the course lacks details there (school year, subject, grading scheme, seating plans), for example after the browser data was cleared, the import fills them from the archive. Details already there are never overwritten.
+- A **course** your account already has stays. If it lacks details (school year, subject, grading scheme, seating plans), for example after the browser data was cleared, the import fills them from the archive. This goes for every empty field, also one you emptied yourself. Existing details, grades and grade columns are never overwritten; the report counts those that differ under **Kept existing**.
 - Nothing is written before the archive has been decrypted and every conflict has been resolved.
 
 ### Conflicts {#conflicts}

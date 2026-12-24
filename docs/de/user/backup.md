@@ -41,7 +41,7 @@ Wer ein solches Archiv importiert, kann die Prüfungen korrigieren und auswerten
 **Importieren** (Arbeitsbereich-Menü, Prüfungsliste oder Aufgabenbibliothek) liest ein Archiv wieder ein, in dasselbe oder ein anderes Konto, auch in einer anderen Examance-Installation. Sie brauchen das Passwort des Archivs.
 
 - Eine Aufgabe, die Ihnen auf dem Server bereits gehört, wird **verknüpft** statt kopiert. Aufgaben, die andere Lehrkräfte teilen, werden nie verknüpft.
-- Ein **Kurs**, den es in Ihrem Konto schon gibt, bleibt bestehen. Liegen Ihre Ergebnisse nur in diesem Browser und fehlen dem Kurs dort Angaben (Schuljahr, Fach, Bewertungsschema, Sitzpläne), etwa nach dem Löschen der Browserdaten, ergänzt der Import sie aus dem Archiv. Vorhandene Angaben werden nie überschrieben.
+- Ein **Kurs**, den es in Ihrem Konto schon gibt, bleibt bestehen. Fehlen ihm Angaben (Schuljahr, Fach, Bewertungsschema, Sitzpläne), etwa nach dem Löschen der Browserdaten, ergänzt der Import sie aus dem Archiv. Das gilt für jedes leere Feld, auch wenn Sie es selbst geleert haben. Vorhandene Angaben, Noten und Notenspalten werden nie überschrieben; der Bericht zählt abweichende unter **Bestehende behalten**.
 - Es wird nichts geschrieben, bevor das Archiv entschlüsselt und jeder Konflikt gelöst ist.
 
 ### Konflikte {#conflicts}

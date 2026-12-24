@@ -567,7 +567,7 @@ export async function applyArchive(
   const pseudonyms = await rekeyPseudonyms(ctx);
   // Exam settings in the gradebook follow the exams to the ids they got, and the teacher's row picks to the re-keyed rows.
   const written = new Map(asList<ResultRow>(payload.students).flatMap((row) => (pseudonyms.has(row) ? [[`${row.examId}:${archivedPseudonym(row).value}`, pseudonyms.get(row)!.pseudonymHmac] as const] : [])));
-  await importExamGradeItems(pendingExamItems, activeKey, (id) => result.idMap.get(id) ?? id, (examId, pick) => written.get(`${examId}:${pick}`), errors);
+  await importExamGradeItems(pendingExamItems, activeKey, (id) => result.idMap.get(id) ?? id, (examId, pick) => written.get(`${examId}:${pick}`), report, errors);
   await importResults(ctx, pseudonyms);
   await mirrorExamStructure(ctx);
   // Resource files live on the server only (uploaded by `importPayloadToServer`). A local copy would hide the server's set, since resource reads are local-first (issue #145).

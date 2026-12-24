@@ -59,6 +59,7 @@ export const workspace = {
             courses: 'Kurse',
             rosterStudents: 'Schüler:innen in Kursen',
             enrolments: 'Kursmitgliedschaften',
+            gradeColumns: 'Notenspalten',
             grades: 'Noten',
             participationNotes: 'Mitarbeit-Einträge',
             criterionSheets: 'Bewertungsraster',
