@@ -5,7 +5,7 @@
       "label": "Comments",
       "color": "#8B949E",
       "files": null,
-      "lines": 13911
+      "lines": 13912
     },
     {
       "key": "docs",
@@ -19,7 +19,7 @@
       "label": "Backend tests",
       "color": "#6DA13F",
       "files": 98,
-      "lines": 18029
+      "lines": 18054
     },
     {
       "key": "frontend_tests",
@@ -33,7 +33,7 @@
       "label": "Backend",
       "color": "#009688",
       "files": 356,
-      "lines": 45055
+      "lines": 45054
     },
     {
       "key": "frontend",
@@ -45,6 +45,6 @@
   ],
   "total": {
     "files": 2229,
-    "lines": 252340
+    "lines": 252365
   }
 }
