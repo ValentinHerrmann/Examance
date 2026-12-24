@@ -16,6 +16,7 @@ export type ReportKind =
   | 'courses'
   | 'rosterStudents'
   | 'enrolments'
+  | 'gradeColumns'
   | 'grades'
   | 'participationNotes'
   | 'criterionSheets'
@@ -37,19 +38,21 @@ export const REPORT_KINDS: readonly ReportKind[] = [
   'courses',
   'rosterStudents',
   'enrolments',
+  'gradeColumns',
   'grades',
   'participationNotes',
   'criterionSheets',
   'rooms',
 ];
 
-/** `included` (export), `created` (archived id), `newId` (archived id was taken), `linked` (existing exercise reused), `alreadyPresent` (identical, nothing written), `keptExisting`/`replaced`/`copied` (conflict decisions), `failed` (refused by the server or unreadable). */
+/** `included` (export), `created` (archived id), `newId` (archived id was taken), `linked` (existing exercise reused), `alreadyPresent` (identical, nothing written), `completed` (already here, details missing here filled from the archive), `keptExisting` (already here with other content, which stays), `replaced`/`copied` (conflict decisions), `failed` (refused by the server or unreadable). */
 export type ReportOutcome =
   | 'included'
   | 'created'
   | 'newId'
   | 'linked'
   | 'alreadyPresent'
+  | 'completed'
   | 'keptExisting'
   | 'replaced'
   | 'copied'
@@ -61,6 +64,7 @@ export const REPORT_OUTCOMES: readonly ReportOutcome[] = [
   'newId',
   'linked',
   'alreadyPresent',
+  'completed',
   'keptExisting',
   'replaced',
   'copied',
