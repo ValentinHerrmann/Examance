@@ -38,6 +38,20 @@ describe('appDialogs', () => {
     await expect(choice).resolves.toBeNull();
   });
 
+  it('a page change keeps only the question that belongs to no page; a lock closes it too', async () => {
+    const remove = askConfirm('Delete scan?');
+    const editor = askSaveConflict();
+    const waiting = askSaveConflict({ staysOnNavigation: true });
+    dismissAllDialogs({ navigated: true });
+    await expect(remove).resolves.toBe(false);
+    await expect(editor).resolves.toBeNull();
+    expect(get(dialogQueue)).toHaveLength(1);
+
+    dismissAllDialogs();
+    await expect(waiting).resolves.toBeNull();
+    expect(get(dialogQueue)).toEqual([]);
+  });
+
   it('dismissAllDialogs cancels the shown and every queued request', async () => {
     const remove = askConfirm('Delete scan?', { severity: 'danger' });
     const name = askText('Name?');

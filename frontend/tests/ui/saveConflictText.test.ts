@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { translate } from '../../src/lib/i18n';
 
 vi.mock('$app/navigation', () => ({ onNavigate: vi.fn() }));
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
 const { default: AppDialogHost } = await import('../../src/lib/components/common/AppDialogHost.svelte');
 const { dismissAllDialogs } = await import('../../src/lib/stores/appDialogs');
 const { resolveSaveConflict } = await import('../../src/lib/utils/saveConflict');

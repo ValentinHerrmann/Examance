@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
-import { get, writable } from 'svelte/store';
+import { get, writable, type Writable } from 'svelte/store';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/api/client', () => ({
@@ -10,8 +10,9 @@ vi.mock('../src/lib/stores/session', async (orig) => ({ ...(await orig<object>()
 
 const { api } = await import('../src/lib/api/client');
 const { db } = await import('../src/lib/db/db');
-const { flushOfflineQueue, offlineQueue } = await import('../src/lib/services/offlineQueue');
-const { dialogQueue } = await import('../src/lib/stores/appDialogs');
+const { flushOfflineQueue, offlineQueue, undecidedWritesCount } = await import('../src/lib/services/offlineQueue');
+const { dialogQueue, dismissAllDialogs } = await import('../src/lib/stores/appDialogs');
+const { isUnlocked } = (await import('../src/lib/stores/session')) as unknown as { isUnlocked: Writable<boolean> };
 const { workspaceIdStore, workspaceStatusStore } = await import('../src/lib/stores/workspaceState');
 import type { QueuedRequest } from '../src/lib/db/schema';
 import type { SaveConflictChoice } from '../src/lib/stores/appDialogs';
@@ -19,6 +20,9 @@ import type { SaveConflictChoice } from '../src/lib/stores/appDialogs';
 const stale = () => Object.assign(new Error('changed'), { status: 412, code: 'ERR_SEALED_ROW_STALE' });
 const older: QueuedRequest = { id: 'q1', url: '/x/1', method: 'PATCH', body: { name: 'A', expected_updated_at: 't1' }, timestamp: 1, workspaceId: 'w' };
 const newer: QueuedRequest = { id: 'q2', url: '/x/1', method: 'PATCH', body: { name: 'B' }, timestamp: 2, workspaceId: 'w' };
+
+const scores = (iv: string, seenIv?: string) => ({ scores: [{ exercise_id: 'a', payload_ciphertext_b64: 'ct', payload_iv_b64: iv, ...(seenIv ? { if_payload_iv_b64: seenIv } : {}) }] });
+const sheetSave: QueuedRequest = { id: 'q3', url: '/exams/e/submissions/s/scores', method: 'PUT', body: scores('iv1', 'iv0'), timestamp: 3, workspaceId: 'w' };
 
 async function answer(choice: SaveConflictChoice | null) {
   await vi.waitFor(() => expect(get(dialogQueue)[0]?.kind).toBe('saveConflict'));
@@ -88,5 +92,87 @@ describe('a queued write saved elsewhere meanwhile (#465)', () => {
     expect(sent()[2]).toEqual(newer.body);
     await vi.waitFor(async () => expect(await stored()).toEqual([]));
     expect(get(offlineQueue)).toEqual([]);
+  });
+
+  it('counts what waits for the answer until there is one', async () => {
+    expect(get(undecidedWritesCount)).toBe(0);
+    await deferConflict();
+    expect(get(undecidedWritesCount)).toBe(2);
+    vi.mocked(api.patch).mockRejectedValueOnce(stale());
+    const done = flushOfflineQueue({ ask: true });
+    await answer('mine');
+    await done;
+    await vi.waitFor(() => expect(get(undecidedWritesCount)).toBe(0));
+  });
+
+  it('the question outlives a page change; a lock closes it unanswered', async () => {
+    vi.mocked(api.patch).mockRejectedValueOnce(stale());
+    offlineQueue.set([older, newer]);
+    await flushOfflineQueue();
+    dismissAllDialogs({ navigated: true });
+    expect(get(dialogQueue)).toHaveLength(1);
+    dismissAllDialogs();
+    await vi.waitFor(async () => expect(await stored()).toEqual([{ ...older, awaitingDecision: true }, newer]));
+    expect(sent()).toEqual([older.body]);
+  });
+
+  it('asks nothing when the session was locked while the write was on its way', async () => {
+    vi.mocked(api.patch).mockImplementationOnce(async () => {
+      isUnlocked.set(false);
+      throw stale();
+    });
+    offlineQueue.set([older]);
+    await flushOfflineQueue();
+    isUnlocked.set(true);
+    expect(get(dialogQueue)).toEqual([]);
+    expect(get(offlineQueue)).toEqual([{ ...older, awaitingDecision: true }]);
+  });
+
+  it('waits with the question until a storage mode is chosen', async () => {
+    vi.mocked(api.patch).mockRejectedValue(stale());
+    offlineQueue.set([older]);
+    workspaceStatusStore.set({ state: 'needs-choice' });
+    await flushOfflineQueue();
+    expect(get(offlineQueue)[0]?.awaitingDecision).toBe(true);
+    expect(get(dialogQueue)).toEqual([]);
+    workspaceStatusStore.set({ state: 'ok' });
+    await answer(null);
+  });
+
+  it('a decision asked for during a background replay is not swallowed by it', async () => {
+    await deferConflict();
+    vi.mocked(api.patch).mockRejectedValueOnce(stale());
+    void flushOfflineQueue();
+    void flushOfflineQueue({ ask: true });
+    await answer(null);
+  });
+
+  it.each(['mine', 'theirs'] as const)('an answer to a question settled in another tab changes nothing (%s)', async (choice) => {
+    vi.mocked(api.put).mockRejectedValueOnce(stale());
+    offlineQueue.set([sheetSave]);
+    await flushOfflineQueue();
+    // The other tab kept its changes (the flag and the precondition are gone), then the paper was graded further.
+    const settled = [{ ...sheetSave, body: scores('iv1') }, { ...sheetSave, id: 'q4', body: scores('iv2', 'iv1'), timestamp: 4 }];
+    vi.mocked(api.put).mockReset().mockRejectedValue(Object.assign(new Error('down'), { status: 503 }));
+    offlineQueue.set(settled);
+    await answer(choice);
+    await flushOfflineQueue();
+    expect(get(dialogQueue)).toEqual([]);
+    expect(get(offlineQueue)).toEqual(settled);
+  });
+
+  it('closes an open question when a storage mode must be chosen, but not the one asked then', async () => {
+    vi.mocked(api.patch).mockRejectedValue(stale());
+    offlineQueue.set([older]);
+    await flushOfflineQueue();
+    expect(get(dialogQueue)).toHaveLength(1);
+    workspaceStatusStore.set({ state: 'needs-choice' });
+    expect(get(dialogQueue)).toEqual([]);
+    await flushOfflineQueue({ ask: true });
+    expect(get(dialogQueue)).toHaveLength(1);
+    workspaceStatusStore.set({ state: 'needs-choice' });
+    expect(get(dialogQueue)).toHaveLength(1);
+    workspaceStatusStore.set({ state: 'ok' });
+    await answer(null);
   });
 });
