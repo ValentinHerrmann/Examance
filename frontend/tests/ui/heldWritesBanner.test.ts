@@ -96,4 +96,21 @@ describe('the notice about changes waiting in this browser', () => {
     await vi.waitFor(() => expect(screen.queryByText(new RegExp(translate('storagePolicy.held.undecidedNotReached')))).toBeNull());
     dialogQueue.set([]);
   });
+
+  it('forgets a missing answer of the server once nothing waits for a decision', async () => {
+    const undecided = (id: string) => ({ id, url: '/exams/e/submissions/s/scores', method: 'PUT' as const, body: {}, timestamp: 1, workspaceId: 'w', awaitingDecision: true as const });
+    workspaceStatusStore.set({ state: 'ok' });
+    await flushOfflineQueue();
+    offlineQueue.set([undecided('q1')]);
+    render(HeldWritesBanner);
+    const notReached = () => screen.queryByText(new RegExp(translate('storagePolicy.held.undecidedNotReached')));
+    put.mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503 }));
+    await fireEvent.click(screen.getByText(translate('storagePolicy.held.decideNow')));
+    await vi.waitFor(() => expect(notReached()).toBeTruthy());
+    offlineQueue.set([]);
+    await vi.waitFor(() => expect(screen.queryByText(translate('storagePolicy.held.decideNow'))).toBeNull());
+    offlineQueue.set([undecided('q2')]);
+    await screen.findByText(translate('storagePolicy.held.decideNow'));
+    expect(notReached()).toBeNull();
+  });
 });

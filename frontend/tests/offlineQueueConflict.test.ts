@@ -21,6 +21,9 @@ const stale = () => Object.assign(new Error('changed'), { status: 412, code: 'ER
 const older: QueuedRequest = { id: 'q1', url: '/x/1', method: 'PATCH', body: { name: 'A', expected_updated_at: 't1' }, timestamp: 1, workspaceId: 'w' };
 const newer: QueuedRequest = { id: 'q2', url: '/x/1', method: 'PATCH', body: { name: 'B' }, timestamp: 2, workspaceId: 'w' };
 
+const scores = (iv: string, seenIv?: string) => ({ scores: [{ exercise_id: 'a', payload_ciphertext_b64: 'ct', payload_iv_b64: iv, ...(seenIv ? { if_payload_iv_b64: seenIv } : {}) }] });
+const sheetSave: QueuedRequest = { id: 'q3', url: '/exams/e/submissions/s/scores', method: 'PUT', body: scores('iv1', 'iv0'), timestamp: 3, workspaceId: 'w' };
+
 async function answer(choice: SaveConflictChoice | null) {
   await vi.waitFor(() => expect(get(dialogQueue)[0]?.kind).toBe('saveConflict'));
   const [request] = get(dialogQueue);
@@ -141,6 +144,35 @@ describe('a queued write saved elsewhere meanwhile (#465)', () => {
     vi.mocked(api.patch).mockRejectedValueOnce(stale());
     void flushOfflineQueue();
     void flushOfflineQueue({ ask: true });
+    await answer(null);
+  });
+
+  it.each(['mine', 'theirs'] as const)('an answer to a question settled in another tab changes nothing (%s)', async (choice) => {
+    vi.mocked(api.put).mockRejectedValueOnce(stale());
+    offlineQueue.set([sheetSave]);
+    await flushOfflineQueue();
+    // The other tab kept its changes (the flag and the precondition are gone), then the paper was graded further.
+    const settled = [{ ...sheetSave, body: scores('iv1') }, { ...sheetSave, id: 'q4', body: scores('iv2', 'iv1'), timestamp: 4 }];
+    vi.mocked(api.put).mockReset().mockRejectedValue(Object.assign(new Error('down'), { status: 503 }));
+    offlineQueue.set(settled);
+    await answer(choice);
+    await flushOfflineQueue();
+    expect(get(dialogQueue)).toEqual([]);
+    expect(get(offlineQueue)).toEqual(settled);
+  });
+
+  it('closes an open question when a storage mode must be chosen, but not the one asked then', async () => {
+    vi.mocked(api.patch).mockRejectedValue(stale());
+    offlineQueue.set([older]);
+    await flushOfflineQueue();
+    expect(get(dialogQueue)).toHaveLength(1);
+    workspaceStatusStore.set({ state: 'needs-choice' });
+    expect(get(dialogQueue)).toEqual([]);
+    await flushOfflineQueue({ ask: true });
+    expect(get(dialogQueue)).toHaveLength(1);
+    workspaceStatusStore.set({ state: 'needs-choice' });
+    expect(get(dialogQueue)).toHaveLength(1);
+    workspaceStatusStore.set({ state: 'ok' });
     await answer(null);
   });
 });

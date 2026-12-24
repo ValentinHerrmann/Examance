@@ -5,6 +5,7 @@ import { isUnlocked, isAuthenticated, sessionFallbackKeys, sessionStore } from '
 import { clearStored, closeStored, createdRow, forgetStored, readQueue, storeQueue } from '#lib/services/queueStore';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
 import { translate } from '#lib/i18n';
+import { dismissWaitingQuestions } from '#lib/stores/appDialogs';
 import type { HeldReason, QueuedRequest } from '#lib/db/schema';
 import type { ModuleName } from '#lib/stores/capabilities';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
@@ -327,16 +328,20 @@ export async function settleQueuedConflict(conflict: QueuedConflict | null): Pro
   let answered = false;
   let kept = false;
   const concerned = (entry: QueuedRequest) => entry.id === req.id || sameSheet(req, entry);
+  // Another tab may have settled it meanwhile (the id alone stays after "keep mine"): a late answer must not touch newer saves.
+  const stillAsked = () => get(offlineQueue).some((entry) => entry.id === req.id && entry.awaitingDecision);
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
     staysOnNavigation: true,
     keepMine: () =>
       withQueueHeld(() => {
+        if (!stillAsked()) return;
         offlineQueue.update((q) => q.map((entry) => (concerned(entry) ? withoutPrecondition(entry) : entry)));
         answered = kept = true;
       }),
     takeTheirs: () =>
       withQueueHeld(async () => {
+        if (!stillAsked()) return;
         await removeWrites(new Set(get(offlineQueue).filter(concerned).map((entry) => entry.id)));
         answered = true;
       }),
@@ -544,7 +549,11 @@ if (typeof window !== 'undefined') {
     if (!document.hidden && navigator.onLine && isFlushable(get(workspaceStatusStore).state)) void flushOfflineQueue();
   });
   // `online` alone misses a server that was down while the network was up: also flush whenever the workspace opens, and periodically while it is open.
+  let lastState = '';
   workspaceStatusStore.subscribe(({ state }) => {
+    // Only on the change: the switch wizard asks in that state itself.
+    if (state === 'needs-choice' && lastState !== state) dismissWaitingQuestions();
+    lastState = state;
     if (isFlushable(state)) {
       flushTimer ??= setInterval(() => {
         if (navigator.onLine) void flushOfflineQueue();

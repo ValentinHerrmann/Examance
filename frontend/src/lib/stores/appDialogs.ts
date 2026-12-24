@@ -34,6 +34,11 @@ export function dismissDialog(request: DialogRequest): void {
 /** True for a question that belongs to no page (a waiting change of the offline queue). */
 export const staysOnNavigation = (request: DialogRequest): boolean => request.kind === 'saveConflict' && !!request.staysOnNavigation;
 
+/** Closes the questions about waiting changes unanswered: another choice must come first. */
+export function dismissWaitingQuestions(): void {
+  get(dialogQueue).filter(staysOnNavigation).forEach(dismissDialog);
+}
+
 /** Cancels the shown and every queued request: a question asked on one page or session must not be answered on another. *navigated*: only the page changed, so questions that belong to no page stay. */
 export function dismissAllDialogs({ navigated = false }: { navigated?: boolean } = {}): void {
   const stays = (request: DialogRequest) => navigated && staysOnNavigation(request);

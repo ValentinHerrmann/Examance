@@ -26,6 +26,10 @@
     if ($heldWritesCount > 0) void refreshCapabilities();
   });
 
+  $effect.pre(() => {
+    if ($undecidedWritesCount === 0) notReached = false;
+  });
+
   /** Sends the undecided change again, which asks if the versions still differ. */
   async function decide() {
     deciding = true;
