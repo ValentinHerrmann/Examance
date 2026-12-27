@@ -273,7 +273,7 @@
     {/if}
     {#if keyed && scheme.scale === "grades"}
       <!-- The one grading key editor (exams use it too): presets and custom thresholds. -->
-      <div class="@md:col-span-2"><GradingKeyEditor bind:gradingKey={draft.gradingKey} /></div>
+      <div class="@md:col-span-2"><GradingKeyEditor heading bind:gradingKey={draft.gradingKey} /></div>
     {/if}
     <div class="@md:col-span-2">
       <Switch bind:checked={draft.excluded} label={$t("gradebook.item.excluded")} />

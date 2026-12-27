@@ -18,9 +18,11 @@
     spin?: boolean;
     /** Accessible name of the trigger; defaults to "show tip". */
     label?: string;
+    /** Shows `label` as the trigger (dotted underline) in place of an icon, e.g. for figures whose name wants explaining. */
+    asText?: boolean;
   }
 
-  let { text, topic = undefined, class: className = "", icon = faCircleInfo, iconClass = "", spin = false, label = undefined }: Props = $props();
+  let { text, topic = undefined, class: className = "", icon = faCircleInfo, iconClass = "", spin = false, label = undefined, asText = false }: Props = $props();
 
   let open = $state(false);
   let wrapper: HTMLElement | undefined = $state();
@@ -29,6 +31,12 @@
 
   function close() {
     open = false;
+  }
+
+  function toggle(event: MouseEvent) {
+    event.stopPropagation();
+    event.preventDefault();
+    open = !open;
   }
 
   function onFocusOut(event: FocusEvent) {
@@ -46,6 +54,15 @@
 >
   <Popover bind:open panelClass="w-64 max-w-[calc(100vw-1rem)] p-3 text-sm font-normal whitespace-normal text-muted sm:w-72">
     {#snippet trigger()}
+      {#if asText}
+        <button
+          type="button"
+          class="cursor-help border-0 bg-transparent p-0 text-left underline decoration-dotted decoration-from-font underline-offset-4 hover:text-content pointer-coarse:min-h-11"
+          aria-expanded={open}
+          aria-describedby={open ? id : undefined}
+          onclick={toggle}
+        >{label}</button>
+      {:else}
         <Button
           variant="text"
           severity="secondary"
@@ -57,12 +74,9 @@
           class="size-6! text-sm pointer-coarse:size-11! {iconClass}"
           aria-expanded={open}
           aria-describedby={open ? id : undefined}
-          onClick={(event) => {
-            event.stopPropagation();
-            event.preventDefault();
-            open = !open;
-          }}
+          onClick={toggle}
         />
+      {/if}
     {/snippet}
     <span {id} role="tooltip" class="block">
       {text}

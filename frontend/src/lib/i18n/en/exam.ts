@@ -558,15 +558,14 @@ export const exam: Translations['exam'] = {
     },
     gradingKeyEditor: {
         heading: 'Grading Scale (Grades 1 to 6)',
-        description: 'Define the minimum percentage thresholds for automatic grade calculation in the grading view.',
+        presetsLabel: 'Grading scale presets',
         presets: {
             standard: 'Standard (50% = grade 4)',
             upperSecondary: 'Upper secondary (40% = grade 4)',
             even: 'Even split',
         },
         custom: 'Custom',
-        gradeLabel: 'Grade {grade}',
-        from: 'From',
+        columns: { grade: 'Grade', from: 'From', range: 'Range' },
         cutoffLabel: 'Minimum percentage for grade {grade}',
         invalidCutoffs: 'Each grade needs a lower percentage than the grade above it, between 0 and 100 %. The key is saved once that holds.',
     },

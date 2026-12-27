@@ -556,15 +556,14 @@ export const exam = {
     },
     gradingKeyEditor: {
         heading: 'Notenschlüssel (Noten 1 bis 6)',
-        description: 'Definiere die Mindestprozentgrenzen für die automatische Notenberechnung in der Korrekturansicht.',
+        presetsLabel: 'Vorlagen für den Notenschlüssel',
         presets: {
             standard: 'Klassisch (50% = Note 4)',
             upperSecondary: 'Oberstufe (40% = Note 4)',
             even: 'Gleichmäßig',
         },
         custom: 'Individuell',
-        gradeLabel: 'Note {grade}',
-        from: 'Ab',
+        columns: { grade: 'Note', from: 'Ab', range: 'Bereich' },
         cutoffLabel: 'Mindestprozentsatz für Note {grade}',
         invalidCutoffs: 'Jede Note braucht einen niedrigeren Prozentsatz als die Note darüber, zwischen 0 und 100 %. Der Schlüssel wird gespeichert, sobald das stimmt.',
     },

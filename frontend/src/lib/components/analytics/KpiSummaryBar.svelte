@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
   import { fmt } from '#lib/utils/format';
-  import { Alert, Card } from '#lib/components/ui';
+  import { Alert, Card, StatStrip, type Stat } from '#lib/components/ui';
 
   interface Props {
     examsCount: number;
@@ -19,33 +19,22 @@
     overallAvgPercent,
     flaggedCount
   }: Props = $props();
+
+  let items = $derived<Stat[]>([
+    { label: $t('stats.kpi.totalExams'), value: $fmt.number(examsCount) },
+    { label: $t('stats.kpi.submissionsProcessed'), value: $fmt.number(totalSubmissionsCount), note: $t('stats.kpi.gradedSuffix', { count: $fmt.number(gradedSubmissionsCount) }) },
+    {
+      label: $t('stats.kpi.avgScore'),
+      value: overallAvgPercent === null ? $t('stats.kpi.avgScoreNA') : $fmt.percent(overallAvgPercent / 100, 0),
+      note: overallAvgPercent === null ? $t('stats.kpi.avgScoreNoRecords') : $t('stats.kpi.avgScoreAcrossGraded'),
+    },
+    { label: $t('stats.kpi.flaggedExercises'), value: $fmt.number(flaggedCount), attention: flaggedCount > 0 },
+  ]);
 </script>
 
-<div class="mb-6 grid grid-cols-[repeat(auto-fit,minmax(13.75rem,1fr))] gap-4">
-  <Card class="flex flex-col gap-1">
-    <span class="text-sm text-muted">{$t('stats.kpi.totalExams')}</span>
-    <span class="text-3xl font-semibold text-content">{$fmt.number(examsCount)}</span>
-  </Card>
-
-  <Card class="flex flex-col gap-1">
-    <span class="text-sm text-muted">{$t('stats.kpi.submissionsProcessed')}</span>
-    <span class="text-3xl font-semibold text-content">{$fmt.number(totalSubmissionsCount)}</span>
-    <span class="text-xs text-muted">{$t('stats.kpi.gradedSuffix', { count: $fmt.number(gradedSubmissionsCount) })}</span>
-  </Card>
-
-  <Card class="flex flex-col gap-1">
-    <span class="text-sm text-muted">{$t('stats.kpi.avgScore')}</span>
-    <span class="text-3xl font-semibold text-content">
-      {overallAvgPercent !== null ? $fmt.percent(overallAvgPercent / 100, 0) : $t('stats.kpi.avgScoreNA')}
-    </span>
-    <span class="text-xs text-muted">{overallAvgPercent !== null ? $t('stats.kpi.avgScoreAcrossGraded') : $t('stats.kpi.avgScoreNoRecords')}</span>
-  </Card>
-
-  <Card tone="danger" class="flex flex-col gap-1">
-    <span class="text-sm text-muted">{$t('stats.kpi.flaggedExercises')}</span>
-    <span class="text-3xl font-semibold text-content">{$fmt.number(flaggedCount)}</span>
-  </Card>
-</div>
+<Card padded={false} class="@container mb-6">
+  <StatStrip {items} />
+</Card>
 
 {#if gradedSubmissionsCount === 0}
   <Alert class="mb-6">

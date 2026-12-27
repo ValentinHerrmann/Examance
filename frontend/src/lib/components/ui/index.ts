@@ -30,6 +30,7 @@ export { default as SaveStatus } from "./SaveStatus.svelte";
 export { default as Select } from "./Select.svelte";
 export { default as SelectionToolbar } from "./SelectionToolbar.svelte";
 export { default as Spinner } from "./Spinner.svelte";
+export { default as StatStrip, type Stat } from "./StatStrip.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as TableScroller } from "./TableScroller.svelte";
 export { default as Tabs } from "./Tabs.svelte";

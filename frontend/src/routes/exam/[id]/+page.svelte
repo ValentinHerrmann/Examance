@@ -37,7 +37,7 @@
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { t, translate, type TranslationKey } from "#lib/i18n";
-  import { Alert, Button, Card, ConfirmDialog, Menu, MenuItem, PageShell, SaveStatus, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, Card, ConfirmDialog, Menu, MenuItem, PageShell, SaveStatus, StatStrip, actionIcons } from "#lib/components/ui";
   import KeepStatisticsOption from "#lib/components/stats/KeepStatisticsOption.svelte";
   import { deleteKeepingStatistics } from "#lib/analytics/deleteKeepingStatistics";
   import { IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
@@ -266,14 +266,7 @@
 
       <Card title={$t("exam.overview.keyFigures")}>
         <!-- Only what the workflow badges below don't already show. -->
-        <dl class="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-          {#each figures as [labelKey, value] (labelKey)}
-            <div class="min-w-0 rounded-md bg-surface-inset px-3 py-2">
-              <dt class="truncate text-xs text-muted">{$t(labelKey)}</dt>
-              <dd class="m-0 truncate text-lg font-semibold tabular-nums">{value}</dd>
-            </div>
-          {/each}
-        </dl>
+        <StatStrip layout="rows" items={figures.map(([labelKey, value]) => ({ label: $t(labelKey), value: String(value) }))} />
       </Card>
 
       <Card class="lg:col-span-2" title={$t("exam.overview.workflow")}>
