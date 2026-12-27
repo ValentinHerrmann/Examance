@@ -280,7 +280,7 @@ export const help: Translations['help'] = {
             summary: 'Grade distribution, borderline cases and export for one exam.',
             s1: {
                 h: 'Grade distribution',
-                p1: 'Three charts show the grade and percentage distribution, always from the best result on the left to the worst on the right and coloured by grade. The tiles above give average, pass rate, median and standard deviation; the ⓘ explains each figure. SVG, PDF and PNG download a chart.',
+                p1: 'Three charts show the grade and percentage distribution, always from the best result on the left to the worst on the right and coloured by grade. The tiles above give average, pass rate, median and standard deviation; a click on its name explains the figure. SVG, PDF and PNG download a chart.',
             },
             s2: {
                 h: 'Borderline cases',

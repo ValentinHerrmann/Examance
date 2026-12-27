@@ -33,7 +33,7 @@ Feste Beschriftungen (Noten, Notenbezeichnungen, Bereiche) sind grau; Werte, die
 
 ### Kennzahlen {#figures}
 
-Die Kacheln über den Diagrammen zeigen den **Notendurchschnitt** der Klasse, die **Bestehensquote** (Note 4 oder besser; bei einem Schlüssel mit 0–15 Punkten ab 5 Punkten; leer bei anderen Schlüsseln), die **durchschnittliche Punktzahl** sowie **Mittelwert**, **Median** und **Standardabweichung** der Prozentwerte. Das **ⓘ** an jeder Kachel erklärt die Kennzahl. Notendurchschnitt, Ø Punkte, Ø Prozent und Median sind in der Farbe der Note eingefärbt, der sie entsprechen.
+Die Zeile über den Diagrammen zeigt den **Notendurchschnitt** der Klasse, die **Bestehensquote** (Note 4 oder besser; bei einem Schlüssel mit 0–15 Punkten ab 5 Punkten; leer bei anderen Schlüsseln), die **durchschnittliche Punktzahl** sowie **Mittelwert**, **Median** und **Standardabweichung** der Prozentwerte. Ein Klick auf den Namen einer Kennzahl erklärt sie. Notendurchschnitt, Ø Punkte, Ø Prozent und Median sind in der Farbe der Note eingefärbt, der sie entsprechen.
 
 ### Grenzfälle {#borderline}
 

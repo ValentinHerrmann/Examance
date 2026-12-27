@@ -222,7 +222,7 @@ export const help = {
             },
             s4: {
                 h: 'MC-Erkennung prüfen',
-                p1: 'Angekreuzte Kästchen werden beim Einlesen automatisch erkannt. Im Schritt „Automatik prüfen“, Tab MC-Erkennung, bestätigen oder korrigieren Sie unsichere Erkennungen zuerst; jede bestätigte oder korrigierte Frage gilt als geprüft. MC-Punkte ändern Sie nur dort, die Korrektur überspringt MC-Fragen. „🎲 Stichprobe prüfen“ öffnet eine zufällige sichere Erkennung.',
+                p1: 'Angekreuzte Kästchen werden beim Einlesen automatisch erkannt. Im Schritt „Automatik prüfen“, Tab MC-Erkennung, bestätigen oder korrigieren Sie unsichere Erkennungen zuerst; jede bestätigte oder korrigierte Frage gilt als geprüft. MC-Punkte ändern Sie nur dort, die Korrektur überspringt MC-Fragen. „Stichprobe prüfen“ öffnet eine zufällige sichere Erkennung.',
             },
             s5: {
                 h: 'Erkennung erneut ausführen',
@@ -279,7 +279,7 @@ export const help = {
             summary: 'Notenverteilung, Grenzfälle und Export für eine einzelne Prüfung.',
             s1: {
                 h: 'Notenverteilung',
-                p1: 'Drei Diagramme zeigen Noten- und Prozentverteilung, immer vom besten Ergebnis links zum schlechtesten rechts und nach Note eingefärbt. Die Kacheln darüber nennen Durchschnitt, Bestehensquote, Median und Standardabweichung; das ⓘ erklärt jede Kennzahl. SVG, PDF und PNG laden ein Diagramm herunter.',
+                p1: 'Drei Diagramme zeigen Noten- und Prozentverteilung, immer vom besten Ergebnis links zum schlechtesten rechts und nach Note eingefärbt. Die Kacheln darüber nennen Durchschnitt, Bestehensquote, Median und Standardabweichung; ein Klick auf den Namen erklärt die Kennzahl. SVG, PDF und PNG laden ein Diagramm herunter.',
             },
             s2: {
                 h: 'Grenzfälle',
