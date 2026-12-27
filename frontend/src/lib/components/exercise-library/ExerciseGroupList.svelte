@@ -365,7 +365,8 @@
             {@const latestVer = vMembers[0]?.version || 1}
             <span class={variantPillBase}>
               {variantKeyLabel(vKey, $t)} <strong>v{latestVer}</strong>
-              {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
+              <!-- With one variant the points badge below already says it. -->
+              {#if vMembers[0] && group.variants.size > 1}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
             </span>
           {/each}
         {/snippet}

@@ -91,18 +91,20 @@
             <span class="inline-block w-5 font-semibold tabular-nums">{cutoff.grade}</span><span class="text-muted">{gradeLabelText(cutoff.label, $t)}</span>
           </td>
           <td class="whitespace-nowrap">
-            <input
-              type="number"
-              aria-label={$t("exam.gradingKeyEditor.cutoffLabel", { grade: cutoff.grade })}
-              min="0"
-              max="100"
-              step="0.01"
-              class="{controlClass} {controlSmClass} w-20 text-right tabular-nums"
-              value={cutoff.minPercentage}
-              aria-invalid={!valid}
-              onchange={(e) => setCutoff(idx, e.currentTarget)}
-            />
-            <span class="text-muted">%</span>
+            <span class="flex items-center gap-1 text-muted">
+              <input
+                type="number"
+                aria-label={$t("exam.gradingKeyEditor.cutoffLabel", { grade: cutoff.grade })}
+                min="0"
+                max="100"
+                step="0.01"
+                class="{controlClass} {controlSmClass} max-w-24 min-w-16 text-right tabular-nums"
+                value={cutoff.minPercentage}
+                aria-invalid={!valid}
+                onchange={(e) => setCutoff(idx, e.currentTarget)}
+              />
+              <span>%</span>
+            </span>
           </td>
           <td class="hidden whitespace-nowrap tabular-nums text-muted @sm:table-cell">
             {percent(cutoff.minPercentage)} – {idx === 0 ? percent(100) : `< ${percent(gradingKey.cutoffs[idx - 1].minPercentage)}`}

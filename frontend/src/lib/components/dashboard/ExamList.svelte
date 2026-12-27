@@ -140,12 +140,8 @@
   </div>
 {/if}
 
-{#snippet datePill(exam: ExamRecord)}
-  <span class={previewPill}>{exam.datum || $fmt.date(exam.createdAt ?? "")}</span>
-{/snippet}
-
 {#snippet card(exam: ExamRecord)}
-      {#snippet preview()}{@render datePill(exam)}{/snippet}
+      {#snippet preview()}<span class={previewPill}>{exam.datum || $fmt.date(exam.createdAt ?? "")}</span>{/snippet}
       {@const stats = examStatsMap.get(exam.id)}
       {@const isExpanded = !!expandedExams[exam.id]}
       <ExpandableCard
