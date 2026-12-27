@@ -24,6 +24,7 @@ import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import { fitText, type PdfLib } from '#lib/pdf/labelKit';
 import { MM, PAGE_CODE, STICKER_SPOT, TAB_SIDE, TAB_TOP } from '#lib/qr/cutCorner';
 import { formatStudentName } from '#lib/utils/studentQr';
+import { assertLayerChecked } from '#lib/grading/annotationLayer';
 import { assertNoOpenAgentRemark } from '#lib/grading/closingRemark';
 import { makeSafeText } from '#lib/pdf/safeText';
 import { renderPageToCanvas } from '#lib/utils/canvas';
@@ -195,6 +196,7 @@ export async function renderGradedPdf(
   const scanBytes = await openScan(submission.id, submission.scanCt, submission.scanIv, key, fallbackKey);
   let strokes: VectorStroke[] = [];
   if (submission.annotationCt && submission.annotationIv) {
+    assertLayerChecked(submission, formatStudentName(options.studentName));
     const annBytes = await openAnnotation(submission.id, submission.annotationCt, submission.annotationIv, key, fallbackKey);
     // Unconfirmed AI marks never leave the grade page (issue #361): every graded PDF, share and download comes through here.
     const layer = parseStrokeLayer(annBytes);

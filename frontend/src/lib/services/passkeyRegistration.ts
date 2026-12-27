@@ -1,7 +1,46 @@
 /** Adding a passkey, from an open session: register it, then wrap the data key under its PRF secret. One flow for the settings card and the domain-move prompt (issue #198). */
-import { loginOptions, registrationOptions, verifyRegistration, type PasskeySummary } from '#lib/api/webauthn';
-import { addPasskeyWrap, assertCurrentDataKey, assertSessionStillHolds, vaultFromSession } from '#lib/services/keyEnvelopeService';
+import { get } from 'svelte/store';
+import { loginOptions, registrationOptions, verifyRegistration, type CeremonyOptions, type PasskeySummary } from '#lib/api/webauthn';
+import { addPasskeyWrap, assertCurrentDataKey, assertSessionStillHolds, vaultFromSession, type ConfirmFactor } from '#lib/services/keyEnvelopeService';
+import { sessionStore } from '#lib/stores/session';
 import { authenticate, register } from '#lib/webauthn/client';
+
+/** The server keeps a registration challenge for 300 s; the rest is left for the prompt. */
+const KEEP_OPTIONS_MS = 240_000;
+
+interface ConfirmedOptions {
+  options: CeremonyOptions;
+  /** The session that confirmed them; a lock ends it. */
+  session: Uint8Array | null;
+  until: number;
+}
+
+/** Confirmed options whose prompt came to nothing, for the next click in the same session. */
+let kept: ConfirmedOptions | null = null;
+
+async function confirmedOptions(confirm: ConfirmFactor): Promise<ConfirmedOptions> {
+  const session = get(sessionStore).sessionNonce;
+  const again = kept;
+  kept = null;
+  if (again && again.session === session && Date.now() < again.until) return again;
+  return confirm(async (confirmation) => {
+    const until = Date.now() + KEEP_OPTIONS_MS;
+    return { options: await registrationOptions(confirmation), session, until };
+  });
+}
+
+/** Creates the passkey. When the browser refuses or the teacher closes the prompt, the next click needs no second confirmation. */
+async function createConfirmed(confirm: ConfirmFactor) {
+  // Another factor is confirmed before the browser creates anything.
+  const confirmed = await confirmedOptions(confirm);
+  try {
+    // Both ceremonies use the app-wide PRF input, which keeps the secret reproducible at sign-in.
+    return { options: confirmed.options, result: await register(confirmed.options) };
+  } catch (err) {
+    if (confirmed.session) kept = confirmed;
+    throw err;
+  }
+}
 
 /** `opensData`: wrapped; `noPrf`: the provider has no PRF; `pending`: registered, but the wrap failed (enable it later); `noVault`: no open session to wrap from (enable it later). */
 export type PasskeyWrapOutcome = 'opensData' | 'noPrf' | 'pending' | 'noVault';
@@ -11,14 +50,12 @@ export interface AddedPasskey {
   wrap: PasskeyWrapOutcome;
 }
 
-/** Throws when registration itself fails (cancelled, refused by the server, `OtherDataKeyError`, `SessionLockedError`); a failed wrap only reports `pending`. */
-export async function addPasskey(teacherId: string, nickname: string | null): Promise<AddedPasskey> {
+/** Throws when registration itself fails (cancelled, refused by the server, `OtherDataKeyError`, `SessionLockedError`, `ConfirmationCancelledError`); a failed wrap only reports `pending`. */
+export async function addPasskey(teacherId: string, nickname: string | null, confirm: ConfirmFactor): Promise<AddedPasskey> {
   const vault = vaultFromSession();
   // Before anything is registered: a passkey added by a tab with another data key could not open the data.
   if (vault) await assertCurrentDataKey(vault);
-  const options = await registrationOptions();
-  // Both ceremonies use the app-wide PRF input, which keeps the secret reproducible at sign-in.
-  const result = await register(options);
+  const { options, result } = await createConfirmed(confirm);
   // The session may have been locked while the prompt was open.
   if (vault) assertSessionStillHolds(vault);
   const summary = await verifyRegistration({

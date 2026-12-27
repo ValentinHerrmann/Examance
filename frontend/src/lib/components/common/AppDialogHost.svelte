@@ -1,19 +1,21 @@
 <script lang="ts">
   import { onNavigate } from "$app/navigation";
+  import { page } from "$app/state";
   import { t } from "#lib/i18n";
-  import { dequeueDialog, dialogQueue, dismissAllDialogs, dismissDialog, type SaveConflictChoice } from "#lib/stores/appDialogs";
+  import { dequeueDialog, dialogQueue, dismissAllDialogs, dismissDialog, staysOnNavigation, type SaveConflictChoice } from "#lib/stores/appDialogs";
   import { isUnlocked } from "#lib/stores/session";
   import { Button, ConfirmDialog, Modal, TextInput } from "#lib/components/ui";
 
   /** Shows the first queued `askConfirm`/`askText`/`tellUser`/`askSaveConflict` request; mounted once, last, in the root layout so it stacks above every other dialog. */
-  let current = $derived($dialogQueue[0]);
+  // A question about waiting changes opens once the sign-in page is left, never over its dialogs (recovery codes).
+  let current = $derived($dialogQueue.find((request) => page.url.pathname !== "/unlock" || !staysOnNavigation(request)));
   let value = $state("");
   // Only navigations that go ahead (not ones a guard cancelled, not closing the tab): a "delete?" asked on the old page must not act after Back.
-  onNavigate(dismissAll);
+  onNavigate(() => dismissAll(true));
 
-  function dismissAll() {
+  function dismissAll(navigated = false) {
     value = "";
-    dismissAllDialogs();
+    dismissAllDialogs({ navigated });
   }
 
   function close() {
@@ -98,7 +100,7 @@
   </Modal>
 {:else if current?.kind === "saveConflict"}
   <Modal open topmost size="small" role="alertdialog" title={$t("common.saveConflict.title")} onClose={close}>
-    <p class="m-0 whitespace-pre-line leading-normal text-muted">{$t("common.saveConflict.message")}</p>
+    <p class="m-0 whitespace-pre-line leading-normal text-muted">{$t(current.gradedSheet ? "common.saveConflict.sheetMessage" : "common.saveConflict.message")}</p>
     {#snippet footer()}
       <Button variant="text" onClick={close}>{$t("common.saveConflict.later")}</Button>
       <Button variant="outlined" onClick={() => choose("theirs")}>{$t("common.saveConflict.takeTheirs")}</Button>

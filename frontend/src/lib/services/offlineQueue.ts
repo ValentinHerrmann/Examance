@@ -5,10 +5,12 @@ import { isUnlocked, isAuthenticated, sessionFallbackKeys, sessionStore } from '
 import { clearStored, closeStored, createdRow, forgetStored, readQueue, storeQueue } from '#lib/services/queueStore';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
 import { translate } from '#lib/i18n';
+import { dismissWaitingQuestions } from '#lib/stores/appDialogs';
 import type { HeldReason, QueuedRequest } from '#lib/db/schema';
 import type { ModuleName } from '#lib/stores/capabilities';
 import { emitAllExamsChanged } from '#lib/stores/examChanges';
 import { isSaveConflict, resolveSaveConflict } from '#lib/utils/saveConflict';
+import { sameSheet, sheetOf, unconditionalBody } from '#lib/services/sheetWrites';
 
 export type { QueuedRequest };
 
@@ -145,6 +147,11 @@ export const pendingWritesCount = derived([offlineQueue, workspaceIdStore], ([$q
 /** Held writes of the current workspace; they neither block a move nor count as waiting for a connection. */
 export const heldWritesCount = derived([offlineQueue, workspaceIdStore], ([$queue, $id]) =>
   $id ? $queue.filter((req) => req.workspaceId === $id && req.held && !req.unreadable).length : 0
+);
+
+/** Waiting writes of the current workspace while one of them needs the teacher's answer (`awaitingDecision`), which holds back all behind it; else 0. */
+export const undecidedWritesCount = derived([offlineQueue, workspaceIdStore, pendingWritesCount], ([$queue, $id, $pending]) =>
+  $id && $queue.some((req) => req.workspaceId === $id && req.awaitingDecision && !req.held && !req.unreadable) ? $pending : 0
 );
 
 /** Writes this account's key does not open: never sent, and like held ones they block nothing. */
@@ -310,31 +317,43 @@ const askingNow = new Set<string>();
 /** Without its compare-and-set precondition and the open question: sent again, it overwrites the version saved elsewhere. */
 export function withoutPrecondition(req: QueuedRequest): QueuedRequest {
   const { awaitingDecision: _asked, ...rest } = req;
-  if (!rest.body || typeof rest.body !== 'object' || !('expected_updated_at' in rest.body)) return rest;
-  const { expected_updated_at: _dropped, ...body } = rest.body as Record<string, unknown>;
-  return { ...rest, body };
+  return { ...rest, body: unconditionalBody(rest.body) };
 }
 
-/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it; deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
+/** Asks about a replay's conflict (outside the replay's lock: a dialog must not hold up other tabs), then applies the answer to the stored queue: keep mine sends it again in its place without the precondition, take theirs deletes it (for a graded sheet: all of its waiting saves, so the question comes once); deciding later leaves it stored and flagged, so only a replay that may ask (`flushOfflineQueue({ ask: true })`) asks again. */
 export async function settleQueuedConflict(conflict: QueuedConflict | null): Promise<void> {
-  if (!conflict) return;
+  // Locked or signed out meanwhile: the entry is flagged, so the next opened workspace asks.
+  if (!conflict || !get(isUnlocked) || conflict.req.workspaceId !== (get(workspaceIdStore) ?? undefined)) return;
   const { req, err } = conflict;
   let answered = false;
+  let kept = false;
+  const concerned = (entry: QueuedRequest) => entry.id === req.id || sameSheet(req, entry);
+  // Another tab may have settled it meanwhile (the id alone stays after "keep mine"): a late answer must not touch newer saves.
+  const stillAsked = () => get(offlineQueue).some((entry) => entry.id === req.id && entry.awaitingDecision);
   askingNow.add(req.id);
   await resolveSaveConflict(err, {
+    staysOnNavigation: true,
     keepMine: () =>
       withQueueHeld(() => {
-        offlineQueue.update((q) => q.map((entry) => (entry.id === req.id ? withoutPrecondition(entry) : entry)));
-        answered = true;
+        if (!stillAsked()) return;
+        offlineQueue.update((q) => q.map((entry) => (concerned(entry) ? withoutPrecondition(entry) : entry)));
+        answered = kept = true;
       }),
     takeTheirs: () =>
       withQueueHeld(async () => {
-        await removeWrites(new Set([req.id]));
+        if (!stillAsked()) return;
+        await removeWrites(new Set(get(offlineQueue).filter(concerned).map((entry) => entry.id)));
         answered = true;
       }),
   }).finally(() => askingNow.delete(req.id));
   // Outside the held lock (the replay waits for it); also releases the writes held behind the answered one.
-  if (answered) void flushOfflineQueue();
+  if (!answered) return;
+  await flushOfflineQueue();
+  const sheet = kept ? sheetOf(req) : null;
+  if (!sheet) return;
+  // The waiting total belongs to the older sheet; the points are now a mix of both. Imported here: grading sits on top of this queue.
+  const { refreshTotal } = await import('#lib/grading/scoreService');
+  await refreshTotal(sheet.examId, sheet.submissionId).catch((err) => console.warn('[offlineQueue] Could not refresh a total:', err));
 }
 
 const isPersonErased = ({ err }: { err: unknown }) => (err as { code?: unknown } | null)?.code === 'ERR_PERSON_ERASED';
@@ -501,16 +520,21 @@ export function rewriteQueued(next: (req: QueuedRequest) => Pick<QueuedRequest, 
   );
 }
 
-let flushing: Promise<void> | null = null;
+let flushing: { ask: boolean; done: Promise<void> } | null = null;
 
-/** Replays the current workspace's queued writes in order; concurrent callers share one run. *ask*: a write whose conflict the teacher left for later is sent and asked about again (an opened workspace, an explicit "sync now"); background replays never ask twice. */
+/** Replays the current workspace's queued writes in order; concurrent callers share one run, but one that may ask never joins one that may not. *ask*: a write whose conflict the teacher left for later is sent and asked about again (an opened workspace, an explicit "sync now" or "decide now"); background replays never ask twice. */
 export function flushOfflineQueue({ ask = false }: { ask?: boolean } = {}): Promise<void> {
-  flushing ??= withQueueHeld(() => replay(ask))
-    .then((conflict) => void settleQueuedConflict(conflict))
+  if (flushing) return ask && !flushing.ask ? flushing.done.then(() => flushOfflineQueue({ ask })) : flushing.done;
+  const done = withQueueHeld(() => replay(ask))
+    .then((conflict) => {
+      // Not over the first choice of a storage mode, which must be answered first: the opened workspace asks after it.
+      if (ask || get(workspaceStatusStore).state !== 'needs-choice') void settleQueuedConflict(conflict);
+    })
     .finally(() => {
       flushing = null;
     });
-  return flushing;
+  flushing = { ask, done };
+  return done;
 }
 
 const FLUSH_INTERVAL_MS = 60_000;
@@ -525,12 +549,16 @@ if (typeof window !== 'undefined') {
     if (!document.hidden && navigator.onLine && isFlushable(get(workspaceStatusStore).state)) void flushOfflineQueue();
   });
   // `online` alone misses a server that was down while the network was up: also flush whenever the workspace opens, and periodically while it is open.
+  let lastState = '';
   workspaceStatusStore.subscribe(({ state }) => {
+    // Only on the change: the switch wizard asks in that state itself.
+    if (state === 'needs-choice' && lastState !== state) dismissWaitingQuestions();
+    lastState = state;
     if (isFlushable(state)) {
       flushTimer ??= setInterval(() => {
         if (navigator.onLine) void flushOfflineQueue();
       }, FLUSH_INTERVAL_MS);
-      void flushOfflineQueue({ ask: true });
+      void flushOfflineQueue({ ask: state === 'ok' });
     } else if (flushTimer !== null) {
       clearInterval(flushTimer);
       flushTimer = null;

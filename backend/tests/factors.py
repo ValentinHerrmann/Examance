@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.mfa_credential import MfaCredential
 from app.models.teacher import Teacher
+from app.services import mfa as mfa_svc
 from app.services import totp as totp_svc
 from app.services.crypto import hash_password
 from app.services.mfa_secret import encrypt_secret
@@ -60,6 +61,13 @@ async def enrol_totp(db: AsyncSession, teacher: Teacher) -> bytes:
     )
     await db.commit()
     return secret
+
+
+async def backup_confirmation(db: AsyncSession, teacher: Teacher) -> dict[str, str]:
+    """A second factor proven again; a backup code, because the authenticator's current code went into the sign-in."""
+    [code, *_] = await mfa_svc.issue_backup_codes(db, teacher)
+    await db.commit()
+    return {"factor": "backup_code", "code": code}
 
 
 def current_code(secret: bytes, *, offset_steps: int = 0) -> str:

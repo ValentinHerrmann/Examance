@@ -3,18 +3,15 @@
 // Usage: npm run latex:render-compare   (tree: TEXLIVE_ROOT; ENGINE: an unpacked engine dir instead of the committed one; OUT=<dir> writes drawn|pdf|diff PNGs).
 // Fails when a page that must be drawn falls back, or a drawn page misses ink the PDF has or differs on average by more than the threshold.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { createCanvas, Path2D, type SKRSContext2D } from '@napi-rs/canvas';
 import { TexEngine } from '../../src/lib/latex/engine/engine';
-import { LazyTree } from '../../src/lib/latex/engine/tree';
 import type { DrawContext } from '../../src/lib/latex/engine/xdvRender/content';
 import type { PathLike } from '../../src/lib/latex/engine/xdvRender/fonts';
 import { PageRenderer, type CanvasHost } from '../../src/lib/latex/engine/xdvRender/renderer';
 import { extractSourceMap } from '#lib/latex/sourceMap';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
-import { unpackEngine } from './localEngine.mts';
-import { assetInputs, localSource } from './localTree.mts';
+import { openLocalCompiler } from './localCompile.mts';
 import { SAMPLES } from './samples';
 
 /** Samples whose pages must all be drawn (the TikZ ones included); the rest report what falls back. */
@@ -25,13 +22,9 @@ const MAX_MEAN = 1.5;
 /** Share of the PDF's ink pixels the drawn page may lack (a missing glyph or rule shows here). */
 const MAX_MISSING = 0.002;
 
-const engineDir = process.env.ENGINE ?? unpackEngine(fs.mkdtempSync(path.join(os.tmpdir(), 'examance-engine-')));
 const out = process.env.OUT;
 if (out) fs.mkdirSync(out, { recursive: true });
-const tree = await LazyTree.open(localSource(), false);
-const xetex = await WebAssembly.compile(fs.readFileSync(path.join(engineDir, 'xetex.wasm')));
-const xdvipdfmx = await WebAssembly.compile(fs.readFileSync(path.join(engineDir, 'xdvipdfmx.wasm')));
-const icuData = new Uint8Array(fs.readFileSync(path.join(engineDir, 'icudt78l.dat')));
+const { tree, xetex, icuData, compile } = await openLocalCompiler();
 const fontEngine = new TexEngine({ module: xetex, tree, icuData, format: null, incremental: false });
 const host: CanvasHost<SKRSContext2D> = {
   create(width, height) {
@@ -43,27 +36,6 @@ const host: CanvasHost<SKRSContext2D> = {
 const renderer = new PageRenderer(tree, (p, i, g, n) => fontEngine.glyphOutline(p, i, g, n), host);
 const pdfjs = await loadPdfjs();
 pdfjs.GlobalWorkerOptions.workerSrc = path.resolve('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs');
-
-async function compile(tex: string): Promise<{ xdv: Uint8Array; pdf: Uint8Array }> {
-  const e = new TexEngine({ module: xetex, tree, icuData, format: 'xelatex', incremental: false });
-  for (const [rel, bytes] of assetInputs()) e.inputs.set(rel, bytes);
-  e.setInput('main.tex', new TextEncoder().encode(tex));
-  const args = ['/opt/texlive/bin/x86_64-linux/xelatex', '-no-pdf', '-interaction=nonstopmode', '-fmt=xelatex', 'main.tex'];
-  let r = await e.runFull(args);
-  // Second pass for references, as the app's compile does.
-  if (r.outputs.has('/work/main.aux')) {
-    e.setInput('main.aux', r.outputs.get('/work/main.aux')!);
-    r = await e.runFull(args);
-  }
-  const xdv = r.outputs.get('/work/main.xdv');
-  if (!xdv) throw new Error(r.stdout.slice(-2000));
-  const p = new TexEngine({ module: xdvipdfmx, tree, icuData, format: null, incremental: false });
-  p.inputs.set('main.xdv', xdv);
-  const pr = await p.runFull(['/opt/texlive/bin/x86_64-linux/xdvipdfmx', '-q', '-E', '-o', 'main.pdf', 'main.xdv']);
-  const pdf = pr.outputs.get('/work/main.pdf');
-  if (!pdf) throw new Error(pr.stdout.slice(-2000));
-  return { xdv, pdf };
-}
 
 function grey(ctx: SKRSContext2D, w: number, h: number): Uint8Array {
   const d = ctx.getImageData(0, 0, w, h).data;

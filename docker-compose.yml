@@ -68,6 +68,8 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app   # dev hot-reload
+    # As in deploy/docker-compose.deploy.yml: the API starts without the image's init.
+    entrypoint: []
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 volumes:

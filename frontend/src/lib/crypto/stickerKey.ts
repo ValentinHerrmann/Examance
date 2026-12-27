@@ -5,33 +5,12 @@ import { sessionStore } from '#lib/stores/session';
 import { MissingSessionKeyError } from '#lib/db/decryptGuard';
 import { codeFromBytes } from '#lib/utils/randomCode';
 import { bytesToHex } from './hex';
-
-const encoder = new TextEncoder();
-const SALT = encoder.encode('examance-sticker-v1');
-
-/** Per data key; dropped with the key on lock. */
-const cache = new WeakMap<CryptoKey, Promise<CryptoKey>>();
-
-function stickerKey(): Promise<CryptoKey> {
-  const master = get(sessionStore).masterKey;
-  if (!master) throw new MissingSessionKeyError('sticker');
-  let key = cache.get(master);
-  if (!key) {
-    key = crypto.subtle.deriveKey(
-      { name: 'HKDF', hash: 'SHA-256', salt: SALT, info: encoder.encode('sticker') },
-      master,
-      { name: 'HMAC', hash: 'SHA-256', length: 256 },
-      false,
-      ['sign']
-    );
-    key.catch(() => cache.delete(master));
-    cache.set(master, key);
-  }
-  return key;
-}
+import { sheetScopeMessage, stickerMac } from './stickerMac';
 
 async function mac(message: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.sign('HMAC', await stickerKey(), encoder.encode(message)));
+  const master = get(sessionStore).masterKey;
+  if (!master) throw new MissingSessionKeyError('sticker');
+  return stickerMac(master, message);
 }
 
 /** The 8-character personal key printed next to a sticker; *raw* is the sticker's QR text, exactly as the scan stores it (`pseudonymRaw`). */
@@ -41,7 +20,7 @@ export async function personalKey(raw: string): Promise<string> {
 
 /** The pseudonym a criterion-sheet use's result links are stored under (issue #427): the server cannot tell which grade items it covers. */
 export async function sheetScopeKey(group: string): Promise<string> {
-  return bytesToHex(await mac(`sheet:${group}`));
+  return bytesToHex(await mac(sheetScopeMessage(group)));
 }
 
 /** A roster student's pseudonym for criterion-sheet result links: the server cannot link it to the roster row. */

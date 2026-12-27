@@ -21,7 +21,7 @@ Any change here touches auth/crypto: read `docs/data_flow_and_security.md` and `
 
 - **Sign-in is a passkey alone or two-of-three factors** (password, passkey, TOTP); the rule lives only in `app/services/auth_policy.py`. Never loosen the passkey's user verification, never let password/TOTP stand alone.
 - `POST /auth/login` returns no session (`{status, satisfied, available}` + single-use `auth_pending` cookie). `available` only after a factor is proven; never add an endpoint answering "which factors does this email have" (account-existence oracle).
-- One proven factor must never enrol another or rewrite key wraps (enrollment/envelope writes take only `full` and `enroll` scopes).
+- One proven factor must never enrol another or rewrite key wraps (enrollment/envelope writes take only `full` and `enroll` scopes), and an account with its factors confirms one before it gets another or new backup codes (`step_up.confirm_factor_change`).
 - An unapproved account (`approved_at` NULL) holds no token of any kind; `approved_at` has no default, every new `Teacher(...)` write path must set it.
 - Admins hold no teaching data (issue #58): teaching endpoints depend on `get_teaching_teacher`, never bare `get_current_teacher`; no `/admin/*` endpoint returns another account's teaching data (exception: layout reports).
 - Per-account features are decided only in `app/services/capabilities.py`; the Artemis relay answers upstream 401/403 as 400 `ERR_ARTEMIS_AUTH` (never 401) and other failures as 424 (never 502/504), and never logs or stores token, files or addresses (`docs/dev/result_sharing.md`).
@@ -34,7 +34,7 @@ Any change here touches auth/crypto: read `docs/data_flow_and_security.md` and `
 ## Gotchas
 
 - **Errors**: raise `app.errors.api_error(status, detail, "ERR_...")`, never a bare `HTTPException`; a code needs en+de `errors.code.*` texts unless the server detail is the message (then use an untranslated code like `ERR_VALIDATION`); `tests/test_error_codes.py` only enforces `api_error` with an `ERR_` code.
-- **A new audit action needs an `audit_action` enum member and a migration** (`ALTER TYPE audit_action ADD VALUE`, see `0084_criterion_sheet_audit.py`): SQLite accepts any string, Postgres answers 500. `tests/test_audit_actions.py` checks the literals.
+- **A new audit action needs an `audit_action` enum member and a migration** (`ALTER TYPE audit_action ADD VALUE IF NOT EXISTS`, its `autocommit_block` before every other step so an interrupted run can be repeated, see `0100_sessions_valid_from.py`): SQLite accepts any string, Postgres answers 500. `tests/test_audit_actions.py` checks the literals.
 - **Every migration needs a working `downgrade()`** (no-op where Postgres cannot undo): the shared preview rewinds other PRs' migrations with it; migrations run forward-only on deploy (`docs/deployment.md`).
 - **A 500 has to carry CORS headers itself.** The global handler in `app/main.py` runs outside `CORSMiddleware` and echoes an allowlisted `Origin` (`is_allowed_origin`); do not remove it, or the real fault shows as a CORS error.
 - **Sessions come only from the `DB` alias** (`Annotated[AsyncSession, DbDep]`, `DbDep = Depends(get_db, scope="function")` in `app/database.py`; a non-default `db: DB` goes before defaulted parameters): the commit must finish before the response, so never mix in a plain `Depends(get_db)` (`tests/test_refactor_contracts.py` checks every route). slowapi falls back to per-process memory when Redis is down.
@@ -43,7 +43,7 @@ Any change here touches auth/crypto: read `docs/data_flow_and_security.md` and `
 - `POST /exams` and `POST /exercises` are create-only (409 on a known id); re-queuing can never succeed, clients use `PATCH`.
 - Absent `annotation_ciphertext_b64` means "don't touch"; deleting needs `clear_annotations: true`.
 - Per-exercise scores live in `exercise_scores`, no plaintext `score` column by design (the client seals the payload).
-- **TeX documents are untrusted**: never loosen `latex-texlive/texmf.cnf` or the `latex.py` regex tripwire; the runner `services/texrunner.py` never imports `app.config`; never put a secret in a file the LaTeX worker can read (`docs/dev/latex.md`). The backend stays one uvicorn process (compile jobs live in memory).
+- **TeX documents are untrusted**: start every TeX tool through `texrunner._run` (its box, `services/tex_box.py`), and never loosen the box, `latex-texlive/texmf.cnf` or the `latex.py` regex tripwire; the runner `services/texrunner.py` never imports `app.config`; never put a secret in a file the LaTeX worker can read (`docs/dev/latex.md`). The backend stays one uvicorn process (compile jobs live in memory).
 - **Maintenance**: phase decided only by `services/maintenance.py`; teaching writes answer 503 in `get_teaching_teacher` (never a 4xx: the client queues 503); keep `python -m app.cli maintenance` stable (`docs/dev/maintenance_mode.md`).
 - **Scans** only through `services/scan_storage.py`, moved only through `services/blob_migration.py`; a DB cascade that bypasses the trash calls `forget_scans_of_exams` (`docs/dev/storage_partitions.md`).
 - **Pseudonym version mismatch** answers 422 `ERR_PSEUDONYM_VERSION`, never 409 (`docs/dev/pseudonym_hmac_and_aad.md`).

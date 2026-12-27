@@ -1,4 +1,4 @@
-"""Regression: migration downgrades work on real rows, since the shared preview rewinds them."""
+"""Regression: migrations can be rewound on real rows (the shared preview does) and re-run after an interruption."""
 from __future__ import annotations
 
 import importlib.util
@@ -6,7 +6,7 @@ import json
 import sqlite3
 import zlib
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -150,3 +150,36 @@ def test_0099_knows_the_bundled_default_logo() -> None:
     assert hashlib.sha256(logo).hexdigest() == module.DEFAULT_LOGO_SHA256
     assert len(logo) == module.DEFAULT_LOGO_SIZE
     assert module.default_logo_copies([("copy", logo), ("own", b"%PDF other"), ("none", None)]) == ["copy"]
+
+
+class _PostgresOp(_FakeOp):
+    """A `_FakeOp` on PostgreSQL whose `autocommit_block()` is a context manager, recorded as `commit`."""
+
+    dialect = SimpleNamespace(name="postgresql")
+
+    def __enter__(self) -> _PostgresOp:
+        self.calls.append(("commit", ()))
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        """Nothing to undo."""
+
+
+@pytest.mark.parametrize(
+    "migration",
+    sorted(
+        path.stem
+        for path in _VERSIONS.glob("[0-9]*.py")
+        # Up to 0093 every database already ran them.
+        if path.stem[:4] > "0093" and "autocommit_block" in path.read_text(encoding="utf-8")
+    ),
+)
+def test_autocommit_block_comes_before_any_change(migration: str) -> None:
+    """The block commits what the migration did before it, without its revision: a re-run would then repeat it and fail."""
+    module = _load(migration)
+    fake = _PostgresOp()
+    module.op = fake  # type: ignore[attr-defined]
+    module.upgrade()
+    names = [name for name, _args in fake.calls]
+    assert set(names[: names.index("commit")]) <= {"get_bind", "get_context", "autocommit_block"}
+    assert all("IF NOT EXISTS" in args[0] for name, args in fake.calls if name == "execute" and "ADD VALUE" in args[0])

@@ -29,10 +29,13 @@ export function studentScopeBlocked(ctx: Pick<ToolContext, 'scopes' | 'storageMo
 
 type Answer = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
-/** Compact JSON without empty fields: every token the model reads costs time. */
+/** Other teachers' e-mail addresses (`shared_by_email`, `counterpart_email`, `forked_from_email`): the app shows them, an agent never gets them. */
+const isEmailField = (key: string) => key === 'email' || key.endsWith('_email');
+
+/** Compact JSON without empty fields (every token the model reads costs time) and without e-mail fields. */
 function compact(value: unknown): string {
   if (typeof value === 'string') return value;
-  return JSON.stringify(value, (_key, v: unknown) => (v === null || v === '' ? undefined : v));
+  return JSON.stringify(value, (key, v: unknown) => (v === null || v === '' || isEmailField(key) ? undefined : v));
 }
 
 /** JSON for the agent, errors as `isError` answers (never a crash of the bridge); logs the call's duration and request count to stderr. */
@@ -56,6 +59,9 @@ export const has = (ctx: ToolContext, scope: string) => ctx.scopes.has(scope);
 
 /** Read-only tools load upfront in Claude Code (no tool-search turn before the first question); every other tool stays deferred. */
 export const READ_TOOL = { annotations: { readOnlyHint: true }, _meta: { 'anthropic/alwaysLoad': true } } as const;
+
+/** For tools that write local files, but never over an existing one of the teacher's. */
+export const WRITES_NEW_FILES = { readOnlyHint: false, destructiveHint: false } as const;
 
 /** A path segment from a model-given id: ids are UUIDs, and nothing else may reach the URL. */
 export function idPart(id: string): string {

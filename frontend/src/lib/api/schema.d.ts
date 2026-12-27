@@ -2432,7 +2432,7 @@ export interface paths {
         get: operations["list_scores_api_v1_exams__exam_id__submissions__submission_id__scores_get"];
         /**
          * Put Scores
-         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.
+         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row sent with `if_payload_iv_b64` as it is stored (or without a payload where nothing is stored) is only compared.
          */
         put: operations["put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put"];
         post?: never;
@@ -3399,7 +3399,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm Totp
-         * @description Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third.
+         * @description Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third. An account that already has its factors confirms with one of them.
          */
         post: operations["confirm_totp_api_v1_mfa_totp_confirm_post"];
         delete?: never;
@@ -3419,7 +3419,7 @@ export interface paths {
         put?: never;
         /**
          * Regenerate Backup Codes
-         * @description Replace the backup codes. The previous set stops working immediately.
+         * @description Replace the backup codes, confirmed with a second factor. The previous set stops working immediately.
          */
         post: operations["regenerate_backup_codes_api_v1_mfa_backup_codes_regenerate_post"];
         delete?: never;
@@ -3459,7 +3459,7 @@ export interface paths {
         put?: never;
         /**
          * Register Options
-         * @description Options for adding a passkey. Reachable from enrollment as well as a session.
+         * @description Options for adding a passkey. Reachable from enrollment as well as a session. An account that already has its factors confirms with one of them here, before the browser creates anything; the handle remembers it for `register_verify`.
          */
         post: operations["register_options_api_v1_webauthn_register_options_post"];
         delete?: never;
@@ -7600,6 +7600,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** ExerciseSharingUpdate */
         ExerciseSharingUpdate: {
@@ -7669,6 +7671,13 @@ export interface components {
              * @default true
              */
             fill: boolean;
+        };
+        /**
+         * FactorChangeRequest
+         * @description A request that adds a sign-in factor or replaces the backup codes; the first set-up of an account needs no `confirmation`.
+         */
+        FactorChangeRequest: {
+            confirmation?: components["schemas"]["FactorConfirmation"] | null;
         };
         /**
          * FactorConfirmation
@@ -7748,6 +7757,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /** GradeItemIn */
         GradeItemIn: {
@@ -9961,6 +9972,11 @@ export interface components {
              */
             clear_annotations: boolean;
             /**
+             * Annotations Checked
+             * @default false
+             */
+            annotations_checked: boolean;
+            /**
              * Pseudonym Version
              * @default 1
              */
@@ -10005,6 +10021,8 @@ export interface components {
             annotation_ciphertext_b64?: string | null;
             /** Annotation Iv B64 */
             annotation_iv_b64?: string | null;
+            /** Annotation Agent At */
+            annotation_agent_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -10090,6 +10108,7 @@ export interface components {
         };
         /** TotpConfirmRequest */
         TotpConfirmRequest: {
+            confirmation?: components["schemas"]["FactorConfirmation"] | null;
             /** Code */
             code: string;
         };
@@ -10260,6 +10279,8 @@ export interface components {
             created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
+            /** Agent Token At */
+            agent_token_at?: string | null;
         };
         /**
          * TrashSkippedOut
@@ -17287,7 +17308,11 @@ export interface operations {
                 access_token?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FactorChangeRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -17347,7 +17372,11 @@ export interface operations {
                 access_token?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FactorChangeRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

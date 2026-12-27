@@ -5,6 +5,7 @@ import { defaultSelection, diffRubric, mergeRubric, withRowWeights } from '#lib/
 import { rowsOf, validateRubric } from '#lib/gradebook/rubrics';
 import { resheetItems } from '#lib/gradebook/sheetUse';
 import type { EntryApi, ItemApi } from '#lib/repositories/sealedMapping';
+import { sheetScopeKeyOf } from '#lib/crypto/stickerMac';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { ApiError } from '../api';
 import { RUBRIC_TYPES, loadCourseBook, putItem, schemeOf, useItems, type CourseBook } from '../gradebook';
@@ -248,12 +249,21 @@ function registerSettings(ctx: StudentContext): void {
   );
 }
 
+/** Deletes an ungraded use; its team sign-up link ends first, so a failure leaves the use in place. */
+export async function deleteUse(ctx: StudentContext, items: readonly GradeItemRecord[]): Promise<void> {
+  await recheck(ctx, items, true);
+  const { master } = await ctx.keys.get();
+  const scope = await sheetScopeKeyOf(master, items[0].rubricGroup ?? items[0].id);
+  await ctx.api.delete(`/courses/${idPart(items[0].courseId)}/sheet-shares/${scope}/signup`);
+  await saveColumns(ctx, items, [], items, true);
+}
+
 function registerDelete(ctx: StudentContext): void {
   ctx.server.registerTool(
     'sheet_use_delete',
     {
       title: 'Delete a sheet use',
-      description: 'Moves every column of the use, with its plan, to the trash as one entry (restorable there for a while). Only while nobody has a grade on the use. The library sheet stays.',
+      description: 'Moves every column of the use, with its plan, to the trash as one entry (restorable there for a while), and closes its team sign-up link for good; teams that signed up but are not in the plan yet are deleted too. Result links sent for the use stay until they expire: the teacher ends them in the app. Only while nobody has a grade on the use. The library sheet stays.',
       inputSchema: { course_id: z.string(), use_id: z.string() },
       annotations: { destructiveHint: true },
     },
@@ -262,7 +272,7 @@ function registerDelete(ctx: StudentContext): void {
         requireStudentScope(ctx, 'gradebook:write');
         const { book, items } = await loadUse(ctx, args.course_id, args.use_id);
         requireUngraded(book, items);
-        await saveColumns(ctx, items, [], items, true);
+        await deleteUse(ctx, items);
         return { deleted: items.map((i) => i.title) };
       }),
   );

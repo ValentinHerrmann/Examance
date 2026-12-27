@@ -1,7 +1,7 @@
 /** Scan ingest, grouping (docs/dev/multi_sheet_exams.md "Scanning"): what a page's codes say, which student's booklet it joins, and the order a booklet's pages are stored in. Pure; no storage, no rendering. */
 import type { PDFDocument } from "pdf-lib";
 import type { StudentRecord } from "#lib/db/schema";
-import { codeMatchesExam, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
+import { codeMatchesExam, isExtraSheetCode, isPrintedPage, parsePageCode } from "#lib/exam/pageCodes";
 import { qrResultOf, type QrResult } from "#lib/scan/qrText";
 import { parseStudentQr, stickerRawOf } from "#lib/utils/studentQr";
 import { randomCode } from "#lib/utils/randomCode";
@@ -15,6 +15,8 @@ export interface PdfPageRef {
   inferred?: boolean;
   /** The version label its page code named when that differed from its booklet's: kept loose, never read (`mixedVersions`). */
   otherVersion?: string;
+  /** The page number its page code named when no such page is printed (`isPrintedPage`): kept loose, never read. */
+  unprintedPage?: number;
   /** The unsplit A3 page this half came from, kept with the scan (issue #220). */
   original?: { doc: PDFDocument; index: number };
   /** A side of an extra sheet (code `EXM1:X`, issue #228): kept after the exam's pages, never read by OMR. */
@@ -177,6 +179,8 @@ export interface PageCodes {
   /** The payload of a name sticker on the page, if one was read. */
   sticker?: string;
   page?: number;
+  /** The page number of this exam's code when no such page is printed (`isPrintedPage`) and no other code gave one. */
+  unprintedPage?: number;
   foreign: boolean;
   unknownId?: string;
   /** The page carries the extra-sheet code (`EXM1:X`, issue #228); its student comes from the sticker. */
@@ -185,7 +189,7 @@ export interface PageCodes {
   version?: string;
 }
 
-type CodesFound = { student: QrResult | null; fromId?: boolean; sticker?: string; page?: number; version?: string; foreign: boolean; unknownId?: string; extra: boolean };
+type CodesFound = { student: QrResult | null; fromId?: boolean; sticker?: string; page?: number; unprintedPage?: number; version?: string; foreign: boolean; unknownId?: string; extra: boolean };
 
 /** Adds what one decoded QR text says to *found*. */
 function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, found: CodesFound): void {
@@ -204,7 +208,8 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
     found.foreign = true;
     return;
   }
-  if (found.page === undefined) {
+  if (!isPrintedPage(code)) found.unprintedPage ??= code.page;
+  else if (found.page === undefined) {
     found.page = code.page;
     found.version = code.version;
   }
@@ -220,13 +225,14 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
 export function classifyCodes(texts: readonly string[], tag: string, ids: ReadonlyMap<string, string> = new Map()): PageCodes {
   const found: CodesFound = { student: null, foreign: false, extra: false };
   for (const text of texts) readCode(text, tag, ids, found);
-  const { student, fromId, sticker, page, version, foreign, unknownId, extra } = found;
-  const own = page !== undefined;
+  const { student, fromId, sticker, page, unprintedPage, version, foreign, unknownId, extra } = found;
+  const own = page !== undefined || unprintedPage !== undefined;
   return {
     student: foreign && !own ? null : student,
     ...(fromId ? { fromId } : {}),
     ...(sticker && !(foreign && !own) ? { sticker } : {}),
     page,
+    ...(page === undefined && unprintedPage !== undefined ? { unprintedPage } : {}),
     ...(version ? { version } : {}),
     foreign: foreign && !own,
     ...(unknownId && !student ? { unknownId } : {}),

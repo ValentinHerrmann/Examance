@@ -15,7 +15,6 @@ function sharedView(e: SharedExam) {
   return {
     id: e.id,
     ...header(e),
-    shared_by_email: e.shared_by_email,
     versions: (e.versions ?? []).map((v) => ({
       id: v.id,
       label: v.label,
@@ -27,6 +26,24 @@ function sharedView(e: SharedExam) {
     })),
   };
 }
+
+/** A proposal's own fields for the agent: never the other teacher's address. */
+const proposalHead = (p: ApiSchemas['ExamContributionSummary']) => ({
+  id: p.id,
+  direction: p.direction,
+  exam_title: p.exam_title,
+  own_exam_id: p.own_exam_id,
+  message: p.message,
+  status: p.status,
+  decision_note: p.decision_note,
+  created_at: p.created_at,
+  decided_at: p.decided_at,
+  header_proposed: p.header_proposed,
+  part_count: p.part_count,
+  stale: p.stale,
+  target_gone: p.target_gone,
+  result_exam_id: p.result_exam_id,
+});
 
 export function registerExamSharingTools(ctx: ToolContext): void {
   if (!has(ctx, 'library:shared')) return;
@@ -41,7 +58,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     },
     (args) =>
       answer(ctx, 'shared_exams_search', async () =>
-        (await api.get<ApiSchemas['SharedExamSummary'][]>('/exams/shared', args)).map((e) => ({ id: e.id, ...header(e), exercise_count: e.exercise_count, total_points: e.total_points, versions: e.version_labels, shared_by_email: e.shared_by_email, network: e.network ?? null })),
+        (await api.get<ApiSchemas['SharedExamSummary'][]>('/exams/shared', args)).map((e) => ({ id: e.id, ...header(e), exercise_count: e.exercise_count, total_points: e.total_points, versions: e.version_labels, network: e.network ?? null })),
       ),
   );
   server.registerTool(
@@ -86,6 +103,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
         header: z.boolean().optional().describe('Take over every changed header and layout field and the structure (default true).'),
         force: z.boolean().optional(),
       },
+      annotations: { destructiveHint: true },
     },
     (args) =>
       answer(ctx, 'exam_resync', async () => {
@@ -114,7 +132,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
       inputSchema: { direction: z.enum(['incoming', 'outgoing']).optional() },
       ...READ_TOOL,
     },
-    ({ direction }) => answer(ctx, 'list_exam_proposals', () => api.get('/exam-contributions', { direction: direction ?? 'incoming' })),
+    ({ direction }) => answer(ctx, 'list_exam_proposals', async () => (await api.get<ApiSchemas['ExamContributionSummary'][]>('/exam-contributions', { direction: direction ?? 'incoming' })).map(proposalHead)),
   );
   server.registerTool(
     'read_exam_proposal',
@@ -127,10 +145,14 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     ({ proposal_id }) =>
       answer(ctx, 'read_exam_proposal', async () => {
         const raw = await api.get<ApiSchemas['ExamContributionDetail']>(`/exam-contributions/${idPart(proposal_id)}`);
-        // The structure is opaque (keyed by internal ids); undefined drops it from the answer.
+        // The structure itself is opaque (keyed by internal ids) and left out.
         return {
-          ...raw,
-          structure: undefined,
+          ...proposalHead(raw),
+          fields: raw.fields,
+          header: raw.header,
+          logo_mode: raw.logo_mode,
+          proposes_structure: raw.proposes_structure,
+          removed: raw.removed,
           parts: (raw.parts ?? []).map((p) => ({ id: p.id, kind: p.kind, exercise_name: p.exercise_name, latex_body: p.latex_body, current_latex: p.base?.latex_body ?? null, stale: p.stale, target_gone: p.target_gone, files: p.files })),
         };
       }),

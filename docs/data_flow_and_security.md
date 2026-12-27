@@ -95,7 +95,8 @@ factor.
   only "start fresh" does; that also ends the account's other sessions and agent
   tokens. When two devices sign in for the first time at once, both open the stored
   key. The browser writes a key copy only for the data key in use. Replacing the data
-  key or the recovery copy needs the second factor again (`403 ERR_CONFIRMATION_REQUIRED`).
+  key or the recovery copy needs the second factor again (`403 ERR_CONFIRMATION_REQUIRED`), and so does
+  adding a sign-in factor or replacing the backup codes.
 * **Missing key copies.** If an account holds data but its key copies are missing on
   the server, nothing is stored unless an existing record opens; the sign-in then
   says to contact the administrator (`docs/backup_and_restore.md`).
@@ -347,6 +348,15 @@ of how a named pupil answered each item reconstructs the answer sheet, which is
 a sharper disclosure than an exam total; statistics that need a number use
 `total_score`.
 
+Beside the ciphertext, `exercise_scores` and the gradebook's `grade_entries` carry
+`agent_token_at`, and `scan_submissions` carries `annotation_agent_at` for its mark
+layer: when an AI agent's token last wrote it (migration `0101`). A write by a
+signed-in session clears the first two; the third is cleared when the teacher says
+they looked through the sheet. The server sets them itself and learns nothing about
+the content, neither points nor who confirmed what. Null: no agent write recorded.
+The app shows a row with a time as an unconfirmed AI suggestion until the teacher
+confirms it (`docs/dev/agent_bridge.md`, "Who wrote last").
+
 The payload is sealed with the row's identity as GCM associated data
 (`score:v1:<submissionId>:<exerciseId>`, issue #85), so a ciphertext copied onto
 another submission or question (by a bug, or by whoever controls the server)
@@ -443,7 +453,7 @@ replaced by `./`, capped at 256 KB) to the requesting teacher only, so it can be
 In both remaining modes (`all-server` and `hybrid`) an exercise's resource files are stored in the
 `exercise_resources` table as **plaintext bytes**, exactly as `exercises.latex_body`
 is plaintext there: an exercise kept on the server is server-readable by design,
-and the server's XeLaTeX (TeX Live) cannot read ciphertext. The compiler runs in a separate `latex` container without secrets, database or scans, with a read-only file system and an internal Docker network (no internet). Its `texmf.cnf` disables shell escape and restricts file access to relative paths without `..` and dotfiles (`openin_any = p`, `openout_any = p`), and the child process gets an allowlisted environment (no proxy variables). Resource files of exercises that are
+and the server's XeLaTeX (TeX Live) cannot read ciphertext. The compiler runs in a separate `latex` container without secrets, database or scans, with a read-only file system and an internal Docker network (no internet). Each TeX run starts in its own box (`services/tex_box.py`, Linux Landlock): it can read and write its own job folder, read the TeX installation, system libraries and fonts, and open nothing else, in particular no other job's files. On a kernel without Landlock the container compiles one job at a time, and a job's folder exists only while it runs. `texmf.cnf` disables shell escape, and the child process gets an allowlisted environment (no proxy variables). Resource files of exercises that are
 not on the server never leave the browser except inline in
 a server *compile* request, which writes them to a temp directory that is deleted
 with the process — and except the opt-in, anonymised MC training-data donation

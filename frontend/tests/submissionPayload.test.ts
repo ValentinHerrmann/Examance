@@ -15,6 +15,11 @@ const sub = {
 } as unknown as SubmissionRecord;
 
 describe('submissionServerPayload', () => {
+  it('names a sheet as looked through only when the teacher said so', async () => {
+    expect(await submissionServerPayload(sub)).not.toHaveProperty('annotations_checked');
+    expect(await submissionServerPayload(sub, { annotationsChecked: true })).toHaveProperty('annotations_checked', true);
+  });
+
   it('sends the scan by default', async () => {
     const payload = await submissionServerPayload(sub);
     expect(payload.scan_ciphertext_b64).toBeDefined();

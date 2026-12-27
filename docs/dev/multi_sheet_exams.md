@@ -111,7 +111,7 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
   - When a page-coded exam's page shows no page code, `decodeCodeSpots` renders both possible spots at about 430 dpi and decodes again.
   - `classifyCodes` turns the codes into:
     - the student: a sticker, or the page code's ID through `stickerIds` (the exam's students, read once before scanning; shared IDs map to nobody and are listed as `shared`);
-    - the page number;
+    - the page number, when a page with that number can carry a code (`isPrintedPage`, up to `MAX_PAGE_CODES`); otherwise the page keeps its student but stays loose (`unprintedPage`: no slot, no placeholders up to it, no inference, no OMR) with the note `unprintedPages`;
     - a page of another exam: its own unmatched booklet;
     - an extra sheet (`EXM1:X`): `extra`; never foreign, never read as a sticker, the student comes from the sticker or, on the back, from the page before;
     - an ID nobody has: an unmatched booklet `ID-<id>`, resolved after the pass (below).

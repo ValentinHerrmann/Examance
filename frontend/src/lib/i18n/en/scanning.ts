@@ -148,6 +148,7 @@ export const scanning: Translations['scanning'] = {
         title: 'Not every page fitted the exam. Every page was kept.',
         missing: '{student}: page(s) {pages} missing. Placeholders stand in their place and are replaced once you scan those pages. If a page only sits unrecognised at the end, put it in place under "Arrange pages".',
         rearrangeLink: 'Arrange pages',
+        unprinted: '{student}: a page code names page {pages}, which is beyond the printed page codes. The page follows the exam pages and its MC answers were not read. If it belongs to the exam, put it in place under "Arrange pages".',
         extra: '{student}: {count} page(s) without a readable page code (e.g. extra paper with a sticker); they follow the exam pages.',
         repeatedGraded: '{student}: page(s) {pages} came twice. They are kept at the end and their MC answers were not read, so your grading is unchanged. This scan is already graded by hand, so it cannot be split; if the pages belong to another student, scan that student\'s paper again with a readable sticker. The repeated pages can stay.',
         studentUnreadable: 'The student data of {student} could not be read and was not overwritten; the scan was saved anyway.',

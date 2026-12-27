@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeSet } from '../src/lib/crypto/keyEnvelope';
 
 /** A passkey gets a copy of the data key only from a session that is still open with the current key after every prompt. */
@@ -36,13 +36,18 @@ vi.mock('../src/lib/api/keyEnvelopes', () => ({
   },
 }));
 
+import type { ConfirmFactor } from '../src/lib/services/keyEnvelopeService';
+
 const { addPasskey } = await import('../src/lib/services/passkeyRegistration');
-const { currentKeyId, enablePasskeyUnlock, materializeSession, openWithPasskey, OtherDataKeyError, SessionLockedError, vaultFromSession } = await import(
+const { ConfirmationCancelledError, currentKeyId, enablePasskeyUnlock, materializeSession, openWithPasskey, OtherDataKeyError, SessionLockedError, vaultFromSession } = await import(
   '../src/lib/services/keyEnvelopeService'
 );
 const { generateDek, generateKeyId } = await import('../src/lib/crypto/keyEnvelope');
 const { keyCopyFailureText } = await import('../src/lib/auth/signInErrors');
 const { sessionStore } = await import('../src/lib/stores/session');
+
+/** The teacher confirms with another factor at once. */
+const confirm: ConfirmFactor = (send) => send();
 
 async function openSession(dek: Uint8Array, keyId: Uint8Array) {
   const keys = await materializeSession({ dek, fallback: null, legacy: null, keyId }, EMAIL);
@@ -66,14 +71,14 @@ beforeEach(async () => {
 
 it.each([true, false])('adds the passkey and its key copy (secret at creation: %s)', async (prfAtCreation) => {
   prompt.prfAtCreation = prfAtCreation;
-  expect((await addPasskey(TEACHER_ID, null)).wrap).toBe('opensData');
+  expect((await addPasskey(TEACHER_ID, null, confirm)).wrap).toBe('opensData');
   stored = saved!;
   expect((await openWithPasskey(TEACHER_ID, CREDENTIAL, PRF)).dek).toEqual(dek);
 });
 
 it('registers nothing when the tab holds another data key', async () => {
   await openAnotherKey();
-  await expect(addPasskey(TEACHER_ID, null)).rejects.toBeInstanceOf(OtherDataKeyError);
+  await expect(addPasskey(TEACHER_ID, null, confirm)).rejects.toBeInstanceOf(OtherDataKeyError);
   expect(registrationOptions).not.toHaveBeenCalled();
 });
 
@@ -82,7 +87,7 @@ it.each([
   ['opened with another key', openAnotherKey, OtherDataKeyError],
 ])('registers nothing when the session is %s during the prompt', async (_what, during, error) => {
   prompt.register = during;
-  const err = await addPasskey(TEACHER_ID, null).catch((e: unknown) => e);
+  const err = await addPasskey(TEACHER_ID, null, confirm).catch((e: unknown) => e);
   expect(err).toBeInstanceOf(error);
   expect(keyCopyFailureText(err)).toBeTruthy();
   expect(verifyRegistration).not.toHaveBeenCalled();
@@ -94,7 +99,7 @@ it.each([
   ['opened with another key', openAnotherKey],
 ])('stores no key copy when the session is %s during the second prompt', async (_what, during) => {
   Object.assign(prompt, { prfAtCreation: false, authenticate: during });
-  expect((await addPasskey(TEACHER_ID, null)).wrap).toBe('pending');
+  expect((await addPasskey(TEACHER_ID, null, confirm)).wrap).toBe('pending');
   expect(saved).toBeNull();
 });
 
@@ -121,5 +126,51 @@ it('knows its key in a browser that refuses to store anything', async () => {
   sessionStorage.clear();
   await openSession(dek, stored.keyId);
   expect(currentKeyId()).toEqual(stored.keyId);
-  expect((await addPasskey(TEACHER_ID, null)).wrap).toBe('opensData');
+  expect((await addPasskey(TEACHER_ID, null, confirm)).wrap).toBe('opensData');
+});
+
+it('creates nothing when the other factor is not confirmed', async () => {
+  const register = vi.fn(async () => {});
+  prompt.register = register;
+  const cancelled = new ConfirmationCancelledError();
+  await expect(addPasskey(TEACHER_ID, null, () => Promise.reject(cancelled))).rejects.toBe(cancelled);
+  expect(register).not.toHaveBeenCalled();
+  expect(saved).toBeNull();
+});
+
+describe('after a prompt the browser refused', () => {
+  const asks = vi.fn();
+  const confirming: ConfirmFactor = (send) => {
+    asks();
+    return send();
+  };
+  const refuse = async () => {
+    prompt.register = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+    await expect(addPasskey(TEACHER_ID, null, confirming)).rejects.toThrow('no');
+    prompt.register = async () => {};
+  };
+
+  it('uses the confirmation for the next click, and only for one passkey', async () => {
+    await refuse();
+    await refuse();
+    expect((await addPasskey(TEACHER_ID, null, confirming)).wrap).toBe('opensData');
+    expect(asks).toHaveBeenCalledTimes(1);
+    await addPasskey(TEACHER_ID, null, confirming);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again in another session', async () => {
+    await refuse();
+    sessionStore.lock();
+    await openSession(dek, stored.keyId);
+    await addPasskey(TEACHER_ID, null, confirming);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again once the request is too old', async () => {
+    await refuse();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 241_000);
+    await addPasskey(TEACHER_ID, null, confirming);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
 });

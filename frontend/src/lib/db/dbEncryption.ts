@@ -1,5 +1,6 @@
 /** IndexedDB record encryption/decryption helpers. Every sensitive payload (LaTeX templates, exercise text, answer keys, scores, fallback codes) is AES-256-GCM encrypted with the in-memory sessionKey, so with the session locked DevTools shows only ciphertext blobs. */
 
+import { openedAgentEntry, openedAgentScore } from './agentWritten';
 import { MissingSessionKeyError, type MaybeUndecryptable } from './decryptGuard';
 import {
   AUDIT_CODEC,
@@ -128,7 +129,8 @@ export const decryptExam = (r: ExamRecord, k: Key) => openRecord(r, k, EXAM_CODE
 export const encryptExercise = (r: ExerciseRecord, k: Key) => sealRecord(r, k, EXERCISE_CODEC);
 export const decryptExercise = (r: ExerciseRecord, k: Key) => openRecord(r, k, EXERCISE_CODEC);
 export const encryptScore = (r: ExerciseScoreRecord, k: Key) => sealRecord(r, k, SCORE_CODEC);
-export const decryptScore = (r: ExerciseScoreRecord, k: Key) => openRecord(r, k, SCORE_CODEC);
+/** The app's one way to open a score: a row the server recorded as written by an agent token opens as an open suggestion. */
+export const decryptScore = async (r: ExerciseScoreRecord, k: Key) => openedAgentScore(await openRecord(r, k, SCORE_CODEC));
 export const encryptReview = (r: GradingReviewRecord, k: Key) => sealRecord(r, k, REVIEW_CODEC);
 export const decryptReview = (r: GradingReviewRecord, k: Key) => openRecord(r, k, REVIEW_CODEC);
 export const encryptStudent = (r: StudentRecord, k: Key) => sealRecord(r, k, STUDENT_CODEC);
@@ -144,7 +146,8 @@ export const decryptEnrolment = (r: EnrolmentRecord, k: Key) => openRecord(r, k,
 export const encryptGradeItem = (r: GradeItemRecord, k: Key) => sealRecord(r, k, GRADE_ITEM_CODEC);
 export const decryptGradeItem = (r: GradeItemRecord, k: Key) => openRecord(r, k, GRADE_ITEM_CODEC);
 export const encryptGradeEntry = (r: GradeEntryRecord, k: Key) => sealRecord(r, k, GRADE_ENTRY_CODEC);
-export const decryptGradeEntry = (r: GradeEntryRecord, k: Key) => openRecord(r, k, GRADE_ENTRY_CODEC);
+/** The app's one way to open a grade, with the same rule as `decryptScore`. */
+export const decryptGradeEntry = async (r: GradeEntryRecord, k: Key) => openedAgentEntry(await openRecord(r, k, GRADE_ENTRY_CODEC));
 export const encryptParticipationNote = (r: ParticipationNoteRecord, k: Key) => sealRecord(r, k, PARTICIPATION_NOTE_CODEC);
 export const decryptParticipationNote = (r: ParticipationNoteRecord, k: Key) => openRecord(r, k, PARTICIPATION_NOTE_CODEC);
 export const encryptAuditEntry = (r: AuditEntry, k: Key) => sealRecord(r, k, AUDIT_CODEC);

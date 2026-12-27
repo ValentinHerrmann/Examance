@@ -165,14 +165,16 @@ Self-registration is always available; it needs working mail delivery (`SMTP_HOS
   the route's body limit is 28 MB. Names are sanitised, must not collide with a
   bundled LaTeX asset, and `.svg` is rejected (convert to PDF — it stays vector).
 - **Response**: Binary stream (`application/pdf`).
-- **Errors**: `403 ERR_FEATURE_NOT_ALLOWED` (the account's `server_latex` switch is off), `422 ERR_COMPILE_FAILED` (TeX diagnostics), `422 ERR_RESOURCE_INVALID` (a resource
+- **Errors**: `403 ERR_FEATURE_NOT_ALLOWED` (the account's `server_latex` switch is off, or the server has no LaTeX worker), `422 ERR_COMPILE_FAILED` (TeX diagnostics), `422 ERR_RESOURCE_INVALID` (a resource
   name is not usable), `503 ERR_COMPILE_UNAVAILABLE` (the engine itself is missing or cannot
   run), `504 ERR_COMPILE_TIMEOUT`. Unhandled faults return `500 ERR_INTERNAL` **with** CORS
   headers, so a browser reports the status rather than a phantom CORS failure.
 - **Limits**: this route is rate-limited to 10
   per minute per IP (`429`). At most `LATEX_MAX_CONCURRENT_COMPILES` (default 2) TeX runs
   happen at once per LaTeX worker; a request waits for a slot up to its own compile timeout
-  (30 s preview, 120 s exam) and then gets `504 ERR_COMPILE_TIMEOUT`.
+  (30 s preview, 120 s exam) and then gets `504 ERR_COMPILE_TIMEOUT`. A compile that needs more than
+  1 GB of memory, a file over 100 MB, 200 MB of files in total or a PDF over 64 MB gets
+  `422 ERR_COMPILE_FAILED` with a message that says so.
 
 ---
 
@@ -322,13 +324,17 @@ for a self-registered account no admin has approved yet (no cookie is set), or
 | `POST` | `/auth/change-password` | In-session password change. Full scope only, verifies the current password through the login throttle, and writes the re-wrapped key in the same transaction. Ends every session and agent token, drops open reset links and re-issues this session. |
 | `GET` | `/mfa/status` | Enrolled factors, which of them are key-capable, backup codes left, whether a recovery code is on file, and when each factor was added and last used. |
 | `POST` | `/mfa/totp/enroll` | Returns the `otpauth://` URI. The secret is shown once and never retrievable. |
-| `POST` | `/mfa/totp/confirm` | First correct code confirms the factor; returns the backup codes once. |
-| `POST` | `/mfa/backup-codes/regenerate` | Replaces the set; the previous codes stop working. |
+| `POST` | `/mfa/totp/confirm` | First correct code confirms the factor; returns the backup codes once. Takes `confirmation`, see below. |
+| `POST` | `/mfa/backup-codes/regenerate` | Replaces the set; the previous codes stop working. Takes `confirmation`, see below. |
 | `DELETE` | `/mfa/totp` | Refused when it would drop the account below two factors, or below its last key-capable one. Ends every other session and all agent tokens. |
-| `POST` | `/webauthn/register/options` · `/register/verify` | Add a passkey. Reachable from enrollment as well as a session. |
+| `POST` | `/webauthn/register/options` · `/register/verify` | Add a passkey. Reachable from enrollment as well as a session. `options` takes `confirmation`, see below, and its handle is good for one passkey of this account. |
 | `POST` | `/webauthn/login/options` · `/login/verify` | Passkey sign-in, in either position. Unauthenticated; takes no account identifier. When a sign-in is already part-way through, the passkey must belong to the account that token names. |
 | `GET` | `/webauthn/credentials` | Registered passkeys, including whether each can open the encrypted data. |
 | `DELETE` | `/webauthn/credentials/{id}` | Same last-factor guard and sign-out as `DELETE /mfa/totp`. |
+
+Adding a factor or replacing the backup codes takes `confirmation`: a passkey,
+authenticator code or backup code the account already has, else
+`403 ERR_CONFIRMATION_REQUIRED`. The first set-up of an account needs none.
 
 `available` is only ever populated after a factor has been proven — answering it
 earlier would tell an unauthenticated caller which addresses have accounts here,

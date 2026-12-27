@@ -6,7 +6,7 @@ import { cropToRegion, drawStrokesOnPdf } from '../pdfStrokes';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { privateTempDir, writeLocalFile } from '../files';
 import { openScan, scanDocument } from '../scanAccess';
-import { answer } from './common';
+import { answer, WRITES_NEW_FILES } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 type MarkAuthor = 'teacher' | 'ai_unconfirmed' | 'ai_confirmed';
@@ -40,8 +40,7 @@ export function registerScanTools(ctx: StudentContext): void {
       title: 'Save a submission\'s scan as PDF',
       description: `Decrypts the scanned answer sheets locally and writes them to a PDF file; answers with the path, the page count and the marks per exercise, page and author (teacher, your unconfirmed marks, confirmed AI marks). Without pdf_path the file goes to a private temporary folder that is deleted when the connector stops. A pdf_path (a new .pdf under the working directory) keeps the file until the teacher deletes it, so give one only when the teacher asks; an existing file is never replaced. ${LOCAL_ONLY}`,
       inputSchema: { exam_id: z.string(), submission_id: z.string(), pdf_path: z.string().optional() },
-      // Writes a file, though never over an existing one.
-      annotations: { readOnlyHint: false, destructiveHint: false },
+      annotations: WRITES_NEW_FILES,
     },
     (args) =>
       answer(ctx, 'scan_get', async () => {
@@ -50,8 +49,8 @@ export function registerScanTools(ctx: StudentContext): void {
         // Decrypted scans never go to the persistent cache: only the temporary folder or a path the teacher chose.
         const temp = await privateTempDir();
         const file = args.pdf_path
-          ? await writeLocalFile(ctx.config, args.pdf_path, ['.pdf'], 'pdf_path', pdf, { overwrite: false, cache: false })
-          : await writeLocalFile(ctx.config, path.join(temp, `${id}.pdf`), ['.pdf'], 'pdf_path', pdf, { extraRoot: temp, cache: false });
+          ? await writeLocalFile(ctx.config, args.pdf_path, ['.pdf'], 'pdf_path', pdf, { cache: false })
+          : await writeLocalFile(ctx.config, path.join(temp, `${id}.pdf`), ['.pdf'], 'pdf_path', pdf, { extraRoot: temp, cache: false, overwrite: true });
         const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount();
         return { pdf_path: file, pages, marks: strokes.length > 0 ? summarizeStrokes(strokes) : undefined };
       }),
@@ -73,7 +72,7 @@ export function registerScanTools(ctx: StudentContext): void {
         regions: z.array(area.and(z.object({ page: z.number().int().min(1) }))).min(1).max(MAX_REGIONS).optional(),
       },
       // Writes a file into its private temporary folder only.
-      annotations: { readOnlyHint: false, destructiveHint: false },
+      annotations: WRITES_NEW_FILES,
     },
     (args) =>
       answer(ctx, 'scan_preview', async () => {
@@ -92,7 +91,7 @@ export function registerScanTools(ctx: StudentContext): void {
         }
         const temp = await privateTempDir();
         const name = args.regions ? `${id}-${views.length}-areas-preview.pdf` : `${id}-page${args.page}-preview.pdf`;
-        const file = await writeLocalFile(ctx.config, path.join(temp, name), ['.pdf'], 'pdf_path', await out.save(), { extraRoot: temp, cache: false });
+        const file = await writeLocalFile(ctx.config, path.join(temp, name), ['.pdf'], 'pdf_path', await out.save(), { extraRoot: temp, cache: false, overwrite: true });
         const marksOn = (page: number) => strokes.filter((st) => (st.pageNumber ?? 1) === page).length;
         return args.regions
           ? { pdf_path: file, areas: views.length }

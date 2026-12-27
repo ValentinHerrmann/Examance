@@ -17,7 +17,7 @@ _SERVED_DIRS = ("texmf-dist", "texmf-var")
 _SKIPPED_PREFIXES = ("texmf-dist/doc/", "texmf-dist/source/", "texmf-dist/scripts/")
 _CNF = "texmf.cnf"
 _ROOT_FILES = (_CNF,)
-# The runner's own texmf.cnf (read first through TEXMFCNF), so the browser engine wraps logs and limits reads the same way.
+# The runner's own texmf.cnf (read first through TEXMFCNF), so the browser engine wraps logs the same way.
 EXAMANCE_CNF = f"examance/{_CNF}"
 
 

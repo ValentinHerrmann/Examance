@@ -118,18 +118,22 @@ async function publish(use: SignupUse, o: Opened, settings: SignupSettings): Pro
 export interface SignupSync {
   /** The items as stored now; changed only when teams were added. */
   items: GradeItemRecord[];
-  added: number;
+  /** The new groups for the notice: "Group 3 (Ada Lovelace, Alan Turing)"; no approval, so the teacher is told who came in. */
+  added: string[];
   skipped: number;
   /** Members left out because they got a grade meanwhile. */
   graded: number;
-  state: SignupLinkState;
+  /** Undefined with `error`: the link lives, its state is unknown. */
+  state: SignupLinkState | undefined;
+  /** The link could not be updated after the teams were stored; the caller takes the items first, then reports this. */
+  error?: unknown;
 }
 
 /** What a sync changed, for the teacher; empty when nothing. */
 export function syncNotice(s: SignupSync | null): string {
   if (!s) return '';
   const parts = [
-    s.added ? translate('gradebook.signup.added', { count: s.added }) : '',
+    s.added.length ? translate('gradebook.signup.added', { count: s.added.length, teams: s.added.join('; ') }) : '',
     s.skipped ? translate('gradebook.signup.skipped', { count: s.skipped }) : '',
     s.graded ? translate('gradebook.signup.leftGraded', { count: s.graded }) : '',
   ];
@@ -162,19 +166,25 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
     }
     let items = [...use.items];
     const applied = applyTeams(planOf(items), idsOf(use), teams, studentOf, (n) => translate('gradebook.teams.name', { n }), use.gradedIds);
-    if (applied.added) {
+    if (applied.added.length) {
       const normal = { teams: applied.plan.teams, schedule: planRows(applied.plan, idsOf(use)).map((r) => r.slot) };
       items = await saveSheetPlan(items, normal, use.key);
     }
-    // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
-    for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
+    let state: SignupLinkState | undefined;
+    let error: unknown;
     const now = { ...use, items };
-    const state = await publish(now, o, settingsOf(o)).catch((err: unknown) => {
-      // The added teams are stored: the caller must get them, or its next save would write the plan without them. The link takes no more teams, but can still be closed.
-      if (!(err instanceof ApiError) || err.code !== 'ERR_FEATURE_NOT_ALLOWED') throw err;
-      return stateOf(now, o, settingsOf(o));
-    });
-    return { items, added: applied.added, skipped: applied.skipped, graded: applied.graded, state };
+    try {
+      // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
+      for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
+      state = await publish(now, o, settingsOf(o));
+    } catch (err) {
+      // The added teams are stored: the caller must get them, or its next save would write the plan without them. A link that takes no more teams can still be closed.
+      if (err instanceof ApiError && err.code === 'ERR_FEATURE_NOT_ALLOWED') state = stateOf(now, o, settingsOf(o));
+      else error = err;
+    }
+    const nameById = new Map(use.members.map((m) => [m.student.id, formatStudentName(m.student.studentName) || '?']));
+    const added = applied.added.map((team) => `${team.name} (${team.memberIds.map((id) => nameById.get(id) ?? '?').join(', ')})`);
+    return { items, added, skipped: applied.skipped, graded: applied.graded, state, error };
   });
 }
 
@@ -212,6 +222,12 @@ export function newSignupCodes(use: SignupUse, count: number): Promise<{ codes: 
   });
 }
 
-export function closeSignup(use: SignupUse): Promise<void> {
+/** How many signed-up teams wait on the use's link and are not in the plan yet; closing the link deletes them. */
+export async function waitingTeams(use: Pick<SignupUse, 'courseId' | 'group'>): Promise<number> {
+  return (await getSignupLink(use.courseId, await sheetScopeKey(use.group)))?.submissions.length ?? 0;
+}
+
+/** Closes the use's link; one that is not there counts as closed. */
+export function closeSignup(use: Pick<SignupUse, 'courseId' | 'group'>): Promise<void> {
   return serial(async () => closeSignupLink(use.courseId, await sheetScopeKey(use.group)));
 }

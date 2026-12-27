@@ -37,6 +37,8 @@ class GradeEntryResponse(SealedOut):
     item_id: uuid.UUID
     student_id: uuid.UUID
     updated_at: datetime
+    #: When an agent token last wrote the grade; null when no agent write is recorded.
+    agent_token_at: datetime | None = None
 
 
 class ParticipationNoteIn(SealedIn):

@@ -10,7 +10,8 @@ vi.mock('../src/lib/api/client', () => ({
   api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
 
-vi.mock('../src/lib/services/offlineQueue', () => ({
+vi.mock('../src/lib/services/offlineQueue', async () => ({
+  offlineQueue: (await import('svelte/store')).writable([]),
   enqueueRequest: vi.fn(),
   enqueueOrThrow: vi.fn(),
 }));

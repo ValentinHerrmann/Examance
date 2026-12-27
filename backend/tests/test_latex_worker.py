@@ -11,7 +11,9 @@ import pytest
 
 from app import latex_worker
 from app.config import settings
+from app.models.teacher import Teacher
 from app.services import latex
+from app.services.capabilities import account_features, capabilities_for
 from app.services.texrunner import CompilationError, TexResult
 
 
@@ -104,7 +106,7 @@ async def test_pass_timeout_logs_counts_never_document_names(
         stderr.flush()  # type: ignore[attr-defined]
         proc = AsyncMock()
         proc.returncode = None
-        proc.kill = lambda: setattr(proc, "returncode", -9)
+        proc.pid = 4711
 
         async def wait() -> int:
             if proc.returncode is None:
@@ -115,7 +117,12 @@ async def test_pass_timeout_logs_counts_never_document_names(
         procs.append(proc)
         return proc
 
+    def killpg(pid: int, _signal: int) -> None:
+        assert pid == 4711
+        procs[0].returncode = -9
+
     with patch("asyncio.create_subprocess_exec", side_effect=hanging_exec), \
+            patch("os.killpg", side_effect=killpg), \
             caplog.at_level("WARNING"), pytest.raises(TimeoutError):
         await texrunner.run_tex("\\documentclass{article}", {}, time_limit=0.05)
 
@@ -150,3 +157,38 @@ async def test_each_run_logs_its_duration(caplog: pytest.LogCaptureFixture) -> N
     assert durations[0].startswith("LaTeX compile took ")
     assert "2 passes" in durations[0]
     assert "secret-exam-text" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("environment", "worker_url", "available"), [
+    ("production", "", False),
+    ("production", "http://latex:8001", True),
+    ("development", "", True),
+])
+async def test_the_server_compiles_only_through_its_worker_outside_development(
+    environment: str, worker_url: str, available: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(settings, "LATEX_WORKER_URL", worker_url)
+    run = AsyncMock(return_value=TexResult(pdf=b"%PDF-1.7"))
+    monkeypatch.setattr(latex, "run_tex", run)
+    monkeypatch.setattr(latex, "_run_in_worker", run)
+    if available:
+        assert (await latex.compile_latex("Hello")).pdf == b"%PDF-1.7"
+    else:
+        with pytest.raises(OSError, match="LATEX_WORKER_URL"):
+            await latex.compile_latex("Hello")
+        run.assert_not_called()
+
+    # The app reads the same answer from the capabilities and then compiles in the browser; the admin's switch stays as set.
+    account = Teacher(
+        role="teacher", allow_server_latex=True, allow_server_results=True, allow_exercise_sharing=True,
+        allow_result_delivery=True, allow_student_signup=True, allow_agent_access=False, allow_agent_student_data=False,
+        blocked_modules=[],
+    )
+    assert capabilities_for(account).features["server_latex"] is available
+    assert account_features(account)["server_latex"] is True
+    assert capabilities_for(account).features["server_latex_installed"] is available
+    # An admin gets the fact as well, for the switch in the account list.
+    account.role = "admin"
+    assert capabilities_for(account).features["server_latex_installed"] is available

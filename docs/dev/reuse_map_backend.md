@@ -4,7 +4,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## Request plumbing
 
-- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
+- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set. A sealed row an agent token may write records it with `agent_write_time(request)`.
 - Every HTTP error (status, English detail, stable `ERR_*` code the frontend translates, optional extra headers) → `app/errors.py` `api_error`; never a bare `HTTPException(...)` (`tests/test_error_codes.py` checks); a new code needs `errors.code.*` texts in en and de (`frontend/src/lib/i18n/*/errors.ts`). Sealed-row 404/409/412 and per-feature `not_found()` wrappers sit on top of it.
 - Public maintenance status body → `services/maintenance_status.py` `status_of`; account LaTeX package list body → `services/account_latex_packages.py`; per-account feature switches (users and allowed domains) → `services/account_features.py`. Routers never import routers.
 - Sessions (issue a session after a completed sign-in) → `services/auth_session.py` `issue_session`; ending all of an account's sessions and agent tokens → `end_all_access` (take `services/account_lock.py` `lock_account` before other writes; `lock_current` in a signed-in request that changes factors, password or key copies). Clearing an account's factors for it → `services/factor_reset.py` `reset_factors`.
@@ -16,7 +16,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
 - Password hashing and verification → `services/crypto.py`; in a request always the `_async` variants (`hash_password_async`, `verify_password_async`, Argon2 runs off the event loop), `hash_ip` for audit addresses. Keys derived from `SECRET_KEY` → `services/mfa_secret.derive_key(label)`, one label per use.
 - Token encode/decode with algorithm pinning (access, refresh, pending) → `services/jwt.py` (`create_access_token`, `create_refresh_token`, `decode_token`); never `jwt.encode` inline.
-- Second factors → TOTP and backup codes only through `services/mfa.py` (the one caller of the secret boundary); which factors an account has, and the two-factor rule → `services/auth_policy.py`; confirming a factor again for a sensitive action → `services/step_up.py` `confirm_factor`, `confirm_second_factor` where the password is not enough (failures count toward the throttle); the request field → `schemas/step_up.py` `FactorConfirmation`.
+- Second factors → TOTP and backup codes only through `services/mfa.py` (the one caller of the secret boundary); which factors an account has, and the two-factor rule → `services/auth_policy.py`; confirming a factor again for a sensitive action → `services/step_up.py` `confirm_factor`, `confirm_second_factor` where the password is not enough, `confirm_factor_change` before a factor is added (failures count toward the throttle); the request field → `schemas/step_up.py` `FactorConfirmation`.
 - Per-account sign-in lockout → `services/login_throttle.py` (`assert_not_locked`, `register_failure`, `register_success`); single-use sign-in tokens → `services/pending_token.py`.
 - Agent tokens (issue #361) → `services/agent_tokens.py` (`mint`, `authenticate`, `effective_scopes`); never log a token or part of it.
 - Per-exam pseudonym version guard and the SHA-256 to HMAC rename → `services/pseudonyms.py` (`require_pseudonym_version`, `rekey`).
@@ -67,5 +67,5 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## LaTeX
 
-- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`; the `latex-assets` directory → `texrunner.ASSETS_DIR`.
+- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`; the `latex-assets` directory → `texrunner.ASSETS_DIR`; starting any tool on a document from outside → `texrunner._run`, which puts it into `services/tex_box.py`.
 - TeX `%` comments (masked keeping offsets, or one line's comment start) → `services/latex_comments.py` `mask_comments` / `comment_start`; the frontend keeper is `mapComments`.

@@ -30,7 +30,7 @@ describe('a sheet with team sign-up switched off', () => {
   afterEach(cleanup);
 
   it('still takes waiting teams over and offers the existing link', async () => {
-    syncSignup.mockResolvedValue({ items: [item], added: 0, skipped: 0, graded: 0, state: live });
+    syncSignup.mockResolvedValue({ items: [item], added: [], skipped: 0, graded: 0, state: live });
     render(SheetUsePage);
     await vi.waitFor(() => expect(syncSignup).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'c', group: 'g' })));
     expect(await screen.findByText(translate('gradebook.signup.buttonLive'))).toBeTruthy();

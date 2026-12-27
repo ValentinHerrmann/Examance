@@ -20,6 +20,7 @@
     if (w.kind === "unknownId") return translate("scanning.pageNotes.unknownId", { fileName: w.fileName, id: w.id });
     if (w.kind === "sharedId") return translate("scanning.pageNotes.sharedId", { fileName: w.fileName, id: w.id });
     if (w.kind === "inferredPages") return translate("scanning.pageNotes.inferred", { student: w.student, pages: w.pages.join(", ") });
+    if (w.kind === "unprintedPages") return translate("scanning.pageNotes.unprinted", { student: w.student, pages: w.pages.join(", ") });
     if (w.kind === "repeatedPages") return translate(w.graded ? "scanning.pageNotes.repeatedGraded" : "scanning.pageNotes.repeated", { student: w.student, pages: w.pages.join(", ") });
     if (w.kind === "studentUnreadable") return translate("scanning.pageNotes.studentUnreadable", { student: w.student });
     if (w.kind === "versionMismatch") return translate("versions.scan.mismatch", { student: w.student, scanned: w.scanned, planned: w.planned });
@@ -30,7 +31,7 @@
   let pageNotes = $derived.by(() => {
     const notes = warnings.flatMap((w) => {
       const text = pageNote(w);
-      const arrange = w.kind === "missingPages" || w.kind === "inferredPages";
+      const arrange = w.kind === "missingPages" || w.kind === "inferredPages" || w.kind === "unprintedPages";
       return text === null ? [] : [{ key: `${text}\u0000${arrange ? w.submissionId : ""}`, text, rearrange: arrange ? { id: w.submissionId, label: w.student } : undefined }];
     });
     // Same text for two students (same name) keeps both, each with its own "Arrange pages" link.

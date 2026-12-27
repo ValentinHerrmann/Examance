@@ -8,6 +8,8 @@
   import { t, translate } from "#lib/i18n";
   import { listPasskeys } from "#lib/api/webauthn";
   import { lockSession } from "#lib/db/hygiene";
+  import FactorConfirmDialog from "#lib/components/security/FactorConfirmDialog.svelte";
+  import { ConfirmationCancelledError } from "#lib/services/keyEnvelopeService";
   import { addPasskey } from "#lib/services/passkeyRegistration";
   import { isUnlocked, sessionStore } from "#lib/stores/session";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
@@ -31,6 +33,7 @@
   let onlyOldPasskeys = $state(false);
   let deferred = $state(readDeferred());
   let creating = $state(false);
+  let confirmDialog: FactorConfirmDialog;
   let createError = $state("");
 
   let vars = $derived({ from: domainMove?.from ?? "", host: newHost() });
@@ -67,10 +70,11 @@
     creating = true;
     createError = "";
     try {
-      await addPasskey(teacherId, null);
+      await addPasskey(teacherId, null, confirmDialog.confirm);
       rememberOldPasskeySignIn(false);
       onlyOldPasskeys = false;
-    } catch {
+    } catch (err) {
+      if (err instanceof ConfirmationCancelledError) return;
       createError = translate("domainMove.createFailed");
     } finally {
       creating = false;
@@ -119,3 +123,5 @@
   busy={creating}
   error={createError}
 />
+
+<FactorConfirmDialog bind:this={confirmDialog} />

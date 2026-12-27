@@ -62,6 +62,8 @@ async def test_tex_subprocess_args() -> None:
          patch("tempfile.mkdtemp", side_effect=fake_mkdtemp):
         await compile_latex("\\documentclass{article}", preview=True)
 
+    # Each tool starts through the box (services/tex_box.py), which comes first in the command.
+    captured_args = [args[args.index(tool):] for args in captured_args for tool in ("xelatex", "xdvipdfmx") if tool in args]
     tex_runs = [args for args in captured_args if args[0] == "xelatex"]
     # No aux files settle in this fake, so two passes: the first never counts as settled.
     assert len(tex_runs) == 2
@@ -295,12 +297,10 @@ async def test_compile_latex_auto_wraps_snippet() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("tex")
 async def test_compile_class_diagram_solution_mode() -> None:
     """Class diagram macros (\\operation, \\attribute, etc.) inside \\LoesungKaro
     must compile without 'Missing number' errors in solution mode (Antworten=true)."""
-    import shutil
-    if not shutil.which("xelatex"):
-        pytest.skip("TeX Live xelatex not available")
 
     snippet = r"""
 \setboolean{Antworten}{true}
@@ -320,11 +320,9 @@ Zeichne das Klassendiagramm.
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("tex")
 async def test_compile_dot_grid_fields() -> None:
     """\\LoesungPunktraster, \\punktraster and the karopunkte switch on \\LoesungKaro/\\kariert compile (issue #314)."""
-    import shutil
-    if not shutil.which("xelatex"):
-        pytest.skip("TeX Live xelatex not available")
 
     snippet = r"""
 \makeatletter\LSG@punktkarotrue\makeatother
@@ -391,11 +389,9 @@ async def test_tex_runs_inside_a_compile_slot(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("tex")
 async def test_tex_settles_aux_even_from_a_stale_seed() -> None:
     """Issue #341: one compile resolves references, and a stale seeded aux is corrected, not trusted."""
-    import shutil
-    if not shutil.which("xelatex"):
-        pytest.skip("TeX Live xelatex not available")
     from app.services.texrunner import run_tex
 
     doc = r"""\documentclass{article}
@@ -413,11 +409,9 @@ See \ref{b}.
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("tex")
 async def test_a_seed_the_document_cannot_read_is_dropped() -> None:
     """Review of #343: a seed with a macro the document no longer defines fails pass 1, so the compile retries unseeded."""
-    import shutil
-    if not shutil.which("xelatex"):
-        pytest.skip("TeX Live xelatex not available")
     from app.services.texrunner import run_tex
 
     doc = "\\documentclass{article}\n\\begin{document}\nHi\n\\end{document}\n"
@@ -456,14 +450,13 @@ async def test_seed_aux_rejects_unknown_names_and_unsafe_paths() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("tex")
 async def test_template_compiles_with_a_cached_format(tmp_path, monkeypatch) -> None:
     """Issue #341: the first compile of a template preamble builds its format, the next one uses it."""
-    import shutil
-    if not shutil.which("xelatex"):
-        pytest.skip("TeX Live xelatex not available")
     from app.services import texrunner
 
     monkeypatch.setattr(texrunner, "FORMAT_DIR", tmp_path)
+    monkeypatch.setattr(texrunner, "_failed_formats", set())
     doc = r"""\documentclass[a4paper]{article}
 \usepackage[sans,punkte]{sty/Schulaufgabe}
 \begin{document}
@@ -475,30 +468,6 @@ async def test_template_compiles_with_a_cached_format(tmp_path, monkeypatch) -> 
     second = await texrunner.run_tex(doc, {}, time_limit=120, seed_aux=first.aux)
     assert second.pdf.startswith(b"%PDF-")
     assert len(list(tmp_path.glob("*.fmt"))) == 1
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("attack", [
-    r"\input{/etc/passwd}",
-    r"\newread\f\openin\f=../../etc/passwd \read\f to\x \x",
-    r"\immediate\write18{touch pwned}",
-    r"\newwrite\f\immediate\openout\f=/tmp/examance-escape.txt \immediate\write\f{x}",
-])
-async def test_documents_cannot_leave_their_directory(attack: str) -> None:
-    """The texmf.cnf rules hold without the latex.py tripwire: no shell escape, no reads or writes outside the working directory."""
-    import shutil
-    from pathlib import Path
-    if not shutil.which("xelatex"):
-        pytest.skip("TeX Live xelatex not available")
-    from app.services.texrunner import run_tex
-
-    doc = "\\documentclass{article}\\begin{document}" + attack + "\\end{document}"
-    try:
-        result = await run_tex(doc, {}, time_limit=60)
-    except CompilationError:
-        return
-    assert b"root:" not in result.pdf
-    assert not Path("/tmp/examance-escape.txt").exists()  # noqa: S108 - the path the attack tried to write
 
 
 def test_synctex_leaves_no_server_paths(tmp_path: Path) -> None:

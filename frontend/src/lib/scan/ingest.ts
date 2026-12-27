@@ -7,7 +7,7 @@ import { studentRepository } from "#lib/repositories/studentRepository";
 import type { StudentRecord } from "#lib/db/schema";
 import { createOmrRun, type OmrRunInfo } from "#lib/grading/omrSettings";
 import { readWithTemplates, TEMPLATE_FIT_MIN, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
-import { examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
+import { examTag, isExtraSheetCode, isPrintedPage, parsePageCode } from "#lib/exam/pageCodes";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { codeVersionLabel, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
@@ -253,18 +253,19 @@ class ScanPass {
 
     const tag = examTag(this.deps.examId);
     let texts = await decodeQr(this.deps.qrPool, imageData);
-    if (this.deps.pageCodes && retry && !texts.some((t) => parsePageCode(t) || isExtraSheetCode(t))) texts = [...texts, ...(await retry())];
+    if (this.deps.pageCodes && retry && !texts.some(isUsableCode)) texts = [...texts, ...(await retry())];
     const codes = classifyCodes(texts, tag, this.roster.ids);
     if (codes.foreign) this.warnings.push({ kind: "foreignPage", fileName });
     // An unknown ID is noted only after the whole upload: a sticker read later may still name its student (`resolveIds`).
     if (codes.unknownId && !this.idFiles.has(codes.unknownId)) this.idFiles.set(codes.unknownId, fileName);
     if (codes.sticker && !codes.foreign) this.learned.add(codes.sticker);
     if (codes.extra) pageRef.extra = true;
+    if (codes.unprintedPage !== undefined) pageRef.unprintedPage = codes.unprintedPage;
     // Pages are stored exactly as scanned, never painted over: an uncut name corner stays visible, as exports must show the original (issue #211).
     const booklet = this.collector.addPage(codes.student, pageRef, { foreign: codes.foreign, unknownId: codes.unknownId });
     this.report.set(pageRef, { ...where, codes: describeCodes(codes), student: studentSourceOf(codes) });
     if (codes.page !== undefined) this.placeCoded(booklet, pageRef, codes.page, codeVersionLabel(codes.version));
-    else if (this.deps.pageCodes) await this.inferPage(booklet, pageRef);
+    else if (this.deps.pageCodes && pageRef.unprintedPage === undefined) await this.inferPage(booklet, pageRef);
     await this.detectOmr(fileName, imageData, booklet, pageRef);
     this.deps.monitor?.checkMemoryHealth();
   }
@@ -292,7 +293,7 @@ class ScanPass {
 
   // Reuses the imageData rasterized for the QR decode. The template page is the one the page code names; without codes a booklet page maps 1:1 to the blank template's page index (the exam's own page order).
   private async detectOmr(fileName: string, imageData: ImageData, booklet: StudentBooklet, pageRef: PdfPageRef): Promise<void> {
-    if (!this.deps.omrPool || pageRef.extra) return;
+    if (!this.deps.omrPool || pageRef.extra || pageRef.unprintedPage !== undefined) return;
     // The booklet's version's templates only: a B page never reads with A's boxes.
     const ctx = await this.deps.getOmrContext(booklet.versionLabel);
     if (!ctx) return;
@@ -337,6 +338,12 @@ class ScanPass {
       this.warnings.push({ kind: "omrFailed", fileName, error });
     }
   }
+}
+
+/** An extra sheet's code, or a page code naming a page that can carry one. */
+function isUsableCode(text: string): boolean {
+  const code = parsePageCode(text);
+  return code ? isPrintedPage(code) : isExtraSheetCode(text);
 }
 
 /** One OMR settings snapshot covers the whole batch. A storage failure throws with the earlier booklets already saved (no rollback); the caller reports it. */

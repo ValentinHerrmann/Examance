@@ -4,12 +4,14 @@ import { db } from '#lib/db/db';
 import { deleteSubmissionRows, getSubmissionRow, getSubmissionRows, putSubmissionRows, type BlobParts } from '#lib/db/submissionRows';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptSubmission, decryptSubmission } from '#lib/db/dbEncryption';
-import { enqueueOrThrow } from '#lib/services/offlineQueue';
+import { enqueueOrThrow, enqueueRequest } from '#lib/services/offlineQueue';
+import { mustQueueBehind, serverWrite, waitingWrites } from '#lib/repositories/serverWrite';
 import type { SubmissionRecord } from '#lib/db/schema';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey, pseudonymBase } from '#lib/crypto/pseudonymKey';
 import { examRepository } from '#lib/repositories/examRepository';
 import { mapApiToSubmissionRecord } from '#lib/repositories/resultMapping';
+import { withQueuedLayer } from '#lib/services/sheetWrites';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
@@ -46,9 +48,10 @@ export async function fetchScanAt(path: string): Promise<SealedScan | null> {
 
 /** The server's submissions of one exam (also the mover's read), scans one at a time as bytes; throws for a flagged scan it cannot read, never drops it. */
 export async function fetchServerSubmissions(examId: string, opts: SubmissionListOpts = {}): Promise<SubmissionRecord[]> {
+  const waiting = waitingWrites();
   // silentError: a failed read throws and the caller reports it; never "no submissions".
   const rawList = await api.get<ApiSchemas['SubmissionResponse'][]>(`/exams/${examId}/submissions${opts.includeAnnotations ? '?include_annotations=true' : ''}`, { silentError: true });
-  const rows = rawList.map((s) => mapApiToSubmissionRecord(s, examId));
+  const rows = rawList.map((s) => mapApiToSubmissionRecord(withQueuedLayer(s, waiting), examId));
   if (!opts.includeScans) return rows;
   return mapInBatches(rows, SCAN_FETCH_BATCH, async (row) => {
     if (!row.hasScan) return row;
@@ -75,6 +78,8 @@ export class AnnotationsChangedError extends Error {
 
 type PayloadOpts = {
   clearAnnotations?: boolean;
+  /** The teacher looked through the marks an AI agent wrote. */
+  annotationsChecked?: boolean;
   omitScan?: boolean;
   /** IV of the layer the writer started from (null = none); absent skips the server's compare-and-set. */
   ifAnnotationIv?: Uint8Array | null;
@@ -101,6 +106,7 @@ export async function submissionServerPayload(submission: SubmissionRecord, opts
     annotation_ciphertext_b64: submission.annotationCt ? uint8ArrayToBase64(submission.annotationCt) : undefined,
     annotation_iv_b64: submission.annotationIv ? uint8ArrayToBase64(submission.annotationIv) : undefined,
     clear_annotations: opts.clearAnnotations ?? false,
+    ...(opts.annotationsChecked ? { annotations_checked: true } : {}),
     ...(opts.ifAnnotationIv === undefined ? {} : { if_annotation_iv_b64: opts.ifAnnotationIv ? uint8ArrayToBase64(opts.ifAnnotationIv) : null }),
   };
 }
@@ -110,16 +116,19 @@ function mergeStoredRow(
   stored: SubmissionRecord | undefined,
   encrypted: SubmissionRecord,
   plain: SubmissionRecord,
-  opts: { clearAnnotations?: boolean; clearTotal?: boolean; omitScan?: boolean }
+  opts: { clearAnnotations?: boolean; annotationsChecked?: boolean; clearTotal?: boolean; omitScan?: boolean }
 ): SubmissionRecord {
   if (!stored) return encrypted;
-  const merged = { ...encrypted };
+  const keepsLayer = !plain.annotationCt && !opts.clearAnnotations;
+  // Like the server: the agent's time stays until the teacher looked through the sheet or the layer is gone.
+  const settled = keepsLayer ? false : !plain.annotationCt || opts.annotationsChecked;
+  const merged = { ...encrypted, annotationAgentAt: settled ? undefined : stored.annotationAgentAt };
   // A grading save carries the scan it loaded, which a later scan may have extended; `omitScan` keeps the stored one.
   if (!plain.scanCt || opts.omitScan) {
     merged.scanCt = stored.scanCt;
     merged.scanIv = stored.scanIv;
   }
-  if (!plain.annotationCt && !opts.clearAnnotations) {
+  if (keepsLayer) {
     merged.annotationCt = stored.annotationCt;
     merged.annotationIv = stored.annotationIv;
   }
@@ -159,6 +168,14 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
   const payload = await submissionServerPayload(submission, opts);
   // Cleared annotations go to the trash of this action's group (issue #125).
   const headers = trashHeaders({ group: opts.group });
+  const scoreUrl = `${url}/${submission.id}/score`;
+  const clearsTotal = opts.clearTotal && submission.totalScore === undefined;
+  // A grading save waits behind older ones of its sheet, so the total never belongs to other points than the stored ones.
+  if (opts.omitScan && !opts.noQueue && (await mustQueueBehind(submission.id))) {
+    enqueueRequest(url, 'POST', payload, headers);
+    if (clearsTotal) enqueueRequest(scoreUrl, 'PATCH', { total_score: null });
+    return;
+  }
   try {
     await api.post(url, payload, { silentError: true, headers });
   } catch (err) {
@@ -166,8 +183,7 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
     if (opts.noQueue) throw err;
     enqueueOrThrow(err, url, 'POST', payload, headers);
   }
-  if (!opts.clearTotal || submission.totalScore !== undefined) return;
-  const scoreUrl = `${url}/${submission.id}/score`;
+  if (!clearsTotal) return;
   try {
     await api.patch(scoreUrl, { total_score: null }, { silentError: true });
   } catch (err) {
@@ -214,12 +230,13 @@ export const submissionRepository = {
       return raw ? (await openRows([raw], key))[0] : null;
     } else {
       try {
+        const waiting = waitingWrites();
         // The scan comes as raw bytes beside the JSON, in parallel (issue #414).
         const [s, scan] = await Promise.all([
           api.get<ApiSchemas['SubmissionResponse']>(`/exams/${examId}/submissions/${id}?include_scan=false`, { silentError: true }),
           withScan ? fetchServerScan(examId, id) : null,
         ]);
-        const record = mapApiToSubmissionRecord(s, examId);
+        const record = mapApiToSubmissionRecord(withQueuedLayer(s, waiting), examId);
         if (scan) {
           record.scanCt = scan.ct;
           record.scanIv = scan.iv;
@@ -253,6 +270,13 @@ export const submissionRepository = {
     } finally {
       emitExamChanged(submission.examId);
     }
+  },
+
+  /** Writes the total alone (server mode), or clears it; it waits behind the sheet's queued saves. */
+  async setServerTotal(examId: string, id: string, total: number | undefined): Promise<void> {
+    markStatisticsDirty(examId);
+    await serverWrite('PATCH', `/exams/${examId}/submissions/${id}/score`, { total_score: total ?? null }, { behindSheet: id });
+    emitExamChanged(examId);
   },
 
   /** Deletes a submission with its scores. Unless `opts.permanent`, a copy goes to the trash (the server's, or this browser's in hybrid mode; issue #125). */
@@ -308,6 +332,7 @@ export const submissionRepository = {
       sub.totalScore = undefined;
       sub.annotationCt = undefined;
       sub.annotationIv = undefined;
+      sub.annotationAgentAt = undefined;
       sub.hasAnnotations = false;
       const encrypted = await encryptSubmission(sub, key);
       await putSubmissionRows([encrypted]);

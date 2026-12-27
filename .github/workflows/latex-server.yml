@@ -1,0 +1,86 @@
+name: LaTeX server checks
+
+# The LaTeX tests with the real TeX Live, inside the built backend image and with the limits the `latex` service has
+# (deploy/docker-compose.deploy.yml). ci.yml runs the same files without TeX, where the ones that need it skip.
+# A TeX Live update changes the Dockerfile or latex-texlive/, so it runs these too.
+on:
+  pull_request:
+    paths:
+      - backend/Dockerfile
+      - backend/latex-assets/**
+      - backend/latex-texlive/**
+      - backend/latex-warmup/**
+      - backend/app/latex_worker.py
+      - backend/app/services/latex.py
+      - backend/app/services/tex_box.py
+      - backend/app/services/texrunner.py
+      - backend/tests/conftest.py
+      - backend/tests/test_latex*.py
+      - backend/tests/test_tex_box.py
+      - docker-compose.yml
+      - deploy/docker-compose.deploy.yml
+      - .github/workflows/latex-server.yml
+  workflow_dispatch:
+
+concurrency:
+  group: latex-server-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: LaTeX tests in the backend image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Usually minutes: the TeX Live layer comes from the deploys' build cache.
+      - name: Build the backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./backend
+          load: true
+          cache-from: type=gha
+          tags: examance-backend:ci
+      # The locked dev dependencies on top, for pytest; hash-checked wheels only, as in ci.yml.
+      - name: Add the test tools
+        run: |
+          docker build --builder default -t examance-backend:test -f - backend <<'EOF'
+          FROM examance-backend:ci
+          USER root
+          RUN uv export --frozen --all-extras --no-emit-project -o /tmp/requirements.txt \
+           && uv pip install --system --no-cache --require-hashes --no-build -r /tmp/requirements.txt
+          USER appuser
+          EOF
+      - name: LaTeX tests
+        run: |
+          docker run --rm --read-only --tmpfs /tmp:size=512m --cap-drop ALL --security-opt no-new-privileges:true \
+            --memory 1g --memory-swap 1g --pids-limit 256 \
+            --network none -e HOME=/tmp -e REQUIRE_TEX=1 -v "$PWD/backend/tests:/app/tests:ro" examance-backend:test \
+            python -m pytest -p no:cacheprovider -q -rs \
+            tests/test_tex_box.py tests/test_latex.py tests/test_latex_isolation.py tests/test_latex_worker.py
+      # The deploy compose file as it ships: migrate, start, warm up, and which program each service starts with.
+      - name: First process of the services
+        env:
+          BACKEND_IMAGE: examance-backend:ci
+        run: |
+          set -euo pipefail
+          sed "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=$BACKEND_IMAGE|" deploy/env.preview.example > "$RUNNER_TEMP/stack.env"
+          for name in SECRET_KEY POSTGRES_PASSWORD INITIAL_ADMIN_PASSWORD; do
+            sed -i "/^$name=/d" "$RUNNER_TEMP/stack.env"
+            echo "$name=$(openssl rand -hex 32)" >> "$RUNNER_TEMP/stack.env"
+          done
+          stack() { docker compose -p ci -f deploy/docker-compose.deploy.yml --env-file "$RUNNER_TEMP/stack.env" "$@"; }
+          trap '[ $? = 0 ] || stack logs --tail 50 backend latex; stack down -v >/dev/null 2>&1' EXIT
+          stack --profile tools run --rm -T migrate
+          stack up -d --wait backend latex
+          test "$(stack exec -T backend cat /proc/1/comm)" = uvicorn
+          test "$(stack exec -T latex cat /proc/1/comm)" = tini
+          stack exec -T latex sh /app/latex-warmup/warmup.sh
+          stack exec -T backend python -m app.cli --help >/dev/null
+          # The development stack starts the API the same way.
+          SECRET_KEY=x POSTGRES_PASSWORD=x docker compose -f docker-compose.yml config --format json | jq -e '.services.backend.entrypoint == []'

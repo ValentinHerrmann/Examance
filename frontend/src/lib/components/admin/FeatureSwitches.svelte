@@ -4,6 +4,7 @@
   import ModuleBlocks from "./ModuleBlocks.svelte";
   import { t } from "#lib/i18n";
   import { Switch } from "#lib/components/ui";
+  import { serverLatexInstalled } from "#lib/stores/capabilities";
 
   interface Props {
     features: AccountFeatures;
@@ -19,7 +20,8 @@
 
 <div class="flex min-w-0 flex-col gap-2">
   {#each ACCOUNT_FEATURES as key (key)}
-    <Switch checked={features[key]} {disabled} label={$t(`admin.features.${key}`)} onChange={(value) => onChange({ [key]: value })} />
+    {@const noEffect = key === "server_latex" && !$serverLatexInstalled}
+    <Switch checked={features[key]} disabled={disabled || noEffect} label={noEffect ? $t("admin.features.serverLatexMissing") : $t(`admin.features.${key}`)} onChange={(value) => onChange({ [key]: value })} />
   {/each}
   <ModuleBlocks blocked={features.blocked_modules} {disabled} onChange={(list) => onChange({ blocked_modules: list })} />
   {#if !compact}

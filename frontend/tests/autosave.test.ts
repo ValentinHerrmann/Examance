@@ -133,6 +133,21 @@ describe('createAutosave', () => {
     expect(hasUnsavedAutosave()).toBe(false);
   });
 
+  it('flushUnsaved writes only an unsaved edit: waiting or failed, never an idle or saved form', async () => {
+    const run = vi.fn(async () => {});
+    const save = createAutosave({ run, delayMs: 10_000 });
+    await save.flushUnsaved();
+    expect(run).not.toHaveBeenCalled();
+    run.mockRejectedValueOnce(new Error('offline'));
+    save.schedule();
+    await save.flushUnsaved();
+    expect(get(save).state).toBe('error');
+    await save.flushUnsaved();
+    expect(get(save).state).toBe('saved');
+    await save.flushUnsaved();
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
   describe('a save refused as stale (#465)', () => {
     const setup = () => {
       const run = vi.fn<() => Promise<void>>().mockRejectedValueOnce(stale()).mockResolvedValue(undefined);

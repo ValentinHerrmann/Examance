@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 _PR_SET_DUMPABLE = 4
 
-# A tripwire for the obvious ways a document asks for a file outside its directory, not the boundary (that is the worker container): TeX can build paths in many ways.
+# A tripwire for the obvious ways a document asks for a file outside its directory, not the boundary (that is the box every tool runs in, services/tex_box.py).
 _ABSOLUTE_OR_PARENT_PATH = re.compile(
     r"\\(?:input|include|InputIfFileExists|openin|openout|write|read|usepackage|RequirePackage"
     r"|lstinputlisting|includegraphics|import|subimport|verbatiminput)"
@@ -110,7 +110,9 @@ async def compile_latex(
     seed_aux: dict[str, bytes] | None = None,
     synctex: bool = False,
 ) -> TexResult:
-    """Compile *latex_source* and return the PDF and aux files (with *synctex* also the gzipped SyncTeX, issue #347). *binary_files* are teacher resources by flat name, validated so they cannot escape the workdir or shadow a .sty; *logo* is the logo; *seed_aux* the previous compile's aux files (TeX reads them as code, so they pass the same path tripwire)."""
+    """Compile *latex_source* (OSError when this server compiles no LaTeX) and return the PDF and aux files (with *synctex* also the gzipped SyncTeX, issue #347). *binary_files* are teacher resources by flat name, validated so they cannot escape the workdir or shadow a .sty; *logo* is the logo; *seed_aux* the previous compile's aux files (TeX reads them as code, so they pass the same path tripwire)."""
+    if not settings.server_latex_available:
+        raise OSError("LATEX_WORKER_URL is not set, so this server compiles no LaTeX")
     reject_unsafe_paths(latex_source)
     seed_aux = seed_aux or {}
     for blob in seed_aux.values():

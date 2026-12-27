@@ -60,6 +60,7 @@ export const settings = {
         recommended: 'Empfohlen',
         serverTitle: 'Server',
         serverText: 'Kompiliert auf dem Server: langsamer und ohne Live-Vorschau. Für Geräte, auf denen die Kompilierung im Browser nicht läuft.',
+        notInstalled: 'Die Kompilierung auf dem Server ist auf dieser Installation nicht eingerichtet.',
         previewHeading: 'Vorschau im Aufgabeneditor',
         previewDrawn: 'Gezeichnete Seiten (schnell)',
         previewExact: 'Exaktes PDF',

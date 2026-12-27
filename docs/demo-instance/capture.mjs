@@ -376,7 +376,7 @@ async function guide() {
     await page.keyboard.press('Escape');
   }
   if (g('compile-error')) {
-    // An unknown macro in an unsaved edit; the dialog is closed without saving.
+    // An unknown macro for the screenshot; the editor saves by itself, so the line is removed again before closing (closing saves).
     const ed = await editExercise(page, 'Caesar-Verschlüsselung');
     await ed.locator('.cm-content').first().click();
     await page.keyboard.press('Control+End');
@@ -385,6 +385,14 @@ async function guide() {
     await page.getByText(/Wahrscheinliche Ursache/).first().waitFor({ timeout: 900000 });
     await page.waitForTimeout(3000);
     await shot(page, 'guide-compile-error');
+    await ed.locator('.cm-content').first().focus();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Shift+Home');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    if ((await ed.locator('.cm-content').first().innerText()).includes('Lsungsfeld')) throw new Error('the test macro is still in the exercise');
+    await page.keyboard.press('Escape');
+    await ed.waitFor({ state: 'hidden' });
   }
   if (g('exam-exercises')) {
     await go(page, `/exam/${ids['10b']}/content`, 6000);

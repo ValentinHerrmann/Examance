@@ -13,6 +13,15 @@ describe('scan PDFs (issue #220)', () => {
     expect(back.getPages().map((p) => placeholderOf(lib, p))).toEqual([null, 3]);
   });
 
+  it('embeds the placeholder font once per document', async () => {
+    const doc = await lib.PDFDocument.create();
+    for (let page = 1; page <= 5; page++) await addPlaceholderPage(lib, doc, page);
+    const back = await lib.PDFDocument.load(await doc.save());
+    const fonts = back.context.enumerateIndirectObjects().filter(([, o]) => o instanceof lib.PDFDict && o.get(lib.PDFName.of('Type')) === lib.PDFName.of('Font'));
+    expect(fonts).toHaveLength(1);
+    expect(back.getPages().map((p) => placeholderOf(lib, p))).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it('keeps the original A3 pages through a rebuild of the scan', async () => {
     const original = await lib.PDFDocument.create();
     original.addPage(A3);

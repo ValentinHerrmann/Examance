@@ -10,6 +10,7 @@ export const common = {
     saveConflict: {
         title: 'Inzwischen anderswo gespeichert',
         message: 'Dies wurde inzwischen an anderer Stelle gespeichert (in einem anderen Tab, auf einem anderen Gerät oder vom Agenten). Ihre Änderungen hier sind noch nicht gespeichert.\n\nMeine Änderungen behalten: Ihre Änderungen überschreiben die neuere gespeicherte Fassung.\nGespeicherte Fassung übernehmen: Ihre Änderungen hier werden verworfen.',
+        sheetMessage: 'Dies wurde inzwischen an anderer Stelle gespeichert (in einem anderen Tab, auf einem anderen Gerät oder vom Agenten). Ihre Änderungen hier sind noch nicht gespeichert.\n\nMeine Änderungen behalten: Die Aufgaben, die Sie hier geändert haben, und die Markierungen dieser Seite bleiben; alle anderen Punkte kommen aus der gespeicherten Fassung.\nGespeicherte Fassung übernehmen: Ihre Änderungen hier werden verworfen.',
         keepMine: 'Meine Änderungen behalten',
         takeTheirs: 'Gespeicherte Fassung übernehmen',
         later: 'Später entscheiden',

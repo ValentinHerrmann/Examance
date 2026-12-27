@@ -1,6 +1,6 @@
 /** Stored scan PDFs (issue #220, docs/dev/multi_sheet_exams.md): placeholders for pages not scanned yet, the original A3 scan kept as an attachment, A3 booklet sheets split into A4 halves and tilted pages turned straight. Nothing here ever drops a scanned page. */
 
-import type { PDFDocument, PDFPage, PDFRawStream } from 'pdf-lib';
+import type { PDFDocument, PDFFont, PDFPage, PDFRawStream } from 'pdf-lib';
 import { round2 } from '#lib/utils/decimals';
 
 type PdfLib = typeof import('pdf-lib');
@@ -13,11 +13,20 @@ const STRAIGHTENED_KEY = 'ExamanceStraightened';
 export const ORIGINAL_SCAN_NAME = 'original-scan.pdf';
 const A4: [number, number] = [595.28, 841.89];
 
+const placeholderFonts = new WeakMap<PDFDocument, PDFFont>();
+
+/** The placeholders' font, embedded once per document. */
+async function placeholderFont(lib: PdfLib, doc: PDFDocument): Promise<PDFFont> {
+  const font = placeholderFonts.get(doc) ?? (await doc.embedFont(lib.StandardFonts.Helvetica));
+  placeholderFonts.set(doc, font);
+  return font;
+}
+
 /** Appends a placeholder for printed page *page*: says which page is missing and is filled by a later scan of it. */
 export async function addPlaceholderPage(lib: PdfLib, doc: PDFDocument, page: number, size: [number, number] = A4): Promise<PDFPage> {
   const placeholder = doc.addPage(size);
   placeholder.node.set(lib.PDFName.of(MISSING_KEY), lib.PDFNumber.of(page));
-  const font = await doc.embedFont(lib.StandardFonts.Helvetica);
+  const font = await placeholderFont(lib, doc);
   const lines = [`Seite ${page} fehlt / Page ${page} missing`, 'Wird beim Scannen ersetzt oder unter „Seiten ordnen“ zugeordnet.', 'Replaced when scanned, or assigned under "Arrange pages".'];
   lines.forEach((text, i) => {
     const sizePt = i === 0 ? 18 : 11;

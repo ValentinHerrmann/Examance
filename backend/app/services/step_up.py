@@ -1,4 +1,4 @@
-"""Fresh factor confirmation for sensitive actions of a signed-in account (agent tokens, issue #361; replacing the data key or the recovery code). One factor is proven again inside the request; failures count toward the sign-in throttle. Answers 403, never 401: the app reads a 401 outside /auth as an expired session."""
+"""Fresh factor confirmation for sensitive actions of a signed-in account (agent tokens, issue #361; replacing the data key, the recovery code or the backup codes, adding a factor). One factor is proven again inside the request; failures count toward the sign-in throttle. Answers 403, never 401: the app reads a 401 outside /auth as an expired session."""
 from __future__ import annotations
 
 import time
@@ -12,7 +12,7 @@ from app.errors import api_error
 from app.models.teacher import Teacher
 from app.schemas.step_up import FactorConfirmation
 from app.services import audit as audit_svc
-from app.services import login_throttle
+from app.services import auth_policy, login_throttle
 from app.services import mfa as mfa_svc
 from app.services import webauthn as webauthn_svc
 from app.services.crypto import verify_password_async
@@ -118,6 +118,21 @@ async def confirm_second_factor(
     if confirmation is None or confirmation.factor == "password":
         raise confirmation_required()
     await confirm_factor(db, request, teacher, confirmation)
+
+
+async def must_confirm(db: AsyncSession, session: PendingSession) -> bool:
+    """False only while the account is still being set up: it has no second factor to confirm with."""
+    return session.scope == "full" or await auth_policy.is_enrollment_complete(db, session.teacher)
+
+
+async def confirm_factor_change(
+    db: AsyncSession, request: Request, session: PendingSession, confirmation: FactorConfirmation | None
+) -> bool:
+    """Before *session* adds a factor or replaces the backup codes: `confirm_second_factor`. False = the account is still being set up, so there is none to confirm with. Call it under `lock_current` and before any write: a refusal commits."""
+    if not await must_confirm(db, session):
+        return False
+    await confirm_second_factor(db, request, session.teacher, confirmation)
+    return True
 
 
 async def _confirm_passkey(

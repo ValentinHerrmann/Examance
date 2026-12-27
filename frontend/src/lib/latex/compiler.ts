@@ -3,7 +3,8 @@
 import { errorText } from '#lib/utils/errorText';
 import { api } from '#lib/api/client';
 import { translate } from '#lib/i18n';
-import { featureEnabled } from '#lib/stores/capabilities';
+import { get } from 'svelte/store';
+import { featureEnabled, serverLatexInstalled } from '#lib/stores/capabilities';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { mergeResources, type LatexResourceFile } from './resources';
 import { loadLatexAssets } from './assets';
@@ -332,7 +333,7 @@ export async function compileLatex(
 export function fallBackToServer(err: unknown): boolean {
   if (!(err instanceof LocalEngineFailedError)) return false;
   if (featureEnabled('server_latex')) return true;
-  if (err instanceof LocalEngineUnavailableError) throw new Error(translate('misc.compiler.engineUnavailable'));
+  if (err instanceof LocalEngineUnavailableError) throw new Error(translate(get(serverLatexInstalled) ? 'misc.compiler.engineUnavailable' : 'misc.compiler.engineUnavailableNoServer'));
   return false;
 }
 

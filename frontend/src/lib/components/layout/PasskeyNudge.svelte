@@ -5,14 +5,16 @@
   import { Alert, Button } from "#lib/components/ui";
   import { t } from "#lib/i18n";
   import { dismissPasskeyNudge, openedBy, passkeyNudgeDismissed } from "#lib/auth/passkeyDevice";
+  import FactorConfirmDialog from "#lib/components/security/FactorConfirmDialog.svelte";
   import { addPasskey } from "#lib/services/passkeyRegistration";
-  import { passkeyWrapIds } from "#lib/services/keyEnvelopeService";
+  import { ConfirmationCancelledError, passkeyWrapIds } from "#lib/services/keyEnvelopeService";
   import { isUnlocked, sessionStore } from "#lib/stores/session";
   import { workspaceStatusStore } from "#lib/stores/workspaceState";
   import { hasPlatformAuthenticator } from "#lib/webauthn/client";
 
   let show = $state(false);
   let adding = $state(false);
+  let confirmDialog: FactorConfirmDialog;
   let outcome = $state<"added" | "failed" | null>(null);
   /** The session this check ran for; a new sign-in checks again. */
   let checkedFor: string | null = null;
@@ -34,11 +36,11 @@
     if (adding || !teacherId) return;
     adding = true;
     try {
-      const { wrap } = await addPasskey(teacherId, null);
+      const { wrap } = await addPasskey(teacherId, null, confirmDialog.confirm);
       outcome = wrap === "opensData" ? "added" : "failed";
       if (wrap === "opensData") dismissPasskeyNudge();
-    } catch {
-      outcome = "failed";
+    } catch (err) {
+      if (!(err instanceof ConfirmationCancelledError)) outcome = "failed";
     } finally {
       adding = false;
     }
@@ -84,3 +86,5 @@
     </Alert>
   {/if}
 {/if}
+
+<FactorConfirmDialog bind:this={confirmDialog} />

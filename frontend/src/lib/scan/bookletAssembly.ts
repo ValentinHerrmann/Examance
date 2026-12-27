@@ -154,11 +154,13 @@ export async function assembleBooklet(
   if (missing.length) warnings.push({ kind: "missingPages", student: label, pages: missing, submissionId });
   const inferred = booklet.pageRefs.flatMap((r) => (r.inferred && r.page !== undefined && placed.has(r) ? [r.page] : []));
   if (inferred.length) warnings.push({ kind: "inferredPages", student: label, pages: inferred, submissionId });
+  const unprinted = [...new Set(booklet.pageRefs.flatMap((r) => r.unprintedPage ?? []))];
+  if (unprinted.length) warnings.push({ kind: "unprintedPages", student: label, pages: unprinted, submissionId });
   const tilted = booklet.pageRefs.filter((r) => r.tiltDeg !== undefined && Math.abs(r.tiltDeg) >= TILT_NOTICE_DEG).length;
   // A graded scan cannot be straightened (its marks would move off the writing): no note that leads only to a refusal.
   if (tilted && !earlier?.graded) warnings.push({ kind: "tiltedPages", student: label, count: tilted, submissionId });
-  // Extra sheets are expected; only loose paper gets a note (a repeated page has its own).
-  const loose = extras.filter((r) => !r.extra && r.page === undefined).length;
+  // Extra sheets are expected; only loose paper gets a note (a repeated or unprinted page has its own).
+  const loose = extras.filter((r) => !r.extra && r.page === undefined && r.unprintedPage === undefined).length;
   if (!earlier && loose) warnings.push({ kind: "extraPages", student: label, count: loose });
   return { scanBuffer: await out.save(), placed, positions, repeated: repeatedPages(booklet.pageRefs, placed), tiltedPages: tiltCountAfter(booklet.pageRefs, tilted, earlier) };
 }

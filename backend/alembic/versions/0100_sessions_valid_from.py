@@ -23,6 +23,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # First on purpose: the block commits the run so far, so a break after it re-runs this migration from its start.
+    if op.get_bind().dialect.name == "postgresql":
+        with op.get_context().autocommit_block():
+            op.execute("ALTER TYPE audit_action ADD VALUE IF NOT EXISTS 'PASSWORD_BLOCKED'")
     op.add_column(
         "teachers", sa.Column("sessions_valid_from", sa.DateTime(timezone=True), nullable=True)
     )
@@ -30,12 +34,6 @@ def upgrade() -> None:
         "teachers", sa.Column("blocked_password_hash", sa.String(255), nullable=True)
     )
     op.execute("UPDATE teachers SET sessions_valid_from = password_changed_at")
-
-    if op.get_bind().dialect.name != "postgresql":
-        return
-    # ALTER TYPE ... ADD VALUE cannot run inside a transaction block.
-    with op.get_context().autocommit_block():
-        op.execute("ALTER TYPE audit_action ADD VALUE IF NOT EXISTS 'PASSWORD_BLOCKED'")
 
 
 def downgrade() -> None:

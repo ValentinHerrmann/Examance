@@ -54,6 +54,11 @@ export function parsePageCode(text: string): PageCode | null {
   return { tag: m[1], ...(m[2] ? { version: m[2] } : {}), page, ...(m[4] ? { id: m[4] } : {}) };
 }
 
+/** Whether *code* names a page that can carry one: only pages up to `MAX_PAGE_CODES` get a code printed. */
+export function isPrintedPage(code: PageCode): boolean {
+  return code.page <= MAX_PAGE_CODES;
+}
+
 /** Dark-module runs of *text*'s QR code as `x/y/w` from the lower left, one quiet module around; `grid` counts the quiet zone. */
 export function qrRuns(text: string): { grid: number; runs: string } {
   const { size, runs } = qrModuleRuns(text, PAGE_CODE_EC);

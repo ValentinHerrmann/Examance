@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { capabilitiesStore } from '../src/lib/stores/capabilities';
 import { fallBackToServer, LocalEngineFailedError, LocalEngineUnavailableError } from '../src/lib/latex/compiler';
+import { translate } from '../src/lib/i18n';
 import { LatexCompileError } from '../src/lib/latex/compileError';
 
 function allowServer(on: boolean) {
@@ -25,6 +26,11 @@ describe('fallBackToServer', () => {
   it('explains an engine that cannot run when the server is not allowed', () => {
     allowServer(false);
     expect(fallBackToServer(new LocalEngineFailedError('worker crashed'))).toBe(false);
-    expect(() => fallBackToServer(new LocalEngineUnavailableError('no memory'))).toThrow();
+    expect(() => fallBackToServer(new LocalEngineUnavailableError('no memory'))).toThrow(translate('misc.compiler.engineUnavailable'));
+  });
+
+  it('names the server as the reason when it does not compile at all', () => {
+    capabilitiesStore.set({ accountId: null, storageMode: null, allowedStorageModes: [], features: { server_latex: false, server_latex_installed: false } });
+    expect(() => fallBackToServer(new LocalEngineUnavailableError('no memory'))).toThrow(translate('misc.compiler.engineUnavailableNoServer'));
   });
 });

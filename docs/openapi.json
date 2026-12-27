@@ -9259,7 +9259,7 @@
           "exercise-scores"
         ],
         "summary": "Put Scores",
-        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.",
+        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises (the same write sent twice is no change). A row sent with `if_payload_iv_b64` as it is stored (or without a payload where nothing is stored) is only compared.",
         "operationId": "put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put",
         "parameters": [
           {
@@ -12799,7 +12799,7 @@
           "mfa"
         ],
         "summary": "Confirm Totp",
-        "description": "Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third.",
+        "description": "Prove the authenticator works, which is what makes it count as a factor. Returns the backup codes once. They are the way back when the phone is lost, and they stand in for this factor rather than adding a third. An account that already has its factors confirms with one of them.",
         "operationId": "confirm_totp_api_v1_mfa_totp_confirm_post",
         "parameters": [
           {
@@ -12859,7 +12859,7 @@
           "mfa"
         ],
         "summary": "Regenerate Backup Codes",
-        "description": "Replace the backup codes. The previous set stops working immediately.",
+        "description": "Replace the backup codes, confirmed with a second factor. The previous set stops working immediately.",
         "operationId": "regenerate_backup_codes_api_v1_mfa_backup_codes_regenerate_post",
         "parameters": [
           {
@@ -12879,6 +12879,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FactorChangeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12952,7 +12969,7 @@
           "webauthn"
         ],
         "summary": "Register Options",
-        "description": "Options for adding a passkey. Reachable from enrollment as well as a session.",
+        "description": "Options for adding a passkey. Reachable from enrollment as well as a session. An account that already has its factors confirms with one of them here, before the browser creates anything; the handle remembers it for `register_verify`.",
         "operationId": "register_options_api_v1_webauthn_register_options_post",
         "parameters": [
           {
@@ -12972,6 +12989,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FactorChangeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -23999,6 +24033,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -24237,6 +24283,23 @@
         "title": "ExtraNotes",
         "description": "The writing space's heading and note and the rest-of-page area (issues #156, #228); heights in cm, the layout fills the page within them."
       },
+      "FactorChangeRequest": {
+        "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactorConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "FactorChangeRequest",
+        "description": "A request that adds a sign-in factor or replaces the backup codes; the first set-up of an account needs no `confirmation`."
+      },
       "FactorConfirmation": {
         "properties": {
           "factor": {
@@ -24415,6 +24478,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",
@@ -30273,6 +30348,11 @@
             "title": "Clear Annotations",
             "default": false
           },
+          "annotations_checked": {
+            "type": "boolean",
+            "title": "Annotations Checked",
+            "default": false
+          },
           "pseudonym_version": {
             "type": "integer",
             "maximum": 2.0,
@@ -30421,6 +30501,18 @@
               }
             ],
             "title": "Annotation Iv B64"
+          },
+          "annotation_agent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Agent At"
           },
           "created_at": {
             "type": "string",
@@ -30600,6 +30692,16 @@
       },
       "TotpConfirmRequest": {
         "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactorConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "type": "string",
             "maxLength": 10,
@@ -31023,6 +31125,18 @@
               }
             ],
             "title": "Updated At"
+          },
+          "agent_token_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Token At"
           }
         },
         "type": "object",

@@ -5,6 +5,8 @@
   import { t } from "#lib/i18n";
   import { ApiError } from "#lib/api/client";
   import { disableTotp, regenerateBackupCodes, type MfaStatus } from "#lib/api/mfa";
+  import { ConfirmationCancelledError } from "#lib/services/keyEnvelopeService";
+  import FactorConfirmDialog from "./FactorConfirmDialog.svelte";
   import SetupCodesDialog from "./SetupCodesDialog.svelte";
   import FactorMeta from "./FactorMeta.svelte";
   import TotpEnrollDialog from "./TotpEnrollDialog.svelte";
@@ -25,6 +27,7 @@
   let showEnroll = $state(false);
   let freshCodes: string[] | null = $state.raw(null);
   let isWorking = $state(false);
+  let confirmDialog: FactorConfirmDialog | undefined = $state();
 
   let enrolled = $derived(status.enrolled.includes("totp"));
   let codesLow = $derived(status.remaining_backup_codes <= LOW_WATERMARK);
@@ -39,9 +42,10 @@
     errorMsg = "";
     isWorking = true;
     try {
-      freshCodes = await regenerateBackupCodes();
+      freshCodes = await confirmDialog!.confirm(regenerateBackupCodes);
       onChanged();
-    } catch {
+    } catch (err) {
+      if (err instanceof ConfirmationCancelledError) return;
       errorMsg = $t("security.panel.loadFailed");
     } finally {
       isWorking = false;
@@ -104,8 +108,10 @@
 </FactorCard>
 
 {#if showEnroll}
-  <TotpEnrollDialog onEnrolled={handleEnrolled} />
+  <TotpEnrollDialog onEnrolled={handleEnrolled} confirmFactor={confirmDialog?.confirm} onCancel={() => (showEnroll = false)} />
 {/if}
+
+<FactorConfirmDialog bind:this={confirmDialog} />
 
 {#if freshCodes}
   <SetupCodesDialog backupCodes={freshCodes} onConfirm={() => (freshCodes = null)} />

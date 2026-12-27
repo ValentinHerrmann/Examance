@@ -20,6 +20,8 @@ const CAUSES: { id: string; pattern: RegExp }[] = [
   { id: 'missingItem', pattern: /^! LaTeX Error: (?:Lonely \\item|Something's wrong--perhaps a missing \\item)/m },
   { id: 'tooDeeplyNested', pattern: /^! LaTeX Error: Too deeply nested/m },
   { id: 'dimensionTooLarge', pattern: /^! Dimension too large/m },
+  // Written by the server's runner (services/texrunner.py `_TOO_LARGE`), not by TeX.
+  { id: 'serverLimit', pattern: /^! The document needs more memory or writes larger files/m },
   { id: 'packageError', pattern: /^! (?:Package|Class) \S+ Error/m },
   { id: 'emergencyStop', pattern: /^! Emergency stop/m },
 ];

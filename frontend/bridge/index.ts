@@ -6,6 +6,8 @@ import { Api, ApiError } from './api';
 import { pruneOtherVersions } from './cache';
 import { ConfigError, readConfig } from './config';
 import { LocalEngine } from './engine';
+import { sweepStaleTempDirs } from './files';
+import { serverInstructions } from './instructions';
 import { log } from './log';
 import { exerciseGuide, gradingGuide } from './guide';
 import { registerCompileTools } from './tools/compile';
@@ -30,7 +32,6 @@ import type { ToolContext } from './tools/common';
 import { DEFAULT_RETENTION_WINDOW } from '#lib/exam/retention';
 import { errorText } from '#lib/utils/errorText';
 import { isNewerCore, majorOf } from '#lib/utils/version';
-import { STUDENT_SCOPES } from './scopes';
 
 interface Whoami {
   email: string;
@@ -45,16 +46,6 @@ interface Whoami {
   /** Absent on servers before #466. */
   retention_min_days?: number;
   retention_max_days?: number;
-}
-
-/** The instructions line about student tools: why they are missing (with the exact fix, which the teacher copies from Settings), or the rules for using them. */
-function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
-  const wanted = requested.some((s) => STUDENT_SCOPES.has(s));
-  if (!wanted) return '';
-  if (!allowed) return 'Student data tools are off because the connector was started without --allow-student-data. Fix: add --allow-student-data after the path of examance-mcp.mjs in the MCP configuration (Settings → AI agents (MCP) → "With student data" shows the command), then restart the AI client. Only with a local or self-hosted model.';
-  if (!hasKey) return 'Student data tools are off because the token has only two parts (exa_….…). Fix: put in the whole token with all three parts (exa_….….…) exactly as the dialog showed it when it was created; if it is lost, create a new token in Settings → AI agents (MCP). Then restart the AI client.';
-  const grading = requested.includes('scores:write') || requested.includes('annotations:write') ? ' Read the resource examance://guide/grading before grading or marking scans.' : '';
-  return `Student data tools are on. Use them only with a local or self-hosted model. Point suggestions, criterion suggestions and marks are never final: the teacher confirms each exercise or student in the app.${grading}`;
 }
 
 async function main(): Promise<void> {
@@ -72,21 +63,14 @@ async function main(): Promise<void> {
   const updates = new UpdateWatch(config);
   const notice = () => [startNotice, updates.notice()].filter(Boolean).join('\n');
   void pruneOtherVersions(config.cacheDir);
+  void sweepStaleTempDirs();
 
   const packages: LatexPackageEntry[] = storedEntries(me.latex_packages?.entries ?? []);
   setAllSubjectPackages(me.latex_packages?.all_subject_packages === true);
   const scopes = new Set(me.effective_scopes);
   const server = new McpServer(
     { name: 'examance', version: config.version },
-    {
-      instructions: [
-        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly. Asked whether the connector is current, call connector_status.`,
-        startNotice,
-        studentNote(config.allowStudentData, config.keySecret !== null, me.scopes),
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    },
+    { instructions: serverInstructions(me, config, startNotice) },
   );
   const retentionWindow = { minDays: me.retention_min_days ?? DEFAULT_RETENTION_WINDOW.minDays, maxDays: me.retention_max_days ?? DEFAULT_RETENTION_WINDOW.maxDays };
   const ctx: ToolContext = { server, api, config, scopes, storageMode: me.storage_mode, retentionWindow, notice };

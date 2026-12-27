@@ -67,7 +67,7 @@ describe('FactorConfirmDialog', () => {
 
   it('stays open after a refused factor and lets the teacher try again', async () => {
     passkeyConfirmation.mockResolvedValue(proof);
-    const send = vi.fn(async () => {}).mockRejectedValueOnce(new ApiError(401, 'ERR_PASSKEY_FAILED', 'no'));
+    const send = vi.fn(async () => {}).mockRejectedValueOnce(new ApiError(403, 'ERR_PASSKEY_FAILED', 'no'));
     const view = await ask(['passkey'], send);
     await fireEvent.click(view.getByText('Passkey'));
     await settle();
@@ -87,6 +87,23 @@ describe('FactorConfirmDialog', () => {
     await settle();
     expect(await view.outcome).toBe(failure);
     expect(view.queryByRole('dialog')).toBeNull();
+  });
+
+  it('hands back a refused first code of a new authenticator', async () => {
+    passkeyConfirmation.mockResolvedValue(proof);
+    const failure = new ApiError(401, 'ERR_MFA_INVALID_CODE', 'code');
+    const view = await ask(['passkey'], () => Promise.reject(failure));
+    await fireEvent.click(view.getByText('Passkey'));
+    await settle();
+    expect(await view.outcome).toBe(failure);
+  });
+
+  it.each([
+    [['totp', 'password'] as FactorKind[], 'security.confirm.lostTotp'],
+    [['passkey'] as FactorKind[], 'security.confirm.lostPasskey'],
+  ] as const)('says what to do without the factor: %s', async (factors, text) => {
+    const view = await ask([...factors], async () => {});
+    expect(view.getByText(translate(text))).toBeTruthy();
   });
 
   it('sends nothing when closed', async () => {

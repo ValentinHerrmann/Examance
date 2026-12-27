@@ -284,7 +284,7 @@ async def snapshot_scores(
     return snap
 
 
-_ANNOTATION = ["annotation_ciphertext", "annotation_iv"]
+_ANNOTATION = ["annotation_ciphertext", "annotation_iv", "annotation_agent_at"]
 
 
 async def snapshot_grading(db: AsyncSession, sub_id: uuid.UUID, *, scores: bool = True) -> Snapshot:

@@ -5,8 +5,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.step_up import FactorChangeRequest
 
-class TotpConfirmRequest(BaseModel):
+
+class TotpConfirmRequest(FactorChangeRequest):
     code: str = Field(min_length=6, max_length=10)
 
 

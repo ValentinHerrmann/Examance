@@ -146,7 +146,7 @@ export function registerRubricTools(ctx: ToolContext): void {
     );
     server.registerTool(
       'rubric_resync',
-      { title: 'Update a copied criterion sheet', description: 'Takes the version of the shared sheet a copy came from that rubric_resync_preview showed (source_fingerprint). Refused when the original changed since the preview, or when the copy was changed since its last update unless force; uses already in a course keep their own copy.', inputSchema: { sheet_id: z.string(), source_fingerprint: z.string(), force: z.boolean().optional() } },
+      { title: 'Update a copied criterion sheet', description: 'Takes the version of the shared sheet a copy came from that rubric_resync_preview showed (source_fingerprint). Refused when the original changed since the preview, or when the copy was changed since its last update unless force; uses already in a course keep their own copy.', inputSchema: { sheet_id: z.string(), source_fingerprint: z.string(), force: z.boolean().optional() }, annotations: { destructiveHint: true } },
       ({ sheet_id, source_fingerprint, force }) => answer(ctx, 'rubric_resync', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/resync`, { force: force ?? false, source_fingerprint }))),
     );
   }

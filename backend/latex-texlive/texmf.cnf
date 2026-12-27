@@ -1,7 +1,6 @@
 % Read before the distribution's texmf.cnf (TEXMFCNF, services/texrunner.py): documents are untrusted (issue #341).
-% No shell escape; reads and writes only below the working directory (no absolute paths, no "..", no dotfiles).
+% No shell escape; writes only below the working directory. What a run may read is set by services/tex_box.py.
 shell_escape = f
-openin_any = p
 openout_any = p
 % Unwrapped log lines, so "!" errors reach the teacher whole (services/texrunner.py _extract_tex_error).
 max_print_line = 1000

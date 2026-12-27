@@ -7,7 +7,8 @@ ARG TL_INSTALLER_SHA256=0ae16c4b38ed3877c7f126b3726f20ed1ad001751a556ad7b0014852
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl fontconfig gnupg perl xz-utils \
     && rm -rf /var/lib/apt/lists/*
-COPY latex-texlive/ /tmp/latex-texlive/
+# Only what the installation reads: a change to texmf.cnf must not reinstall TeX Live.
+COPY latex-texlive/install.sh latex-texlive/packages.txt latex-texlive/profile.txt /tmp/latex-texlive/
 RUN TL_SNAPSHOT=${TL_SNAPSHOT} TL_INSTALLER_SHA256=${TL_INSTALLER_SHA256} sh /tmp/latex-texlive/install.sh
 
 # Digest-pinned so rebuilds are reproducible and a retagged upstream image
@@ -42,6 +43,11 @@ RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
  && uv pip install --system --no-cache --require-hashes --no-build -r /tmp/requirements.txt \
  && rm /tmp/requirements.txt
 ENV PYTHONPATH=/app
+
+# PID 1 of the LaTeX service (the API starts without it, see the compose files): it collects the ended helper processes TeX tools leave behind, which would otherwise count against `pids_limit`.
+RUN apt-get update && apt-get install -y --no-install-recommends tini \
+    && rm -rf /var/lib/apt/lists/*
+ENTRYPOINT ["tini", "--"]
 
 # Drop privileges. uvicorn and every TeX subprocess it spawns run as this
 # user, so a compiler bug or a future path-traversal cannot read the host as

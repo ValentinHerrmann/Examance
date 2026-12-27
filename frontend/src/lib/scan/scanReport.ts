@@ -38,8 +38,9 @@ export interface ScanReportRow {
 }
 
 export function describeCodes(codes: PageCodes): CodesRead {
+  const page = codes.page ?? codes.unprintedPage;
   return {
-    ...(codes.page !== undefined ? { page: codes.page } : {}),
+    ...(page === undefined ? {} : { page }),
     ...(codes.version ? { version: codes.version } : {}),
     sticker: Boolean(codes.sticker),
     extra: Boolean(codes.extra),

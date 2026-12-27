@@ -73,24 +73,29 @@ def _load_secret(credential: MfaCredential) -> bytes | None:
         return None
 
 
-async def confirm_enrollment(db: AsyncSession, teacher: Teacher, code: str) -> bool:
-    """Accept the first correct code, which is what makes the factor count."""
+async def enrollment_step(db: AsyncSession, teacher: Teacher, code: str) -> int | None:
+    """The time step of a correct code for the authenticator being set up, else None. Writes nothing."""
+    credential = await get_credential(db, teacher.id)
+    if credential is None or credential.confirmed_at is not None:
+        return None
+
+    secret = _load_secret(credential)
+    if secret is None:
+        return None
+
+    return totp_svc.verify_code(
+        secret, code, int(time.time()), last_used_step=credential.last_used_step
+    ).step
+
+
+async def confirm_enrollment(db: AsyncSession, teacher: Teacher, step: int) -> bool:
+    """Make the authenticator count as a factor; *step* comes from `enrollment_step`."""
     credential = await get_credential(db, teacher.id)
     if credential is None or credential.confirmed_at is not None:
         return False
 
-    secret = _load_secret(credential)
-    if secret is None:
-        return False
-
-    check = totp_svc.verify_code(
-        secret, code, int(time.time()), last_used_step=credential.last_used_step
-    )
-    if check.step is None:
-        return False
-
     credential.confirmed_at = datetime.now(tz=UTC)
-    credential.last_used_step = check.step
+    credential.last_used_step = step
     await db.flush()
     return True
 
