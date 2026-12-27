@@ -151,4 +151,4 @@ Points and marks save themselves, encrypted, a few seconds after your last chang
 
 If you graded the same exam on another device or in another tab while it was open here, Examance asks at the next save which version counts: **Keep my changes** keeps the exercises you changed here and takes all other points from there (the marks on the scan stay as they are here); **Take the saved version** drops your changes here and shows what is saved.
 
-If the connection drops, changes that could not be sent are queued in the browser and sent automatically later.
+If the connection drops, changes that could not be sent are kept safely in the browser and sent automatically later. They also survive a lock or a reload: they are sent once you have signed in again in the same browser.

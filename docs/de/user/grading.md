@@ -151,4 +151,4 @@ Punkte und Markierungen speichern sich wenige Sekunden nach Ihrer letzten Änder
 
 Haben Sie dieselbe Arbeit auf einem anderen Gerät oder in einem anderen Tab bewertet, während sie hier offen war, fragt Examance beim nächsten Speichern, welche Fassung gilt: **Meine Änderungen behalten** behält die Aufgaben, die Sie hier geändert haben, und übernimmt alle anderen Punkte von dort (die Markierungen auf dem Scan bleiben, wie sie hier sind); **Gespeicherte Fassung übernehmen** verwirft Ihre Änderungen hier und zeigt den gespeicherten Stand.
 
-Bricht die Verbindung ab, werden Änderungen, die nicht gesendet werden konnten, im Browser zwischengespeichert und später automatisch gesendet.
+Bricht die Verbindung ab, werden Änderungen, die nicht gesendet werden konnten, sicher im Browser aufbewahrt und später automatisch gesendet. Auch ein Sperren oder Neuladen überstehen sie: Sie werden gesendet, sobald Sie sich im selben Browser wieder angemeldet haben.
