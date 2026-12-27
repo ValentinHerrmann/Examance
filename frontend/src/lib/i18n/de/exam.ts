@@ -206,6 +206,7 @@ export const exam = {
         export: 'Export',
         collapse: 'Seitenleiste einklappen',
         expand: 'Seitenleiste ausklappen',
+        legendLabel: 'Bedeutung der Nummern und Zeichen',
         legend: 'Zahl vor dem Namen: Reihenfolge der Schritte; 5A–6A (mit Scans) oder B (auf Papier korrigiert). Zahl oder Haken dahinter: Fortschritt des Schritts.',
         or: 'oder',
         orHint: 'Statt 5A–6A: Arbeiten auf Papier korrigiert, Punkte eintippen oder aus Excel einfügen, ohne Scans.',

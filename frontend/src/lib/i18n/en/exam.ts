@@ -208,6 +208,7 @@ export const exam: Translations['exam'] = {
         export: 'Export',
         collapse: 'Collapse sidebar',
         expand: 'Expand sidebar',
+        legendLabel: 'What the numbers and marks mean',
         legend: 'Number before the name: order of the steps; 5A–6A (with scans) or B (graded on paper). Number or check after it: progress of the step.',
         or: 'or',
         orHint: 'Instead of 5A–6A: papers graded on paper, points typed in or pasted from Excel, without scans.',
