@@ -29,6 +29,7 @@
   import { EXAM_STEPS, examStepHref, type ExamStep } from "#lib/exam/steps";
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import { continueStep, examProgress, type ExamProgress } from "#lib/exam/examProgress";
+  import { titleStates } from "#lib/utils/examLabel";
   import type { ExamStats } from "#lib/utils/examStats";
   import { faCodeBranch, faCodePullRequest, faEye, faShareNodes } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Card, CollapsibleSection, EmptyState, ExpandableCard, Menu, MenuItem, actionIcons } from "#lib/components/ui";
@@ -139,7 +140,12 @@
   </div>
 {/if}
 
+{#snippet datePill(exam: ExamRecord)}
+  <span class={previewPill}>{exam.datum || $fmt.date(exam.createdAt ?? "")}</span>
+{/snippet}
+
 {#snippet card(exam: ExamRecord)}
+      {#snippet preview()}{@render datePill(exam)}{/snippet}
       {@const stats = examStatsMap.get(exam.id)}
       {@const isExpanded = !!expandedExams[exam.id]}
       <ExpandableCard
@@ -148,6 +154,7 @@
         onToggle={() => onToggleExam(exam.id)}
         selected={isSelected(exam.id)}
         onSelect={onSelect ? (on) => onSelect(exam.id, on) : undefined}
+        preview={(exam.datum || exam.createdAt) && !titleStates(exam, exam.datum) ? preview : undefined}
       >
         {#snippet badges()}
           <ExamSummary {exam} {stats} part="badges" />
@@ -174,12 +181,6 @@
           {#if proposals > 0 && sharing?.onOpenProposals}
             <Button variant="outlined" severity="warning" size="sm" icon={faCodePullRequest} onClick={() => sharing.onOpenProposals?.(exam)}
             >{$t("exercises.contributions.tagIncoming", { count: proposals })}</Button>
-          {/if}
-        {/snippet}
-
-        {#snippet preview()}
-          {#if exam.datum || exam.createdAt}
-            <span class={previewPill}>{exam.datum || $fmt.date(exam.createdAt ?? "")}</span>
           {/if}
         {/snippet}
 

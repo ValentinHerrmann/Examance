@@ -384,7 +384,7 @@
         <div class="flex min-w-0 items-center gap-2 @4xl:max-w-xs @4xl:shrink-0 @6xl:max-w-sm">
           <h2 id="exercise-editor-title" class="m-0 truncate text-lg font-semibold text-content xl:text-xl">{title}</h2>
           {#if isCreatingVersion}
-            <Badge severity="primary">v{(versionBaseEx?.version || 1) + 1}</Badge>
+            <Badge>v{(versionBaseEx?.version || 1) + 1}</Badge>
           {/if}
         </div>
         <button
@@ -453,7 +453,7 @@
                 title={$t("exercises.structure.openTitle")}
               >
                 <span class="hidden @7xl:inline">{$t("exercises.structure.title")}</span>
-                <Badge severity="primary" size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(parseExerciseScore(editorLatexBody) ?? 0) })}</Badge>
+                <Badge size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(parseExerciseScore(editorLatexBody) ?? 0) })}</Badge>
               </Button>
               <Button
                 size="sm"

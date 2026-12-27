@@ -89,7 +89,7 @@
               <tbody>
                 {#each vGroup.variants as v}
                   <tr>
-                    <td class="w-32"><Badge severity="primary" size="xs"><LinkButton onClick={() => onOpenExercise(v.exerciseId)} class="text-inherit!">{v.variantKey}</LinkButton></Badge></td>
+                    <td class="w-32"><Badge size="xs"><LinkButton onClick={() => onOpenExercise(v.exerciseId)} class="text-inherit!">{v.variantKey}</LinkButton></Badge></td>
                     <td>{$t('stats.variantFairness.maxPointsSuffix', { points: $fmt.number(v.maxPoints) })}</td>
                     <td>
                       {#if v.avgScorePercent !== null}

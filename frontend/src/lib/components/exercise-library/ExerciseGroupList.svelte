@@ -330,12 +330,12 @@
             <Badge>{group.topicTag}</Badge>
           {/if}
           {#if rep?.grade}
-            <Badge severity="info">{$t("exercises.groupList.gradeBadge", { grade: rep.grade })}</Badge>
+            <Badge>{$t("exercises.groupList.gradeBadge", { grade: rep.grade })}</Badge>
           {/if}
           {#if rep?.subject}
-            <Badge severity="success">{rep.subject}</Badge>
+            <Badge>{rep.subject}</Badge>
           {/if}
-          <Badge severity="primary">
+          <Badge>
             {group.variants.size > 1 && group.minPoints !== group.maxPoints
               ? $t("exercises.groupList.pointsRange", { min: group.minPoints, max: group.maxPoints })
               : $t("exercises.groupList.pointsSingle", { max: group.maxPoints })}
@@ -347,7 +347,7 @@
           {/if}
           {#if shared}
             {@const row = rowOf(group)}
-            <Badge severity="contrast">{$t("exercises.sharing.sharedBy", { email: row?.sharedByEmail ?? "" })}</Badge>
+            <Badge>{$t("exercises.sharing.sharedBy", { email: row?.sharedByEmail ?? "" })}</Badge>
             {#if role === "fork"}<Badge icon={faCodeBranch}>{$t("forks.fork")}</Badge>{/if}
             {#if row?.network?.forkedFromEmail}<Badge>{$t("forks.forkedFrom", { email: row.network.forkedFromEmail })}</Badge>{/if}
           {:else if own}
@@ -378,7 +378,7 @@
                   {variantKeyLabel(vKey, $t)}
                 </span>
                 {#if vMembers[0]}
-                  <Badge severity="primary">{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
+                  <Badge>{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
                 {/if}
                 {#if own}{@render usageLine(group, vKey, own)}{/if}
               </div>

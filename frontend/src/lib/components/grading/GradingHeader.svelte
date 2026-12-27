@@ -128,7 +128,7 @@
         {$t("grading.header.idPrefix")}{displayId.length > 10 ? `${displayId.substring(0, 10)}…` : displayId || "–"}
       </span>
       {#if versionLabel}
-        <Badge severity="info" size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
+        <Badge size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
       {/if}
     </div>
     {#if score}

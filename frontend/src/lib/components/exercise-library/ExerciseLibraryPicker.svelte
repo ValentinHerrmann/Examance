@@ -246,7 +246,7 @@
 
         <!-- Right Actions: Points, Quick Edit & Preview Button -->
         <div class="flex w-full flex-wrap items-start justify-start gap-2 whitespace-nowrap ml-0 @3xl:ml-auto @3xl:w-auto @3xl:justify-end">
-          <Badge size="xs" severity="primary">
+          <Badge size="xs">
             {group.variants.size > 1 && group.minPoints !== group.maxPoints
               ? $t("exercises.libraryPicker.pointsRange", { min: group.minPoints, max: group.maxPoints })
               : $t("exercises.libraryPicker.pointsSingle", { score })}

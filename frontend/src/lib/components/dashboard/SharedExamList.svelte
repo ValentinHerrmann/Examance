@@ -118,8 +118,8 @@
   <ExpandableCard title={titleOf(entry)} expanded={!!$expanded[entry.id]} onToggle={() => expanded.toggle(entry.id)}>
     {#snippet badges()}
       <ExamSummary exam={entry.exam} part="badges" />
-      <Badge severity="primary">{$t("examSharing.list.points", { points: $fmt.number(entry.totalPoints) })}</Badge>
-      <Badge severity="contrast">{$t("examSharing.list.sharedBy", { email: entry.sharedByEmail })}</Badge>
+      <Badge>{$t("examSharing.list.points", { points: $fmt.number(entry.totalPoints) })}</Badge>
+      <Badge>{$t("examSharing.list.sharedBy", { email: entry.sharedByEmail })}</Badge>
       {#if role === "fork"}<Badge icon={faCodeBranch}>{$t("forks.fork")}</Badge>{/if}
       {#if entry.network?.forkedFromEmail}<Badge>{$t("forks.forkedFrom", { email: entry.network.forkedFromEmail })}</Badge>{/if}
     {/snippet}

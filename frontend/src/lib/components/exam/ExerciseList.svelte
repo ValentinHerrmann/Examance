@@ -103,16 +103,16 @@
   {/if}
 {/snippet}
 
-<!-- Variant, version, topic and question type, each with its own colour and icon. -->
+<!-- Variant, version, topic and question type: neutral, told apart by icon and word (colour is for states). -->
 {#snippet chips(exercise: ExerciseRecord, withTopic = true)}
   {@const variant = variantOf(exercise)}
   {@const version = versionOf(exercise)}
   {#if exercise.questionType && exercise.questionType !== 'free_text'}
-    <Badge severity="primary" title={$t("exam.exerciseList.typeTitle")}>{exercise.questionType.toUpperCase()}</Badge>
+    <Badge title={$t("exam.exerciseList.typeTitle")}>{exercise.questionType.toUpperCase()}</Badge>
   {/if}
-  {#if variant}<Badge severity="info" icon={faCodeBranch} title={$t("exam.exerciseLabel.variantTitle")}>{variant}</Badge>{/if}
-  {#if version}<Badge severity="secondary">v{version}</Badge>{/if}
-  {#if withTopic && exercise.topicTag}<Badge severity="success" icon={faTag} title={$t("exam.exerciseList.topicTitle")}>{exercise.topicTag}</Badge>{/if}
+  {#if variant}<Badge icon={faCodeBranch} title={$t("exam.exerciseLabel.variantTitle")}>{variant}</Badge>{/if}
+  {#if version}<Badge>v{version}</Badge>{/if}
+  {#if withTopic && exercise.topicTag}<Badge icon={faTag} title={$t("exam.exerciseList.topicTitle")}>{exercise.topicTag}</Badge>{/if}
 {/snippet}
 
 {#snippet exerciseRow(exercise: ExerciseRecord, idx: number, count: number, up: () => void, down: () => void)}
@@ -144,7 +144,7 @@
       <span class={pointsClass}>{groupPoints(group)} {$t("exam.exerciseList.points")}</span>
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-1.5 sm:pl-8.5">
-      <Badge severity="primary">{$t("exam.exerciseList.subExercisesCount", { count: memberExercises(group).length })}</Badge>
+      <Badge>{$t("exam.exerciseList.subExercisesCount", { count: memberExercises(group).length })}</Badge>
       <div class={actionsClass}>
         {#if onEditMcGroup}
           <Button size="sm" variant="text" severity="secondary" iconOnly icon={actionIcons.edit} ariaLabel={$t("exam.exerciseList.editGroup")} title={$t("exam.exerciseList.editGroup")} onClick={() => onEditMcGroup(group.id)} />

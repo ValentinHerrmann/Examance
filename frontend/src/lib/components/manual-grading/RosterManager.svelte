@@ -150,7 +150,7 @@
               {#snippet extraCells(st)}
                 {@const sub = submissionMap.get(st.pseudonymHmac)}
                 {#if showVersions && exam}
-                  <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge severity="info" size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted" title={$t("versions.unassigned")}>–<span class="sr-only">{$t("versions.unassigned")}</span></span>{/if}</td>
+                  <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted" title={$t("versions.unassigned")}>–<span class="sr-only">{$t("versions.unassigned")}</span></span>{/if}</td>
                 {/if}
                 <td>
                   <span class="block max-w-[10ch] truncate font-mono text-sm text-muted" title={st.fallbackCode || st.pseudonymHmac.slice(0, 8)}>{st.fallbackCode || st.pseudonymHmac.slice(0, 8)}</span>

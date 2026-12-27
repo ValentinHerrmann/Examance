@@ -31,6 +31,15 @@ export function generatedExamTitle(
   return title || fallback;
 }
 
+/** Whether the exam's title already says `value` as whole words, so a tag or line beside it need not repeat it. A bare number ("10") can mean anything, so it counts only in a generated title. */
+export function titleStates(exam: Parameters<typeof generatedExamTitle>[0] & { title?: string | null }, value?: string | null): boolean {
+  const words = (text: string) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `;
+  const said = words(value ?? '');
+  const title = exam.title ?? '';
+  if (!said.trim() || !words(title).includes(said)) return false;
+  return !/^\d+$/.test(said.trim()) || title.startsWith(generatedExamTitle(exam, '\0'));
+}
+
 /** Distinct exercise topics as exam-topic suggestions; "_General" is the editor's default, not a topic. */
 export function exerciseTopicSuggestions(exercises: { topicTag?: string | null }[]): string[] {
   const topics = exercises.map((e) => e.topicTag?.trim()).filter((t): t is string => !!t && t !== '_General');

@@ -131,7 +131,7 @@
               </td>
               <td>
                 <div class="flex items-center gap-1.5">
-                  <Badge severity={item.fallbackCode.startsWith("UNMATCHED-") ? "warning" : "primary"}>
+                  <Badge severity={item.fallbackCode.startsWith("UNMATCHED-") ? "warning" : "secondary"}>
                     {item.fallbackCode}
                   </Badge>
                   {#if item.tiltedPages && straightenable(item)}

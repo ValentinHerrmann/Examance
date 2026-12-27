@@ -40,10 +40,10 @@
         {#if previewModalEx.topicTag}
           <Badge>{previewModalEx.topicTag}</Badge>
         {/if}
-        <Badge severity="primary">{$t("exercises.previewDrawer.pointsBadge", { score: modalScore })}</Badge>
+        <Badge>{$t("exercises.previewDrawer.pointsBadge", { score: modalScore })}</Badge>
         <Badge>{$t("exercises.previewDrawer.versionBadge", { version: previewModalEx.version })}</Badge>
         {#if previewModalEx.questionType}
-          <Badge severity="contrast">{isMcQuestion(previewModalEx) ? $t("exercises.editor.mcButton") : $t("exercises.editor.freeTextButton")}</Badge>
+          <Badge>{isMcQuestion(previewModalEx) ? $t("exercises.editor.mcButton") : $t("exercises.editor.freeTextButton")}</Badge>
         {/if}
         <ExerciseMetaBadges latex={previewModalEx.latexBody} />
       </div>

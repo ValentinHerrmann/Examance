@@ -36,8 +36,8 @@
     <span class="truncate text-base font-semibold text-content">{course.title}</span>
     <span class="text-sm text-muted">{[course.subject, courseYearsText(course)].filter(Boolean).join(" · ") || " "}</span>
     <span class="flex flex-wrap gap-1">
-      <Badge severity="info" size="xs">{$t("courses.studentsCount", { count: active })}</Badge>
-      {#if left}<Badge severity="secondary" size="xs">{$t("courses.leftCount", { count: left })}</Badge>{/if}
+      <Badge size="xs">{$t("courses.studentsCount", { count: active })}</Badge>
+      {#if left}<Badge size="xs">{$t("courses.leftCount", { count: left })}</Badge>{/if}
     </span>
     {#if note}<span class="text-xs text-muted">{note}</span>{/if}
   </a>

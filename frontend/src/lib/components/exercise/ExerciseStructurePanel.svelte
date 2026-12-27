@@ -115,7 +115,7 @@
   >
     <Icon icon={open ? faChevronDown : faChevronRight} class="shrink-0 text-muted" />
     <span class="text-sm font-semibold text-content">{$t("exercises.structure.title")}</span>
-    <Badge severity="primary" size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(structure.score) })}</Badge>
+    <Badge size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(structure.score) })}</Badge>
     {#if structure.fixed !== null}
       <Badge size="xs">{$t("exercises.structure.fixedBadge")}</Badge>
     {/if}
