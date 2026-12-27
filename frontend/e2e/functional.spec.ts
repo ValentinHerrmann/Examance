@@ -439,15 +439,15 @@ test.describe('settings', () => {
   test('[settings] changing the language switches the UI and survives a reload', async ({ page }) => {
     await signInFirstTime(page);
     await gotoSettings(page);
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
 
     // Through the shell toggle.
     await switchLocale(page, 'de');
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
 
     // Other pages follow: the dashboard heading is German as well.
     await gotoDashboard(page);
@@ -456,9 +456,9 @@ test.describe('settings', () => {
     // And back through the radio group on the settings page itself.
     await gotoSettings(page);
     await page.getByRole('radio', { name: 'English' }).check();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
     expect(rawTemplate('settings.pageTitle', 'de')).not.toBe(rawTemplate('settings.pageTitle', 'en'));
   });
 });
