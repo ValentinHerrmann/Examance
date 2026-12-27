@@ -1,14 +1,14 @@
 export const settings = {
-    pageTitle: 'Einstellungen & Datenschutz',
+    pageTitle: 'Einstellungen',
     groups: {
         general: 'Allgemein',
         workspace: 'Arbeitsbereich',
-        account: 'Konto & Datenschutz',
+        account: 'Konto und Datenschutz',
     },
     language: {
         heading: 'Sprache',
         description: 'Sprache der Benutzeroberfläche auswählen:',
-        hint: 'Betrifft nur die Oberfläche — erzeugte Prüfungs-PDFs bleiben unverändert.',
+        hint: 'Betrifft nur die Oberfläche; erzeugte Prüfungs-PDFs bleiben unverändert.',
     },
     theme: {
         heading: 'Farbschema',
@@ -44,16 +44,16 @@ export const settings = {
         failed: 'Die Anordnung konnte nicht gespeichert werden.',
     },
     storage: {
-        heading: 'Globale Speicherstrategie',
-        description: 'Legen Sie fest, wo Prüfungen, Aufgaben, Schüleridentitäten und Ergebnisse gespeichert werden:',
+        heading: 'Speicherort',
+        description: 'Legen Sie fest, wo Prüfungen, Aufgaben, Schülerdaten und Ergebnisse gespeichert werden:',
         allServerTitle: 'Alles auf dem Server',
-        allServerText: 'Alle Daten werden mit dem sicheren Examance-Server synchronisiert und dort gespeichert.',
-        hybridTitle: 'Hybrid-Modus (Bibliothek auf dem Server, Ergebnisse lokal)',
-        hybridText: 'Aufgabenbibliothek und Prüfungsvorlagen liegen auf dem Server, Schüleridentitäten und Notenabgaben bleiben zu 100 % auf Ihrem Gerät.',
+        allServerText: 'Prüfungen, Aufgaben und Ergebnisse liegen auf dem Server. Sie können in jedem Browser damit arbeiten.',
+        hybridTitle: 'Hybrid-Modus',
+        hybridText: 'Prüfungen und Aufgaben liegen auf dem Server, Schülerdaten, Scans und Punkte nur in diesem Browser.',
     },
     latex: {
         heading: 'LaTeX-Kompilierung',
-        description: 'Legen Sie fest, wo LaTeX-Dateien kompiliert werden (unabhängig von der Speicherstrategie):',
+        description: 'Legen Sie fest, wo LaTeX-Dateien kompiliert werden (unabhängig vom Speicherort):',
         localTitle: 'Im Browser',
         localText: 'Am schnellsten, mit Live-Vorschau beim Tippen. Der LaTeX-Code verlässt zum Kompilieren dieses Gerät nicht. Beim ersten Mal werden einmalig etwa 30 MB geladen.',
         lowMemoryHint: 'Kann auf Geräten mit wenig Arbeitsspeicher (z. B. iPads) abstürzen.',
@@ -105,16 +105,16 @@ export const settings = {
             algorithm: {
                 label: 'Erkennungsverfahren',
                 hint: 'v4 = Standard (Strichform, lokaler Kontrast). v2 = älteres Verfahren (Füllgrad), als Rückfalloption. Das jeweils andere Verfahren läuft immer mit; die MC-Prüfansicht vergleicht beide an Ihren geprüften Kästchen.',
-                v2: 'v2 — älteres Verfahren (Füllgrad)',
-                v4: 'v4 — Standard (Strichform)',
+                v2: 'v2: älteres Verfahren (Füllgrad)',
+                v4: 'v4: Standard (Strichform)',
             },
             inkMinFill: {
                 label: 'v4: Tinte ab (Füllgrad)',
-                hint: 'Darunter — und ohne erkennbaren Strich — gilt ein Kästchen als leer.',
+                hint: 'Darunter gilt ein Kästchen ohne erkennbaren Strich als leer.',
             },
             tickSpanMin: {
                 label: 'v4: Kreuz ab Strichlänge',
-                hint: 'Ein sauberer Strich, der mindestens diesen Anteil des Kästchens überspannt, gilt sicher als Kreuz — unabhängig vom Füllgrad.',
+                hint: 'Ein sauberer Strich, der mindestens diesen Anteil des Kästchens überspannt, gilt sicher als Kreuz, unabhängig vom Füllgrad.',
             },
             ambiguousLow: {
                 label: 'v2: Leer unter (Füllgrad)',
@@ -178,7 +178,7 @@ export const settings = {
             },
             solidCellMin: {
                 label: 'Ausgefüllt: minimale Abdeckung je Feld',
-                hint: 'Das Kästchen wird in 3 × 3 Felder geteilt. Nur wenn jedes Feld mindestens so stark bedeckt ist, gilt es als ausgefüllt — ein Kreuz oder Haken lässt immer Felder frei.',
+                hint: 'Das Kästchen wird in 3 × 3 Felder geteilt. Nur wenn jedes Feld mindestens so stark bedeckt ist, gilt es als ausgefüllt; ein Kreuz oder Haken lässt immer Felder frei.',
             },
             solidEvennessMin: {
                 label: 'Ausgefüllt: minimale Gleichmäßigkeit',
@@ -247,7 +247,7 @@ export const settings = {
         whatIsNotSent: 'Nicht gesendet werden: Namen, Pseudonyme, Prüfungs-, Abgabe- oder Aufgabenkennungen oder Zeitstempel. Je Kästchen wird nur eine zufällige Kennung mitgeschickt, damit eine spätere Korrektur die frühere Wertung ersetzt. Gesendet wird angemeldet, damit nur Konten dieser Installation spenden können; Ihr Konto wird dabei nicht mit den Ausschnitten gespeichert.',
         whenSent: 'Nur Fragen, die Sie in der MC-Prüfansicht bestätigt oder korrigiert haben, nur solange Sie angemeldet sind und diese Option aktiviert ist. Beim Abschalten wird nichts mehr gesendet, auch nichts bereits Vorbereitetes.',
         recipient: 'Empfänger: {host}',
-        unavailable: 'Dieser Server nimmt derzeit keine Spenden an — es wird nichts gesendet.',
+        unavailable: 'Dieser Server nimmt derzeit keine Spenden an; es wird nichts gesendet.',
         optIn: 'Ich möchte anonymisierte Ausschnitte geprüfter Ankreuzfelder an den Betreiber dieses Examance-Servers senden.',
         privacyNote: 'Details in der Datenschutzerklärung:',
         privacyLink: 'Datenschutz',

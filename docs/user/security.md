@@ -22,9 +22,9 @@ A guessed password alone gets nowhere. On your first sign-in you set up the seco
 
 ![Second factor at first sign-in](../screenshots/pitch/12-signin-second-factor.jpg)
 
-### Settings → Sign-in & security {#security-page}
+### Settings → Sign-in and security {#security-page}
 
-The **Sign-in & security** section of the settings shows for every factor whether it is set up, when it was last used and whether it can also open your encrypted data. Here you add and remove factors, change your password and replace your codes.
+The **Sign-in and security** section of the settings shows for every factor whether it is set up, when it was last used and whether it can also open your encrypted data. Here you add and remove factors, change your password and replace your codes.
 
 ![Sign-in factors](../screenshots/guide/settings-security.jpg)
 
@@ -38,18 +38,18 @@ If you are signed in but have lost your only second factor, confirm with a **bac
 
 A passkey signs you in with a fingerprint, your face or a device PIN, without a password. Because the device itself checks you, it is enough on its own. After a password sign-in, the passkey prompt opens automatically as the second factor; cancel it to use the authenticator app instead.
 
-Whether a passkey can also **open your encrypted data** depends on the device and the passkey provider. The **Sign-in & security** section shows this per passkey; **Enable data access** sets it up there, without the password. Passkeys stored in Bitwarden currently cannot. Where a passkey cannot, your password and recovery code are responsible for data access.
+Whether a passkey can also **open your encrypted data** depends on the device and the passkey provider. The **Sign-in and security** section shows this per passkey; **Enable data access** sets it up there, without the password. Passkeys stored in Bitwarden currently cannot. Where a passkey cannot, your password and recovery code are responsible for data access.
 
 ## Change your password {#change-password}
 
-You can change your password under **Settings → Sign-in & security** directly, without "forgot password". Your data key is re-wrapped in the browser and stored with the new password: nothing is re-encrypted, and you stay signed in. Other devices are signed out and all [AI agent tokens](./agents#revoke) end; your passkeys and your recovery code stay valid.
+You can change your password under **Settings → Sign-in and security** directly, without "forgot password". Your data key is re-wrapped in the browser and stored with the new password: nothing is re-encrypted, and you stay signed in. Other devices are signed out and all [AI agent tokens](./agents#revoke) end; your passkeys and your recovery code stay valid.
 
 ## Backup codes and the recovery code {#codes}
 
 Two different kinds of codes:
 
 - **Backup codes** stand in for the **authenticator app** when your phone is not at hand. Each works exactly once. Generate new ones in good time, before the last one is used: you confirm that with a second factor too.
-- The **recovery code** opens your **encrypted data** if you forget your password. It is shown exactly once: when your key is first stored, and again after every reset. You can replace it under **Sign-in & security**; the previous one stops working. You confirm this once more with your second factor (passkey, authenticator app or backup code).
+- The **recovery code** opens your **encrypted data** if you forget your password. It is shown exactly once: when your key is first stored, and again after every reset. You can replace it under **Sign-in and security**; the previous one stops working. You confirm this once more with your second factor (passkey, authenticator app or backup code).
 
 Keep both **outside the browser**: on paper, or in a password manager.
 
@@ -63,7 +63,7 @@ Removing a factor signs out your other devices at once and ends all [AI agent to
 
 If your phone or security key is gone, go in this order:
 
-1. When signing in, use a **backup code** instead of the authenticator app. Then add a passkey under **Sign-in & security**, which takes a second backup code to confirm, and remove the lost authenticator app. If you have no code left for it, your administrator helps.
+1. When signing in, use a **backup code** instead of the authenticator app. Then add a passkey under **Sign-in and security**, which takes a second backup code to confirm, and remove the lost authenticator app. If you have no code left for it, your administrator helps.
 2. Or sign in with **another factor** you set up, for example a passkey on another device. Then remove the lost one and set up a new one.
 3. If you have neither, contact your **administrator**, who can reset your sign-in factors. Your password stays valid, and at the next sign-in you set up a new second factor.
 
@@ -122,4 +122,4 @@ When your installation moves to a new address (for example from `examance.valent
 2. **Everyone else is forwarded.** If you sign in on the old address with nothing to take along, Examance opens the new one. Sign in there with the same e-mail address; your password manager has the password saved under the old address, so look it up there if it is not suggested.
 3. **Your passkey works once more.** Passkeys belong to their address. On the new address, **Use your previous passkey** (below the passkey button) signs you in with your existing passkey in Chrome, Edge and Safari and opens your data as before. Examance then asks you to **create a passkey for the new address** before you continue. Firefox cannot use the old passkey: sign in with your password and authenticator code instead.
 4. **Renew bookmarks and the installed app.** Settings only the browser keeps (such as the theme) need to be set once more.
-5. Later, remove the passkeys marked "Old address" under [Sign-in & security](#security-page) and the old entry in your password manager.
+5. Later, remove the passkeys marked "Old address" under [Sign-in and security](#security-page) and the old entry in your password manager.

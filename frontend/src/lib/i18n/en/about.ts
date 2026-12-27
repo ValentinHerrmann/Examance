@@ -30,5 +30,5 @@ export const about: Translations['about'] = {
     openPdf: 'Open in new tab',
     downloadPdf: 'Download PDF',
     backToSignIn: 'Back to sign-in',
-    headerLink: 'Posters: features & privacy',
+    headerLink: 'Posters: features and privacy',
 };

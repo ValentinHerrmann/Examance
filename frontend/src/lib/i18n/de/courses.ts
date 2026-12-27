@@ -1,6 +1,5 @@
 export const courses = {
     title: 'Kurse',
-    subtitle: 'Ihre Klassen und Kurse mit ihren Schüler:innen, über alle Prüfungen und Schuljahre hinweg.',
     newCourse: 'Neuer Kurs',
     emptyTitle: 'Noch keine Kurse',
     emptyBody: 'Legen Sie einen Kurs an und importieren Sie die Klassenliste einmal. Zeitzuschläge und A3-Druck bleiben gespeichert, und jede Prüfung des Kurses übernimmt die Schüler:innen mit einem Klick.',

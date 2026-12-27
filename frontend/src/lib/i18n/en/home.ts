@@ -2,7 +2,6 @@ import type { Translations } from '../types';
 
 export const home: Translations['home'] = {
     title: 'Home',
-    subtitle: 'Your courses, the newest exams and what is still open.',
     courses: {
         title: 'My courses',
         all: 'All courses',

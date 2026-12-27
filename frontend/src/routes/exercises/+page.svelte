@@ -354,7 +354,6 @@
 <PageShell width="fluid">
   <PageHeader
     title={$t("exercises.page.title")}
-    subtitle={$t("exercises.page.subtitle")}
     helpTopic="exercises"
   >
     {#snippet actions()}

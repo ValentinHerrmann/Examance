@@ -4,7 +4,6 @@ export const help = {
         title: 'Hilfe',
         navLabel: 'Handbuch',
         manualTitle: 'Handbuch',
-        manualSubtitle: 'Alles über Examance — von der ersten Aufgabe bis zur Auswertung.',
         contents: 'Themen',
         searchPlaceholder: 'Hilfe durchsuchen …',
         noResults: 'Kein Thema passt zu „{query}“.',
@@ -34,7 +33,7 @@ export const help = {
         partExercises: 'Teilaufgaben a), b), c) erhalten eine eigene Unterüberschrift und ein eigenes Punktekästchen. Eine leere Punktzahl zählt die Bewertungseinheiten der Teilaufgabe.',
         blindGrading: 'Während der Korrektur wird nur das Pseudonym angezeigt, nie der Name. Erst nach dem Korrekturgang werden Ergebnis und Person wieder verknüpft.',
         pseudonymQr: 'Auf dem Deckblatt jeder Arbeit steht der QR-Code der Person, als Aufkleber oder direkt aufgedruckt. Beim Scannen wird der Stapel daran automatisch getrennt und zugeordnet.',
-        gradingKey: 'Der Notenschlüssel bestimmt, ab welcher Punktzahl welche Note gilt — linear, Oberstufen-gewichtet oder mit eigenen Grenzen.',
+        gradingKey: 'Der Notenschlüssel bestimmt, ab welcher Punktzahl welche Note gilt: linear, Oberstufen-gewichtet oder mit eigenen Grenzen.',
     },
     topics: {
         gettingStarted: {
@@ -48,14 +47,14 @@ export const help = {
                 h: 'Was Examance macht',
                 p1: 'Examance begleitet eine Prüfung über den gesamten Ablauf: Aufgaben sammeln, Prüfung setzen, gescannte Bögen einlesen, anonym korrigieren und auswerten.',
                 p2: 'Alle sensiblen Daten werden im Browser verschlüsselt, bevor sie gespeichert werden. Der Schlüssel wird im Browser entsperrt und verlässt das Gerät nicht. Das Passwort erhält der Server bei der Anmeldung und speichert davon nur einen Hash.',
-                p3: 'Zum Ausprobieren legt „Beispieldaten hinzufügen“ in der noch leeren Prüfungsübersicht Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schüler:innen an. Einen schnellen Überblick geben die Poster unter „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.',
+                p3: 'Zum Ausprobieren legt „Beispieldaten hinzufügen“ in der noch leeren Prüfungsübersicht Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schüler:innen an. Einen schnellen Überblick geben die Poster unter „Poster: Funktionen und Datenschutz“ auf der Anmeldeseite.',
             },
             s2: {
                 h: 'Der typische Ablauf',
                 l1: 'Aufgaben in der Bibliothek anlegen oder vorhandene wiederverwenden.',
                 l2: 'Eine Prüfung zusammenstellen, den Notenschlüssel festlegen und als PDF setzen.',
                 l3: 'Die gedruckten Bögen mit QR-Aufkleber schreiben lassen und den Stapel als ein PDF scannen.',
-                l4: 'Den Scan einlesen — Examance trennt und ordnet die Bögen anhand der QR-Codes zu.',
+                l4: 'Den Scan einlesen; Examance trennt und ordnet die Bögen anhand der QR-Codes zu.',
                 l5: 'Anonym korrigieren, dann auswerten oder exportieren.',
             },
             home: {
@@ -85,8 +84,8 @@ export const help = {
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },
         },
         storageModes: {
-            title: 'Speicherorte & Verschlüsselung',
-            summary: 'Wo Ihre Daten liegen — komplett auf dem Server oder mit den Ergebnissen nur im Browser.',
+            title: 'Speicherorte und Verschlüsselung',
+            summary: 'Wo Ihre Daten liegen: komplett auf dem Server oder mit den Ergebnissen nur im Browser.',
             s1: {
                 h: 'Die zwei Speicherorte',
                 l1: 'Alles auf dem Server: Prüfungen, Aufgaben und Ergebnisse liegen auf dem Server und sind in jedem Browser Ihres Kontos verfügbar, clientseitig verschlüsselt.',
@@ -137,7 +136,7 @@ export const help = {
             },
             s3: {
                 h: 'Punkte, Teilaufgaben und Anforderungsbereiche',
-                p1: String.raw`Die Punktzahl wird aus dem Quelltext gezählt: \BE ist ein Punkt, \hBE ein halber, \qBE ein viertel, bei MC jede richtige Option einer. „Punkte & Aufbau“ über dem Quelltext zeigt, wie sie zustande kommt, und kann sie fest setzen.`,
+                p1: String.raw`Die Punktzahl wird aus dem Quelltext gezählt: \BE ist ein Punkt, \hBE ein halber, \qBE ein viertel, bei MC jede richtige Option einer. „Punkte und Aufbau“ über dem Quelltext zeigt, wie sie zustande kommt, und kann sie fest setzen.`,
                 p2: '„Teilaufgabe hinzufügen“ teilt eine Aufgabe in a), b), c); bewertet wird je Aufgabe oder je Teilaufgabe. Anforderungsbereich und Kompetenzen erscheinen nur im Erwartungshorizont.',
             },
             s4: {
@@ -207,7 +206,7 @@ export const help = {
             },
         },
         scanning: {
-            title: 'Scannen & Zuordnen',
+            title: 'Scannen und Zuordnen',
             summary: 'Vom Papierstapel zum zugeordneten, verschlüsselten Bogen.',
             s1: {
                 h: 'Stapel einlesen',
@@ -268,7 +267,7 @@ export const help = {
             },
             s4: {
                 h: 'Auf Papier korrigierte Klassen',
-                p1: 'Unter „Papier & Excel“ tragen Sie Punkte ohne Scans direkt in eine Tabelle ein oder fügen sie aus Excel ein (Strg + V).',
+                p1: 'Unter „Papier und Excel“ tragen Sie Punkte ohne Scans direkt in eine Tabelle ein oder fügen sie aus Excel ein (Strg + V).',
             },
             s5: {
                 h: 'Zwischenstand',
@@ -312,7 +311,7 @@ export const help = {
             },
             s2: {
                 h: 'Themen und Wissenslücken',
-                p1: 'Die Themen-Heatmap zeigt, wo wiederholt Punkte verloren gehen — unabhängig von einer einzelnen Prüfung.',
+                p1: 'Die Themen-Heatmap zeigt, wo wiederholt Punkte verloren gehen, unabhängig von einer einzelnen Prüfung.',
             },
             s3: {
                 h: 'Variantenfairness',
@@ -447,13 +446,13 @@ export const help = {
         },
         settings: {
             title: 'Einstellungen',
-            summary: 'Speicherstrategie, LaTeX-Kompilierung, Prüfungslogo, Sprache, MC-Erkennung und Datenlöschung.',
+            summary: 'Speicherort, LaTeX-Kompilierung, Prüfungslogo, Sprache, MC-Erkennung und Datenlöschung.',
             shareDefault: {
                 h: 'Neue Aufgaben teilen',
                 p1: 'Legt fest, ob Examance nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt, ob sie geteilt werden soll, sie immer teilt oder nie fragt. „Immer teilen“ verlangt einmal die Bestätigung, dass Ihre Aufgaben keine personenbezogenen Daten enthalten.',
             },
             s1: {
-                h: 'Speicherstrategie',
+                h: 'Speicherort',
                 p1: 'Legt fest, wo die Ergebnisse liegen: komplett auf dem Server oder nur in diesem Browser (Hybrid). Die Einstellung gehört zum Konto und gilt in allen Browsern; welche Optionen Ihr Konto nutzen darf, entscheidet der Server.',
             },
             s2: {
@@ -486,7 +485,7 @@ export const help = {
             },
         },
         security: {
-            title: 'Anmeldung & Sicherheit',
+            title: 'Anmeldung und Sicherheit',
             summary: 'Faktoren prüfen und ändern, Passwort wechseln, Codes ersetzen.',
             s1: {
                 h: 'Was diese Seite zeigt',
@@ -514,7 +513,7 @@ export const help = {
             },
         },
         accounts: {
-            title: 'Konten & Rollen',
+            title: 'Konten und Rollen',
             summary: 'Konto beantragen, Freigabe und Funktionen, Rollen, Passwort zurücksetzen.',
             s1: {
                 h: 'Konto beantragen',
@@ -566,7 +565,7 @@ export const help = {
             },
         },
         privacy: {
-            title: 'Datenschutz & Sicherheit',
+            title: 'Datenschutz und Sicherheit',
             summary: 'Was verschlüsselt ist, was die Sitzung schützt, wie lange Daten bleiben.',
             s1: {
                 h: 'Zero Knowledge',
@@ -574,7 +573,7 @@ export const help = {
             },
             s2: {
                 h: 'Sitzungshygiene',
-                p1: 'Sperren Sie die Sitzung, wenn Sie den Rechner verlassen — danach bleiben keine entschlüsselten Daten im Speicher. Nach längerer Inaktivität geschieht das automatisch; solange Ihre Anmeldung noch gilt (höchstens 7 Tage), öffnen Sie die Daten danach mit Passwort oder Passkey wieder, ohne sich neu anzumelden.',
+                p1: 'Sperren Sie die Sitzung, wenn Sie den Rechner verlassen; danach bleiben keine entschlüsselten Daten im Speicher. Nach längerer Inaktivität geschieht das automatisch; solange Ihre Anmeldung noch gilt (höchstens 7 Tage), öffnen Sie die Daten danach mit Passwort oder Passkey wieder, ohne sich neu anzumelden.',
             },
             s3: {
                 h: 'Aufbewahrung',
@@ -582,7 +581,7 @@ export const help = {
             },
             s4: {
                 h: 'Kein Passwort, keine Daten',
-                p1: 'Es gibt keine Hintertür. Gehen Passwort und Wiederherstellungscode verloren, ist der verschlüsselte Inhalt Ihres Kontos endgültig verloren — im Hybrid-Modus auch die Ergebnisse in diesem Browser. Sichern Sie sie regelmäßig als .examance-Archiv.',
+                p1: 'Es gibt keine Hintertür. Gehen Passwort und Wiederherstellungscode verloren, ist der verschlüsselte Inhalt Ihres Kontos endgültig verloren, im Hybrid-Modus auch die Ergebnisse in diesem Browser. Sichern Sie sie regelmäßig als .examance-Archiv.',
             },
         },
     },

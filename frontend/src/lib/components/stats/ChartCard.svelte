@@ -66,7 +66,7 @@
     exporting = format;
     exportError = '';
     try {
-      const docTitle = [title.replace(/^\P{L}+/u, ''), examTitle].filter(Boolean).join(' — ');
+      const docTitle = [title.replace(/^\P{L}+/u, ''), examTitle].filter(Boolean).join(', ');
       const markup = renderChartSvg({ domain, layers, markers, spans, curve, axisLabel, ariaLabel: title }, docTitle);
       const blob =
         format === 'svg'

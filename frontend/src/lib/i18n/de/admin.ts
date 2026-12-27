@@ -79,7 +79,7 @@ export const admin = {
         columnLatex: 'LaTeX auf Server',
         columnLatexMissing: 'LaTeX auf Server (nicht eingerichtet)',
         columnSharing: 'Aufgaben teilen',
-        columnDelivery: 'E-Mail & Artemis',
+        columnDelivery: 'E-Mail und Artemis',
         columnSignup: 'Gruppen-Link',
         columnAgents: 'KI-Agenten',
         columnAgentStudents: 'Agenten: Schülerdaten',
@@ -137,7 +137,7 @@ export const admin = {
         failed: 'Die Änderung ist fehlgeschlagen.',
     },
     gdprErasureTable: {
-        title: 'DSGVO Art. 15 & 17 — Schüleridentitäten, Auskunft & Löschung',
+        title: 'Schüleridentitäten: Auskunft und Löschung (DSGVO Art. 15 und 17)',
         empty: 'Keine Schüleridentitätsdatensätze in der aktuellen Sitzung gespeichert.',
         loadFailed: 'Die Schüleridentitäten konnten nicht geladen werden: {message}',
         columnPseudonymId: 'Pseudonym-ID',

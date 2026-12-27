@@ -1,6 +1,5 @@
 export const home = {
     title: 'Start',
-    subtitle: 'Ihre Kurse, die neuesten Prüfungen und was noch offen ist.',
     courses: {
         title: 'Meine Kurse',
         all: 'Alle Kurse',

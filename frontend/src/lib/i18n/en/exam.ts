@@ -6,7 +6,7 @@ export const exam: Translations['exam'] = {
         examNotFoundOrDeleted: 'Exam not found or has been deleted from server.',
         examLoadFailed: 'The exam could not be loaded: {message}. Reload the page.',
         localFallback: {
-            banner: 'ℹ️ This exam is currently loaded from local browser storage.',
+            banner: 'This exam is shown from the storage of this browser.',
         },
         delete: {
             confirmMessage: 'Are you sure you want to delete exam "{title}" and all its submissions?',
@@ -19,14 +19,14 @@ export const exam: Translations['exam'] = {
             compilingBlank: 'Compiling blank exam…',
             loadingCompiler: 'Loading local LaTeX compiler… (One-time download of about 500 MB, progress shown at the bottom left)',
             extractingBubbles: 'Extracting bubble positions…',
-            noBubblesError: 'OMR preparation failed: the compiled exam has no MC bubble markers at all. The LaTeX MC/OMR macros likely failed to render — check that the exam actually contains MC exercises and that sty/Loesung.sty is up to date.',
-            shortFiducialsError: 'OMR preparation failed: fewer than 4 corner marks (needed to align the scans) on these pages: {pages}. The LaTeX fiducial macros likely failed to render on those pages — re-check sty/Schulaufgabe.sty and re-run Prepare OMR.',
+            noBubblesError: 'OMR preparation failed: the compiled exam has no MC bubble markers at all. The LaTeX MC/OMR macros likely failed to render. Check that the exam actually contains MC exercises and that sty/Loesung.sty is up to date.',
+            shortFiducialsError: 'OMR preparation failed: fewer than 4 corner marks (needed to align the scans) on these pages: {pages}. The LaTeX fiducial macros likely failed to render on those pages. Re-check sty/Schulaufgabe.sty and re-run Prepare OMR.',
             templateSaved: 'Scan template saved ({pageCount} {pageCount|page|pages}, {bubbleCount} {bubbleCount|bubble|bubbles}, {boxCount} score {boxCount|box|boxes}, 4 fiducials/page).',
             failedGeneric: 'Failed to prepare OMR template.',
             refreshing: 'Refreshing OMR…',
             refreshNow: 'Refresh OMR now',
             preparing: 'Preparing OMR…',
-            staleWarning: 'MC answer key changed since the OMR template was captured — auto-grading may be inaccurate until you refresh the OMR template.',
+            staleWarning: 'MC answer key changed since the OMR template was captured. Auto-grading may be inaccurate until you refresh the OMR template.',
             pinDiffers: 'Changed since the print of {date}: scans of the printed sheets are still read with the printed layout.',
         },
         preview: {

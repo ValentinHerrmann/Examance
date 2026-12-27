@@ -22,9 +22,9 @@ Ein erratenes Passwort allein nützt nichts. Bei der ersten Anmeldung richten Si
 
 ![Zweiter Faktor bei der ersten Anmeldung](../../screenshots/pitch/12-signin-second-factor.jpg)
 
-### Einstellungen → Anmeldung & Sicherheit {#security-page}
+### Einstellungen → Anmeldung und Sicherheit {#security-page}
 
-Der Abschnitt **Anmeldung & Sicherheit** der Einstellungen zeigt für jeden Faktor, ob er eingerichtet ist, wann er zuletzt verwendet wurde und ob er auch Ihre verschlüsselten Daten öffnen kann. Hier fügen Sie Faktoren hinzu und entfernen sie, ändern Ihr Passwort und ersetzen Ihre Codes.
+Der Abschnitt **Anmeldung und Sicherheit** der Einstellungen zeigt für jeden Faktor, ob er eingerichtet ist, wann er zuletzt verwendet wurde und ob er auch Ihre verschlüsselten Daten öffnen kann. Hier fügen Sie Faktoren hinzu und entfernen sie, ändern Ihr Passwort und ersetzen Ihre Codes.
 
 ![Anmeldefaktoren](../../screenshots/guide/settings-security.jpg)
 
@@ -38,18 +38,18 @@ Sind Sie angemeldet, haben aber Ihren einzigen zweiten Faktor verloren, bestäti
 
 Ein Passkey meldet Sie mit Fingerabdruck, Gesicht oder Geräte-PIN an, ohne Passwort. Weil das Gerät selbst Sie prüft, genügt er allein. Nach einer Anmeldung mit Passwort öffnet sich die Passkey-Abfrage automatisch als zweiter Faktor; brechen Sie sie ab, um stattdessen die Authenticator-App zu verwenden.
 
-Ob ein Passkey auch **Ihre verschlüsselten Daten öffnen** kann, hängt vom Gerät und vom Passkey-Anbieter ab. Der Abschnitt **Anmeldung & Sicherheit** zeigt das je Passkey an; mit **Datenzugriff aktivieren** richten Sie es dort ohne Passwort ein. In Bitwarden gespeicherte Passkeys können das derzeit nicht. Wo ein Passkey es nicht kann, bleiben Passwort und Wiederherstellungscode für den Datenzugriff zuständig.
+Ob ein Passkey auch **Ihre verschlüsselten Daten öffnen** kann, hängt vom Gerät und vom Passkey-Anbieter ab. Der Abschnitt **Anmeldung und Sicherheit** zeigt das je Passkey an; mit **Datenzugriff aktivieren** richten Sie es dort ohne Passwort ein. In Bitwarden gespeicherte Passkeys können das derzeit nicht. Wo ein Passkey es nicht kann, bleiben Passwort und Wiederherstellungscode für den Datenzugriff zuständig.
 
 ## Passwort ändern {#change-password}
 
-Unter **Einstellungen → Anmeldung & Sicherheit** können Sie Ihr Passwort direkt ändern, ohne den Weg über „Passwort vergessen“. Ihr Datenschlüssel wird dabei im Browser neu verpackt und mit dem neuen Passwort gespeichert: Es wird nichts neu verschlüsselt, und Sie bleiben angemeldet. Andere Geräte werden abgemeldet, und alle [Agenten-Zugänge](./agents#revoke) enden; Ihre Passkeys und Ihr Wiederherstellungscode bleiben gültig.
+Unter **Einstellungen → Anmeldung und Sicherheit** können Sie Ihr Passwort direkt ändern, ohne den Weg über „Passwort vergessen“. Ihr Datenschlüssel wird dabei im Browser neu verpackt und mit dem neuen Passwort gespeichert: Es wird nichts neu verschlüsselt, und Sie bleiben angemeldet. Andere Geräte werden abgemeldet, und alle [Agenten-Zugänge](./agents#revoke) enden; Ihre Passkeys und Ihr Wiederherstellungscode bleiben gültig.
 
 ## Backup-Codes und der Wiederherstellungscode {#codes}
 
 Zwei verschiedene Arten von Codes:
 
 - **Backup-Codes** ersetzen die **Authenticator-App**, wenn Sie Ihr Telefon nicht zur Hand haben. Jeder funktioniert genau einmal. Erzeugen Sie rechtzeitig neue, bevor der letzte verbraucht ist: Auch das bestätigen Sie mit einem zweiten Faktor.
-- Der **Wiederherstellungscode** öffnet Ihre **verschlüsselten Daten**, wenn Sie Ihr Passwort vergessen. Er wird genau einmal angezeigt: wenn Ihr Schlüssel erstmals hinterlegt wird, und erneut nach jedem Zurücksetzen. Unter **Anmeldung & Sicherheit** können Sie ihn ersetzen; der bisherige wird dann ungültig. Sie bestätigen das noch einmal mit Ihrem zweiten Faktor (Passkey, Authenticator-App oder Backup-Code).
+- Der **Wiederherstellungscode** öffnet Ihre **verschlüsselten Daten**, wenn Sie Ihr Passwort vergessen. Er wird genau einmal angezeigt: wenn Ihr Schlüssel erstmals hinterlegt wird, und erneut nach jedem Zurücksetzen. Unter **Anmeldung und Sicherheit** können Sie ihn ersetzen; der bisherige wird dann ungültig. Sie bestätigen das noch einmal mit Ihrem zweiten Faktor (Passkey, Authenticator-App oder Backup-Code).
 
 Bewahren Sie beide **außerhalb des Browsers** auf: auf Papier oder in einem Passwortmanager.
 
@@ -63,7 +63,7 @@ Das Entfernen meldet Ihre anderen Geräte sofort ab und beendet alle [Agenten-Zu
 
 Ist Ihr Telefon oder Sicherheitsschlüssel weg, gehen Sie in dieser Reihenfolge vor:
 
-1. Verwenden Sie bei der Anmeldung statt der Authenticator-App einen **Backup-Code**. Fügen Sie danach unter **Anmeldung & Sicherheit** einen Passkey hinzu, das bestätigen Sie mit einem zweiten Backup-Code, und entfernen Sie die verlorene Authenticator-App. Haben Sie dafür keinen Code mehr, hilft Ihre Administration.
+1. Verwenden Sie bei der Anmeldung statt der Authenticator-App einen **Backup-Code**. Fügen Sie danach unter **Anmeldung und Sicherheit** einen Passkey hinzu, das bestätigen Sie mit einem zweiten Backup-Code, und entfernen Sie die verlorene Authenticator-App. Haben Sie dafür keinen Code mehr, hilft Ihre Administration.
 2. Oder melden Sie sich mit einem **anderen Faktor** an, den Sie eingerichtet haben, zum Beispiel einem Passkey auf einem anderen Gerät. Entfernen Sie danach den verlorenen und richten Sie einen neuen ein.
 3. Haben Sie nichts davon, wenden Sie sich an Ihre **Administration**. Sie kann Ihre Anmeldefaktoren zurücksetzen. Ihr Passwort gilt dann weiter, und bei der nächsten Anmeldung richten Sie einen neuen zweiten Faktor ein.
 
@@ -122,4 +122,4 @@ Zieht Ihre Installation auf eine neue Adresse um (zum Beispiel von `examance.val
 2. **Alle anderen werden weitergeleitet.** Melden Sie sich auf der alten Adresse an und gibt es nichts mitzunehmen, öffnet Examance die neue. Melden Sie sich dort mit derselben E-Mail-Adresse an; Ihr Passwort-Manager hat das Passwort unter der alten Adresse gespeichert, schlagen Sie es dort nach, falls es nicht vorgeschlagen wird.
 3. **Ihr Passkey funktioniert noch einmal.** Passkeys gehören zu ihrer Adresse. Auf der neuen Adresse meldet **Bisherigen Passkey verwenden** (unter der Passkey-Schaltfläche) Sie in Chrome, Edge und Safari mit Ihrem bisherigen Passkey an und öffnet Ihre Daten wie gewohnt. Danach bittet Examance Sie, **einen Passkey für die neue Adresse zu erstellen**, bevor es weitergeht. Firefox kann den alten Passkey nicht verwenden: Melden Sie sich dort mit Passwort und Authenticator-Code an.
 4. **Lesezeichen und installierte App erneuern.** Einstellungen, die nur der Browser speichert (etwa das Design), stellen Sie einmal neu ein.
-5. Später entfernen Sie die mit „Alte Adresse“ markierten Passkeys unter [Anmeldung & Sicherheit](#security-page) und den alten Eintrag im Passwort-Manager.
+5. Später entfernen Sie die mit „Alte Adresse“ markierten Passkeys unter [Anmeldung und Sicherheit](#security-page) und den alten Eintrag im Passwort-Manager.

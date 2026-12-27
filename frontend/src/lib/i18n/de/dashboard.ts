@@ -1,9 +1,8 @@
 export const dashboard = {
-    loadFailed: 'Ihre Prüfungen konnten nicht vom Server geladen werden. Es wird angezeigt, was lokal vorliegt — das ist möglicherweise nicht alles. Melden Sie sich erneut an oder versuchen Sie es später noch einmal.',
+    loadFailed: 'Ihre Prüfungen konnten nicht vom Server geladen werden. Es wird angezeigt, was lokal vorliegt; das ist möglicherweise nicht alles. Melden Sie sich erneut an oder versuchen Sie es später noch einmal.',
     statsLoadFailed: 'Die Abgaben konnten nicht vom Server geladen werden, daher fehlen die Kennzahlen (Abgaben, Durchschnitt) zu den Prüfungen. Laden Sie die Seite neu oder versuchen Sie es später noch einmal.',
     header: {
         title: 'Prüfungsübersicht',
-        subtitle: 'Verwalten, bewerten und analysieren Sie Ihre Prüfungen',
         importing: 'Importiert…',
         importButton: 'Importieren (Archiv oder ZIP)',
         createButton: 'Neue Prüfung erstellen',
@@ -23,7 +22,7 @@ export const dashboard = {
         step1Text: 'Konfigurieren Sie LaTeX-Vorlage, Gesamtpunktzahl und Notengrenzen.',
         step2Title: 'Aufgaben verknüpfen',
         step2Text: 'Fügen Sie Aufgaben aus Ihrer Aufgabenbibliothek hinzu oder erstellen Sie neue.',
-        step3Title: 'Scannen & Bewerten',
+        step3Title: 'Scannen und bewerten',
         step3Text: 'Laden Sie Schüler-PDFs hoch, bewerten Sie anonym und prüfen Sie die Analysen.',
         createFirst: 'Erste Prüfung erstellen',
         importArchive: 'Oder Archiv bzw. ZIP-Export importieren',

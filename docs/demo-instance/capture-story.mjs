@@ -135,7 +135,7 @@ async function snippets() {
   const { ctx, page } = await open({ profile: 'berger', width: 1280, height: 800, scale: 4 });
   await login(page, 'berger');
   // One subject snippet per palette tab, inserted into an unsaved new exercise: the chip and the drawn preview page, for the "click → result" tiles.
-  const picks = [['Mathematik', 'Funktionsgraph', 'math'], ['Informatik', 'Klassendiagramm', 'cs'], ['Physik', 'Schaltplan', 'phys'], ['Chemie', 'Strukturformel', 'chem'], ['Biologie', 'Kreuzungsschema', 'bio'], ['Sprachen & Gesellschaft', 'Lückentext', 'lang']];
+  const picks = [['Mathematik', 'Funktionsgraph', 'math'], ['Informatik', 'Klassendiagramm', 'cs'], ['Physik', 'Schaltplan', 'phys'], ['Chemie', 'Strukturformel', 'chem'], ['Biologie', 'Kreuzungsschema', 'bio'], ['Sprachen und Gesellschaft', 'Lückentext', 'lang']];
   await go(page, '/exercises');
   await page.getByRole('button', { name: 'Neue Aufgabe erstellen' }).first().click();
   await page.waitForTimeout(2500);

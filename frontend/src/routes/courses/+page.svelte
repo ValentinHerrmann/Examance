@@ -90,12 +90,12 @@
 </script>
 
 <svelte:head>
-  <title>{$t("courses.title")} — Examance</title>
+  <title>{$t("courses.title")} · Examance</title>
 </svelte:head>
 
 
 <PageShell width="fluid">
-  <PageHeader level="h1" title={$t("courses.title")} subtitle={$t("courses.subtitle")} helpTopic="courses">
+  <PageHeader level="h1" title={$t("courses.title")} helpTopic="courses">
     {#snippet actions()}
       <Button icon={actionIcons.add} onClick={() => (creating = true)} disabled={!data}>{$t("courses.newCourse")}</Button>
     {/snippet}

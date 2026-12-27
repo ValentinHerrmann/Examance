@@ -51,7 +51,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t("home.title")} — Examance</title>
+  <title>{$t("home.title")} · Examance</title>
 </svelte:head>
 
 <PageShell width="fluid">
@@ -60,7 +60,7 @@
   {:else if !$isUnlocked}
     <DashboardSessionState mode="locked" />
   {:else}
-    <PageHeader title={$t("home.title")} subtitle={$t("home.subtitle")} helpTopic="gettingStarted" />
+    <PageHeader title={$t("home.title")} helpTopic="gettingStarted" />
     {#if view.loading}
       <p class="mb-4 mt-0 flex items-center gap-2 text-sm text-muted" role="status"><Spinner />{$t("home.loadingData")}</p>
     {/if}

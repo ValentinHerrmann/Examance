@@ -4,7 +4,7 @@ export const exam = {
         examNotFoundOrDeleted: 'Prüfung nicht gefunden oder wurde vom Server gelöscht.',
         examLoadFailed: 'Die Prüfung konnte nicht geladen werden: {message}. Laden Sie die Seite neu.',
         localFallback: {
-            banner: 'ℹ️ Diese Prüfung wird derzeit aus dem lokalen Browser-Speicher geladen.',
+            banner: 'Die Prüfung wird aus dem Speicher dieses Browsers angezeigt.',
         },
         delete: {
             confirmMessage: 'Möchten Sie die Prüfung "{title}" und alle zugehörigen Abgaben wirklich löschen?',
@@ -17,14 +17,14 @@ export const exam = {
             compilingBlank: 'Leere Prüfung wird kompiliert…',
             loadingCompiler: 'Lokaler LaTeX-Compiler wird geladen… (Einmaliger Download von ca. 500 MB, Fortschritt siehe unten links)',
             extractingBubbles: 'Positionen der Antwortblasen werden extrahiert…',
-            noBubblesError: 'OMR-Vorbereitung fehlgeschlagen: Die kompilierte Prüfung enthält überhaupt keine MC-Antwortblasen-Markierungen. Die LaTeX-MC/OMR-Makros wurden vermutlich nicht korrekt gerendert — bitte prüfen, ob die Prüfung tatsächlich MC-Aufgaben enthält und sty/Loesung.sty aktuell ist.',
-            shortFiducialsError: 'OMR-Vorbereitung fehlgeschlagen: weniger als 4 Eckmarkierungen (nötig zum Ausrichten der Scans) auf diesen Seiten: {pages}. Die LaTeX-Passmarken-Makros wurden auf diesen Seiten vermutlich nicht korrekt gerendert — bitte sty/Schulaufgabe.sty prüfen und OMR-Vorbereitung erneut ausführen.',
+            noBubblesError: 'OMR-Vorbereitung fehlgeschlagen: Die kompilierte Prüfung enthält überhaupt keine MC-Antwortblasen-Markierungen. Die LaTeX-MC/OMR-Makros wurden vermutlich nicht korrekt gerendert. Bitte prüfen, ob die Prüfung tatsächlich MC-Aufgaben enthält und sty/Loesung.sty aktuell ist.',
+            shortFiducialsError: 'OMR-Vorbereitung fehlgeschlagen: weniger als 4 Eckmarkierungen (nötig zum Ausrichten der Scans) auf diesen Seiten: {pages}. Die LaTeX-Passmarken-Makros wurden auf diesen Seiten vermutlich nicht korrekt gerendert. Bitte sty/Schulaufgabe.sty prüfen und OMR-Vorbereitung erneut ausführen.',
             templateSaved: 'Scan-Vorlage gespeichert ({pageCount} {pageCount|Seite|Seiten}, {bubbleCount} {bubbleCount|Antwortblase|Antwortblasen}, {boxCount} {boxCount|Punktekasten|Punktekästen}, 4 Passmarken pro Seite).',
             failedGeneric: 'OMR-Vorlage konnte nicht vorbereitet werden.',
             refreshing: 'OMR wird aktualisiert…',
             refreshNow: 'OMR jetzt aktualisieren',
             preparing: 'OMR wird vorbereitet…',
-            staleWarning: 'Der MC-Lösungsschlüssel hat sich seit der Erfassung der OMR-Vorlage geändert — die automatische Korrektur kann ungenau sein, bis Sie die OMR-Vorlage aktualisieren.',
+            staleWarning: 'Der MC-Lösungsschlüssel hat sich seit der Erfassung der OMR-Vorlage geändert. Die automatische Korrektur kann ungenau sein, bis Sie die OMR-Vorlage aktualisieren.',
             pinDiffers: 'Seit dem Druck vom {date} geändert: Scans der gedruckten Bögen werden weiter mit dem gedruckten Layout gelesen.',
         },
         preview: {

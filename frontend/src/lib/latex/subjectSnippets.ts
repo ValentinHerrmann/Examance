@@ -677,7 +677,7 @@ public class Schueler extends Mensch {
   \draw[thick, domain=0:7.5, samples=60] plot (\x, {3.5/(1+30*exp(-1.2*\x))});
 \end{tikzpicture}`),
 
-  // --- Sprachen & Gesellschaft ---
+  // --- Sprachen und Gesellschaft ---
   humanities("lang-source-text", String.raw`\begin{lstlisting}[language={}, numbers=left, stepnumber=5, firstnumber=1, basicstyle=\normalfont, columns=fullflexible, keepspaces]
 `, "Text der Quelle", String.raw`
 \end{lstlisting}

@@ -361,7 +361,7 @@ async function guide() {
   await login(page, 'berger');
   if (g('score')) {
     const ed = await editExercise(page, 'Bubblesort nachvollziehen');
-    await ed.getByRole('button', { name: /Punkte & Aufbau/ }).click();
+    await ed.getByRole('button', { name: /Punkte und Aufbau/ }).click();
     await page.waitForTimeout(1500);
     await snap(page, 'guide-score', dialog(page));
     await page.keyboard.press('Escape');
@@ -420,7 +420,7 @@ async function guide() {
   }
   // The settings section nav scrolls the page itself; each shot clips to its section.
   await page.setViewportSize({ width: 1600, height: 1400 });
-  for (const [name, link, id] of [['settings-storage', 'Globale Speicherstrategie', 'storage-policy'], ['settings-mc', 'MC-Erkennung (OMR) feinjustieren', 'omr'], ['settings-packages', 'LaTeX-Pakete', 'latex-packages'], ['security', 'Anmeldung & Sicherheit', 'security']]) {
+  for (const [name, link, id] of [['settings-storage', 'Speicherort', 'storage-policy'], ['settings-mc', 'MC-Erkennung (OMR) feinjustieren', 'omr'], ['settings-packages', 'LaTeX-Pakete', 'latex-packages'], ['security', 'Anmeldung und Sicherheit', 'security']]) {
     if (!g(name)) continue;
     await go(page, '/settings'); // NOSONAR: UI steps run in order in one browser
     await page.getByRole('link', { name: link, exact: true }).first().click(); // NOSONAR

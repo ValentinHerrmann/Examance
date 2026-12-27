@@ -1,7 +1,7 @@
 export const auth = {
     unlock: {
         title: 'Willkommen bei Examance',
-        subtitle: 'Datenschutzorientierte, anonyme Prüfungsverwaltung & Korrektur',
+        subtitle: 'Prüfungen erstellen, anonym korrigieren und auswerten',
         errors: {
             enterEmail: 'Bitte geben Sie Ihre E-Mail-Adresse ein.',
             enterPassword: 'Bitte geben Sie Ihr Passwort ein.',
@@ -33,8 +33,8 @@ export const auth = {
             passwordPlaceholder: 'Passwort eingeben',
             forgotPassword: 'Passwort vergessen?',
             authenticating: 'Authentifiziert…',
-            connectAndSignIn: 'Verbinden & Anmelden',
-            passkeyHint: 'Fingerabdruck, Gesicht oder Geräte-PIN — ohne E-Mail, ohne zweiten Faktor.',
+            connectAndSignIn: 'Verbinden und anmelden',
+            passkeyHint: 'Fingerabdruck, Gesicht oder Geräte-PIN. Keine E-Mail, kein zweiter Faktor.',
             or: 'oder',
             noAccount: 'Noch kein Konto?',
             register: 'Konto beantragen',

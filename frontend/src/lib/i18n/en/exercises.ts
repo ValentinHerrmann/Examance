@@ -6,7 +6,6 @@ export const exercises: Translations['exercises'] = {
     page: {
         diffSelectVariantSuffix: ', variant: {key}',
         title: 'Exercise Library',
-        subtitle: 'Reusable LaTeX exercise collection, live-linked to your exams.',
         importButton: 'Import',
         exportLibraryButton: 'Export library',
         createButton: 'Create new exercise',
@@ -46,7 +45,7 @@ export const exercises: Translations['exercises'] = {
         mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Click to collapse the LaTeX code panel',
         latexSourceCodeLabel: 'LaTeX source code',
-        previewButtonTitle: 'Compile & preview the exercise PDF',
+        previewButtonTitle: 'Compile and preview the exercise PDF',
         previewButton: 'Live preview PDF',
         previewButtonLoading: 'Compiling...',
         metaToggle: 'Details',
@@ -101,9 +100,9 @@ export const exercises: Translations['exercises'] = {
         copied: 'Copied',
         copyFailed: 'Could not copy (clipboard access was refused). Select the prompt and copy it by hand.',
     },
-    /** Score & structure section of the exercise editor (issues #77-#79). */
+    /** Score and structure section of the exercise editor (issues #77-#79). */
     structure: {
-        title: 'Score & structure',
+        title: 'Score and structure',
         openTitle: 'Edit score, requirement level, competencies and parts',
         scoreBadge: '{score} pts',
         fixedBadge: 'fixed',
@@ -387,13 +386,13 @@ export const exercises: Translations['exercises'] = {
         versionBadge: 'Version {version}',
         selectedButton: 'Selected for exam (click to remove)',
         selectButton: '+ Select for exam',
-        quickEditButton: '️ Quick edit',
+        quickEditButton: 'Quick edit',
         pointsBadge: '{score} pts',
         latexSourceCodeLabel: 'LaTeX source code',
     },
     groupEditModal: {
         title: 'Edit exercise group metadata',
-        appliesToAll: 'ℹ️ Changes apply to all variants ({count}) of this group.',
+        appliesToAll: 'Changes apply to all variants ({count}) of this group.',
         nameLabel: 'Exercise group name',
         topicLabel: 'Topic',
         gradeLabel: 'Grade',

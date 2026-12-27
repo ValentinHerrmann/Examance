@@ -3,7 +3,7 @@
   import { Modal } from "#lib/components/ui";
   import ExerciseStructurePanel from "./ExerciseStructurePanel.svelte";
 
-  /** "Score & structure" on top of the exercise editor; edits go straight into the LaTeX, so there is no apply step. */
+  /** "Score and structure" on top of the exercise editor; edits go straight into the LaTeX, so there is no apply step. */
   interface Props {
     latex: string;
     isMc?: boolean;

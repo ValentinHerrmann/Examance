@@ -13,14 +13,13 @@
 </script>
 
 <svelte:head>
-  <title>{$t("help.ui.manualTitle")} — Examance</title>
+  <title>{$t("help.ui.manualTitle")} · Examance</title>
 </svelte:head>
 
 <PageShell width="wide">
   <PageHeader
     level="h1"
     title={$t("help.ui.manualTitle")}
-    subtitle={$t("help.ui.manualSubtitle")}
   />
 
   <div class="lg:flex lg:items-start lg:gap-8">

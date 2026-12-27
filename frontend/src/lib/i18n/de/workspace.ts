@@ -15,8 +15,8 @@ export const workspace = {
         cleared: 'Arbeitsbereich erfolgreich geleert.',
         confirmClear: 'Möchten Sie dieses Projekt wirklich schließen und alle lokalen Arbeitsbereichsdaten löschen? Nicht gespeicherte Änderungen gehen verloren.',
         confirmClearResults: 'Achtung: Dieser Browser enthält {count} {count|Eintrag|Einträge} (Ergebnisse, Kurse, Notenbuch oder Browser-Papierkorb), {count|der nirgends sonst gespeichert ist. Er ist|die nirgends sonst gespeichert sind. Sie sind} endgültig verloren, wenn Sie den Arbeitsbereich nicht vorher sichern (.examance).',
-        lockedCannotImport: 'Bitte entsperren Sie zuerst die Sitzung — ein Import schreibt in Ihren verschlüsselten Arbeitsbereich.',
-        importCancelled: 'Import abgebrochen — es wurde nichts geändert.',
+        lockedCannotImport: 'Bitte entsperren Sie zuerst die Sitzung; ein Import schreibt in Ihren verschlüsselten Arbeitsbereich.',
+        importCancelled: 'Import abgebrochen; es wurde nichts geändert.',
     },
     zipImport: {
         unreadable: 'Die Datei ist keine lesbare ZIP-Datei.',

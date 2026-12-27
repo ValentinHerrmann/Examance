@@ -2,7 +2,6 @@ import type { Translations } from '../types';
 
 export const courses: Translations['courses'] = {
     title: 'Courses',
-    subtitle: 'Your classes and courses with their students, across every exam and school year.',
     newCourse: 'New course',
     emptyTitle: 'No courses yet',
     emptyBody: 'Create a course and import the class list once. Time extensions and large print stay stored, and every exam of the course takes the students over with one click.',

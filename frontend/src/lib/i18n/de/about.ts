@@ -28,5 +28,5 @@ export const about = {
     openPdf: 'In neuem Tab öffnen',
     downloadPdf: 'PDF herunterladen',
     backToSignIn: 'Zur Anmeldung',
-    headerLink: 'Poster: Funktionen & Datenschutz',
+    headerLink: 'Poster: Funktionen und Datenschutz',
 } as const;

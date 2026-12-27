@@ -17,7 +17,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t("about.title")} — Examance</title>
+  <title>{$t("about.title")} · Examance</title>
 </svelte:head>
 
 <PageShell width="wide">

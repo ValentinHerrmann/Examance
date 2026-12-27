@@ -7,7 +7,7 @@ export const storagePolicy: Translations['storagePolicy'] = {
     notChosenTitle: 'No storage location has been chosen for this account yet',
     notEnabled: 'Not enabled for your account.',
     allServerTitle: 'Exams, exercises and results are stored encrypted on the server',
-    hybridTitle: 'Exams & exercises on the server, student data & results only in this browser',
+    hybridTitle: 'Exams and exercises on the server, student data and results only in this browser',
 
     choice: {
         title: 'Choose a storage location',
@@ -50,7 +50,7 @@ export const storagePolicy: Translations['storagePolicy'] = {
         trashTaken: 'Moved to this browser’s trash: {count} {count|entry|entries}.',
         trashLeft: '{count} {count|entry|entries} in the server’s trash could not be moved and {count|stays|stay} there until the 7 days are over.',
         localDeleted: 'The copy in this browser was deleted.',
-        finish: 'Done — reload page',
+        finish: 'Reload page',
         skippedExams: '{count} {count|exam|exams} could not be transferred because {count|it no longer exists|they no longer exist} on the server.',
         changedElsewhere: 'The storage location was changed in another browser meanwhile. Reload the page and try again.',
         pendingWritesHeading: 'Changes not yet sent',
@@ -160,7 +160,7 @@ export const storagePolicy: Translations['storagePolicy'] = {
         choiceKeepExisting: 'Keep existing',
         choiceTakeImported: 'Take archive version',
         choiceImportAsCopy: 'Import as a copy',
-        copyNotAllowed: 'Student data and submissions cannot be copied — duplicate pseudonyms are not permissible under data protection rules.',
+        copyNotAllowed: 'Student data and submissions cannot be copied. Duplicate pseudonyms are not permissible under data protection rules.',
         takeNotAllowed: 'Exams and exercises are never overwritten: keep the existing version or import the archive version as a copy (with its image files).',
         applyToAll: 'Apply to all',
         apply: 'Start import',

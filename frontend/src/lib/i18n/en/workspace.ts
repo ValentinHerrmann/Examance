@@ -17,8 +17,8 @@ export const workspace: Translations['workspace'] = {
         cleared: 'Workspace cleared successfully.',
         confirmClear: 'Are you sure you want to close this project and clear all local workspace data? Unsaved changes will be lost.',
         confirmClearResults: 'Caution: this browser holds {count} {count|entry|entries} (results, courses, gradebook or browser trash) stored nowhere else. {count|It is|They are} lost for good unless you first back up the workspace (.examance).',
-        lockedCannotImport: 'Unlock the session first — an import writes into your encrypted workspace.',
-        importCancelled: 'Import cancelled — nothing was changed.',
+        lockedCannotImport: 'Unlock the session first; an import writes into your encrypted workspace.',
+        importCancelled: 'Import cancelled; nothing was changed.',
     },
     zipImport: {
         unreadable: 'The file is not a readable ZIP file.',

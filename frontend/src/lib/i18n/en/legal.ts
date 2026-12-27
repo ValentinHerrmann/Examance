@@ -23,7 +23,7 @@ export const legal: Translations['legal'] = {
 
     // PLACEHOLDER — German legal text. Do not machine-translate.
     impressum: {
-        pageTitle: 'Impressum — Examance',
+        pageTitle: 'Impressum · Examance',
         title: 'Impressum',
         subtitle: 'Angaben nach § 18 Abs. 1 MStV und, soweit anwendbar, § 5 DDG',
         provider: {
@@ -38,7 +38,7 @@ export const legal: Translations['legal'] = {
 
     // PLACEHOLDER — German legal text. Do not machine-translate.
     datenschutz: {
-        pageTitle: 'Datenschutzerklärung — Examance',
+        pageTitle: 'Datenschutzerklärung · Examance',
         title: 'Datenschutzerklärung',
         subtitle: 'Informationen nach Art. 13 DSGVO',
         section1: {

@@ -205,7 +205,7 @@
 </script>
 
 <svelte:head>
-  <title>{title || $t("gradebook.sheetUse.title")} — Examance</title>
+  <title>{title || $t("gradebook.sheetUse.title")} · Examance</title>
 </svelte:head>
 
 <PageShell width="fluid">

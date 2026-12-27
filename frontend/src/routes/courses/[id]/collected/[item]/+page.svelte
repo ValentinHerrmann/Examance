@@ -134,7 +134,7 @@
 </script>
 
 <svelte:head>
-  <title>{item?.title || $t("collected.title")} — Examance</title>
+  <title>{item?.title || $t("collected.title")} · Examance</title>
 </svelte:head>
 
 <PageShell width="fluid">

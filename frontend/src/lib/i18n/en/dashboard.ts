@@ -5,7 +5,6 @@ export const dashboard: Translations['dashboard'] = {
     statsLoadFailed: 'The submissions could not be loaded from the server, so the figures for your exams (submissions, average) are missing. Reload the page or try again later.',
     header: {
         title: 'Exams',
-        subtitle: 'Manage, grade, and analyze your Schulaufgabe exams',
         importing: 'Importing…',
         importButton: 'Import (archive or ZIP)',
         createButton: 'Create new exam',
@@ -25,7 +24,7 @@ export const dashboard: Translations['dashboard'] = {
         step1Text: 'Configure LaTeX template, total points, and grade thresholds.',
         step2Title: 'Link Exercises',
         step2Text: 'Add questions from your Exercise Library or create new ones.',
-        step3Title: 'Scan & Grade',
+        step3Title: 'Scan and grade',
         step3Text: 'Upload student PDFs, anonymously score, and review analytics.',
         createFirst: 'Create first exam',
         importArchive: 'Or import an archive or ZIP export',
@@ -71,7 +70,7 @@ export const dashboard: Translations['dashboard'] = {
         deleteData: 'Delete Data',
         extendRetention: 'Extend Retention (+1 Year)',
     },
-    importDecrypting: 'Decrypting & unpacking archive…',
+    importDecrypting: 'Decrypting and unpacking archive…',
     duplicateFailed: 'Duplicating failed: {message}',
     deleteModal: {
         title: 'Delete exam: {title}',

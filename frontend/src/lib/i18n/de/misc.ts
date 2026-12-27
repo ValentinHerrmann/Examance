@@ -67,7 +67,7 @@ export const misc = {
     vaultIntegrity: {
         heading: 'Achtung: Daten konnten nicht entschlüsselt werden',
         body: '{count} {count|Datensatz|Datensätze} ({kinds}) {count|konnte|konnten} mit dem aktuellen Schlüssel nicht gelesen werden.' +
-            'Sie werden hier leer angezeigt — das sind nicht Ihre Daten. Speichern ist für diese Datensätze gesperrt, ' +
+            'Sie werden hier leer angezeigt; das sind nicht Ihre Daten. Speichern ist für diese Datensätze gesperrt, ' +
             'damit die Originale nicht überschrieben werden.',
         action: 'Sitzung sperren und mit dem richtigen Schlüssel neu entsperren.',
         dismiss: 'Hinweis ausblenden',

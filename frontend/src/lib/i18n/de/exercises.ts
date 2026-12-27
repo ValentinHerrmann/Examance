@@ -4,7 +4,6 @@ export const exercises = {
     page: {
         diffSelectVariantSuffix: ', Variante: {key}',
         title: 'Aufgabenbibliothek',
-        subtitle: 'Wiederverwendbare LaTeX-Aufgabensammlung, live verknüpft mit Ihren Prüfungen.',
         importButton: 'Importieren',
         exportLibraryButton: 'Bibliothek exportieren',
         createButton: 'Neue Aufgabe erstellen',
@@ -44,7 +43,7 @@ export const exercises = {
         mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Klicken, um das LaTeX-Code-Panel einzuklappen',
         latexSourceCodeLabel: 'LaTeX-Quellcode',
-        previewButtonTitle: 'PDF der Aufgabe kompilieren & anzeigen',
+        previewButtonTitle: 'PDF der Aufgabe kompilieren und anzeigen',
         previewButton: 'Live-Vorschau PDF',
         previewButtonLoading: 'Kompiliert...',
         metaToggle: 'Details',
@@ -99,9 +98,9 @@ export const exercises = {
         copied: 'Kopiert',
         copyFailed: 'Kopieren nicht möglich (Zugriff auf die Zwischenablage verweigert). Markieren Sie den Prompt und kopieren Sie ihn von Hand.',
     },
-    /** Score & structure section of the exercise editor (issues #77-#79). */
+    /** Score and structure section of the exercise editor (issues #77-#79). */
     structure: {
-        title: 'Punkte & Aufbau',
+        title: 'Punkte und Aufbau',
         openTitle: 'Punkte, Anforderungsbereich, Kompetenzen und Teilaufgaben bearbeiten',
         scoreBadge: '{score} BE',
         fixedBadge: 'fest',
@@ -385,13 +384,13 @@ export const exercises = {
         versionBadge: 'Version {version}',
         selectedButton: 'In Prüfung ausgewählt (Klicken zum Entfernen)',
         selectButton: '+ Für Prüfung auswählen',
-        quickEditButton: '️ Schnell bearbeiten',
+        quickEditButton: 'Schnell bearbeiten',
         pointsBadge: '{score} Pkt',
         latexSourceCodeLabel: 'LaTeX-Quellcode',
     },
     groupEditModal: {
         title: 'Aufgabengruppen-Metadaten bearbeiten',
-        appliesToAll: 'ℹ️ Änderungen gelten für alle Varianten ({count}) dieser Gruppe.',
+        appliesToAll: 'Änderungen gelten für alle Varianten ({count}) dieser Gruppe.',
         nameLabel: 'Name der Aufgabengruppe',
         topicLabel: 'Thema',
         gradeLabel: 'Klasse',

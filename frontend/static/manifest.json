@@ -1,13 +1,13 @@
 {
   "name": "Examance",
   "short_name": "Examance",
-  "description": "Privacy-First Anonymous Exam Management",
+  "description": "Create exams, grade them anonymously and see the results",
   "start_url": "/",
   "display": "standalone",
   "display_override": ["tabbed"],
   "orientation": "any",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#ffffff",
+  "theme_color": "#353d47",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

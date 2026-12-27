@@ -402,7 +402,7 @@ test.describe('exam', () => {
     await gotoDashboard(page);
     await createExam(page, { title: 'Grid exam', exercises: ['Grid exercise'] });
 
-    // Students come from the Students page (the Paper & Excel roster is hidden, issue #212).
+    // Students come from the Students page (the Paper and Excel roster is hidden, issue #212).
     await gotoExamTab(page, 'students');
     await page.getByRole('button', { name: await t(page, 'lms.students.add.action') }).click();
     const add = page.getByRole('dialog', { name: await t(page, 'lms.students.add.title') });

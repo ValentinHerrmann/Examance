@@ -373,7 +373,6 @@
   {:else}
     <PageHeader
       title={$t("dashboard.header.title")}
-      subtitle={$t("dashboard.header.subtitle")}
       helpTopic="gettingStarted"
     >
       {#snippet actions()}

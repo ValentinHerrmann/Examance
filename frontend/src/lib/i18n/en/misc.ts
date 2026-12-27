@@ -69,7 +69,7 @@ export const misc: Translations['misc'] = {
     vaultIntegrity: {
         heading: 'Warning: some data could not be decrypted',
         body: '{count} {count|record|records} ({kinds}) could not be read with the current key.' +
-            'They are shown empty here — that is not your data. Saving is blocked for those ' +
+            'They are shown empty here; that is not your data. Saving is blocked for those ' +
             'records so the originals are not overwritten.',
         action: 'Lock the session and unlock again with the correct key.',
         dismiss: 'Dismiss',

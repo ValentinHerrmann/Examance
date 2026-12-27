@@ -15,7 +15,7 @@ export const editor = {
         physics: 'Physik',
         chemistry: 'Chemie',
         biology: 'Biologie',
-        humanities: 'Sprachen & Gesellschaft',
+        humanities: 'Sprachen und Gesellschaft',
     },
 
     /** Button text and tooltip for each quick-insert macro, keyed by the macro's `id` in `#lib/latex/quickInsertMacros.ts`. The LaTeX itself lives there; only the human-readable text lives here. */
@@ -65,7 +65,7 @@ export const editor = {
         textit: { label: 'Kursiver Text', description: 'Kursiver Text.' },
         textcolor: {
             label: 'Farbiger Text',
-            description: 'Farbiger Text — Farbnamen oder Hex-Code anpassen.',
+            description: 'Farbiger Text: Farbnamen oder Hex-Code anpassen.',
         },
         'fontsize-footnotesize': { label: 'Kleiner Text', description: 'Text in Fußnotengröße.' },
         'fontsize-large': { label: 'Etwas größerer Text', description: 'Etwas größerer Text.' },

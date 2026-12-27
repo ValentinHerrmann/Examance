@@ -141,7 +141,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t("rubrics.title")} — Examance</title>
+  <title>{$t("rubrics.title")} · Examance</title>
 </svelte:head>
 
 <PageShell width="fluid">

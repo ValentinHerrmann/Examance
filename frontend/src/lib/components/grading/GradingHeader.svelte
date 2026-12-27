@@ -27,7 +27,7 @@
     backHref: string;
     /** A pass's own part of the row (exercise, parts switch, AI note) in place of the exam's name. */
     lead?: Snippet;
-    /** A pass's main button (Confirm & next / Next) in place of the next arrow. */
+    /** A pass's main button (Confirm and next / Next) in place of the next arrow. */
     next?: Snippet;
     /** An exercise pass's points field from `md` (issue #237): it replaces the score card there. */
     score?: Snippet;

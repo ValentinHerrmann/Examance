@@ -14,7 +14,7 @@ export const editor: Translations['editor'] = {
         physics: 'Physics',
         chemistry: 'Chemistry',
         biology: 'Biology',
-        humanities: 'Languages & humanities',
+        humanities: 'Languages and humanities',
     },
 
     macros: {
@@ -62,7 +62,7 @@ export const editor: Translations['editor'] = {
         textit: { label: 'Italic text', description: 'Italic text.' },
         textcolor: {
             label: 'Colored text',
-            description: 'Colored text — edit the color name or hex code.',
+            description: 'Colored text: edit the color name or hex code.',
         },
         'fontsize-footnotesize': { label: 'Small text', description: 'Footnote-sized text.' },
         'fontsize-large': { label: 'Slightly larger text', description: 'Slightly larger text.' },
@@ -102,7 +102,7 @@ export const editor: Translations['editor'] = {
         hide: 'Hide resource files',
         usedTitle: 'Used of the per-exercise limit',
         storing: 'Storing files…',
-        dropzone: 'Drop files here or click to choose — PNG, JPG, PDF and any other file the document needs.',
+        dropzone: 'Drop files here or click to choose: PNG, JPG, PDF and any other file the document needs.',
         hintLead: 'Reference a file by its name, e.g.',
         hintTail: 'Files are stored when you save the exercise. Do not upload files containing personal data of students.',
         insert: 'Insert',

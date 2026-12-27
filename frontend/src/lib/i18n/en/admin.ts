@@ -81,7 +81,7 @@ export const admin: Translations['admin'] = {
         columnLatex: 'LaTeX on server',
         columnLatexMissing: 'LaTeX on server (not set up)',
         columnSharing: 'Exercise sharing',
-        columnDelivery: 'E-mail & Artemis',
+        columnDelivery: 'E-mail and Artemis',
         columnSignup: 'Team link',
         columnAgents: 'AI agents',
         columnAgentStudents: 'Agents: student data',
@@ -139,7 +139,7 @@ export const admin: Translations['admin'] = {
         failed: 'The change failed.',
     },
     gdprErasureTable: {
-        title: 'GDPR Art. 15 & 17 — Student Identities, Access & Erasure',
+        title: 'Student identities: access and erasure (GDPR Art. 15 and 17)',
         empty: 'No student identity records stored in current session.',
         loadFailed: 'The student identities could not be loaded: {message}',
         columnPseudonymId: 'Pseudonym ID',

@@ -85,11 +85,11 @@ An exercise's score is counted from the **scoring units** in its source:
 | `\qBE` | ¼ point |
 | a correct option of a multiple choice question | 1 point |
 
-![The Score & structure dialog](../screenshots/guide/exercise-score.jpg)
+![The Score and structure dialog](../screenshots/guide/exercise-score.jpg)
 
 Put a scoring unit where the solution earns the point: the solution sheet shows them as ticks, so whoever grades sees exactly where the points are.
 
-The **Score & structure** button above the source shows the current score. It opens a dialog that explains how the score is made up and lets you **fix** it to a set value instead. Clear the field to go back to counting.
+The **Score and structure** button above the source shows the current score. It opens a dialog that explains how the score is made up and lets you **fix** it to a set value instead. Clear the field to go back to counting.
 
 ### Part exercises {#parts}
 
@@ -123,7 +123,7 @@ Pages break between parts. Where that doesn't suit you, `\Seitenumbruch` (in the
 
 ## Multiple choice {#multiple-choice}
 
-An exercise can be **free text**, **single choice** or **multiple choice**. Tick-box exercises store their options, the correct answers and an optional **penalty** per wrongly ticked option (0 means no negative marking). The penalty applies only to multiple choice: each wrong tick costs it, but every question scores at least 0 points, never less, however many wrong ticks it has. A multiple choice question earns **1 point per correctly ticked option**; a fixed score for the question (**Score & structure**) does not rescale that, it only caps the total. A wrong single choice scores 0.
+An exercise can be **free text**, **single choice** or **multiple choice**. Tick-box exercises store their options, the correct answers and an optional **penalty** per wrongly ticked option (0 means no negative marking). The penalty applies only to multiple choice: each wrong tick costs it, but every question scores at least 0 points, never less, however many wrong ticks it has. A multiple choice question earns **1 point per correctly ticked option**; a fixed score for the question (**Score and structure**) does not rescale that, it only caps the total. A wrong single choice scores 0.
 
 - Up to 26 options per question. Options are LaTeX like the question: `$x^2$` prints a formula, and `\&` or `\_` prints the character (a plain `%` is printed as a percent sign).
 - **Answer option columns** sets how many columns (1–10) the options are printed in.
