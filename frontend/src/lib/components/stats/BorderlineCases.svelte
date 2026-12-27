@@ -37,7 +37,7 @@
 </script>
 
 <Card class={className}>
-  <h3 class="text-base font-semibold text-content">{$t('stats.borderline.title')}</h3>
+  <h3 class="text-lg font-semibold text-content">{$t('stats.borderline.title')}</h3>
   <p class="mb-4 mt-1 text-xs text-muted">{$t('stats.borderline.subtitle')}</p>
   <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
     {#each groups as group (group.side)}

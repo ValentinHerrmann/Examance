@@ -71,7 +71,7 @@
 
 <Card>
   <div class="mb-3 flex flex-wrap items-center gap-2">
-    <h2 class="m-0 text-base font-semibold text-content">{$t("exam.overview.gradingKey")}</h2>
+    <h2 class="m-0 text-lg font-semibold text-content">{$t("exam.overview.gradingKey")}</h2>
     <InfoTip text={$t("stats.gradingKey.intro")} />
     <SaveStatus status={$autosave} class="ml-auto" />
   </div>

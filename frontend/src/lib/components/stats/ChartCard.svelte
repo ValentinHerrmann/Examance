@@ -86,7 +86,7 @@
 <Card class={className}>
   <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
     <div class="min-w-0 flex-1 basis-64">
-      <h3 class="text-base font-semibold text-content">{title}</h3>
+      <h3 class="text-lg font-semibold text-content">{title}</h3>
       {#if subtitle}
         <p class="mt-1 text-xs text-muted">{subtitle}</p>
       {/if}

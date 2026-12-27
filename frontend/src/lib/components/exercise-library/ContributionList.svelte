@@ -144,7 +144,7 @@
       </div>
     {/if}
     <section class="flex flex-col gap-2">
-      <h2 class="m-0 text-base font-semibold text-content">{$t(text.incoming)}</h2>
+      <h2 class="m-0 text-lg font-semibold text-content">{$t(text.incoming)}</h2>
       {#if sortedIncoming.length === 0}
         <p class="m-0 text-sm text-muted">{$t(text.noIncoming)}</p>
       {:else}
@@ -154,7 +154,7 @@
       {/if}
     </section>
     <section class="flex flex-col gap-2">
-      <h2 class="m-0 text-base font-semibold text-content">{$t("exercises.contributions.outgoing")}</h2>
+      <h2 class="m-0 text-lg font-semibold text-content">{$t("exercises.contributions.outgoing")}</h2>
       {#if shownOutgoing.length === 0}
         <p class="m-0 text-sm text-muted">{$t("exercises.contributions.noOutgoing")}</p>
       {:else}

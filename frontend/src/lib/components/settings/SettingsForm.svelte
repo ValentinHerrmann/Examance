@@ -79,7 +79,7 @@
 {#if part === "storage"}
 <div id="storage-policy" class={sectionId}>
   <Card>
-    <h2 class="m-0 mb-1 flex items-center gap-2 text-xl font-medium text-content">
+    <h2 class="m-0 mb-1 flex items-center gap-2 text-lg font-semibold text-content">
       {$t("settings.storage.heading")}
       <HelpButton topic="storageModes" size="sm" />
     </h2>
@@ -109,7 +109,7 @@
 {:else if part === "latex"}
 <div id="latex" class={sectionId}>
   <Card>
-    <h2 class="m-0 mb-1 flex items-center gap-2 text-xl font-medium text-content">
+    <h2 class="m-0 mb-1 flex items-center gap-2 text-lg font-semibold text-content">
       {$t("settings.latex.heading")}
       <HelpButton topic="settings" size="sm" />
     </h2>
@@ -144,7 +144,7 @@
     {/if}
     {#if $capabilitiesStore}
       <div class="mt-4 border-t border-line pt-4">
-        <h3 class="m-0 mb-1 text-base font-medium text-content">{$t("settings.latex.previewHeading")}</h3>
+        <h3 class="m-0 mb-1 text-base font-semibold text-content">{$t("settings.latex.previewHeading")}</h3>
         <p class={description}>{$t("settings.latex.previewHint")}</p>
         <div class={options}>
           <OptionTile
@@ -177,7 +177,7 @@
 {:else}
 <div id="language" class={sectionId}>
   <Card>
-    <h2 class="m-0 mb-1 text-xl font-medium text-content">{$t("settings.language.heading")}</h2>
+    <h2 class="m-0 mb-1 text-lg font-semibold text-content">{$t("settings.language.heading")}</h2>
     <p class={description}>{$t("settings.language.description")}</p>
     <div class={options}>
       {#each LOCALES as code (code)}
@@ -190,7 +190,7 @@
 
 <div id="theme" class={sectionId}>
   <Card>
-    <h2 class="m-0 mb-1 text-xl font-medium text-content">{$t("settings.theme.heading")}</h2>
+    <h2 class="m-0 mb-1 text-lg font-semibold text-content">{$t("settings.theme.heading")}</h2>
     <p class={description}>{$t("settings.theme.description")}</p>
     <div class={options}>
       {#each THEME_PREFERENCES as pref (pref)}

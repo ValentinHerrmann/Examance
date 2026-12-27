@@ -90,7 +90,7 @@
 
 <div id="latex-packages" class="scroll-mt-16 lg:scroll-mt-4">
   <Card>
-    <h2 class="m-0 mb-1 flex items-center gap-2 text-xl font-medium text-content">
+    <h2 class="m-0 mb-1 flex items-center gap-2 text-lg font-semibold text-content">
       {$t("latexPackages.account.heading")}
       <HelpButton topic="exercises" size="sm" />
       <SaveStatus status={$autosave} class="ml-auto text-base font-normal" />
@@ -102,7 +102,7 @@
 
     {#if !loading && !loadFailed}
       <section class="flex min-w-0 flex-col gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("latexPackages.account.own")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("latexPackages.account.own")}</h3>
         <PackageEntriesEditor
           bind:this={editor}
           bind:entries={draft}
@@ -116,7 +116,7 @@
       </section>
 
       <section class="mt-4 flex min-w-0 flex-col gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("latexPackages.account.subject.heading")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("latexPackages.account.subject.heading")}</h3>
         <Switch
           bind:checked={allSubject}
           disabled={allSubjectBusy}
@@ -134,7 +134,7 @@
       </details>
 
       <section class="mt-4 flex min-w-0 flex-col gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("latexPackages.template.heading")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("latexPackages.template.heading")}</h3>
         <p class="m-0 text-sm text-muted">{$t("latexPackages.template.description")}</p>
         {#if template}
           <TemplatePackagesTable {template} {adjusted} onAdjust={(name) => editor?.focusOptions(name)} />

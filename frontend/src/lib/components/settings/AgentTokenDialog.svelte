@@ -145,7 +145,7 @@
         <Button icon={faKey} onClick={() => created && copy.copy(created.token)}>{copy.copied ? $t("agents.bridge.copied") : $t("agents.bridge.copy")}</Button>
         {#if copy.failed}<span class="text-sm text-danger-fg">{$t("agents.bridge.copyFailed")}</span>{/if}
       </div>
-      <h3 class="m-0 mt-2 text-base font-medium text-content">{$t("agents.dialog.startHeading")}</h3>
+      <h3 class="m-0 mt-2 text-base font-semibold text-content">{$t("agents.dialog.startHeading")}</h3>
       <p class="m-0 text-sm text-muted">{$t("agents.dialog.startHint")}</p>
       <ConnectorSnippets token={created.token} studentData={created.student} />
     </div>
@@ -169,7 +169,7 @@
       </div>
 
       <section class="flex flex-col gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("agents.groups.content")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("agents.groups.content")}</h3>
         <div class="grid gap-2 @md:grid-cols-2">
           {#each contentScopes as info (info.scope)}
             <AgentScopeTile {info} text={scopeText(info)} checked={selected.has(info.scope)} disabled={busy} onToggle={(on) => toggle(info.scope, on)} />
@@ -178,7 +178,7 @@
       </section>
 
       <section class="flex flex-col gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("agents.groups.students")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("agents.groups.students")}</h3>
         <div class="grid gap-2 @md:grid-cols-2">
           {#each studentScopes as info (info.scope)}
             <AgentScopeTile {info} text={scopeText(info)} checked={selected.has(info.scope)} disabled={busy} marked={selected.has(info.scope) && !localAck} onToggle={(on) => toggle(info.scope, on)} />
@@ -199,7 +199,7 @@
       </section>
 
       <section class="flex flex-col gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("agents.dialog.confirmHeading")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("agents.dialog.confirmHeading")}</h3>
         <div class="flex flex-wrap gap-x-4 gap-y-1">
           {#each [["password", "agents.dialog.factorPassword"], ["totp", "agents.dialog.factorTotp"], ["passkey", "agents.dialog.factorPasskey"]] as const as [value, label] (value)}
             <Radio name="agent-factor" group={factor} {value} disabled={busy} label={$t(label)} onchange={() => (factor = value)} />

@@ -20,7 +20,7 @@
 <Card class="mb-6">
   <div class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
     <div class="min-w-0 flex-1 basis-64">
-      <h3 class="m-0 text-xl font-medium text-content">{$t('stats.variantFairness.title')}</h3>
+      <h3 class="m-0 text-lg font-semibold text-content">{$t('stats.variantFairness.title')}</h3>
       <p class="m-0 mt-1 text-sm text-muted">{$t('stats.variantFairness.description')}</p>
     </div>
     {#if variantGroups.some((g) => g.variants.some((v) => v.avgScorePercent === null))}

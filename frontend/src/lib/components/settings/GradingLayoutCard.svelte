@@ -27,7 +27,7 @@
 {#if $capabilitiesStore}
   <div id="grading-layout" class="scroll-mt-16 lg:scroll-mt-4">
     <Card>
-      <h2 class="m-0 mb-2 text-xl font-medium text-content">{$t("settings.gradingLayout.heading")}</h2>
+      <h2 class="m-0 mb-2 text-lg font-semibold text-content">{$t("settings.gradingLayout.heading")}</h2>
       <p class="m-0 mb-4 text-sm text-muted">{$t("settings.gradingLayout.description")}</p>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <OptionTile name="grading-controls-side" value="left" checked={side === "left"} disabled={busy} icon={faHandPointLeft} title={$t("settings.gradingLayout.left")} text={$t("settings.gradingLayout.leftHint")} onRequest={() => choose("left")} />

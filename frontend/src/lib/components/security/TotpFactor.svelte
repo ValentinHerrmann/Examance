@@ -35,7 +35,7 @@
 
 <form class="flex w-full flex-col gap-4" onsubmit={(e) => { e.preventDefault(); submit(); }}>
   <div>
-    <h2 class="m-0 text-xl font-medium text-content">
+    <h2 class="m-0 text-lg font-semibold text-content">
       {useBackupCode ? $t("security.factors.backupTitle") : $t("security.factors.totpTitle")}
     </h2>
     <p class="mt-1 text-sm text-muted">

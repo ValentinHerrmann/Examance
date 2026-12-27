@@ -46,7 +46,7 @@
 <div id="rooms" class="scroll-mt-16 lg:scroll-mt-4">
   <Card>
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <h2 class="m-0 text-xl font-medium text-content">{$t("participation.rooms.heading")}</h2>
+      <h2 class="m-0 text-lg font-semibold text-content">{$t("participation.rooms.heading")}</h2>
       <Button size="sm" variant="outlined" icon={actionIcons.add} disabled={!rooms || rooms.length >= MAX_ROOMS} onClick={() => void editor?.open(newRoom($t("participation.rooms.defaultName", { n: (rooms?.length ?? 0) + 1 })), { isNew: true })}>{$t("participation.rooms.add")}</Button>
     </div>
     <p class="mt-0 mb-3 text-sm text-muted">{$t("participation.rooms.hint")}</p>

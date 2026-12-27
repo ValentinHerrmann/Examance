@@ -30,7 +30,7 @@
         <!-- `scroll-mt` keeps the heading clear of the sticky topic strip when a /help#topic link jumps to it. -->
         <div id={topic.id} class="scroll-mt-16 lg:scroll-mt-4">
           <Card>
-            <h2 class="mt-0 mb-3 flex items-center gap-2 text-xl font-medium text-content">
+            <h2 class="mt-0 mb-3 flex items-center gap-2 text-lg font-semibold text-content">
               <Icon icon={topic.icon} class="text-muted" />
               {$t(topic.titleKey)}
             </h2>

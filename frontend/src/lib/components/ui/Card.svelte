@@ -51,7 +51,7 @@
   >
     {#if title || actions}
       <header class="mb-2 xl:mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {#if title}<h2 class="m-0 min-w-0 text-xl font-medium text-content">{title}</h2>{/if}
+        {#if title}<h2 class="m-0 min-w-0 text-lg font-semibold text-content">{title}</h2>{/if}
         {#if actions}
           <div class="flex flex-wrap items-center gap-2">{@render actions?.()}</div>
         {/if}

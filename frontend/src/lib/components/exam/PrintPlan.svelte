@@ -444,7 +444,7 @@
 <div class="flex min-w-0 flex-col gap-4 {className}">
   <Card>
     <div class="mb-3 flex items-center gap-2">
-      <h2 class="m-0 text-base font-semibold text-content">{$t("exam.print.planTitle")}</h2>
+      <h2 class="m-0 text-lg font-semibold text-content">{$t("exam.print.planTitle")}</h2>
       <InfoTip text={$t("exam.print.planIntro")} />
       <SaveStatus status={$autosave} class="ml-auto" />
     </div>

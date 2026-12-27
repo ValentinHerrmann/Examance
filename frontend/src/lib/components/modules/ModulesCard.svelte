@@ -28,7 +28,7 @@
 {#if $moduleStates.length > 0}
   <div id="features" class="scroll-mt-16 lg:scroll-mt-4">
     <Card>
-      <h2 class="m-0 mb-2 text-xl font-medium text-content">{$t("modules.settings.heading")}</h2>
+      <h2 class="m-0 mb-2 text-lg font-semibold text-content">{$t("modules.settings.heading")}</h2>
       <p class="mt-0 mb-4 text-sm text-muted">{$t("modules.settings.description")}</p>
       <ModuleToggles states={$moduleStates} {values} disabled={busy} onToggle={toggle} />
       {#if error}
