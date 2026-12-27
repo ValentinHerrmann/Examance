@@ -343,7 +343,7 @@
           <ExerciseMetaBadges latex={rep?.latexBody} />
           <!-- Collapsed, the variant pills already show the variants. -->
           {#if isExpanded}
-            <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
+            <Badge>{$t("exercises.groupList.variantCount", { count: variantCount })}</Badge>
           {/if}
           {#if shared}
             {@const row = rowOf(group)}

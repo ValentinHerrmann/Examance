@@ -55,8 +55,8 @@ export const lms = {
         delete: {
             title: 'Schüler:innen löschen ({count})?',
             listOnly: 'Für diese Schüler:innen ist keine Arbeit eingescannt; sie werden nur aus der Liste entfernt.',
-            scanned: '{count} davon haben eine eingescannte Arbeit.',
-            graded: ' {count} davon sind (teilweise) korrigiert.',
+            scanned: '{count} davon {count|hat|haben} eine eingescannte Arbeit.',
+            graded: ' {count} davon {count|ist|sind} (teilweise) korrigiert.',
             consequences: 'Mit der Person werden auch Scan, alle Korrekturen und Punkte gelöscht, und geteilte Links funktionieren nicht mehr.',
             duplicateHint: 'Diese Person steht doppelt in der Liste. Wollen Sie die beiden Einträge stattdessen zusammenführen?',
             understood: 'Ich verstehe, dass Scan und Korrektur gelöscht werden.',
@@ -74,7 +74,7 @@ export const lms = {
             title: 'Schüler:innen bearbeiten ({count})',
             warnTitle: 'Bitte prüfen',
             accept: 'Trotzdem speichern',
-            save: '{count} Änderung(en) speichern',
+            save: '{count} {count|Änderung|Änderungen} speichern',
             failed: 'Die Änderungen konnten nicht gespeichert werden.',
             warn: {
                 emptyName: '{name}: Der Name darf nicht leer sein.',
@@ -155,12 +155,12 @@ export const lms = {
         modePdfHint: 'Das PDF wird unverschlüsselt in den Artemis-Chat hochgeladen und bleibt dort gespeichert. Ablauf und Widerruf gelten dafür nicht.',
     },
     email: {
-        count: '{count} von {total} Schüler:innen haben eine E-Mail-Adresse.',
+        count: '{count} von {total} Schüler:innen {count|hat|haben} eine E-Mail-Adresse.',
     },
     preview: {
         title: 'Vorschau: Was wird an wen verschickt?',
-        intro: '{count} Schüler:innen bekommen ihre Arbeit. Bitte prüfen Sie Empfänger und Daten, bevor Sie senden.',
-        introSheet: '{count} Schüler:innen bekommen ihr Bewertungsraster. Bitte prüfen Sie Empfänger und Daten, bevor Sie senden.',
+        intro: '{count} {count|Schüler:in|Schüler:innen} {count|bekommt die eigene|bekommen ihre} Arbeit. Bitte prüfen Sie Empfänger und Daten, bevor Sie senden.',
+        introSheet: '{count} {count|Schüler:in|Schüler:innen} {count|bekommt das eigene|bekommen ihr} Bewertungsraster. Bitte prüfen Sie Empfänger und Daten, bevor Sie senden.',
         colStudent: 'Schüler:in',
         colRecipient: 'Empfänger',
         colWhat: 'Was',

@@ -193,7 +193,7 @@ test.describe('exercises', () => {
     await variantDialog.getByLabel(await t(page, 'exercises.variantModal.keyLabel')).fill('Furniture');
     await variantDialog.getByRole('button', { name: await t(page, 'exercises.variantModal.saveButton') }).click();
     await expect(variantDialog).toBeHidden();
-    await expect(page.getByText(await t(page, 'exercises.groupList.variantCountPlural', { count: 2 }))).toBeVisible();
+    await expect(page.getByText(await t(page, 'exercises.groupList.variantCount', { count: 2 }))).toBeVisible();
 
     // Delete the other exercise through the confirm dialog.
     await expandExerciseGroup(page, 'Beta Graphs');

@@ -8,7 +8,7 @@ export const exportNs: Translations['export'] = {
         intro: 'Examtimer shows the remaining time in the exam room. It takes over class, subject, exam, working time, reading time and the time extensions in minutes, as printed on the paper; each extension appears once.',
         exam: 'Exam',
         duration: 'Working time',
-        minutes: '{count} minutes',
+        minutes: '{count} {count|minute|minutes}',
         reading: 'Reading time',
         noReading: 'none',
         tooMany: 'Examtimer takes at most 20 different time extensions. Download the timer file or combine extensions.',

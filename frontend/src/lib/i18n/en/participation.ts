@@ -25,7 +25,7 @@ export const participation: Translations['participation'] = {
         title: 'Participation',
         titleTerm: 'Participation {term}',
         range: '{from} to {to}',
-        minEntries: 'at least {count} entries',
+        minEntries: 'at least {count} {count|entry|entries}',
         none: 'No period yet: notes are still saved. Create a period to see suggested grades.',
     },
     view: {
@@ -183,7 +183,7 @@ export const participation: Translations['participation'] = {
         lostTitle: 'Students lose their table',
         lostMessage: 'After this change these students have no table any more:',
         lostThis: '{course}: {names}',
-        lostOther: '{course}: {count} students',
+        lostOther: '{course}: {count} {count|student|students}',
         saveAnyway: 'Save anyway',
         save: 'Save room',
         deleteTitle: 'Delete room?',
@@ -196,7 +196,7 @@ export const participation: Translations['participation'] = {
         edit: 'Edit',
         usedIn: 'Used in: {courses}',
         unused: 'Not used',
-        tableCount: '{count} tables',
+        tableCount: '{count} {count|table|tables}',
         loadFailed: 'The rooms could not be loaded.',
     },
 };

@@ -161,7 +161,7 @@
           {#snippet children({ id })}
             <Select {id} value={String(lifetime)} disabled={busy} onchange={(e) => (lifetime = Number(e.currentTarget.value) as AgentLifetimeDays)}>
               {#each LIFETIMES as days (days)}
-                <option value={String(days)}>{days === 1 ? $t("agents.dialog.day") : $t("agents.dialog.days", { n: days })}</option>
+                <option value={String(days)}>{$t("agents.dialog.days", { n: days })}</option>
               {/each}
             </Select>
           {/snippet}

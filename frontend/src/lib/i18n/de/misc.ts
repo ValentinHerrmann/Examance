@@ -57,7 +57,7 @@ export const misc = {
 
     rejectedWrites: {
         heading: 'Änderungen vom Server abgelehnt',
-        body: '{count} offline gespeicherte Änderung(en) hat der Server beim Nachsenden abgelehnt; sie wurden verworfen. ' +
+        body: '{count} offline gespeicherte {count|Änderung|Änderungen} hat der Server beim Nachsenden abgelehnt; sie {count|wurde|wurden} verworfen. ' +
             'Bitte prüfen Sie die betroffenen Daten und geben Sie sie bei Bedarf erneut ein.',
         affected: 'Betroffen: {affected}.',
         exam: '„{title}“ ({names})',
@@ -66,7 +66,7 @@ export const misc = {
     },
     vaultIntegrity: {
         heading: 'Achtung: Daten konnten nicht entschlüsselt werden',
-        body: '{count} Datensatz/Datensätze ({kinds}) konnten mit dem aktuellen Schlüssel nicht gelesen werden.' +
+        body: '{count} {count|Datensatz|Datensätze} ({kinds}) {count|konnte|konnten} mit dem aktuellen Schlüssel nicht gelesen werden.' +
             'Sie werden hier leer angezeigt — das sind nicht Ihre Daten. Speichern ist für diese Datensätze gesperrt, ' +
             'damit die Originale nicht überschrieben werden.',
         action: 'Sitzung sperren und mit dem richtigen Schlüssel neu entsperren.',

@@ -20,12 +20,12 @@ export const review: Translations['review'] = {
         update: 'Update shared result',
         updated: 'Updated on {date}',
         updateFailed: 'The result could not be updated.',
-        navBadge: '{count} open objections',
+        navBadge: '{count} open {count|objection|objections}',
     },
     byExercise: {
         title: 'Objections by exercise',
         hint: 'Answer the objections to one exercise in turn, with the exercise\'s part of each scan (oldest first). Your replies are sent only once every point of an objection is answered.',
-        open: 'Answer {count} objections',
+        open: 'Answer {count} {count|objection|objections}',
         unreadable: 'The objections could not be read; the list by exercise is missing.',
     },
     overview: {
@@ -86,7 +86,7 @@ export const review: Translations['review'] = {
         send: 'Send reply',
         resend: 'Send reply again',
         hint: 'Saves the points, updates the result under the same link and sends your replies.',
-        unanswered: '{count} exercises have no reply yet. Unless you change their points, the objection stays open.',
+        unanswered: '{count} {count|exercise|exercises} {count|has|have} no reply yet. Unless you change the points there, the objection stays open.',
         held: 'Your replies are saved. The reply goes to the student once every objection has a reply text; {count} still open (also in other exercises). To send right away, use the whole-exam review.',
         notify: 'Notify student by e-mail',
         notifyNoFactor: 'This link opens without a code, so it is never sent by e-mail.',

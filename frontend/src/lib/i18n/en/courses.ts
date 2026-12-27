@@ -8,7 +8,7 @@ export const courses: Translations['courses'] = {
     emptyBody: 'Create a course and import the class list once. Time extensions and large print stay stored, and every exam of the course takes the students over with one click.',
     loadFailed: 'The courses could not be loaded.',
     noSchoolYear: 'No school year',
-    studentsCount: '{count} students',
+    studentsCount: '{count} {count|student|students}',
     leftCount: '{count} left',
     fields: {
         title: 'Name',
@@ -75,7 +75,7 @@ export const courses: Translations['courses'] = {
         history: 'History',
         failed: 'The change could not be saved.',
         eraseWaiting: 'Changes to courses or grades are still waiting to be sent. They are encrypted and may name this person. Send or discard them first, then delete again; nothing has been deleted so far.',
-        eraseUnreadable: 'The student is deleted. {count} course or grade records could not be decrypted, so the app cannot check whether they mention this person.',
+        eraseUnreadable: 'The student is deleted. {count} course or grade {count|record|records} could not be decrypted, so the app cannot check whether {count|it mentions|they mention} this person.',
         seatsLeft: 'The students are deleted, but their seats in seating plans could not be freed. Remove them there by hand, or delete again once the connection is back.',
     },
     leave: {
@@ -109,7 +109,7 @@ export const courses: Translations['courses'] = {
     },
     reminder: {
         title: 'Former students',
-        body: '{count} students have not been in a running course for more than {months} months. Personal data should be kept only as long as it is needed.',
+        body: '{count} {count|student|students} {count|has|have} not been in a running course for more than {months} months. Personal data should be kept only as long as it is needed.',
         review: 'Review and delete',
         confirmTitle: 'Delete former students ({count})',
         confirmMessage: 'These students have not been in a running course for more than {months} months. They go to the trash; their exam rows stay until the exam’s retention period ends.',

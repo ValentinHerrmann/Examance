@@ -11,7 +11,7 @@ export const rubrics: Translations['rubrics'] = {
     sharedEmpty: 'Nobody shares a criterion sheet right now.',
     modePoints: 'Points per criterion',
     modeGrades: 'Grade per criterion',
-    summary: '{grades} grade(s), {rows} rows',
+    summary: '{grades} {grades|grade|grades}, {rows} {rows|row|rows}',
     shared: 'Shared',
     copied: 'Fork',
     updateAvailable: 'New version available',

@@ -23,7 +23,7 @@ export const participation = {
         title: 'Mitarbeit',
         titleTerm: 'Mitarbeit {term}',
         range: '{from} bis {to}',
-        minEntries: 'mindestens {count} Einträge',
+        minEntries: 'mindestens {count} {count|Eintrag|Einträge}',
         none: 'Noch kein Zeitraum: Einträge werden trotzdem gespeichert. Legen Sie einen Zeitraum an, um Notenvorschläge zu sehen.',
     },
     view: {
@@ -194,7 +194,7 @@ export const participation = {
         edit: 'Bearbeiten',
         usedIn: 'Verwendet in: {courses}',
         unused: 'Nicht verwendet',
-        tableCount: '{count} Tische',
+        tableCount: '{count} {count|Tisch|Tische}',
         loadFailed: 'Die Räume konnten nicht geladen werden.',
     },
 } as const;

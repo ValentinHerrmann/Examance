@@ -94,8 +94,8 @@ export const collected = {
         partMax: 'Höchstpunktzahl',
         needDate: 'Bitte für jeden neuen Teil ein Datum eintragen.',
         counts: '{new} neu · {conflict} abweichend · {same} gleich · {invalid} ungültig',
-        apply: '{count} Punktwerte übernehmen',
-        saved: '{count} Punktwerte übernommen',
+        apply: '{count} {count|Punktwert|Punktwerte} übernehmen',
+        saved: '{count} {count|Punktwert|Punktwerte} übernommen',
     },
     importAbsences: {
         title: 'Fehltage importieren',
