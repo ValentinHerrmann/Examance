@@ -12,6 +12,8 @@
 
   let { icon, label = undefined, spin = false, class: className = "" }: Props = $props();
 
+  // A caller's own width wins: `w-auto` beside it would override it by stylesheet order, and lists of icons would not line up.
+  let widthClass = $derived(/(^|\s)w-/.test(className) ? "" : "w-auto");
   let width = $derived(icon.icon[0]);
   let height = $derived(icon.icon[1]);
   let pathData = $derived(icon.icon[4]);
@@ -20,7 +22,7 @@
 
 <svg
   viewBox="0 0 {width} {height}"
-  class="inline-block h-[1em] w-auto shrink-0 fill-current align-[-0.125em] {spin
+  class="inline-block h-[1em] {widthClass} shrink-0 fill-current align-[-0.125em] {spin
     ? 'animate-spin'
     : ''} {className}"
   role={label ? "img" : undefined}
