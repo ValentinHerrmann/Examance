@@ -33,6 +33,12 @@ describe('interface texts', () => {
     expect(offenders(({ key, text }) => !key.startsWith('legal.') && text !== '—' && text.includes('—'))).toEqual([]);
   });
 
+  it('address everyone as "du" outside the legal texts', () => {
+    // A capital "Sie" or "Ihr" inside a sentence is the formal address; at its start it can mean "they".
+    const formal = /[\p{L}\d,;)}“] (?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)\b/u;
+    expect(offenders(({ key, text }) => !key.startsWith('legal.') && formal.test(text))).toEqual([]);
+  });
+
   it('have well-formed plural placeholders', () => {
     expect(offenders(({ text }) => /\{\w*\||\|\w*\}/.test(text.replace(PLURAL, '')))).toEqual([]);
   });

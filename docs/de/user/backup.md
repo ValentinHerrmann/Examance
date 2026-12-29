@@ -4,9 +4,9 @@ editLink: false
 
 # Sicherung und Übertragung
 
-Ein passwortgeschütztes Archiv sichert Ihre Arbeit, überträgt sie in ein anderes Konto oder eine andere Installation oder teilt Ergebnisse mit einer Kollegin oder einem Kollegen. Es wird unabhängig von Ihrem Konto mit Ihrem eigenen Passwort verschlüsselt (Argon2id + AES-256-GCM). Das Passwort braucht mindestens 12 Zeichen; ältere Archive mit einem kürzeren lassen sich weiterhin importieren.
+Ein passwortgeschütztes Archiv sichert deine Arbeit, überträgt sie in ein anderes Konto oder eine andere Installation oder teilt Ergebnisse mit einer Kollegin oder einem Kollegen. Es wird unabhängig von deinem Konto mit deinem eigenen Passwort verschlüsselt (Argon2id + AES-256-GCM). Das Passwort braucht mindestens 12 Zeichen; ältere Archive mit einem kürzeren lassen sich weiterhin importieren.
 
-Im **Hybrid-Modus** ist dieses Archiv die **wichtigste Sicherung** Ihrer Ergebnisse, weil sie nur in einem Browser liegen. Erstellen Sie regelmäßig eines.
+Im **Hybrid-Modus** ist dieses Archiv die **wichtigste Sicherung** deiner Ergebnisse, weil sie nur in einem Browser liegen. Erstelle regelmäßig eines.
 
 ## Den ganzen Arbeitsbereich sichern {#workspace-backup}
 
@@ -18,7 +18,7 @@ Im **Hybrid-Modus** ist dieses Archiv die **wichtigste Sicherung** Ihrer Ergebni
 
 ![Arbeitsbereich sichern](../../screenshots/guide/workspace-backup.jpg)
 
-Nicht enthalten sind MC-Antwortbogen-Vorlagen (sie werden neu erzeugt) und Ihre Kontoeinstellungen.
+Nicht enthalten sind MC-Antwortbogen-Vorlagen (sie werden neu erzeugt) und deine Kontoeinstellungen.
 
 ## Eine einzelne Prüfung sichern {#exam-backup}
 
@@ -28,7 +28,7 @@ Die Dateiendung zeigt den Umfang: `.examance` für einen ganzen Arbeitsbereich, 
 
 ## Ergebnisse ohne die Aufgaben teilen {#results-only}
 
-Die Option **Ohne Aufgabentexte (zum Teilen der Ergebnisse)** exportiert dasselbe, aber **ohne LaTeX-Code und Dateien**. Aufgabennamen, Punktzahlen und MC-Lösungsschlüssel bleiben erhalten. So geben Sie Ergebnisse an eine Kollegin oder einen Kollegen weiter, ohne Ihre Aufgaben herauszugeben.
+Die Option **Ohne Aufgabentexte (zum Teilen der Ergebnisse)** exportiert dasselbe, aber **ohne LaTeX-Code und Dateien**. Aufgabennamen, Punktzahlen und MC-Lösungsschlüssel bleiben erhalten. So gibst du Ergebnisse an eine Kollegin oder einen Kollegen weiter, ohne deine Aufgaben herauszugeben.
 
 Wer ein solches Archiv importiert, kann die Prüfungen korrigieren und auswerten:
 
@@ -38,20 +38,20 @@ Wer ein solches Archiv importiert, kann die Prüfungen korrigieren und auswerten
 
 ## Ein Archiv importieren {#import}
 
-**Importieren** (Arbeitsbereich-Menü, Prüfungsliste oder Aufgabenbibliothek) liest ein Archiv wieder ein, in dasselbe oder ein anderes Konto, auch in einer anderen Examance-Installation. Sie brauchen das Passwort des Archivs.
+**Importieren** (Arbeitsbereich-Menü, Prüfungsliste oder Aufgabenbibliothek) liest ein Archiv wieder ein, in dasselbe oder ein anderes Konto, auch in einer anderen Examance-Installation. Du brauchst das Passwort des Archivs.
 
-- Eine Aufgabe, die Ihnen auf dem Server bereits gehört, wird **verknüpft** statt kopiert. Aufgaben, die andere Lehrkräfte teilen, werden nie verknüpft.
-- Ein **Kurs**, den es in Ihrem Konto schon gibt, bleibt bestehen. Fehlen ihm Angaben (Schuljahr, Fach, Bewertungsschema, Sitzpläne), etwa nach dem Löschen der Browserdaten, ergänzt der Import sie aus dem Archiv. Das gilt für jedes leere Feld, auch wenn Sie es selbst geleert haben. Vorhandene Angaben, Noten und Notenspalten werden nie überschrieben; der Bericht zählt abweichende unter **Bestehende behalten**.
+- Eine Aufgabe, die dir auf dem Server bereits gehört, wird **verknüpft** statt kopiert. Aufgaben, die andere Lehrkräfte teilen, werden nie verknüpft.
+- Ein **Kurs**, den es in deinem Konto schon gibt, bleibt bestehen. Fehlen ihm Angaben (Schuljahr, Fach, Bewertungsschema, Sitzpläne), etwa nach dem Löschen der Browserdaten, ergänzt der Import sie aus dem Archiv. Das gilt für jedes leere Feld, auch wenn du es selbst geleert hast. Vorhandene Angaben, Noten und Notenspalten werden nie überschrieben; der Bericht zählt abweichende unter **Bestehende behalten**.
 - Es wird nichts geschrieben, bevor das Archiv entschlüsselt und jeder Konflikt gelöst ist.
 
 ### Konflikte {#conflicts}
 
-Gibt es eine Prüfung oder Aufgabe schon in einer anderen Version, fragt der Import, ob Sie
+Gibt es eine Prüfung oder Aufgabe schon in einer anderen Version, fragt der Import, ob du
 
 - **die vorhandene behalten** oder
-- **die Archivfassung als Kopie importieren** möchten (die Kopie bringt ihre Bilddateien mit).
+- **die Archivfassung als Kopie importieren** möchtest (die Kopie bringt ihre Bilddateien mit).
 
-Überschrieben wird nie etwas. Für Schülerdaten und Abgaben können Sie stattdessen auch die Archivfassung übernehmen, etwa um Ergebnisse aus einer Sicherung wiederherzustellen.
+Überschrieben wird nie etwas. Für Schülerdaten und Abgaben kannst du stattdessen auch die Archivfassung übernehmen, etwa um Ergebnisse aus einer Sicherung wiederherzustellen.
 
 ### Bericht {#report}
 
@@ -59,6 +59,6 @@ Nach jedem Export und Import zeigt ein Bericht, was enthalten bzw. importiert wu
 
 ## Archive sorgfältig behandeln {#care}
 
-Ein Archiv enthält Schülerdaten. Geben Sie die Datei und ihr Passwort **getrennt** weiter (zum Beispiel die Datei per E-Mail und das Passwort telefonisch) und bewahren Sie Sicherungen dort auf, wo nur Sie Zugriff haben. Ohne das Passwort des Archivs kann niemand es öffnen, auch nicht die Administration.
+Ein Archiv enthält Schülerdaten. Gib die Datei und ihr Passwort **getrennt** weiter (zum Beispiel die Datei per E-Mail und das Passwort telefonisch) und bewahre Sicherungen dort auf, wo nur du Zugriff hast. Ohne das Passwort des Archivs kann niemand es öffnen, auch nicht die Administration.
 
 Lesbare Exporte (CSV, ZIP mit PDFs) sind etwas anderes: Sie sind unverschlüsselt, siehe [Ergebnisse exportieren](./results#export).

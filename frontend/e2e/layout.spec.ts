@@ -496,6 +496,9 @@ test('[layout] shell: navbar, sidebar, grade page, widths and touch targets', as
       return el.scrollHeight - el.clientHeight;
     });
     expect(v, 'grade: .app-main scrolls vertically').toBeLessThanOrEqual(1);
+    // The exam title is readable in full beside the switches and the student (it once shrank to nothing on tablets).
+    const cut = await page.getByRole('heading', { level: 1 }).evaluate((h) => (h.parentElement ? h.parentElement.scrollHeight - h.parentElement.clientHeight : 0));
+    expect(cut, 'grade: exam title cut off').toBeLessThanOrEqual(1);
   }
 
   // Desktop: workspace content uses the available width.

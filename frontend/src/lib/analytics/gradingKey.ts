@@ -103,6 +103,9 @@ export function gradingKeyRows(keyConfig: GradingKeyConfig | undefined, maxPoint
 
 const GRADE_COLOR_RAMP = 6;
 
+/** A soft fill in a grade colour: light enough that text in the content colour stays readable on it in both themes. */
+export const gradeTint = (color: string): string => `color-mix(in oklab, ${color} 22%, transparent)`;
+
 /** CSS colour token for the `index`-th of `total` best-first buckets on the 6-step `--color-grade-1..6` ramp; keys with a different row count are scaled by position. */
 export function gradeColorVar(index: number, total: number): string {
   const step =

@@ -94,7 +94,7 @@
 <div
   class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-bar px-3 py-1 {lead ? '' : 'lg:flex-nowrap lg:py-0'}"
 >
-  <div class="flex min-w-0 items-center gap-3 {lead ? '' : 'w-full sm:w-auto'}">
+  <div class="flex min-w-0 items-center gap-3 {lead ? '' : 'w-full flex-wrap gap-y-1 sm:w-auto sm:flex-nowrap'}">
     <Button
       href={backHref}
       size="sm"
@@ -107,9 +107,10 @@
     {#if lead}
       {@render lead()}
     {:else}
-      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap">
-        <h1 class="m-0 min-w-0 overflow-hidden text-ellipsis text-base font-semibold text-content">{exam?.title || $t("grading.header.examFallback")}</h1>
-        {#if facts.length}<span class="text-xs text-muted">{facts.join(" • ")}</span>{/if}
+      <!-- A long title takes its own line on phones and two short lines in the bar's height from `sm`, so it stays readable. -->
+      <div class="order-last line-clamp-2 min-w-0 basis-full text-sm leading-tight wrap-anywhere sm:order-none sm:flex-1 sm:basis-0 2xl:text-base 2xl:leading-tight" title={[exam?.title, ...facts].filter(Boolean).join(" • ") || undefined}>
+        <h1 class="m-0 inline text-[length:inherit] font-semibold text-content">{exam?.title || $t("grading.header.examFallback")}</h1>
+        {#if facts.length}<span class="ml-1 text-xs text-muted">{facts.join(" • ")}</span>{/if}
       </div>
       <!-- A pass shows them in its lead, beside the parts switch. -->
       <div class="flex shrink-0 items-center gap-3"><GradingViewSwitches /></div>
@@ -128,11 +129,11 @@
       title={$t("grading.actions.prevKey")}
       ariaLabel={$t("grading.actions.prev")}
     />
-    <!-- On phones the ID stands under the anonymous number, so the row fits. -->
+    <!-- Below `xl` the ID stands under the anonymous number, so the row fits and leaves room for the title. -->
     <div class="flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface-raised px-3 py-0.5 text-xs">
-      <div class="min-w-0 leading-tight whitespace-normal sm:contents">
+      <div class="min-w-0 leading-tight whitespace-normal sm:whitespace-nowrap xl:contents">
       <span class="font-semibold text-content">{$t(unit ? "grading.pass.studentOf" : "grading.header.anonymousStudent", { index: currentIndex + 1, total: submissionsLength })}</span>
-      <span class="font-mono text-xs whitespace-nowrap text-muted sm:order-1 sm:rounded-sm sm:bg-surface-sunken sm:px-1.5 sm:py-0.5" title={displayId}>
+      <span class="font-mono text-xs whitespace-nowrap text-muted sm:block xl:order-1 xl:rounded-sm xl:bg-surface-sunken xl:px-1.5 xl:py-0.5" title={displayId}>
         {$t("grading.header.idPrefix")}{displayId.length > 10 ? `${displayId.substring(0, 10)}…` : displayId || "–"}
       </span>
       </div>
@@ -169,7 +170,7 @@
         onClick={onNextUngraded}
         title={nextUngradedDisabled ? $t("grading.actions.noMoreUngraded") : $t("grading.actions.nextUngraded")}
         ariaLabel={$t("grading.actions.nextUngraded")}
-      ><span class="hidden lg:inline">{$t("grading.actions.nextUngraded")}</span></Button>
+      ><span class="hidden xl:inline">{$t("grading.actions.nextUngraded")}</span></Button>
     {/if}
     <SaveStatus status={saveStatus} />
   </div>

@@ -3,7 +3,7 @@ export const forks = {
     forkedFrom: 'Abgewandelt von {email}',
     fork: 'Abwandlung',
     original: 'Original',
-    headOwn: 'Ihr Original',
+    headOwn: 'Dein Original',
     headUnavailable: 'Original nicht mehr geteilt',
     lastShared: 'Zuletzt geteilte Fassung',
     showForks: '{count} {count|Abwandlung|Abwandlungen} mit eigenen Änderungen',
@@ -11,7 +11,7 @@ export const forks = {
     unchanged: '+{count} unverändert',
     unchangedHint: 'Kopien ohne eigene Änderungen werden nicht einzeln gezeigt.',
     unlink: 'Von der Quelle lösen',
-    unlinkConfirm: 'Von der Quelle lösen? Danach erhalten Sie keine Aktualisierungen mehr, und Ihre Fassung wird ein eigenes Original. Ihre Inhalte bleiben unverändert.',
+    unlinkConfirm: 'Von der Quelle lösen? Danach erhältst du keine Aktualisierungen mehr, und deine Fassung wird ein eigenes Original. Deine Inhalte bleiben unverändert.',
     unlinked: 'Von der Quelle gelöst.',
     menu: 'Teilen',
     share: 'Teilen…',
@@ -21,7 +21,7 @@ export const forks = {
     pause: {
         pause: 'Teilen pausieren',
         resume: 'Teilen fortsetzen',
-        banner: 'Ihr Teilen ist pausiert: Ihre geteilten Prüfungen und Aufgaben sind für andere vorübergehend nicht sichtbar. Ihre Auswahl bleibt erhalten.',
+        banner: 'Dein Teilen ist pausiert: Deine geteilten Prüfungen und Aufgaben sind für andere vorübergehend nicht sichtbar. Deine Auswahl bleibt erhalten.',
         failed: 'Das Teilen konnte nicht pausiert oder fortgesetzt werden.',
     },
 } as const;

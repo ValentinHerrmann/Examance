@@ -3,7 +3,7 @@ export const home = {
     courses: {
         title: 'Meine Kurse',
         all: 'Alle Kurse',
-        empty: 'Noch keine Kurse. Legen Sie einen Kurs mit Ihrer Klassenliste an, dann tragen Sie hier mit einem Tipp Noten ein.',
+        empty: 'Noch keine Kurse. Lege einen Kurs mit deiner Klassenliste an, dann trägst du hier mit einem Tipp Noten ein.',
         create: 'Kurs anlegen',
         loading: 'Kurse werden geladen…',
         lastGrade: 'Zuletzt bewertet am {date}',

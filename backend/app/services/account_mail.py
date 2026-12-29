@@ -206,11 +206,11 @@ def review_notice_mail(to: str, exam_title: str, link: str) -> Mail:
         f"Examance: Einsichtsantrag / Review request: {exam_title}",
         [
             f"Zur Prüfung „{exam_title}“ liegt ein neuer Einwand gegen die Bewertung vor. "
-            "Sie finden ihn unter „Ergebnisse teilen“.",
+            "Du findest ihn unter „Ergebnisse teilen“.",
             f'A student objected to the grading of "{exam_title}". You find it under Share results.',
         ],
         link=("Prüfung öffnen / Open exam", link),
-        footer=["Diese Benachrichtigung können Sie in den Einstellungen abschalten / You can turn this notice off in the settings."],
+        footer=["Diese Benachrichtigung kannst du in den Einstellungen abschalten / You can turn this notice off in the settings."],
         greeting="Hallo / Hello,",
     )
 
@@ -364,8 +364,8 @@ def bounce_forward_mail(to: str, exam_link: str | None, raw: bytes, message_id: 
             [
                 "Eine E-Mail mit dem Link zu einer korrigierten Prüfung oder einem Bewertungsraster "
                 "konnte nicht zugestellt werden. Die Rückmeldung des Mailservers ist angehängt. "
-                "Beim Senden an die Schüler:innen sehen Sie, wen es betrifft; korrigieren Sie die "
-                "Adresse und senden Sie erneut.",
+                "Beim Senden an die Schüler:innen siehst du, wen es betrifft; korrigiere die "
+                "Adresse und sende erneut.",
                 "An e-mail with the link to a graded exam or assessment sheet could not be "
                 "delivered. The mail server's report is attached. The send page shows who is "
                 "affected; correct the address and send again.",

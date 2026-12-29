@@ -7,5 +7,5 @@
   let { pass = false }: { pass?: boolean } = $props();
 </script>
 
-<Switch class="text-xs" checked={$gradingStore.focusDimming} label={$t("grading.toolbar.focus")} title={pass ? $t("grading.pass.cropTitle") : $t("grading.toolbar.focusTitle")} onChange={(on) => gradingStore.setFocusDimming(on)} />
-<Switch class="text-xs" checked={$gradingStore.solutionShown} label={$t("grading.toolbar.solution")} title={$t("grading.toolbar.solutionTitle")} onChange={(on) => gradingStore.setSolutionShown(on)} />
+<Switch size="sm" checked={$gradingStore.focusDimming} label={$t("grading.toolbar.focus")} title={pass ? $t("grading.pass.cropTitle") : $t("grading.toolbar.focusTitle")} onChange={(on) => gradingStore.setFocusDimming(on)} />
+<Switch size="sm" checked={$gradingStore.solutionShown} label={$t("grading.toolbar.solution")} title={$t("grading.toolbar.solutionTitle")} onChange={(on) => gradingStore.setSolutionShown(on)} />

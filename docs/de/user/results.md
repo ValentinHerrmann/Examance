@@ -4,20 +4,20 @@ editLink: false
 
 # Ergebnisse und Auswertung
 
-Jede Prüfung endet mit drei Schritten in der Seitenleiste: **Ergebnisse** zeigt die Notenverteilung, Kennzahlen und Grenzfälle, **Einsicht** gibt die korrigierten Prüfungen an die Schüler:innen weiter (Reiter **An Schüler:innen senden**, siehe [Ergebnisse teilen](#share)) und sammelt ihre Einsprüche (Reiter **Einsprüche**), und **Export** exportiert Übersichtsblatt, korrigierte Prüfungen und mehr für Ihre Unterlagen, siehe [Export](#archive). Die **Auswertung** in der Navigationsleiste fasst mehrere Prüfungen zusammen. Beide lesen dieselben verschlüsselten Ergebnisse; auf dem Server wird nichts berechnet.
+Jede Prüfung endet mit drei Schritten in der Seitenleiste: **Ergebnisse** zeigt die Notenverteilung, Kennzahlen und Grenzfälle, **Einsicht** gibt die korrigierten Prüfungen an die Schüler:innen weiter (Reiter **An Schüler:innen senden**, siehe [Ergebnisse teilen](#share)) und sammelt ihre Einsprüche (Reiter **Einsprüche**), und **Export** exportiert Übersichtsblatt, korrigierte Prüfungen und mehr für deine Unterlagen, siehe [Export](#archive). Die **Auswertung** in der Navigationsleiste fasst mehrere Prüfungen zusammen. Beide lesen dieselben verschlüsselten Ergebnisse; auf dem Server wird nichts berechnet.
 
 ![Prüfungsergebnisse](../../screenshots/pitch/08-results.jpg)
 
 ## Notenschlüssel {#grading-key}
 
-Der Notenschlüssel legt fest, welcher Prozentwert welche Note (1 bis 6) ergibt. Sie bearbeiten ihn im Schritt **Ergebnisse**, neben der Verteilung (auf schmalen Bildschirmen darunter); Änderungen zeigen sich sofort in den Diagrammen und werden mit **Speichern** gesichert, das erscheint, sobald Sie etwas ändern. Wählen Sie eine Voreinstellung oder legen Sie eigene Grenzen fest:
+Der Notenschlüssel legt fest, welcher Prozentwert welche Note (1 bis 6) ergibt. Du bearbeitest ihn im Schritt **Ergebnisse**, neben der Verteilung (auf schmalen Bildschirmen darunter); Änderungen zeigen sich sofort in den Diagrammen und werden mit **Speichern** gesichert, das erscheint, sobald du etwas änderst. Wähle eine Voreinstellung oder lege eigene Grenzen fest:
 
 | Voreinstellung | Note 4 ab |
 |---|---|
 | **Klassisch** | 50 % |
 | **Oberstufe** | 40 % |
 | **Gleichmäßig** | gleichmäßig verteilte Grenzen |
-| **Individuell** | Ihr eigener Mindestprozentwert je Note |
+| **Individuell** | Dein eigener Mindestprozentwert je Note |
 
 Beim Korrigieren werden die aktuelle Note und die Punkte bis zur nächsten Note laufend angezeigt. Die Statistik verwendet denselben Schlüssel.
 
@@ -44,7 +44,7 @@ Die Kachel **Grenzfälle** zählt die knappen Fälle, und eine Tabelle unter dem
 
 ![Grenzfälle und Notenverteilung](../../screenshots/guide/results-borderline.jpg)
 
-Jede Zeile nennt die erreichten Punkte, die Grenze in Punkten und den Abstand dazu. Ein Klick auf eine Zeile öffnet die Abgabe in der Korrektur, weiterhin anonym, mit derselben Nummer. Nützlich für einen zweiten Blick, bevor Sie die Prüfungen zurückgeben.
+Jede Zeile nennt die erreichten Punkte, die Grenze in Punkten und den Abstand dazu. Ein Klick auf eine Zeile öffnet die Abgabe in der Korrektur, weiterhin anonym, mit derselben Nummer. Nützlich für einen zweiten Blick, bevor du die Prüfungen zurückgibst.
 
 ### Teilweise korrigierte Abgaben {#partial}
 
@@ -58,7 +58,7 @@ Das Download-Menü (Pfeilsymbol) jedes Diagramms speichert es als **SVG**, **PDF
 
 Der **CSV-Export** der Noten, zum Beispiel für die Notenverwaltung der Schule, enthält Pseudonym, Ersatzcode, Name, Punkte, Maximalpunktzahl, Prozentwert und Note.
 
-**Sichern / Weitergeben** an einer Prüfung (im Menü ihrer Karte in der Prüfungsliste oder in der **Übersicht** der Prüfung) mit dem Format **Lesbares ZIP** bündelt eine Prüfung in einer einzigen ZIP. Wählen Sie die Teile, die Sie brauchen:
+**Sichern / Weitergeben** an einer Prüfung (im Menü ihrer Karte in der Prüfungsliste oder in der **Übersicht** der Prüfung) mit dem Format **Lesbares ZIP** bündelt eine Prüfung in einer einzigen ZIP. Wähle die Teile, die du brauchst:
 
 | Teil | Enthält |
 |---|---|
@@ -70,12 +70,12 @@ Der **CSV-Export** der Noten, zum Beispiel für die Notenverwaltung der Schule, 
 | **LaTeX-Quelltext** | eine eigene ZIP mit Prüfung und Lösung, ihren Dateien und dem Logo, bereit für Overleaf (Compiler XeLaTeX); nur mit diesem Teil lässt sich die ZIP später (ohne Ergebnisse) wieder importieren |
 
 ::: warning Klarnamen, unverschlüsselt
-CSV und ZIP enthalten **Klarnamen** und sind **nicht verschlüsselt**. Bewahren Sie sie nur an sicheren Orten auf und löschen Sie sie nach der Verwendung. Jeder ZIP-Export wird protokolliert.
+CSV und ZIP enthalten **Klarnamen** und sind **nicht verschlüsselt**. Bewahre sie nur an sicheren Orten auf und lösche sie nach der Verwendung. Jeder ZIP-Export wird protokolliert.
 :::
 
 Die ZIP enthält keine Mebis-Option: Rückmeldedateien für Mebis gibt es nur unter [Ergebnisse teilen](#share).
 
-Für eine verschlüsselte Kopie, die sich wieder importieren lässt, wählen Sie stattdessen **Wieder importierbare, passwortgeschützte Sicherung**, siehe [Sicherung und Übertragung](./backup#exam-backup).
+Für eine verschlüsselte Kopie, die sich wieder importieren lässt, wähle stattdessen **Wieder importierbare, passwortgeschützte Sicherung**, siehe [Sicherung und Übertragung](./backup#exam-backup).
 
 ### Dateinamen {#file-names}
 
@@ -87,20 +87,20 @@ Der Reiter **An Schüler:innen senden** im Schritt **Einsicht** gibt jedem:jeder
 
 ## Die Seite Export {#archive}
 
-Der Schritt **Export** sammelt, was Sie für Ihre Unterlagen aufbewahren möchten.
+Der Schritt **Export** sammelt, was du für deine Unterlagen aufbewahren möchtest.
 
-**Archiv als ZIP** ist die Hauptaufgabe der Seite. Haken Sie an, was hineinkommt: zuerst die Ergebnisse (**Korrigierte Scans (PDF)**, **Alle korrigierten Arbeiten in einer PDF (zum Ausdrucken)**, **Zusammenfassung (PDF)**, **Noten (CSV)**), zuletzt die Quellen (**Kompilierte Angabe und Lösung (PDF)**, **LaTeX-Quelltext**). Am Anfang ist alles Verfügbare angehakt. Mit **Zusätzlich eine Sicherung** kommt eine eigene, passwortgeschützte Datei dazu, die Examance wieder importieren kann (siehe [Sicherung und Übertragung](./backup#exam-backup)). Dann starten Sie mit **ZIP herunterladen**. Ist der Export fertig, nennt die Seite den Dateinamen. Das ZIP enthält personenbezogene Daten Ihrer Schüler:innen und ist nicht verschlüsselt. Bewahren Sie es so sorgfältig auf wie die Prüfung selbst.
+**Archiv als ZIP** ist die Hauptaufgabe der Seite. Hake an, was hineinkommt: zuerst die Ergebnisse (**Korrigierte Scans (PDF)**, **Alle korrigierten Arbeiten in einer PDF (zum Ausdrucken)**, **Zusammenfassung (PDF)**, **Noten (CSV)**), zuletzt die Quellen (**Kompilierte Angabe und Lösung (PDF)**, **LaTeX-Quelltext**). Am Anfang ist alles Verfügbare angehakt. Mit **Zusätzlich eine Sicherung** kommt eine eigene, passwortgeschützte Datei dazu, die Examance wieder importieren kann (siehe [Sicherung und Übertragung](./backup#exam-backup)). Dann startest du mit **ZIP herunterladen**. Ist der Export fertig, nennt die Seite den Dateinamen. Das ZIP enthält personenbezogene Daten deiner Schüler:innen und ist nicht verschlüsselt. Bewahre es so sorgfältig auf wie die Prüfung selbst.
 
 **Einzelne PDFs** stehen auf breiten Bildschirmen daneben, sonst darunter:
 
 - **Übersichtsblatt der Ergebnisse** (Prüfungsdaten, Notenschlüssel, Statistik und die Ergebnisse aller Schüler:innen).
-- **Alle korrigierten Arbeiten (Druck-PDF)**: alle korrigierten Scans mit eingebrannten Anmerkungen in einer nach Namen sortierten Datei. Unter **Druckoptionen** wählen Sie, ob jede Arbeit auf einem neuen Blatt beginnt oder die Arbeiten direkt hintereinander stehen. Gibt es Einsprüche, wählen Sie dort auch, wie sie mitgedruckt werden. Diesen Teil gibt es nur, wenn die Funktion Scans eingeschaltet ist.
+- **Alle korrigierten Arbeiten (Druck-PDF)**: alle korrigierten Scans mit eingebrannten Anmerkungen in einer nach Namen sortierten Datei. Unter **Druckoptionen** wählst du, ob jede Arbeit auf einem neuen Blatt beginnt oder die Arbeiten direkt hintereinander stehen. Gibt es Einsprüche, wählst du dort auch, wie sie mitgedruckt werden. Diesen Teil gibt es nur, wenn die Funktion Scans eingeschaltet ist.
 
-Beide Dateien entstehen erst, wenn Sie **PDF erstellen** wählen. Danach zeigt die Seite eine Vorschau, **PDF herunterladen** und **Neu erstellen**. Ändern Sie eine Druckoption, ist die alte Druck-PDF veraltet: Die Seite meldet **Einstellungen geändert, neu erstellen.** und bietet sie nicht mehr an.
+Beide Dateien entstehen erst, wenn du **PDF erstellen** wählst. Danach zeigt die Seite eine Vorschau, **PDF herunterladen** und **Neu erstellen**. Änderst du eine Druckoption, ist die alte Druck-PDF veraltet: Die Seite meldet **Einstellungen geändert, neu erstellen.** und bietet sie nicht mehr an.
 
 ## Auswertung über mehrere Prüfungen {#analytics}
 
-Die **Auswertung** fasst mehrere Prüfungen zusammen. Die Seite zeigt zuerst, was Aufmerksamkeit braucht: die Kennzahlen, Hinweise, die [Aufgaben](#topics), die [Varianten](#variant-fairness), das Histogramm und unten die Statistiken gelöschter Prüfungen. Solange keine Abgabe bewertet ist, steht dort **Noch nichts ausgewertet** mit **Zu den Prüfungen**; die Statistiken gelöschter Prüfungen bleiben sichtbar. Lässt sich die Seite nicht laden, wählen Sie **Erneut versuchen**.
+Die **Auswertung** fasst mehrere Prüfungen zusammen. Die Seite zeigt zuerst, was Aufmerksamkeit braucht: die Kennzahlen, Hinweise, die [Aufgaben](#topics), die [Varianten](#variant-fairness), das Histogramm und unten die Statistiken gelöschter Prüfungen. Solange keine Abgabe bewertet ist, steht dort **Noch nichts ausgewertet** mit **Zu den Prüfungen**; die Statistiken gelöschter Prüfungen bleiben sichtbar. Lässt sich die Seite nicht laden, wähle **Erneut versuchen**.
 
 Das **Histogramm der Gesamtergebnisse** ordnet alle vollständig korrigierten Abgaben nach dem Anteil der Maximalpunkte ihrer Prüfung in 5-%-Bereiche ein. Wie die Statistik einer Prüfung zeigt es Notenbereiche, Mittelwert, Median, Standardabweichung und eine Normalverteilungskurve. Weil die Prüfungen verschiedene Notenschlüssel haben können, folgen Farben und Bereiche einem einheitlichen Referenzschlüssel (linear, bestanden ab 40 %).
 
@@ -108,12 +108,12 @@ Das **Histogramm der Gesamtergebnisse** ordnet alle vollständig korrigierten Ab
 
 ### Persönliche Statistiken {#personal-statistics}
 
-Examance führt für jede korrigierte Prüfung **persönliche Statistiken**: die Punkte pro Aufgabe und die Gesamtpunkte, ohne Namen, Scans, Anmerkungen oder eine Verbindung zu einem:einer Schüler:in, gemischt und so verschlüsselt, dass nur Sie sie lesen können. Sie werden beim Korrigieren automatisch aktualisiert, in beiden Speichermodi, und liegen auch dann auf dem Server, wenn die Ergebnisse selbst nur in einem Browser gespeichert sind.
+Examance führt für jede korrigierte Prüfung **persönliche Statistiken**: die Punkte pro Aufgabe und die Gesamtpunkte, ohne Namen, Scans, Anmerkungen oder eine Verbindung zu einem:einer Schüler:in, gemischt und so verschlüsselt, dass nur du sie lesen kannst. Sie werden beim Korrigieren automatisch aktualisiert, in beiden Speichermodi, und liegen auch dann auf dem Server, wenn die Ergebnisse selbst nur in einem Browser gespeichert sind.
 
 Sie überdauern die Ergebnisse: Endet die Aufbewahrungsfrist einer Prüfung und werden ihre Ergebnisse gelöscht, zählt die Prüfung weiter in der Auswertung, und ihre Statistikseite zeigt die Diagramme mit dem Hinweis „persönliche Statistiken“. Dasselbe gilt in einem Browser, der die Ergebnisse eines Kontos im hybriden Modus nicht enthält.
 
 - **Alle Ergebnisse einer Prüfung löschen** löscht auch ihre persönlichen Statistiken.
-- **Eine Prüfung löschen** fragt, ob sie erhalten bleiben sollen („In meinen persönlichen Statistiken behalten“, vorausgewählt). Behaltene Statistiken gelöschter Prüfungen stehen unten in der **Auswertung**, wo Sie sie löschen können.
+- **Eine Prüfung löschen** fragt, ob sie erhalten bleiben sollen („In meinen persönlichen Statistiken behalten“, vorausgewählt). Behaltene Statistiken gelöschter Prüfungen stehen unten in der **Auswertung**, wo du sie löschen kannst.
 - **Meine persönlichen Statistiken löschen** auf der Statistikseite einer Prüfung entfernt sie, sobald keine Ergebnisse mehr vorhanden sind.
 - Die passwortgeschützte Sicherung nimmt sie mit.
 
