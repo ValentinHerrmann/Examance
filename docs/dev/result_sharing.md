@@ -4,7 +4,7 @@ Issues #207 and #83. Teachers print QR name stickers for the exam sheets and lat
 
 ## Student data (class list)
 
-The exam's **Students page** (`routes/exam/[id]/students`, `lib/students/classList.ts`, `components/students/StudentImport.svelte`, the table is `manual-grading/RosterManager`) is the only place where student data is entered: names, LMS ids, e-mail addresses. The Print step's sticker form, the exam copies and the Share page only read the exam's students; a later cross-exam student management feeds the same import.
+Student data (names, LMS ids, e-mail addresses) is entered on the course page (class-list import with `components/students/StudentImport.svelte`, `lib/students/classList.ts`) and taken over into the exam on its **Students page** (`routes/exam/[id]/students`, the table is `manual-grading/RosterManager`), which also adds and edits single students. The Print step's sticker form, the exam copies and the Share page only read the exam's students; a later cross-exam student management feeds the same import.
 
 - **Pre-created students.** `listedStudent` makes an ordinary `StudentRecord` before any scan: `pseudonymFor(examId, formatStudentQr(name, id || randomCode(6)))`, so the raw value is exactly the sticker payload. Sealed `fromList: true` marks it. `planImport` (new, updated, unchanged, via `matchContacts`) runs before `applyImport` writes through `studentRepository`, so it follows the storage mode.
 - **Scan merge.** A student save replaces the whole sealed record (locally and in the server upsert). `ingestScans` therefore reads the exam's students once and `mergeScannedStudent` starts from a matching row (by `joinKey`) and keeps every stored field (e-mail, `fromList`, course link, per-exam overrides); the scan only fills an empty name, number or fallback code. Never save a scanned student without this merge.
@@ -91,7 +91,7 @@ Issue #209 adds e-mail and Artemis next to the slips, and file-based Mebis suppo
   - a Mebis grading worksheet or participant CSV (`contactsFromMebisCsv`);
   - pasted lines (`contactsFromLines`);
   - Artemis course members (`fetchArtemisStudents`).
-- `matchContacts` pairs contacts with students by sticker id first, then by name where exactly one student and one row share it; any other mix of a name lands in `ambiguous`, and `StudentImport` asks the teacher per row (`resolveImport`, #468). Only the Students page imports (see [Student data](#student-data-class-list)); the Share page shows each student's LMS id and address and links to the page.
+- `matchContacts` pairs contacts with students by sticker id first, then by name where exactly one student and one row share it; any other mix of a name lands in `ambiguous`, and `StudentImport` asks the teacher per row (`resolveImport`, #468). Only the course page imports class lists (see [Student data](#student-data-class-list)); the Share page shows each student's LMS id and address and links to the page.
 
 **Preview.** Before an e-mail or Artemis run, `DeliveryPreview.svelte` shows:
 - every student with their recipient and what they get;
