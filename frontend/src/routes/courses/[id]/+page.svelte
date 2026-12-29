@@ -35,6 +35,8 @@
   let adding = $state(false);
   let rolling = $state(false);
   let deleting = $state(false);
+  /** The course is gone: its import closes, so nothing asks on the way out. */
+  let deleted = $state(false);
   let importing = $state(false);
   /** The import on the page of an empty course holds a text, a preview or an error. */
   let importActive = $state(false);
@@ -49,7 +51,7 @@
   let rows = $derived(members.map(asListRow));
   let readonly = $derived(!!course?.archivedAt);
   // A half-saved import fills the course while its rest and its error are still open, so it stays.
-  let importOnPage = $derived(!readonly && !importing && (members.length === 0 || importActive));
+  let importOnPage = $derived(!deleted && !readonly && !importing && (members.length === 0 || importActive));
   let predecessor = $derived(course?.predecessorId ? data?.courses.find((c) => c.id === course?.predecessorId) : undefined);
   let successors = $derived(data?.courses.filter((c) => c.predecessorId === courseId) ?? []);
   let hasYears = $derived(!!predecessor || successors.length > 0);
@@ -95,20 +97,25 @@
   const removeCourse = () => act(async () => {
     await courseRepository.delete(courseId, { group: newTrashGroup() });
     deleting = false;
+    deleted = true;
+    await tick();
     await goto("/courses");
   });
 
   const importPlan = (plan: ImportPlan, progress: ImportProgress) => applyCourseImport(courseId, plan, members, key(), progress);
 
   /** The reload after a failed import: another failure must not replace the page and lose the list; the retry works from the import's own progress. */
-  async function refreshRoster() {
+  async function refreshRoster(): Promise<boolean> {
     const id = courseId;
     const isStale = guard.begin();
     try {
       const roster = await loadRoster(key());
-      if (!isStale() && id === courseId) data = roster;
+      if (isStale() || id !== courseId) return false;
+      data = roster;
+      return true;
     } catch (err) {
       console.warn("Course not reloaded after a failed import", err);
+      return false;
     }
   }
   async function onImported(result: { add: number; update: number }) {

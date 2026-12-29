@@ -25,7 +25,7 @@ In an empty course the import is already open on the page. In a course with stud
 2. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name. If a name fits several students (or the list holds a name twice), Examance does not guess: pick who each such row means, or add it as a new student. The preview also names students who are in the course but not on the list (they stay in the course), and students who are on the list but recorded as having left (this stays).
 3. **Apply** saves. The page then says how many are new and how many were updated.
 
-If saving stops halfway, Examance says how many are saved already. **Apply** saves the rest and creates nobody twice. If you close the dialog with pasted text or an open preview, Examance asks first.
+If saving stops halfway, Examance says how many are saved already. **Apply** saves the rest and creates nobody twice. If you close the dialog or leave the page with pasted text or an open preview, Examance asks first.
 
 ![Course list with the current school year and the archive](../screenshots/pitch/22-courses.jpg)
 

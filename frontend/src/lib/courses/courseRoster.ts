@@ -155,13 +155,16 @@ export interface ImportProgress {
   updated: Set<string>;
   /** The teacher's picks for same-name rows: a student's id, or null for a new student. */
   picks: Map<Contact, string | null>;
+  /** Students an earlier attempt saved while the course could not be read again: they count as members although the page does not list them. */
+  earlier: CourseMember[];
 }
 
-export const newImportProgress = (): ImportProgress => ({ minted: new Map(), added: new Set(), updated: new Set(), picks: new Map() });
+export const newImportProgress = (): ImportProgress => ({ minted: new Map(), added: new Set(), updated: new Set(), picks: new Map(), earlier: [] });
 
-/** Progress for a list read again after a failure: a student saved without a course entry is taken up again, not left behind beside a second one. */
-export function restartProgress(previous: ImportProgress, contacts: readonly Contact[]): ImportProgress {
+/** Progress for a list read again after a failure: a student saved without a course entry is taken up again, not left behind beside a second one. *rosterBehind*: the course was not reloaded since, so the saved students are kept here. */
+export function restartProgress(previous: ImportProgress, contacts: readonly Contact[], rosterBehind = false): ImportProgress {
   const next = newImportProgress();
+  if (rosterBehind) next.earlier = [...previous.earlier, ...[...previous.added].flatMap((row) => previous.minted.get(row) ?? [])];
   const same = (a: Contact, b: Contact) => a.name === b.name && a.id === b.id && a.email === b.email && a.source === b.source;
   for (const [row, member] of previous.minted) {
     const again = previous.added.has(row) ? undefined : contacts.find((c) => same(c, row) && !next.minted.has(c));
@@ -170,8 +173,15 @@ export function restartProgress(previous: ImportProgress, contacts: readonly Con
   return next;
 }
 
-/** What importing *contacts* still has to write, given what *progress* says is done: *rows* are the reloaded members (rows written meanwhile count as unchanged even when the reload failed), earlier picks stay. */
-export function planCourseImport(contacts: readonly Contact[], rows: readonly StudentRecord[], progress: ImportProgress): ImportPlan {
+/** The members plus the students only *progress* knows of. */
+function withEarlier(members: readonly CourseMember[], progress: ImportProgress): CourseMember[] {
+  const listed = new Set(members.map((m) => m.student.id));
+  return [...members, ...progress.earlier.filter((m) => !listed.has(m.student.id))];
+}
+
+/** What importing *contacts* still has to write, given what *progress* says is done: *members* are the reloaded ones (rows written meanwhile count as unchanged even when the reload failed), earlier picks stay. */
+export function planCourseImport(contacts: readonly Contact[], members: readonly CourseMember[], progress: ImportProgress): ImportPlan {
+  const rows = withEarlier(members, progress).map(asListRow);
   const present = new Map(rows.map((r) => [r.pseudonymHmac, r]));
   const decided = new Map<Contact, StudentRecord | null>();
   for (const [contact, id] of progress.picks) {
@@ -184,7 +194,8 @@ export function planCourseImport(contacts: readonly Contact[], rows: readonly St
 
 /** Writes a class-list import plan (`planImport` over `asListRow` rows) into the course: matched students get the list's address and ids, new ones become persistent students in the file's order. Each row written is noted in *progress*; after an error, retry with `planCourseImport` and the same progress. */
 export async function applyCourseImport(courseId: string, plan: ImportPlan, members: readonly CourseMember[], key: CryptoKey | null, progress: ImportProgress = newImportProgress()): Promise<void> {
-  const byStudent = new Map(members.map((m) => [m.student.id, m]));
+  const known = withEarlier(members, progress);
+  const byStudent = new Map(known.map((m) => [m.student.id, m]));
   for (const { student: row, changes } of plan.update) {
     const member = byStudent.get(row.pseudonymHmac);
     const login = plan.logins.get(row.pseudonymHmac);
@@ -198,7 +209,7 @@ export async function applyCourseImport(courseId: string, plan: ImportPlan, memb
     const member = byStudent.get(id);
     if (member && !updated.has(id) && member.student.artemisLogin !== login) await rosterStudentRepository.save({ ...member.student, artemisLogin: login }, key); // NOSONAR: as above
   }
-  let next = nextClassPosition([...members, ...progress.minted.values()].map(asListRow));
+  let next = nextClassPosition([...known, ...progress.minted.values()].map(asListRow));
   for (const contact of plan.add) {
     let member = progress.minted.get(contact);
     if (!member) {

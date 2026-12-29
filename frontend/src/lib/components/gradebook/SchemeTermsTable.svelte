@@ -3,14 +3,14 @@
   import { t, translate } from "#lib/i18n";
   import { Button, Select, Switch, TableScroller, TextInput } from "#lib/components/ui";
   import type { GradingScheme } from "#lib/db/schema";
-  import { courseYears, newTermId } from "#lib/gradebook/schemes";
+  import { courseYears, newTermId, type TypedText } from "#lib/gradebook/schemes";
   import { focusRow as focusIn } from "#lib/utils/rowFocus";
 
   /** The terms of a grading structure (`SchemeDialog`); removing is the dialog's, which may ask first. */
   interface Props {
     draft: GradingScheme;
     /** A term's start as typed, until it is a date again; *bad* once it was left that way. */
-    typedStarts: Record<string, { text: string; bad: boolean }>;
+    typedStarts: Record<string, TypedText>;
     /** The element that says why a marked start is not accepted. */
     reasonsId: string;
     onRemove: (id: string, name: string) => void;

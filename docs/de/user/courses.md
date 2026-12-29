@@ -25,7 +25,7 @@ In einem leeren Kurs ist der Import schon auf der Seite offen. Hat der Kurs Sch�
 2. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen. Passt ein Name zu mehreren Schüler:innen (oder steht ein Name zweimal in der Liste), rät Examance nicht: Sie wählen für jede solche Zeile, wen sie meint, oder legen sie als neue:n Schüler:in an. Die Vorschau nennt auch, wer im Kurs ist, aber nicht in der Liste steht (diese Schüler:innen bleiben im Kurs), und wer in der Liste steht, aber als ausgetreten eingetragen ist (das bleibt so).
 3. **Übernehmen** speichert. Danach meldet die Seite, wie viele neu und wie viele aktualisiert sind.
 
-Bricht das Speichern ab, sagt Examance, wie viele schon gespeichert sind. **Übernehmen** speichert den Rest, niemand wird doppelt angelegt. Schließen Sie den Dialog mit eingefügtem Text oder offener Vorschau, fragt Examance vorher nach.
+Bricht das Speichern ab, sagt Examance, wie viele schon gespeichert sind. **Übernehmen** speichert den Rest, niemand wird doppelt angelegt. Schließen Sie den Dialog oder verlassen Sie die Seite mit eingefügtem Text oder offener Vorschau, fragt Examance vorher nach.
 
 ![Kursliste mit dem laufenden Schuljahr und dem Archiv](../../screenshots/pitch/22-courses.jpg)
 
