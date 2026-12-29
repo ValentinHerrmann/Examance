@@ -488,7 +488,7 @@
           />
         {/snippet}
 
-        <div class="flex min-w-0 flex-col gap-3 {selectedExams.length ? 'pb-32 lg:pb-0' : ''}">
+        <div class="flex min-w-0 flex-col gap-3 {selectedExams.length ? 'pb-60 sm:pb-32 lg:pb-0' : ''}">
         <SelectionToolbar
           reveal
           count={selectedExams.length}

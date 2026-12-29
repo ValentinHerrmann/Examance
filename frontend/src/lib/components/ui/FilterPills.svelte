@@ -28,7 +28,7 @@
   <div class="flex w-full flex-col gap-0.5">
     {#each [{ value: "ALL", label: allLabel, count: undefined }, ...options] as option (option.value)}
       <button type="button" class="{rowBase} {selected === option.value ? 'bg-highlight-strong font-semibold text-on-highlight' : 'bg-transparent text-content hover:bg-surface-inset'}" aria-label={option.count === undefined ? undefined : `${option.label} (${option.count})`} aria-pressed={selected === option.value} onclick={() => onSelect(option.value)}>
-        <span class="min-w-0 truncate">{option.label}</span>{#if option.count !== undefined}<span class="tabular-nums">{option.count}</span>{/if}
+        <span class="min-w-0 wrap-anywhere">{option.label}</span>{#if option.count !== undefined}<span class="shrink-0 tabular-nums">{option.count}</span>{/if}
       </button>
     {/each}
   </div>

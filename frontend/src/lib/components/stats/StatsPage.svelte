@@ -123,10 +123,10 @@
     </div>
   {/if}
 
-  {#if stats?.summary}
-    <StatsCards {stats} {totalMaxPoints} gradingKey={exam?.gradingKey} />
-    <!-- From xl the grading key stands beside the main chart and what follows it; below, it comes right after that chart. -->
-    <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:gap-6">
+  {#if stats?.summary}<StatsCards {stats} {totalMaxPoints} gradingKey={exam?.gradingKey} />{/if}
+  <!-- From xl the grading key stands beside the main chart and what follows it; below, it comes right after that chart. Its panel holds unsaved edits, so it is rendered once, outside every branch. -->
+  <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:gap-6">
+    {#if stats?.summary}
       <ChartCard
         title={$t('stats.combined.title')}
         hint={$t('stats.combined.subtitle')}
@@ -145,7 +145,13 @@
           <p class="mt-2 text-xs text-muted">{$t('stats.combined.markers.legend')}</p>
         {/if}
       </ChartCard>
-      {#if gradingKeyPanel}<div class="min-w-0 xl:row-span-2">{@render gradingKeyPanel()}</div>{/if}
+    {:else if loadError}
+      <Alert severity="danger">{loadError}</Alert>
+    {:else}
+      <Card class="text-sm text-muted">{$t('stats.page.emptyStats')}</Card>
+    {/if}
+    {#if gradingKeyPanel}<div class="min-w-0 xl:row-span-2">{@render gradingKeyPanel()}</div>{/if}
+    {#if stats?.summary}
       <div class="@container min-w-0">
       <div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2 xl:gap-6">
       {#if !statsOnly}
@@ -177,20 +183,13 @@
       />
       </div>
       </div>
-    </div>
-    {#if provisional}
-      <p class="mt-2 flex items-center gap-2 text-xs text-muted">
-        <span class="inline-block h-2 w-4 rounded-sm bg-content opacity-70"></span>
-        {$t('stats.gradeDistribution.provisionalLegend')}
-      </p>
     {/if}
-  {:else}
-    {#if loadError}
-      <Alert severity="danger" class="mb-4">{loadError}</Alert>
-    {:else}
-      <Card class="mb-4 text-sm text-muted">{$t('stats.page.emptyStats')}</Card>
-    {/if}
-    {@render gradingKeyPanel?.()}
+  </div>
+  {#if stats?.summary && provisional}
+    <p class="mt-2 flex items-center gap-2 text-xs text-muted">
+      <span class="inline-block h-2 w-4 rounded-sm bg-content opacity-70"></span>
+      {$t('stats.gradeDistribution.provisionalLegend')}
+    </p>
   {/if}
   {#if versionFairness && !loadError}<div class="mt-6 min-w-0">{@render versionFairness()}</div>{/if}
 </PageShell>

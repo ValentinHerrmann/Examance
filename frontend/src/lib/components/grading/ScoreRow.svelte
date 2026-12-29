@@ -60,7 +60,8 @@
   const PAD = { nested: "pl-4 text-sm", compact: "pl-1", row: "pl-2" } as const;
   const FIELD = { nested: "w-14!", compact: "w-14! font-bold", row: "w-14! font-bold" } as const;
   /** An MC score is never typed: no spin buttons, only as wide as its digits, so the link to the MC check fits beside it. */
-  let locked = $derived(`px-0.5! font-bold [appearance:textfield] ${String(value ?? "").length > 3 ? "w-10!" : "w-8!"}`);
+  const LOCKED_WIDTH = ["w-8!", "w-10!", "w-13!"] as const;
+  let locked = $derived(`px-0.5! font-bold [appearance:textfield] ${LOCKED_WIDTH[Math.min(Math.max(String(value ?? "").length - 3, 0), 2)]}`);
   function kindOf(): keyof typeof PAD {
     if (nested) return "nested";
     return compact ? "compact" : "row";

@@ -98,7 +98,7 @@
         <p class="mt-1 text-xs text-muted">{subtitle}</p>
       {/if}
     </div>
-    <Menu label={$t('stats.download.group')} icon={faDownload} showLabel={false} triggerClass="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-sm text-muted hover:bg-surface-inset hover:text-content pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+    <Menu label={$t('stats.download.group')} icon={faDownload} busy={exporting !== null} showLabel={false} triggerClass="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-sm text-muted hover:bg-surface-inset hover:text-content pointer-coarse:min-h-11 pointer-coarse:min-w-11">
       {#each EXPORT_FORMATS as format}
         <MenuItem icon={faDownload} disabled={exporting !== null} onSelect={() => void download(format)}>{$t(titleKey(format))}</MenuItem>
       {/each}

@@ -47,7 +47,7 @@
     {/if}
     <!-- One flex item: the actions move to the next line together and wrap inside only when wider than the toolbar. -->
     {#if !reveal || count}
-      <div class="flex min-w-0 flex-wrap items-center gap-2 {reveal ? 'fixed inset-x-3 bottom-3 z-30 justify-center rounded-xl border border-line bg-surface-raised p-2 shadow-md lg:static lg:z-auto lg:justify-start lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none!' : ''}">
+      <div class="flex min-w-0 flex-wrap items-center gap-2 {reveal ? 'fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 justify-center rounded-xl border border-line bg-surface-raised p-2 shadow-md lg:static lg:z-auto lg:justify-start lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none!' : ''}">
         {@render actions()}
       </div>
     {/if}

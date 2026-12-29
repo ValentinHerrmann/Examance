@@ -58,7 +58,7 @@
 </script>
 
 {#if part === "facts"}
-  {#if facts.length}<span class="min-w-0 text-sm text-muted sm:truncate" title={facts.join(" · ")}>{facts.join(" · ")}</span>{/if}
+  {#if facts.length}<span class="min-w-0 text-sm text-muted wrap-anywhere">{facts.join(" · ")}</span>{/if}
 {:else if part === "badges"}
   {@const courseLabel = examCourse(exam)}
   <!-- A tag never repeats what the title already says. -->
