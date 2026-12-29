@@ -26,7 +26,7 @@
   <!-- Detection Calibration Section -->
   <div class="rounded-md border border-line bg-surface-raised p-5 space-y-4">
     <div>
-      <h2 class="text-sm font-semibold text-content">{$t("scanning.overview.qualityHeading")}</h2>
+      <h2 class="text-base font-semibold text-content">{$t("scanning.overview.qualityHeading")}</h2>
       <p class="mt-0.5 text-xs text-muted">{$t("scanning.overview.qualityDescription")}</p>
     </div>
 
@@ -135,7 +135,7 @@
   <!-- Detection Reliability Section -->
   <div class="rounded-md border border-line bg-surface-raised p-5 space-y-3">
     <div>
-      <h2 class="text-sm font-semibold text-content">{$t("scanning.overview.reliabilityHeading")}</h2>
+      <h2 class="text-base font-semibold text-content">{$t("scanning.overview.reliabilityHeading")}</h2>
       <p class="mt-0.5 text-xs text-muted">{$t("scanning.overview.reliabilityDescription")}</p>
     </div>
 
@@ -215,7 +215,7 @@
   {#if sortedExerciseBreakdown.length > 0}
     <div class="rounded-md border border-line bg-surface-raised overflow-hidden">
       <div class="border-b border-line px-4 py-3 bg-surface-raised">
-        <h2 class="text-sm font-semibold text-content">{$t("scanning.overview.breakdownTitle")}</h2>
+        <h2 class="text-base font-semibold text-content">{$t("scanning.overview.breakdownTitle")}</h2>
         <p class="mt-0.5 text-xs text-muted">{$t("scanning.overview.breakdownDescription")}</p>
       </div>
       <TableScroller label={$t("scanning.overview.breakdownTitle")}>

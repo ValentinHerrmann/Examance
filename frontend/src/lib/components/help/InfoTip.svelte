@@ -18,17 +18,37 @@
     spin?: boolean;
     /** Accessible name of the trigger; defaults to "show tip". */
     label?: string;
+    /** Shows `label` as the trigger (dotted underline) in place of an icon, e.g. for figures whose name wants explaining. */
+    asText?: boolean;
   }
 
-  let { text, topic = undefined, class: className = "", icon = faCircleInfo, iconClass = "", spin = false, label = undefined }: Props = $props();
+  let { text, topic = undefined, class: className = "", icon = faCircleInfo, iconClass = "", spin = false, label = undefined, asText = false }: Props = $props();
 
   let open = $state(false);
+  // Opened by the mouse resting on it: the click that follows keeps the tip instead of closing it.
+  let byHover = false;
   let wrapper: HTMLElement | undefined = $state();
   const uid = $props.id();
   const id = `infotip-${uid}`;
 
   function close() {
     open = false;
+    byHover = false;
+  }
+
+  function toggle(event: MouseEvent) {
+    event.stopPropagation();
+    event.preventDefault();
+    open = byHover || !open;
+    byHover = false;
+  }
+
+  // Mouse only: a tap also reports enter and leave around its click, which would undo it.
+  function onHover(event: PointerEvent, over: boolean) {
+    if (event.pointerType !== "mouse") return;
+    if (over && !open) byHover = true;
+    if (!over) byHover = false;
+    open = over;
   }
 
   function onFocusOut(event: FocusEvent) {
@@ -40,12 +60,21 @@
 <span
   bind:this={wrapper}
   class="inline-flex {className}"
-  onmouseenter={() => (open = true)}
-  onmouseleave={close}
+  onpointerenter={(event) => onHover(event, true)}
+  onpointerleave={(event) => onHover(event, false)}
   onfocusout={onFocusOut}
 >
   <Popover bind:open panelClass="w-64 max-w-[calc(100vw-1rem)] p-3 text-sm font-normal whitespace-normal text-muted sm:w-72">
     {#snippet trigger()}
+      {#if asText}
+        <button
+          type="button"
+          class="cursor-help border-0 bg-transparent p-0 text-left underline decoration-dotted decoration-from-font underline-offset-4 hover:text-content pointer-coarse:min-h-11"
+          aria-expanded={open}
+          aria-describedby={open ? id : undefined}
+          onclick={toggle}
+        >{label}</button>
+      {:else}
         <Button
           variant="text"
           severity="secondary"
@@ -57,12 +86,9 @@
           class="size-6! text-sm pointer-coarse:size-11! {iconClass}"
           aria-expanded={open}
           aria-describedby={open ? id : undefined}
-          onClick={(event) => {
-            event.stopPropagation();
-            event.preventDefault();
-            open = !open;
-          }}
+          onClick={toggle}
         />
+      {/if}
     {/snippet}
     <span {id} role="tooltip" class="block">
       {text}

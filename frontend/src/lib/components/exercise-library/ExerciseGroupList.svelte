@@ -330,12 +330,12 @@
             <Badge>{group.topicTag}</Badge>
           {/if}
           {#if rep?.grade}
-            <Badge severity="info">{$t("exercises.groupList.gradeBadge", { grade: rep.grade })}</Badge>
+            <Badge>{$t("exercises.groupList.gradeBadge", { grade: rep.grade })}</Badge>
           {/if}
           {#if rep?.subject}
-            <Badge severity="success">{rep.subject}</Badge>
+            <Badge>{rep.subject}</Badge>
           {/if}
-          <Badge severity="primary">
+          <Badge>
             {group.variants.size > 1 && group.minPoints !== group.maxPoints
               ? $t("exercises.groupList.pointsRange", { min: group.minPoints, max: group.maxPoints })
               : $t("exercises.groupList.pointsSingle", { max: group.maxPoints })}
@@ -343,11 +343,11 @@
           <ExerciseMetaBadges latex={rep?.latexBody} />
           <!-- Collapsed, the variant pills already show the variants. -->
           {#if isExpanded}
-            <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
+            <Badge>{$t("exercises.groupList.variantCount", { count: variantCount })}</Badge>
           {/if}
           {#if shared}
             {@const row = rowOf(group)}
-            <Badge severity="contrast">{$t("exercises.sharing.sharedBy", { email: row?.sharedByEmail ?? "" })}</Badge>
+            <Badge>{$t("exercises.sharing.sharedBy", { email: row?.sharedByEmail ?? "" })}</Badge>
             {#if role === "fork"}<Badge icon={faCodeBranch}>{$t("forks.fork")}</Badge>{/if}
             {#if row?.network?.forkedFromEmail}<Badge>{$t("forks.forkedFrom", { email: row.network.forkedFromEmail })}</Badge>{/if}
           {:else if own}
@@ -365,7 +365,8 @@
             {@const latestVer = vMembers[0]?.version || 1}
             <span class={variantPillBase}>
               {variantKeyLabel(vKey, $t)} <strong>v{latestVer}</strong>
-              {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
+              <!-- With one variant the points badge below already says it. -->
+              {#if vMembers[0] && group.variants.size > 1}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
             </span>
           {/each}
         {/snippet}
@@ -378,7 +379,7 @@
                   {variantKeyLabel(vKey, $t)}
                 </span>
                 {#if vMembers[0]}
-                  <Badge severity="primary">{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
+                  <Badge>{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
                 {/if}
                 {#if own}{@render usageLine(group, vKey, own)}{/if}
               </div>

@@ -549,7 +549,7 @@
     gradingStore.setShowLastSubModal(false);
   }
 
-  /** Confirms the open AI suggestion of the active exercise (only the unit's part in a part pass, issue #237), if there is one, and moves to the next student (the pass's "Confirm & next", Enter). */
+  /** Confirms the open AI suggestion of the active exercise (only the unit's part in a part pass, issue #237), if there is one, and moves to the next student (the pass's "Confirm and next", Enter). */
   export async function confirmAndNext(): Promise<void> {
     const state = get(gradingStore);
     // While the scan loads the store refuses the confirmation (its marks are not there yet): stepping on would leave the suggestion open unnoticed.

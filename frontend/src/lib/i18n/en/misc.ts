@@ -59,7 +59,7 @@ export const misc: Translations['misc'] = {
 
     rejectedWrites: {
         heading: 'Changes refused by the server',
-        body: 'The server refused {count} change(s) saved while offline when they were sent again; they were discarded. ' +
+        body: 'The server refused {count} {count|change|changes} saved while offline when {count|it was sent again; it was|they were sent again; they were} discarded. ' +
             'Please check the affected data and enter it again if needed.',
         affected: 'Affected: {affected}.',
         exam: '“{title}” ({names})',
@@ -68,8 +68,8 @@ export const misc: Translations['misc'] = {
     },
     vaultIntegrity: {
         heading: 'Warning: some data could not be decrypted',
-        body: '{count} record(s) ({kinds}) could not be read with the current key.' +
-            'They are shown empty here — that is not your data. Saving is blocked for those ' +
+        body: '{count} {count|record|records} ({kinds}) could not be read with the current key.' +
+            'They are shown empty here; that is not your data. Saving is blocked for those ' +
             'records so the originals are not overwritten.',
         action: 'Lock the session and unlock again with the correct key.',
         dismiss: 'Dismiss',

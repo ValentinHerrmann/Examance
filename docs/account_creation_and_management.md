@@ -80,11 +80,11 @@ know which passkey will answer. Sign in with a
 non-PRF passkey plus an authenticator code and both factors are genuinely
 proven, but nothing in that pair can unwrap the encryption key — so the app asks
 once for your password, or your recovery code, to decrypt. **Settings →
-Sign-in & security** says which of your passkeys can do it.
+Sign-in and security** says which of your passkeys can do it.
 
 Backup codes stand in for the authenticator, not for a third factor. Ten are
 issued at enrollment, each usable once; regenerate them from **Settings →
-Sign-in & security** when few are left. They are stored as a digest keyed from
+Sign-in and security** when few are left. They are stored as a digest keyed from
 `SECRET_KEY` rather than as a password hash — a machine-generated code has no
 dictionary behind it, so the key, not a work factor, is what a database dump
 runs into.
@@ -97,10 +97,10 @@ password. Keep both.
 
 ---
 
-## 3. Sign-in & security (section of `/settings`)
+## 3. Sign-in and security (section of `/settings`)
 
 Everything about an account's factors lives on one page, reached from
-**Settings → Sign-in & security**. For each factor it shows whether it is set
+**Settings → Sign-in and security**. For each factor it shows whether it is set
 up, when it was added, when it last answered a sign-in, and — the part that is
 otherwise invisible — whether it can also *decrypt* the account's data. An
 authenticator cannot: its secret lives server-side and six digits carry no
@@ -154,7 +154,7 @@ PRF-capable passkey opens the data outright, because a reset invalidates only
 the *password* copy of the key. Failing that, starting fresh mints a new data
 key: the account works again immediately, and every existing exam, student
 record and grade stays sealed for good — as do the registered passkeys, which
-have to be added again from **Settings → Sign-in & security**.
+have to be added again from **Settings → Sign-in and security**.
 
 > **Keep the recovery code.** It is shown exactly once, when the key is first
 > stored (on the first sign-in after this feature ships) and again after every

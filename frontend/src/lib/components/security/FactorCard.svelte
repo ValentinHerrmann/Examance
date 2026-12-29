@@ -19,7 +19,7 @@
   <div class="flex flex-col gap-4">
     <div>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="m-0 text-xl font-medium text-content">{title}</h2>
+        <h2 class="m-0 text-lg font-semibold text-content">{title}</h2>
         {#if enrolled !== undefined}
           <span class="text-sm text-muted">
             {enrolled ? $t("security.page.statusEnrolled") : $t("security.page.statusMissing")}

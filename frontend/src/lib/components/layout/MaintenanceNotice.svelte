@@ -133,7 +133,7 @@
 <Modal open={reminderOpen} size="small" closeOnBackdrop={false} closeOnEscape={false} role="alertdialog">
   <div class="text-center">
     <Icon icon={faFloppyDisk} class="mb-2 text-4xl text-warning-fg" />
-    <h3 class="m-0 mb-3 text-xl text-warning-fg">
+    <h3 class="m-0 mb-3 text-lg font-semibold text-warning-fg">
       {$t(phase === "final" ? "maintenance.finalTitle" : "maintenance.warningTitle", vars)}
     </h3>
     <p class="mb-6 text-base leading-normal text-muted">
@@ -149,7 +149,7 @@
 <Modal open={overlayOpen} size="small" closeOnBackdrop={false} closeOnEscape={false} role="alertdialog">
   <div class="text-center">
     <Icon icon={faScrewdriverWrench} class="mb-2 text-4xl text-info-fg" />
-    <h3 class="m-0 mb-3 text-xl text-content">
+    <h3 class="m-0 mb-3 text-lg font-semibold text-content">
       {$t(status?.kind === "deployment" ? "maintenance.downTitle.deployment" : "maintenance.downTitle.manual")}
     </h3>
     <p class="mb-4 text-base leading-normal text-muted">{$t("maintenance.downBody", vars)}</p>

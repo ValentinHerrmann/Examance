@@ -4,7 +4,7 @@ editLink: false
 
 # Settings
 
-**Settings** (the **Data** label in the navigation bar leads there) is grouped into **General**, **Workspace** and **Account & privacy**. Some settings belong to your account and apply in every browser; others are stored only in the browser you are using. Each section below says which.
+**Settings** (the **Data** label in the navigation bar leads there) is grouped into **General**, **Workspace** and **Account and privacy**. Some settings belong to your account and apply in every browser; others are stored only in the browser you are using. Each section below says which.
 
 ![Storage location in the settings](../screenshots/guide/settings-storage.jpg)
 

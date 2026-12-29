@@ -28,6 +28,14 @@ The terms the interface uses (review F14, #496; owner decisions in #496). Use th
 - Compounds keep the plain stem: Schülerdaten, Schülerliste, Schüler-ID, Schülerbogen.
 - Out of scope: code identifiers, stored data, and output printed on exams or exported PDFs that follows a school form (e.g. the "Schüler/-in:" header of a graded PDF).
 
+### Style
+
+- Singular and plural: `{count|Abgabe|Abgaben}` gives the first form for exactly 1. Verbs and pronouns take the same form (`{count|wurde|wurden}`). A list without a count is phrased as a plural ("Fehlende Seiten: {pages}").
+- No em dash as sentence glue: full stop, colon, comma or brackets. `—` alone means "no value". Page titles read "Titel · Examance".
+- "und" instead of "&", no emoji, no advertising words ("sicher", "zu 100 %", "global") in labels.
+- Privacy statements are checked against `docs/data_flow_and_security.md` before they are reworded.
+- `tests/uiTexts.test.ts` checks these rules over both catalogs.
+
 ## English
 
 | Concept | Use | Avoid |

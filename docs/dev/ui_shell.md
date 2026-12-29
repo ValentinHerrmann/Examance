@@ -91,6 +91,12 @@ UI text lives in typed catalogs under `src/lib/i18n/`; language toggle in `AppNa
 - Variant maps (`{ primary: "bg-primary …" }`) must hold literal class strings so Tailwind sees them. `PageShell` is the one page root.
 - Tables: `.data-table` (+ `-compact|-striped|-hover`) in `app.css`, wrapped in `TableScroller`.
 - Modal extras: `cover` is a whole-screen working view without backdrop that stays below other dialogs and popovers (the seating plan; `closeIcon`/`closeLabel` rename its close); no footer button that repeats the X (a self-saving form puts `SaveStatus` into the `status` slot beside it, #358).
+- Badges: colour says a state (shared, update available, unclear date, active, done, flagged). Facts such as class, subject, topic, points, variant, version, question type and counts use `secondary`. A fact the exam's title already states gets no badge and no date pill (`utils/examLabel.ts` `titleStates`).
+- Key figures sit in one `ui/StatStrip` inside a card, never in one tile per number; the label opens its explanation (`help/InfoTip` `asText`). A figure is coloured only when it stands for a grade or needs attention.
+- No card inside a card: group with space, a heading or a divider. Repeated records with the same fields are a `.data-table`, not a stack of boxes.
+- Headings: page title `text-xl sm:text-2xl` (`ui/PageHeader`), title of a raised card or of a section `text-lg` (`ui/Card`), title inside a card or of a bordered card `text-base`, all `font-semibold`. A page subtitle states a fact or an instruction, or is left out.
+- An icon's width class wins over the default `w-auto` (`ui/Icon`), so a fixed `w-4`/`w-5` lines labels up in menus and lists.
+- The logo's source is `static/logo.svg` (app icons: `scripts/logo-app-icon.svg`); every PNG comes from `node scripts/render-logo.mjs`. The logo in exam headers (LaTeX) is a different file.
 - EmbedPDF's shadow DOM gets its a11y and scroll-bar fixes only through `patchEmbedPdfShadow` (`lib/pdf/embedpdf.ts`).
 - Every compiled-PDF preview offers "Report LaTeX error" as a bug icon in each pane header (`DualPdfPreview` `report` snippet, `layout-report/LayoutReportButton compact`: bug icon plus "LaTeX-Fehler"); never a row under the PDFs.
 

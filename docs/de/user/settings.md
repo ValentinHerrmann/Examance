@@ -4,7 +4,7 @@ editLink: false
 
 # Einstellungen
 
-Die **Einstellungen** (dorthin führt auch die Angabe **Daten** in der Navigationsleiste) sind in **Allgemein**, **Arbeitsbereich** und **Konto & Datenschutz** gegliedert. Manche Einstellungen gehören zu Ihrem Konto und gelten in jedem Browser; andere werden nur in dem Browser gespeichert, den Sie gerade verwenden. Jeder Abschnitt unten sagt, was zutrifft.
+Die **Einstellungen** (dorthin führt auch die Angabe **Daten** in der Navigationsleiste) sind in **Allgemein**, **Arbeitsbereich** und **Konto und Datenschutz** gegliedert. Manche Einstellungen gehören zu Ihrem Konto und gelten in jedem Browser; andere werden nur in dem Browser gespeichert, den Sie gerade verwenden. Jeder Abschnitt unten sagt, was zutrifft.
 
 ![Speicherort in den Einstellungen](../../screenshots/guide/settings-storage.jpg)
 

@@ -6,6 +6,7 @@
   import { minWidth } from "#lib/stores/viewport";
   import { sidebarPreference, setSidebarCollapsed, type ExamNavContext } from "#lib/stores/shell";
   import { Icon, Tooltip } from "#lib/components/ui";
+  import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { examNavItems } from "#lib/exam/steps";
   import ExamStepBadge from "./ExamStepBadge.svelte";
 
@@ -48,16 +49,18 @@
       </a>
     </Tooltip>
     {#if !collapsed && exam}
-      <div class="min-w-0 px-3">
-        {#each metaLines as line}
-          <p class="m-0 truncate text-xs text-muted" title={line}>{line}</p>
-        {/each}
+      <div class="flex items-start gap-1 pl-3">
+        <div class="min-w-0 flex-1">
+          {#each metaLines as line}
+            <p class="m-0 truncate text-xs text-muted" title={line}>{line}</p>
+          {/each}
+        </div>
+        <InfoTip text={$t("exam.sidebar.legend")} label={$t("exam.sidebar.legendLabel")} />
       </div>
     {/if}
   </div>
 
   <nav class="scroll-pane min-h-0 flex-1 overflow-y-auto py-2" aria-label={$t("exam.sidebar.label")}>
-    {#if !collapsed}<p class="m-0 mb-1 px-5 text-xs leading-snug text-muted">{$t("exam.sidebar.legend")}</p>{/if}
     <ul class="m-0 flex list-none flex-col gap-0.5 p-0 px-2">
       {#each items as item (item.step)}
         {#if item.branch === "B"}

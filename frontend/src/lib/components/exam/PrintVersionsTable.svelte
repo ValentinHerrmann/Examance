@@ -55,7 +55,7 @@
 
 <Card class={className}>
   <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-2">
-    <h2 class="m-0 text-base font-semibold text-content">{$t("versions.print.table.title")}</h2>
+    <h2 class="m-0 text-lg font-semibold text-content">{$t("versions.print.table.title")}</h2>
     <InfoTip text={$t("versions.print.table.intro")} />
     <span class="text-sm text-muted">{$t("versions.print.table.summary", { ready: readyCount, count: versions.length })}</span>
     <Button class="ml-auto" size="sm" variant="outlined" icon={faArrowsRotate} loading={compiling === "*"} disabled={busy || readyCount === versions.length} onClick={onCompileAll}>{$t("versions.print.table.compileAll")}</Button>

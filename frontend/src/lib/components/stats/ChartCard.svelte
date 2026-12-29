@@ -66,7 +66,7 @@
     exporting = format;
     exportError = '';
     try {
-      const docTitle = [title.replace(/^\P{L}+/u, ''), examTitle].filter(Boolean).join(' — ');
+      const docTitle = [title.replace(/^\P{L}+/u, ''), examTitle].filter(Boolean).join(', ');
       const markup = renderChartSvg({ domain, layers, markers, spans, curve, axisLabel, ariaLabel: title }, docTitle);
       const blob =
         format === 'svg'
@@ -86,7 +86,7 @@
 <Card class={className}>
   <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
     <div class="min-w-0 flex-1 basis-64">
-      <h3 class="text-base font-semibold text-content">{title}</h3>
+      <h3 class="text-lg font-semibold text-content">{title}</h3>
       {#if subtitle}
         <p class="mt-1 text-xs text-muted">{subtitle}</p>
       {/if}

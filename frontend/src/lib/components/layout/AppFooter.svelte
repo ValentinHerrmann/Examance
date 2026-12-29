@@ -28,7 +28,7 @@
 
   // Bare semver is a tagged release; PR builds link to the PR, others to the commit. Said in the tooltip.
   let versionLinkTitle = $derived(versionUrl
-    ? `${versionTitle} — ${
+    ? `${versionTitle}. ${
         displayVersion.includes("PR#")
           ? $t("statusBar.linkPullRequest")
           : displayVersion.includes("-")

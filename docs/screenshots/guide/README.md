@@ -4,7 +4,7 @@ Detail captures for the user guide (`docs/user/`, `docs/de/user/`), in the same 
 
 | File | Shows | Used in |
 |---|---|---|
-| `exercise-score.jpg` | "Punkte & Aufbau" dialog | `exercises#score` |
+| `exercise-score.jpg` | "Punkte und Aufbau" dialog | `exercises#score` |
 | `exercise-compile-error.jpg` | Compile error with its likely cause, AI-prompt and log buttons | `exercises#compile-errors` |
 | `exercise-ai-prompt.jpg` | "KI-Prompt erstellen" dialog | `exercises#ai-prompts` |
 | `snippets.jpg` | One subject snippet per palette tab and its typeset result (`node capture-story.mjs snippets`, then `python assets.py story`, which composes the sheet) | `exercises#snippets` |

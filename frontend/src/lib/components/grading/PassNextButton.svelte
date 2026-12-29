@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Leaf: subscribes to gradingStore directly (scoped exception, see #lib/grading/gradingStore.ts). A pass's main button in the header row (issue #236): "Confirm & next" while the shown student's AI suggestion is open (each one confirmed on its own, issue #368), else "Next student".
+  // Leaf: subscribes to gradingStore directly (scoped exception, see #lib/grading/gradingStore.ts). A pass's main button in the header row (issue #236): "Confirm and next" while the shown student's AI suggestion is open (each one confirmed on its own, issue #368), else "Next student".
   import { gradingStore } from "#lib/grading/gradingStore";
   import { isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { t } from "#lib/i18n";

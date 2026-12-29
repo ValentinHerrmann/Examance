@@ -66,7 +66,7 @@
 <div id="agents" class="scroll-mt-16 lg:scroll-mt-4">
   <Card>
     <div class="mb-2 flex items-center gap-2">
-      <h2 class="m-0 text-xl font-medium text-content">{$t("agents.heading")}</h2>
+      <h2 class="m-0 text-lg font-semibold text-content">{$t("agents.heading")}</h2>
       <HelpButton topic="agents" size="sm" />
     </div>
     <p class="mt-0 mb-4 text-sm text-muted">{$t("agents.intro")}</p>
@@ -76,7 +76,7 @@
 
     {#if enabled}
       <section class="mb-6 flex flex-col gap-3">
-        <h3 class="m-0 text-base font-medium text-content">{$t("agents.bridge.heading")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("agents.bridge.heading")}</h3>
         <div class="flex flex-wrap items-center gap-2">
           <Button icon={faDownload} href={bridgeAvailable ? BRIDGE_PATH : undefined} disabled={!bridgeAvailable} download="examance-mcp.mjs">{$t("agents.bridge.download")}</Button>
           {#if bridgeAvailable === false}<span class="text-sm text-muted">{$t("agents.bridge.unavailable")}</span>{/if}
@@ -94,7 +94,7 @@
 
     <section class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="m-0 text-base font-medium text-content">{$t("agents.list.heading")}</h3>
+        <h3 class="m-0 text-base font-semibold text-content">{$t("agents.list.heading")}</h3>
         <Button icon={faPlus} disabled={!enabled || !list} onClick={() => list && dialog?.open(list.scopes)}>{$t("agents.list.create")}</Button>
       </div>
       {#if loadError}

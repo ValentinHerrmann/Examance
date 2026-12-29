@@ -32,7 +32,7 @@
 </script>
 
 <svelte:head>
-  <title>{course?.title ?? fallbackTitle} — Examance</title>
+  <title>{course?.title ?? fallbackTitle} · Examance</title>
 </svelte:head>
 
 <PageShell width="fluid" class={fill ? "md:pb-0!" : ""}>

@@ -18,7 +18,7 @@ export const legal = {
     },
 
     impressum: {
-        pageTitle: 'Impressum — Examance',
+        pageTitle: 'Impressum · Examance',
         title: 'Impressum',
         subtitle: 'Angaben nach § 18 Abs. 1 MStV und, soweit anwendbar, § 5 DDG',
         provider: {
@@ -32,7 +32,7 @@ export const legal = {
     },
 
     datenschutz: {
-        pageTitle: 'Datenschutzerklärung — Examance',
+        pageTitle: 'Datenschutzerklärung · Examance',
         title: 'Datenschutzerklärung',
         subtitle: 'Informationen nach Art. 13 DSGVO',
         section1: {

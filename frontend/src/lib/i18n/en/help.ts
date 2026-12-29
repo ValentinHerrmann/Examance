@@ -5,7 +5,6 @@ export const help: Translations['help'] = {
         title: 'Help',
         navLabel: 'Manual',
         manualTitle: 'Manual',
-        manualSubtitle: 'Everything about Examance — from the first exercise to the final analysis.',
         contents: 'Topics',
         searchPlaceholder: 'Search help …',
         noResults: 'No topic matches “{query}”.',
@@ -35,7 +34,7 @@ export const help: Translations['help'] = {
         partExercises: 'Parts a), b), c) get their own subtitle and score box. An empty score counts the part’s scoring units.',
         blindGrading: 'During grading only the pseudonym is shown, never the name. Result and person are re-linked only after the grading pass.',
         pseudonymQr: 'The cover page of every exam carries the student’s QR code, as a sticker or printed directly. Scanning splits the stack along those codes and assigns the pages automatically.',
-        gradingKey: 'The grading key decides which score earns which grade — linear, upper-secondary weighted, or with your own cutoffs.',
+        gradingKey: 'The grading key decides which score earns which grade: linear, upper-secondary weighted, or with your own cutoffs.',
     },
     topics: {
         gettingStarted: {
@@ -49,14 +48,14 @@ export const help: Translations['help'] = {
                 h: 'What Examance does',
                 p1: 'Examance covers an exam end to end: collect exercises, typeset the exam, import the scanned sheets, grade them anonymously, and analyse the results.',
                 p2: 'All sensitive data is encrypted in the browser before it is stored. The key is unlocked in the browser and never leaves the device. The server receives your password when you sign in and stores only a hash of it.',
-                p3: 'To try things out, "Add example data" in the still empty exam overview creates example exercises, two example exams and graded sheets of invented students. For a quick overview, see the posters under "Posters: features & privacy" on the sign-in page.',
+                p3: 'To try things out, "Add example data" in the still empty exam overview creates example exercises, two example exams and graded sheets of invented students. For a quick overview, see the posters under "Posters: features and privacy" on the sign-in page.',
             },
             s2: {
                 h: 'The usual workflow',
                 l1: 'Create exercises in the library, or reuse existing ones.',
                 l2: 'Assemble an exam, set the grading key and typeset it as a PDF.',
                 l3: 'Have the printed sheets, each with its QR sticker, written, then scan the stack into a single PDF.',
-                l4: 'Import the scan — Examance splits and assigns the sheets by their QR codes.',
+                l4: 'Import the scan; Examance splits and assigns the sheets by their QR codes.',
                 l5: 'Grade anonymously, then analyse or export the results.',
             },
             home: {
@@ -86,8 +85,8 @@ export const help: Translations['help'] = {
             s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
         },
         storageModes: {
-            title: 'Storage & encryption',
-            summary: 'Where your data lives — entirely on the server, or with results only in the browser.',
+            title: 'Storage and encryption',
+            summary: 'Where your data lives: entirely on the server, or with results only in the browser.',
             s1: {
                 h: 'The two storage locations',
                 l1: 'All on the server: exams, exercises and results live on the server and are available in every browser of your account, encrypted client-side.',
@@ -138,7 +137,7 @@ export const help: Translations['help'] = {
             },
             s3: {
                 h: 'Scores, part exercises and requirement levels',
-                p1: String.raw`The score is counted from the source: \BE is one point, \hBE half a point, \qBE a quarter, and every correct MC option one. “Score & structure” above the source shows how it is made up and can fix it to a set value.`,
+                p1: String.raw`The score is counted from the source: \BE is one point, \hBE half a point, \qBE a quarter, and every correct MC option one. “Score and structure” above the source shows how it is made up and can fix it to a set value.`,
                 p2: '“Add part” splits an exercise into a), b), c), graded per exercise or per part. Requirement level and competencies appear only on the solution sheet.',
             },
             s4: {
@@ -208,7 +207,7 @@ export const help: Translations['help'] = {
             },
         },
         scanning: {
-            title: 'Scanning & assignment',
+            title: 'Scanning and assignment',
             summary: 'From the paper stack to an assigned, encrypted sheet.',
             s1: {
                 h: 'Importing the stack',
@@ -269,7 +268,7 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'Classes graded on paper',
-                p1: 'Under “Paper & Excel” you enter points without scans directly in a grid, or paste them from Excel (Ctrl + V).',
+                p1: 'Under “Paper and Excel” you enter points without scans directly in a grid, or paste them from Excel (Ctrl + V).',
             },
             s5: {
                 h: 'Work in progress',
@@ -281,7 +280,7 @@ export const help: Translations['help'] = {
             summary: 'Grade distribution, borderline cases and export for one exam.',
             s1: {
                 h: 'Grade distribution',
-                p1: 'Three charts show the grade and percentage distribution, always from the best result on the left to the worst on the right and coloured by grade. The tiles above give average, pass rate, median and standard deviation; the ⓘ explains each figure. SVG, PDF and PNG download a chart.',
+                p1: 'Three charts show the grade and percentage distribution, always from the best result on the left to the worst on the right and coloured by grade. The tiles above give average, pass rate, median and standard deviation; a click on its name explains the figure. SVG, PDF and PNG download a chart.',
             },
             s2: {
                 h: 'Borderline cases',
@@ -313,7 +312,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Topics and knowledge gaps',
-                p1: 'The topic heatmap shows where points are lost repeatedly — independently of any single exam.',
+                p1: 'The topic heatmap shows where points are lost repeatedly, independently of any single exam.',
             },
             s3: {
                 h: 'Variant fairness',
@@ -448,13 +447,13 @@ export const help: Translations['help'] = {
         },
         settings: {
             title: 'Settings',
-            summary: 'Storage strategy, LaTeX compilation, exam logo, language, MC detection and data deletion.',
+            summary: 'Storage location, LaTeX compilation, exam logo, language, MC detection and data deletion.',
             shareDefault: {
                 h: 'Sharing new exercises',
                 p1: 'Choose whether Examance asks after you save an own exercise that is not shared yet, always shares it, or never asks. “Always share” needs a one-time confirmation that your exercises contain no personal data.',
             },
             s1: {
-                h: 'Storage strategy',
+                h: 'Storage location',
                 p1: 'Decides where the results are stored: entirely on the server, or in this browser only (hybrid). The setting belongs to your account and applies in all browsers; which options your account may use is decided by the server.',
             },
             s2: {
@@ -487,7 +486,7 @@ export const help: Translations['help'] = {
             },
         },
         security: {
-            title: 'Sign-in & security',
+            title: 'Sign-in and security',
             summary: 'Check and change your factors, change your password, replace your codes.',
             s1: {
                 h: 'What this page shows',
@@ -515,7 +514,7 @@ export const help: Translations['help'] = {
             },
         },
         accounts: {
-            title: 'Accounts & roles',
+            title: 'Accounts and roles',
             summary: 'Requesting an account, approval and features, roles, password resets.',
             s1: {
                 h: 'Requesting an account',
@@ -567,7 +566,7 @@ export const help: Translations['help'] = {
             },
         },
         privacy: {
-            title: 'Privacy & security',
+            title: 'Privacy and security',
             summary: 'What is encrypted, what protects the session, how long data is kept.',
             s1: {
                 h: 'Zero knowledge',
@@ -575,7 +574,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Session hygiene',
-                p1: 'Lock the session when you leave the computer — no decrypted data remains in memory afterwards. After a longer idle period this happens automatically.',
+                p1: 'Lock the session when you leave the computer; no decrypted data remains in memory afterwards. After a longer idle period this happens automatically.',
             },
             s3: {
                 h: 'Retention',
@@ -583,7 +582,7 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'No password, no data',
-                p1: 'There is no back door. Lose the password and recovery code and the encrypted content of your account is gone for good — in hybrid mode that includes the results in this browser. Back them up regularly as a .examance archive.',
+                p1: 'There is no back door. Lose the password and recovery code and the encrypted content of your account is gone for good; in hybrid mode that includes the results in this browser. Back them up regularly as a .examance archive.',
             },
         },
     },

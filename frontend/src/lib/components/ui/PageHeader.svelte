@@ -54,8 +54,8 @@
           </a>
         {/if}
         {#if level === "h1"}
-          <h1 class="m-0 flex min-w-0 items-baseline gap-2 text-xl font-normal xl:text-2xl text-content">
-            {#if context}<span class="sr-only max-w-[24ch] truncate text-base text-muted sm:not-sr-only" title={context}>{context}</span><span class="hidden text-base text-muted sm:inline" aria-hidden="true">/</span>{/if}<span class="min-w-0 break-normal">{title}</span>{#if subtitle && subtitleInline}<span class="text-sm text-muted">{subtitle}</span>{/if}
+          <h1 class="m-0 flex min-w-0 items-baseline gap-2 text-xl font-semibold text-content sm:text-2xl">
+            {#if context}<span class="sr-only max-w-[24ch] truncate text-base font-normal text-muted sm:not-sr-only" title={context}>{context}</span><span class="hidden text-base font-normal text-muted sm:inline" aria-hidden="true">/</span>{/if}<span class="min-w-0 break-normal">{title}</span>{#if subtitle && subtitleInline}<span class="text-sm text-muted">{subtitle}</span>{/if}
           </h1>
         {:else}
           <h2 class="m-0 min-w-0 text-xl font-semibold break-words text-content">{title}</h2>

@@ -42,7 +42,7 @@
   >
     <div class="flex items-center gap-2">
       <Icon icon={isOpen ? faChevronDown : faChevronRight} class="text-xs text-muted" />
-      <h2 class="text-sm font-semibold text-content">
+      <h2 class="text-base font-semibold text-content">
         {title} <span class="text-muted font-normal">({items.length})</span>
       </h2>
     </div>

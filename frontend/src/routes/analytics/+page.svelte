@@ -441,7 +441,6 @@
   <PageHeader
     level="h1"
     title={$t('stats.analyticsPage.heading')}
-    subtitle={$t('stats.analyticsPage.subtitle')}
     helpTopic="analytics"
   />
 
@@ -496,7 +495,7 @@
 
     {#if deletedExams.length > 0}
       <Card class="mt-6">
-        <h2 class="mb-3 text-base font-semibold">{$t('stats.analyticsPage.deletedExamsTitle')}</h2>
+        <h2 class="mb-3 text-lg font-semibold">{$t('stats.analyticsPage.deletedExamsTitle')}</h2>
         <ul class="divide-y divide-line">
           {#each deletedExams as record (record.id)}
             <li class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2">

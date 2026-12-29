@@ -147,7 +147,7 @@
         {:else}
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <span class="font-medium">{$t("versions.assign.preview", { count: targets.length })}</span>
-            {#each counts as c (c.id)}<Badge severity="info" size="xs">{c.label}: {c.count}</Badge>{/each}
+            {#each counts as c (c.id)}<Badge size="xs">{c.label}: {c.count}</Badge>{/each}
             {#if method === "random"}<Button size="sm" variant="text" icon={faShuffle} disabled={busy} onClick={() => draw++}>{$t("versions.assign.reshuffle")}</Button>{/if}
           </div>
           <TableScroller maxHeight="max-h-64">
@@ -158,7 +158,7 @@
                   <tr>
                     <td>{formatStudentName(st.studentName) || $t("grading.manual.roster.unnamed")}</td>
                     <td class="w-24 whitespace-nowrap text-muted">{hasVersion(st) && exam ? findVersion(exam, st.versionId).label : "–"} →</td>
-                    <td class="w-16"><Badge severity="info" size="xs">{next && exam ? findVersion(exam, next).label : ""}</Badge></td>
+                    <td class="w-16"><Badge size="xs">{next && exam ? findVersion(exam, next).label : ""}</Badge></td>
                   </tr>
                 {/each}
               </tbody>

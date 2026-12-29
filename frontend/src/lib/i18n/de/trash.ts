@@ -12,7 +12,7 @@ export const trash = {
     purgeTitle: 'Endgültig löschen?',
     purgeBody: 'Die Einträge werden sofort und unwiderruflich gelöscht, auch die zugehörigen Scans.',
     deletedOn: 'Gelöscht am {date}',
-    daysLeft: 'noch {count} Tag(e) im Papierkorb',
+    daysLeft: 'noch {count} {count|Tag|Tage} im Papierkorb',
     inBrowser: 'in diesem Browser',
     browserOnlyHint: 'Diese Ergebnisse lagen nur in diesem Browser. Sie lassen sich nur wiederherstellen, solange Ihr Konto Ergebnisse im Browser speichert.',
     restoredTitle: 'Wiederhergestellt',

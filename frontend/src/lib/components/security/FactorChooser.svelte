@@ -101,7 +101,7 @@
 {:else}
   <div class="flex w-full flex-col gap-4">
     <div>
-      <h2 class="m-0 text-xl font-medium text-content">
+      <h2 class="m-0 text-lg font-semibold text-content">
         {$t("security.factors.chooserTitle")}
       </h2>
       <p class="mt-1 text-sm text-muted">{intro ?? $t("security.factors.chooserIntro")}</p>

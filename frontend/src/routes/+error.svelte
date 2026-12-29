@@ -30,14 +30,14 @@
       <Icon icon={faTriangleExclamation} />
     </span>
     {#if student}
-      <h1 class="m-0 text-2xl font-normal text-content">{$t("sharing.studentPage.loadFailedTitle")}</h1>
+      <h1 class="m-0 text-2xl font-semibold text-content">{$t("sharing.studentPage.loadFailedTitle")}</h1>
       <p class="m-0 max-w-prose text-muted">{$t("sharing.studentPage.loadFailedBody")}</p>
       <Button icon={faRotateRight} onClick={() => window.location.reload()}>{$t("sharing.studentPage.reload")}</Button>
       {#if page.error?.ref}
         <p class="m-0 max-w-prose break-all text-xs text-subtle">{$t("sharing.studentPage.reference", { ref: `${status} ${page.error.ref}` })}</p>
       {/if}
     {:else}
-      <h1 class="m-0 text-2xl font-normal text-content">
+      <h1 class="m-0 text-2xl font-semibold text-content">
         {$t("dashboard.error.title", { status })}
       </h1>
       <p class="m-0 max-w-prose text-muted">{message}</p>

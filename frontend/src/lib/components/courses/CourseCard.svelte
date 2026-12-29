@@ -36,8 +36,8 @@
     <span class="truncate text-base font-semibold text-content">{course.title}</span>
     <span class="text-sm text-muted">{[course.subject, courseYearsText(course)].filter(Boolean).join(" · ") || " "}</span>
     <span class="flex flex-wrap gap-1">
-      <Badge severity="info" size="xs">{$t("courses.studentsCount", { count: active })}</Badge>
-      {#if left}<Badge severity="secondary" size="xs">{$t("courses.leftCount", { count: left })}</Badge>{/if}
+      <Badge size="xs">{$t("courses.studentsCount", { count: active })}</Badge>
+      {#if left}<Badge size="xs">{$t("courses.leftCount", { count: left })}</Badge>{/if}
     </span>
     {#if note}<span class="text-xs text-muted">{note}</span>{/if}
   </a>
@@ -46,7 +46,7 @@
       {#each shown as set (set.key)}
         <li>
           <a href={set.href} class="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm text-content no-underline hover:bg-surface-inset focus-visible:outline-2 pointer-coarse:min-h-11">
-            <span class="min-w-0 flex-1 truncate">{set.title || $t(`gradebook.types.${set.type ?? "other"}`)}{#if set.date}<span class="text-muted"> · {$fmt.date(set.date)}</span>{/if}</span>
+            <span class="min-w-0 flex-1 truncate">{set.title || $t(`gradebook.types.${set.type ?? "other"}`)}{#if set.date}<span class="text-muted">{` · ${$fmt.date(set.date)}`}</span>{/if}</span>
             <span class="shrink-0 text-xs text-muted">{$t("gradebook.openSets.graded", { done: set.graded, total: set.total })}</span>
             <Icon icon={faChevronRight} class="shrink-0 text-xs text-muted" />
           </a>

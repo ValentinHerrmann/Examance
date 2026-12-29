@@ -95,8 +95,8 @@ export const collected: Translations['collected'] = {
         partMax: 'Maximum points',
         needDate: 'Enter a date for every new part.',
         counts: '{new} new · {conflict} different · {same} same · {invalid} invalid',
-        apply: 'Take over {count} scores',
-        saved: '{count} scores imported',
+        apply: 'Take over {count} {count|score|scores}',
+        saved: '{count} {count|score|scores} imported',
     },
     importAbsences: {
         title: 'Import absences',
@@ -107,7 +107,7 @@ export const collected: Translations['collected'] = {
         summary: '{matched} students matched · {unmatched} not in this course (not taken over)',
         perPart: '{part}: {quizDay} on the quiz day, {before} in the lesson before',
         nothing: 'No absences on quiz days or in the lessons before.',
-        apply: 'Take over absences of {count} students',
+        apply: 'Take over absences of {count} {count|student|students}',
         saved: 'Absences taken over',
     },
     settings: {

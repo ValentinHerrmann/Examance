@@ -23,7 +23,7 @@
 <Card class="mx-auto w-full max-w-form sm:p-6">
   <div class="text-center">
     <Icon icon={faScrewdriverWrench} class="mb-2 text-4xl text-info-fg" />
-    <h2 class="m-0 mb-3 text-xl text-content">{$t("maintenance.signInPausedTitle")}</h2>
+    <h2 class="m-0 mb-3 text-lg font-semibold text-content">{$t("maintenance.signInPausedTitle")}</h2>
     <p class="mb-2 text-base leading-normal text-muted">{$t("maintenance.signInPausedBody", vars)}</p>
     {#if $maintenancePhase === "final"}
       <p class="mb-4 text-sm text-subtle">{$t("maintenance.signInPausedStart", vars)}</p>

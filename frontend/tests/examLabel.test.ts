@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { examCourse, exerciseTopicSuggestions, formatExamCourse, generatedExamTitle, parseDatumAndDauer, legacyDuration, parseDurationMinutes, printedDatum, splitLegacyDatum } from '../src/lib/utils/examLabel';
+import { examCourse, exerciseTopicSuggestions, formatExamCourse, generatedExamTitle, parseDatumAndDauer, legacyDuration, parseDurationMinutes, printedDatum, splitLegacyDatum, titleStates } from '../src/lib/utils/examLabel';
 import { randomStrings, timeMs } from './helpers/randomStrings';
 
 describe('formatExamCourse', () => {
@@ -124,5 +124,33 @@ describe('parseDatumAndDauer matches the former regex (SonarCloud S8786)', () =>
   it('stays linear on long input', () => {
     expect(timeMs(() => parseDatumAndDauer('('.repeat(50_000) + ' '.repeat(50_000) + 'x'))).toBeLessThan(200);
     expect(timeMs(() => parseDatumAndDauer('(\n'.repeat(50_000) + ')'))).toBeLessThan(200);
+  });
+});
+
+describe('titleStates', () => {
+  const exam = { testart: 'Kurzarbeit', nr: '2', fach: 'Informatik', grade: '10', klasse: 'b', datum: '14.10.2026' };
+  const generated = { ...exam, title: 'Kurzarbeit 2 · Informatik 10b · 14.10.2026' };
+
+  it('finds every part of a generated title', () => {
+    for (const value of ['Kurzarbeit', 'Informatik', '10b', '14.10.2026']) expect(titleStates(generated, value)).toBe(true);
+  });
+
+  it('keeps what a custom title leaves out', () => {
+    expect(titleStates({ ...exam, title: 'Netzwerke' }, 'Informatik')).toBe(false);
+    expect(titleStates({ ...exam, title: '' }, 'Informatik')).toBe(false);
+    expect(titleStates(generated, '')).toBe(false);
+    expect(titleStates(generated, null)).toBe(false);
+  });
+
+  it('matches whole words only', () => {
+    expect(titleStates({ ...exam, title: 'Wirtschaftsinformatik 110b' }, 'Informatik')).toBe(false);
+    expect(titleStates({ ...exam, title: 'Wirtschaftsinformatik 110b' }, '10b')).toBe(false);
+  });
+
+  it('reads a bare number as the class only in a generated title', () => {
+    const q = { testart: 'Test', fach: 'Mathematik', grade: '10' };
+    expect(titleStates({ ...q, title: 'Test Mathematik 10' }, '10')).toBe(false);
+    expect(titleStates({ ...q, title: 'Test · Mathematik 10' }, '10')).toBe(true);
+    expect(titleStates({ ...q, title: 'Test · Mathematik 10 (Kopie)' }, '10')).toBe(true);
   });
 });

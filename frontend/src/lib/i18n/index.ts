@@ -63,11 +63,13 @@ function resolve(catalog: Translations | undefined, key: string): string | undef
     return typeof node === 'string' ? node : undefined;
 }
 
+/** Fills `{name}`; `{name|Abgabe|Abgaben}` picks the first form for exactly 1 and the second otherwise (also for a formatted "1.000"). */
 function interpolate(template: string, vars?: TranslationVars): string {
     if (!vars) return template;
-    return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+    return template.replace(/\{(\w+)(?:\|([^{}|]*)\|([^{}|]*))?\}/g, (match, name: string, one?: string, many?: string) => {
         if (!(name in vars)) return match;
         const value = vars[name];
+        if (one !== undefined) return String(value) === '1' ? one : (many ?? '');
         return value === null || value === undefined ? '' : String(value);
     });
 }

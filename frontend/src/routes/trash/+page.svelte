@@ -92,7 +92,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t("trash.title")} — Examance</title>
+  <title>{$t("trash.title")} · Examance</title>
 </svelte:head>
 
 <PageShell width="medium">

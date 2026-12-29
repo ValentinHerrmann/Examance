@@ -3,7 +3,7 @@ import type { Translations } from '../types';
 export const auth: Translations['auth'] = {
     unlock: {
         title: 'Welcome to Examance',
-        subtitle: 'Privacy-First Anonymous Exam Management & Grading',
+        subtitle: 'Create exams, grade them anonymously and see the results',
         errors: {
             enterEmail: 'Please enter your email.',
             enterPassword: 'Please enter your password.',
@@ -35,8 +35,8 @@ export const auth: Translations['auth'] = {
             passwordPlaceholder: 'Enter password',
             forgotPassword: 'Forgot password?',
             authenticating: 'Authenticating...',
-            connectAndSignIn: 'Connect & Sign In',
-            passkeyHint: 'Fingerprint, face or device PIN — no email, no second factor.',
+            connectAndSignIn: 'Connect and sign in',
+            passkeyHint: 'Fingerprint, face or device PIN. No email, no second factor.',
             or: 'or',
             noAccount: 'No account yet?',
             register: 'Request an account',

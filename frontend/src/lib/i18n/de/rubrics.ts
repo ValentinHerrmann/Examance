@@ -9,7 +9,7 @@ export const rubrics = {
     sharedEmpty: 'Zurzeit hat niemand ein Bewertungsraster geteilt.',
     modePoints: 'Punkte pro Kriterium',
     modeGrades: 'Note pro Kriterium',
-    summary: '{grades} Note(n), {rows} Zeilen',
+    summary: '{grades} {grades|Note|Noten}, {rows} {rows|Zeile|Zeilen}',
     shared: 'Geteilt',
     copied: 'Abwandlung',
     updateAvailable: 'Neue Fassung verfügbar',

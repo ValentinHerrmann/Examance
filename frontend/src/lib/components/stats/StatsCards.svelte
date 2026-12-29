@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { t, type TranslationKey } from '#lib/i18n';
+  import { t } from '#lib/i18n';
   import { fmt } from '#lib/utils/format';
   import type { ExamStats } from '#lib/analytics/stats';
-  import InfoTip from '#lib/components/help/InfoTip.svelte';
   import type { GradingKeyConfig } from '#lib/db/schema';
-  import { Card } from '#lib/components/ui';
+  import { Card, StatStrip, type Stat } from '#lib/components/ui';
   import { gradeColorForPercentage, gradeColorVar } from '#lib/analytics/gradingKey';
 
   interface Props {
@@ -35,30 +34,20 @@
 
   let plus = $derived(stats.borderline.filter((c) => c.side === '+').length);
   let minus = $derived(stats.borderline.length - plus);
-  let cards = $derived([
-    ['stats.cards.gradeAverage', num(stats.gradeAverage, 2), '', 'stats.cards.info.gradeAverage', gradeAverageColor],
-    ['stats.cards.passRate', stats.passRate === null ? DASH : $fmt.percent(stats.passRate, 0), '', 'stats.cards.info.passRate', ''],
-    ['stats.cards.avgPoints', num(stats.meanPoints, 0, 1), totalMaxPoints === null ? '' : `/${num(totalMaxPoints, 0, 1)}`, 'stats.cards.info.avgPoints', percentColor(stats.summary?.mean)],
-    ['stats.cards.avgPercent', pct(stats.summary?.mean), '', 'stats.cards.info.avgPercent', percentColor(stats.summary?.mean)],
-    ['stats.cards.median', pct(stats.summary?.median), '', 'stats.cards.info.median', percentColor(stats.summary?.median)],
-    ['stats.cards.stdDev', pct(stats.summary?.stdDev), '', 'stats.cards.info.stdDev', ''],
-    ['stats.cards.borderline', `+${plus} / −${minus}`, '', 'stats.cards.info.borderline', ''],
-  ] satisfies [TranslationKey, string, string, TranslationKey, string][]);
+  let items = $derived<Stat[]>([
+    { label: $t('stats.cards.gradeAverage'), value: num(stats.gradeAverage, 2), info: $t('stats.cards.info.gradeAverage'), color: gradeAverageColor },
+    { label: $t('stats.cards.passRate'), value: stats.passRate === null ? DASH : $fmt.percent(stats.passRate, 0), info: $t('stats.cards.info.passRate') },
+    { label: $t('stats.cards.avgPoints'), value: num(stats.meanPoints, 0, 1), suffix: totalMaxPoints === null ? '' : `/${num(totalMaxPoints, 0, 1)}`, info: $t('stats.cards.info.avgPoints'), color: percentColor(stats.summary?.mean) },
+    { label: $t('stats.cards.avgPercent'), value: pct(stats.summary?.mean), info: $t('stats.cards.info.avgPercent'), color: percentColor(stats.summary?.mean) },
+    { label: $t('stats.cards.median'), value: pct(stats.summary?.median), info: $t('stats.cards.info.median'), color: percentColor(stats.summary?.median) },
+    { label: $t('stats.cards.stdDev'), value: pct(stats.summary?.stdDev), info: $t('stats.cards.info.stdDev') },
+    { label: $t('stats.cards.borderline'), value: `+${plus} / −${minus}`, info: $t('stats.cards.info.borderline') },
+  ]);
 </script>
 
-<div class="mb-2 grid grid-cols-2 gap-3 @xl:grid-cols-4 @5xl:grid-cols-7">
-  {#each cards as [label, value, suffix, info, color]}
-    <Card padded={false} class="flex flex-col gap-1 px-4 py-3">
-      <span class="flex items-start justify-between gap-1 text-sm text-muted">
-        <span class="min-w-0">{$t(label)}</span>
-        <InfoTip class="-mt-0.5 -mr-1" text={$t(info)} topic="stats" />
-      </span>
-      <span class="text-xl font-semibold tabular-nums text-content" style={color ? `color: ${color}` : undefined}>
-        {value}<span class="text-sm text-muted">{suffix}</span>
-      </span>
-    </Card>
-  {/each}
-</div>
+<Card padded={false} class="mb-2">
+  <StatStrip {items} topic="stats" columns="grid-cols-2 @xl:grid-cols-4 @5xl:grid-cols-7" />
+</Card>
 
 <p class="mb-6 text-xs text-muted">
   {$t('stats.cards.basis', { count: stats.results.length })}

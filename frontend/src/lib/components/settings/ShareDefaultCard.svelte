@@ -56,7 +56,7 @@
 {#if $featuresStore.exercise_sharing === true}
   <div id={exam ? "share-exam-default" : "share-default"} class="scroll-mt-16 lg:scroll-mt-4">
     <Card>
-      <h2 class="m-0 mb-1 text-xl font-medium text-content">{$t(`${ns}.heading`)}</h2>
+      <h2 class="m-0 mb-1 text-lg font-semibold text-content">{$t(`${ns}.heading`)}</h2>
       <p class="mt-0 mb-4 text-sm text-muted">{$t(`${ns}.description`)}</p>
       <div class="flex flex-col gap-3">
         {#each CHOICES as choice (choice)}

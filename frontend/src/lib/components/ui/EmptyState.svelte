@@ -34,7 +34,7 @@
   {#if level === "h1"}
     <h1 class="m-0 text-xl font-semibold text-content">{title}</h1>
   {:else}
-    <h2 class="m-0 text-xl font-semibold text-content">{title}</h2>
+    <h2 class="m-0 text-lg font-semibold text-content">{title}</h2>
   {/if}
   {#if description}<p class="m-0 max-w-[40rem] text-muted">{description}</p>{/if}
   {@render children?.()}

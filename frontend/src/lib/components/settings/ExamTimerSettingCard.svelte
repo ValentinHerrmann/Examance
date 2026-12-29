@@ -15,7 +15,7 @@
 
 <div id="examtimer" class="scroll-mt-16 lg:scroll-mt-4">
   <Card>
-    <h2 class="m-0 mb-1 text-xl font-medium text-content">{$t("settings.examTimer.heading")}</h2>
+    <h2 class="m-0 mb-1 text-lg font-semibold text-content">{$t("settings.examTimer.heading")}</h2>
     <p class="mt-0 mb-4 text-sm text-muted">{$t("settings.examTimer.description")}</p>
     <Field label={$t("settings.examTimer.address")} hint={invalid ? undefined : $t("settings.examTimer.hint")} error={invalid ? $t("settings.examTimer.invalid") : undefined}>
       {#snippet children({ id })}

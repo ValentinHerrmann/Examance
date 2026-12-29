@@ -25,7 +25,7 @@
   <div id="roster-reminder" class="scroll-mt-16 lg:scroll-mt-4">
     <Card>
       <div class="mb-4 flex items-center justify-between gap-2">
-        <h2 class="m-0 text-xl font-medium text-content">{$t("courses.settings.reminderLabel")}</h2>
+        <h2 class="m-0 text-lg font-semibold text-content">{$t("courses.settings.reminderLabel")}</h2>
         <SaveStatus status={$autosave} />
       </div>
       <Field label={$t("courses.settings.months")} hint={$t("courses.settings.reminderHint")}>

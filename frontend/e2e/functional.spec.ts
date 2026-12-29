@@ -193,7 +193,7 @@ test.describe('exercises', () => {
     await variantDialog.getByLabel(await t(page, 'exercises.variantModal.keyLabel')).fill('Furniture');
     await variantDialog.getByRole('button', { name: await t(page, 'exercises.variantModal.saveButton') }).click();
     await expect(variantDialog).toBeHidden();
-    await expect(page.getByText(await t(page, 'exercises.groupList.variantCountPlural', { count: 2 }))).toBeVisible();
+    await expect(page.getByText(await t(page, 'exercises.groupList.variantCount', { count: 2 }))).toBeVisible();
 
     // Delete the other exercise through the confirm dialog.
     await expandExerciseGroup(page, 'Beta Graphs');
@@ -402,7 +402,7 @@ test.describe('exam', () => {
     await gotoDashboard(page);
     await createExam(page, { title: 'Grid exam', exercises: ['Grid exercise'] });
 
-    // Students come from the Students page (the Paper & Excel roster is hidden, issue #212).
+    // Students come from the Students page (the Paper and Excel roster is hidden, issue #212).
     await gotoExamTab(page, 'students');
     await page.getByRole('button', { name: await t(page, 'lms.students.add.action') }).click();
     const add = page.getByRole('dialog', { name: await t(page, 'lms.students.add.title') });
@@ -439,15 +439,15 @@ test.describe('settings', () => {
   test('[settings] changing the language switches the UI and survives a reload', async ({ page }) => {
     await signInFirstTime(page);
     await gotoSettings(page);
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
 
     // Through the shell toggle.
     await switchLocale(page, 'de');
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'de') })).toBeVisible();
 
     // Other pages follow: the dashboard heading is German as well.
     await gotoDashboard(page);
@@ -456,9 +456,9 @@ test.describe('settings', () => {
     // And back through the radio group on the settings page itself.
     await gotoSettings(page);
     await page.getByRole('radio', { name: 'English' }).check();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
     expect(rawTemplate('settings.pageTitle', 'de')).not.toBe(rawTemplate('settings.pageTitle', 'en'));
   });
 });

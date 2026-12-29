@@ -66,9 +66,9 @@ Jede Aufgabe ist ein LaTeX-Fragment mit einer PDF-Live-Vorschau neben dem Quellt
 **LaTeX-Bausteine einfügen** über dem Quelltext bietet fertige Bausteine:
 
 - **Allgemein**: Lösungen, Bewertungseinheiten, Formatierung, Seitenumbrüche.
-- **Fächer-Tabs** für Mathematik, Informatik, Physik, Chemie, Biologie sowie Sprachen & Gesellschaft: zum Beispiel Baumdiagramme, Klassendiagramme, Schaltpläne, Strukturformeln oder Kreuzungsschemata.
+- **Fächer-Tabs** für Mathematik, Informatik, Physik, Chemie, Biologie sowie Sprachen und Gesellschaft: zum Beispiel Baumdiagramme, Klassendiagramme, Schaltpläne, Strukturformeln oder Kreuzungsschemata.
 
-Ein Klick setzt den Baustein an der Cursorstelle ein; Werte und Beschriftungen überschreiben Sie in den Platzhaltern. So sieht je ein Baustein aus Mathematik, Informatik, Physik, Chemie, Biologie und Sprachen & Gesellschaft gesetzt aus:
+Ein Klick setzt den Baustein an der Cursorstelle ein; Werte und Beschriftungen überschreiben Sie in den Platzhaltern. So sieht je ein Baustein aus Mathematik, Informatik, Physik, Chemie, Biologie und Sprachen und Gesellschaft gesetzt aus:
 
 ![Je Fach ein Baustein: der Knopf und die gesetzte Zeichnung](../../screenshots/guide/snippets.jpg)
 
@@ -85,11 +85,11 @@ Die Punktzahl einer Aufgabe wird aus den **Bewertungseinheiten** im Quelltext ge
 | `\qBE` | ¼ Punkt |
 | eine richtige Option einer Multiple-Choice-Frage | 1 Punkt |
 
-![Der Dialog „Punkte & Aufbau“](../../screenshots/guide/exercise-score.jpg)
+![Der Dialog „Punkte und Aufbau“](../../screenshots/guide/exercise-score.jpg)
 
 Setzen Sie eine Bewertungseinheit an die Stelle, an der die Lösung den Punkt verdient: Der Erwartungshorizont zeigt sie als Haken, sodass beim Korrigieren genau zu sehen ist, wo die Punkte liegen.
 
-Die Schaltfläche **Punkte & Aufbau** über dem Quelltext zeigt die aktuelle Punktzahl. Sie öffnet einen Dialog, der erklärt, wie die Punktzahl zustande kommt, und mit dem Sie sie auf einen festen Wert **vorgeben** können, statt zu zählen. Leeren Sie das Feld, um wieder zu zählen.
+Die Schaltfläche **Punkte und Aufbau** über dem Quelltext zeigt die aktuelle Punktzahl. Sie öffnet einen Dialog, der erklärt, wie die Punktzahl zustande kommt, und mit dem Sie sie auf einen festen Wert **vorgeben** können, statt zu zählen. Leeren Sie das Feld, um wieder zu zählen.
 
 ### Teilaufgaben {#parts}
 
@@ -123,7 +123,7 @@ Umbrochen wird zwischen den Teilaufgaben. Wo das nicht passt, erzwingt `\Seitenu
 
 ## Multiple Choice {#multiple-choice}
 
-Eine Aufgabe kann **Freitext**, **Single Choice** oder **Multiple Choice** sein. Ankreuzaufgaben speichern ihre Optionen, die richtigen Antworten und einen optionalen **Punktabzug** je falsch angekreuzter Option (0 bedeutet keine Minuspunkte). Der Punktabzug gilt nur für Multiple Choice: Jedes falsche Kreuz kostet ihn, aber jede Frage bekommt mindestens 0 Punkte, nie weniger, egal wie viele falsche Kreuze sie hat. Eine Multiple-Choice-Frage bringt **1 Punkt je richtig angekreuzter Option**; eine fest vorgegebene Punktzahl der Frage (**Punkte & Aufbau**) rechnet das nicht um, sie begrenzt nur die Summe. Eine falsche Single-Choice-Antwort ergibt 0 Punkte.
+Eine Aufgabe kann **Freitext**, **Single Choice** oder **Multiple Choice** sein. Ankreuzaufgaben speichern ihre Optionen, die richtigen Antworten und einen optionalen **Punktabzug** je falsch angekreuzter Option (0 bedeutet keine Minuspunkte). Der Punktabzug gilt nur für Multiple Choice: Jedes falsche Kreuz kostet ihn, aber jede Frage bekommt mindestens 0 Punkte, nie weniger, egal wie viele falsche Kreuze sie hat. Eine Multiple-Choice-Frage bringt **1 Punkt je richtig angekreuzter Option**; eine fest vorgegebene Punktzahl der Frage (**Punkte und Aufbau**) rechnet das nicht um, sie begrenzt nur die Summe. Eine falsche Single-Choice-Antwort ergibt 0 Punkte.
 
 - Bis zu 26 Optionen pro Frage. Optionen sind LaTeX wie die Frage: `$x^2$` druckt eine Formel, `\&` oder `\_` das Zeichen (ein einfaches `%` wird als Prozentzeichen gedruckt).
 - **Spalten der Antwortoptionen** legt fest, in wie vielen Spalten (1–10) die Optionen gedruckt werden.

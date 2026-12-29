@@ -26,7 +26,7 @@
 {#if $capabilitiesStore}
   <div id="review-mail" class="scroll-mt-16 lg:scroll-mt-4">
     <Card>
-      <h2 class="m-0 mb-4 text-xl font-medium text-content">{$t("review.settings.heading")}</h2>
+      <h2 class="m-0 mb-4 text-lg font-semibold text-content">{$t("review.settings.heading")}</h2>
       <OptionTile type="checkbox" checked={on} disabled={busy} icon={faEnvelope} title={$t("review.settings.mail")} text={$t("review.settings.mailHint")} onRequest={toggle} />
       {#if error}
         <Alert severity="danger" class="mt-3">{error}</Alert>

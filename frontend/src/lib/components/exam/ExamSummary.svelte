@@ -4,7 +4,7 @@
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
-  import { examCourse } from "#lib/utils/examLabel";
+  import { examCourse, titleStates } from "#lib/utils/examLabel";
   import { exercisesOfVersion, hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import { Badge, LinkButton } from "#lib/components/ui";
   import LogoPreview from "#lib/components/logo/LogoPreview.svelte";
@@ -48,23 +48,24 @@
 
 {#if part === "badges"}
   {@const courseLabel = examCourse(exam)}
-  {#if courseLabel}
-    <Badge severity="info">{$t("dashboard.examList.classLabel", { course: courseLabel })}</Badge>
+  <!-- A tag never repeats what the title already says. -->
+  {#if courseLabel && !titleStates(exam, courseLabel)}
+    <Badge>{$t("dashboard.examList.classLabel", { course: courseLabel })}</Badge>
   {/if}
-  {#if exam.fach}
-    <Badge severity="success">{exam.fach}</Badge>
+  {#if exam.fach && !titleStates(exam, exam.fach)}
+    <Badge>{exam.fach}</Badge>
   {/if}
-  {#if exam.testart}
+  {#if exam.testart && !titleStates(exam, exam.testart)}
     <Badge>{exam.testart}</Badge>
   {/if}
-  {#if exam.topic}
+  {#if exam.topic && !titleStates(exam, exam.topic)}
     <Badge title={exam.topic}>{exam.topic}</Badge>
   {/if}
   {#if stats && stats.avgScore !== null}
-    <Badge severity="primary">{$t("dashboard.examList.averageScore", { score: stats.avgScore })}</Badge>
+    <Badge>{$t("dashboard.examList.averageScore", { score: stats.avgScore })}</Badge>
   {/if}
   {#if stats && stats.count > 0}
-    <Badge severity="secondary">{$t("dashboard.examList.gradedCount", { count: stats.count })}</Badge>
+    <Badge>{$t("dashboard.examList.gradedCount", { count: stats.count })}</Badge>
   {/if}
 {:else}
 
@@ -126,7 +127,7 @@
                 {/if}
                 <Badge>v{ex.version ?? 1}</Badge>
                 {#if ex.variantKey && ex.variantKey !== "_General"}
-                  <Badge severity="info">{ex.variantKey}</Badge>
+                  <Badge>{ex.variantKey}</Badge>
                 {/if}
               </li>
             {/each}

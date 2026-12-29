@@ -1,6 +1,5 @@
 export const home = {
     title: 'Start',
-    subtitle: 'Ihre Kurse, die neuesten Prüfungen und was noch offen ist.',
     courses: {
         title: 'Meine Kurse',
         all: 'Alle Kurse',
@@ -20,11 +19,11 @@ export const home = {
         title: 'Offene Aufgaben',
         none: 'Nichts offen. Alles erledigt.',
         loading: 'Aufgaben werden geladen…',
-        ungraded: '{count} Scans noch nicht bewertet',
-        objections: '{count} Einsprüche noch nicht beantwortet',
-        retention: '{count} Prüfungen haben ihr Aufbewahrungsdatum überschritten',
-        today: 'Heute: {count} Vorträge',
-        week: 'Diese Woche: {count} Vorträge',
+        ungraded: '{count} {count|Scan|Scans} noch nicht bewertet',
+        objections: '{count} {count|Einspruch|Einsprüche} noch nicht beantwortet',
+        retention: '{count} {count|Prüfung|Prüfungen} {count|hat|haben} ihr Aufbewahrungsdatum überschritten',
+        today: 'Heute: {count} {count|Vortrag|Vorträge}',
+        week: 'Diese Woche: {count} {count|Vortrag|Vorträge}',
         partlyGraded: '{count} noch nicht fertig bewertet',
         former: 'Ehemalige Schüler:innen zum Löschen: {count}',
     },

@@ -51,12 +51,17 @@ export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
-/** Fill a template's `{name}` placeholders from `vars`. Placeholders without a value are left in place (the caller turns them into wildcards). */
+/** `{name}` or the plural form `{name|one|many}`. */
+const PLACEHOLDER = /\{\w+(?:\|[^{}]*)?\}/;
+
+/** Fill a template's `{name}` and `{name|one|many}` placeholders from `vars`. Placeholders without a value are left in place (the caller turns them into wildcards). */
 function substitute(template: string, vars?: Vars): string {
   if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in vars ? String(vars[name]) : match,
-  );
+  return template.replace(/\{(\w+)(?:\|([^{}|]*)\|([^{}|]*))?\}/g, (match, name: string, one?: string, many?: string) => {
+    if (!(name in vars)) return match;
+    if (one !== undefined) return String(vars[name]) === '1' ? one : (many ?? '');
+    return String(vars[name]);
+  });
 }
 
 /** The decoration-free text of a catalog entry with `vars` substituted. */
@@ -67,7 +72,7 @@ export function text(key: string, vars?: Vars, locale: Locale = DEFAULT_LOCALE):
 /** A case-insensitive substring RegExp for a catalog entry. Unresolved `{placeholders}` match any run of characters; literal whitespace is matched flexibly (newlines and repeated spaces in the DOM). */
 export function label(key: string, vars?: Vars, locale: Locale = DEFAULT_LOCALE): RegExp {
   const cleaned = stripDecoration(substitute(rawTemplate(key, locale), vars));
-  const pieces = cleaned.split(/\{\w+\}/);
+  const pieces = cleaned.split(PLACEHOLDER);
   const pattern = pieces
     .map((piece) => escapeRegExp(piece.trim()).replace(/\s+/g, String.raw`\s+`))
     .join('.*?');
@@ -77,7 +82,7 @@ export function label(key: string, vars?: Vars, locale: Locale = DEFAULT_LOCALE)
 /** Like `label` but anchored: the whole accessible name must match, ignoring non-word edge characters (icons, `*`, `:`). Use where a substring is ambiguous, e.g. "Delete" vs "Delete Submissions". */
 export function labelExact(key: string, vars?: Vars, locale: Locale = DEFAULT_LOCALE): RegExp {
   const cleaned = stripDecoration(substitute(rawTemplate(key, locale), vars));
-  const pieces = cleaned.split(/\{\w+\}/);
+  const pieces = cleaned.split(PLACEHOLDER);
   const pattern = pieces
     .map((piece) => escapeRegExp(piece.trim()).replace(/\s+/g, String.raw`\s+`))
     .join('.*?');

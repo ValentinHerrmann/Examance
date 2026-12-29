@@ -93,7 +93,7 @@
 
     {#if active}
       <div class="min-w-0">
-        <h4 class="text-sm font-semibold text-content">{kindLabel(active.kind)} — {active.title}</h4>
+        <h4 class="text-sm font-semibold text-content">{kindLabel(active.kind)}: {active.title}</h4>
 
         <div class="mt-2 overflow-x-auto rounded-md border border-line">
           <table class="w-full table-fixed text-sm">

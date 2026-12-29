@@ -22,7 +22,7 @@
 </script>
 
 {#if levels.length > 0}
-  <Badge {size} severity="info">{$t("exercises.structure.levelBadge", { level: levels.join("/") })}</Badge>
+  <Badge {size}>{$t("exercises.structure.levelBadge", { level: levels.join("/") })}</Badge>
 {/if}
 {#each competencies as competency}
   <Badge {size}>{competency}</Badge>

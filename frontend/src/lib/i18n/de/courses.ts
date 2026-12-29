@@ -1,6 +1,5 @@
 export const courses = {
     title: 'Kurse',
-    subtitle: 'Ihre Klassen und Kurse mit ihren Schüler:innen, über alle Prüfungen und Schuljahre hinweg.',
     newCourse: 'Neuer Kurs',
     emptyTitle: 'Noch keine Kurse',
     emptyBody: 'Legen Sie einen Kurs an und importieren Sie die Klassenliste einmal. Zeitzuschläge und A3-Druck bleiben gespeichert, und jede Prüfung des Kurses übernimmt die Schüler:innen mit einem Klick.',
@@ -73,7 +72,7 @@ export const courses = {
         history: 'Verlauf',
         failed: 'Die Änderung konnte nicht gespeichert werden.',
         eraseWaiting: 'Es warten noch Änderungen an Kursen oder Noten auf die Übertragung. Sie sind verschlüsselt und können die Person nennen. Senden oder verwerfen Sie sie zuerst und löschen Sie dann erneut; bis jetzt wurde nichts gelöscht.',
-        eraseUnreadable: 'Die Person ist gelöscht. {count} Kurs- oder Notendaten ließen sich nicht entschlüsseln; ob sie darin vorkommt, kann die App nicht prüfen.',
+        eraseUnreadable: 'Die Person ist gelöscht. {count} {count|Datensatz|Datensätze} aus Kursen oder Notenbuch {count|ließ|ließen} sich nicht entschlüsseln; ob die Person darin vorkommt, kann die App nicht prüfen.',
         seatsLeft: 'Die Schüler:innen sind gelöscht, aber ihre Plätze in Sitzplänen konnten nicht freigegeben werden. Entfernen Sie sie dort von Hand oder löschen Sie erneut, sobald die Verbindung steht.',
     },
     leave: {
@@ -107,7 +106,7 @@ export const courses = {
     },
     reminder: {
         title: 'Ehemalige Schüler:innen',
-        body: '{count} Schüler:innen sind seit mehr als {months} Monaten in keinem laufenden Kurs. Personenbezogene Daten sollten nur so lange gespeichert werden, wie sie gebraucht werden.',
+        body: '{count} {count|Schüler:in|Schüler:innen} {count|ist|sind} seit mehr als {months} Monaten in keinem laufenden Kurs. Personenbezogene Daten sollten nur so lange gespeichert werden, wie sie gebraucht werden.',
         review: 'Prüfen und löschen',
         confirmTitle: 'Ehemalige Schüler:innen löschen ({count})',
         confirmMessage: 'Diese Schüler:innen sind seit mehr als {months} Monaten in keinem laufenden Kurs. Sie kommen in den Papierkorb; ihre Zeilen in Prüfungen bleiben, bis die Aufbewahrungsfrist der Prüfung abläuft.',

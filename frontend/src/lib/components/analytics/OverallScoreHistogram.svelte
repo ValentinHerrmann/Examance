@@ -85,7 +85,7 @@
   </ChartCard>
 {:else}
   <Card class={className}>
-    <h3 class="text-base font-semibold text-content">{$t('stats.overallHistogram.title')}</h3>
+    <h3 class="text-lg font-semibold text-content">{$t('stats.overallHistogram.title')}</h3>
     <p class="mt-1 text-xs text-muted">{$t('stats.overallHistogram.subtitle')}</p>
     <EmptyState
       icon={faChartColumn}

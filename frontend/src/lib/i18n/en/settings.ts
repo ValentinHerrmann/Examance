@@ -1,16 +1,16 @@
 import type { Translations } from '../types';
 
 export const settings: Translations['settings'] = {
-    pageTitle: 'Settings & Privacy Configuration',
+    pageTitle: 'Settings',
     groups: {
         general: 'General',
         workspace: 'Workspace',
-        account: 'Account & privacy',
+        account: 'Account and privacy',
     },
     language: {
         heading: 'Language',
         description: 'Select the language of the user interface:',
-        hint: 'Affects the interface only — generated exam PDFs stay unchanged.',
+        hint: 'Affects the interface only; generated exam PDFs stay unchanged.',
     },
     theme: {
         heading: 'Color scheme',
@@ -46,16 +46,16 @@ export const settings: Translations['settings'] = {
         failed: 'The layout could not be saved.',
     },
     storage: {
-        heading: 'Global Data Storage Strategy',
-        description: 'Select where your exams, exercises, student identities, and results are stored:',
+        heading: 'Storage location',
+        description: 'Choose where exams, exercises, student data and results are stored:',
         allServerTitle: 'All Server',
-        allServerText: 'All data synchronized and stored on the secure Examance server.',
-        hybridTitle: 'Hybrid Mode (Library on Server, Results Local)',
-        hybridText: 'Exercise library and exam templates on server, but student identities and grade submissions stay 100% on your local device.',
+        allServerText: 'Exams, exercises and results are on the server. You can work with them in any browser.',
+        hybridTitle: 'Hybrid Mode',
+        hybridText: 'Exams and exercises are on the server; student data, scans and points only in this browser.',
     },
     latex: {
         heading: 'LaTeX Compilation',
-        description: 'Select where LaTeX files are compiled (independent of storage strategy):',
+        description: 'Select where LaTeX files are compiled (independent of the storage location):',
         localTitle: 'In the browser',
         localText: 'Fastest, with a live preview while you type. Your LaTeX code does not leave this device to compile. The first time, about 30 MB are downloaded once.',
         lowMemoryHint: 'May crash on devices with little memory (e.g. iPads).',
@@ -108,12 +108,12 @@ export const settings: Translations['settings'] = {
             algorithm: {
                 label: 'Detection method',
                 hint: 'v4 = default (stroke shape, local contrast). v2 = older method (fill level), kept as a fallback. The other method always runs alongside; the MC verification view compares both on your verified boxes.',
-                v2: 'v2 — older method (fill level)',
-                v4: 'v4 — default (stroke shape)',
+                v2: 'v2: older method (fill level)',
+                v4: 'v4: default (stroke shape)',
             },
             inkMinFill: {
                 label: 'v4: ink from (fill level)',
-                hint: 'Below this — and without a recognisable stroke — a box counts as blank.',
+                hint: 'Below this, a box without a recognisable stroke counts as blank.',
             },
             tickSpanMin: {
                 label: 'v4: cross from stroke length',
@@ -181,7 +181,7 @@ export const settings: Translations['settings'] = {
             },
             solidCellMin: {
                 label: 'Filled: minimum coverage per cell',
-                hint: 'The box is split into 3 × 3 cells. It only counts as filled if every cell is covered at least this much — a cross or tick always leaves cells empty.',
+                hint: 'The box is split into 3 × 3 cells. It only counts as filled if every cell is covered at least this much; a cross or tick always leaves cells empty.',
             },
             solidEvennessMin: {
                 label: 'Filled: minimum evenness',
@@ -251,7 +251,7 @@ export const settings: Translations['settings'] = {
         whatIsNotSent: 'Not sent: names, pseudonyms, exam, submission or question identifiers, or timestamps. Each box only carries a random id, so a later correction replaces the earlier label. Donations are sent signed in, so only accounts of this installation can donate; your account is not stored with the crops.',
         whenSent: 'Only questions you confirmed or corrected in the MC verification view, only while you are signed in and this option is enabled. Switching it off stops everything, including crops already prepared.',
         recipient: 'Recipient: {host}',
-        unavailable: 'This server does not accept donations at the moment — nothing is sent.',
+        unavailable: 'This server does not accept donations at the moment; nothing is sent.',
         optIn: 'I want to send anonymised crops of verified checkboxes to the operator of this Examance server.',
         privacyNote: 'Details in the privacy policy:',
         privacyLink: 'Privacy',

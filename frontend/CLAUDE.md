@@ -26,6 +26,7 @@ SvelteKit 3 on **Svelte 5 (runes only, no legacy syntax)**, TypeScript 6, Vite 8
 - Tokens live in `@theme static` blocks in `src/app.css` (light plus dark override). Use the token utility (`bg-surface-raised`), never a raw hex or Tailwind shade; widths `max-w-form|narrow|medium|wide|page`; z-index through `--z-dropdown`/`--z-modal`/`--z-toast`. Light/dark via `<html data-theme>` (`lib/stores/theme.ts`).
 - **Never use a fill colour (`primary`, `danger`, …) as text colour;** use `accent` / `*-fg`. No emoji/glyph chrome: icons through `ui/Icon` (FontAwesome, plus the few it lacks in `ui/customIcons.ts`, e.g. `faCropRotate`), common verbs from `ui/actionIcons`. Variant maps hold literal class strings so Tailwind sees them. `PageShell` is the one page root.
 - Every dialog goes through `Modal` (sizes `small|medium|large|full` + `tall`, `cover`; backdrop click off by default; container variants `@md:`/`@xl:` inside; inline errors via its `error` prop). Tables: `.data-table` in `TableScroller`. Overview lists: extend `ui/FilterLayout` & co., don't fork. Details: `docs/dev/ui_shell.md`.
+- **Calm pages:** badge colour only for states (shared, update, done, flagged), facts (class, subject, points, version) are `secondary`; no fact twice on one card; no card inside a card; key figures in one `ui/StatStrip`; no subtitle that only describes the page. Three heading levels: page `text-2xl`, card `text-lg`, inside a card `text-base`, all `font-semibold`.
 
 ## Responsive and app shell
 
@@ -41,6 +42,7 @@ Typed catalogs under `src/lib/i18n/`.
 
 - `de/<ns>.ts` is the **source of truth** (`export const <ns> = {...} as const`); `en/<ns>.ts` is typed `Translations['<ns>']` so a missing key fails `svelte-check`. A new namespace goes into both `de/index.ts` and `en/index.ts`.
 - Markup `{$t("ns.key", { name })}`; plain `.ts` and `askConfirm`/`askText`/`tellUser` messages: `translate("ns.key")`; runtime-composed keys `tOptional`/`translateOptional`. Never native `alert`/`confirm`/`prompt`: use `stores/appDialogs.ts` (only the `navigationStore` leave guard stays native).
+- Plurals: `{count|Abgabe|Abgaben}` picks the first form for exactly 1, verbs included; never "(n)" and never two keys. No em dashes, no emoji, "und" instead of "&" (`tests/uiTexts.test.ts`, `docs/dev/i18n_terminology.md`).
 - Only the active catalog is loaded (#422): `await setLocale()`, and `await loadLocale(lang)` before any `translateIn(lang, …)`.
 - Exam/PDF output is deliberately **not** translated (`Schulaufgabe.sty` captions, `\begin{Aufgabe}`, `\Loesung*`, German seed defaults). Legal pages: German is binding, never machine-translate `en/legal.ts`; the operator identity comes only from `VITE_LEGAL_*` build variables. Details: `docs/dev/ui_shell.md`.
 

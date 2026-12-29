@@ -17,7 +17,7 @@
   <Card class="sm:p-8">
     <div class="mb-6 text-center">
       <img src="/logo-128.png" alt={$t("nav.logoAlt")} class="mx-auto mb-3 size-14 rounded-xl object-contain" />
-      <h1 class="m-0 text-2xl font-normal text-content">{title}</h1>
+      <h1 class="m-0 text-2xl font-semibold text-content">{title}</h1>
       {#if subtitle}<p class="mt-2 mb-0 text-sm leading-snug text-muted">{subtitle}</p>{/if}
     </div>
     {@render children()}

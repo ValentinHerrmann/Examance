@@ -6,7 +6,7 @@ export const forks = {
     headOwn: 'Ihr Original',
     headUnavailable: 'Original nicht mehr geteilt',
     lastShared: 'Zuletzt geteilte Fassung',
-    showForks: '{count} Abwandlung(en) mit eigenen Änderungen',
+    showForks: '{count} {count|Abwandlung|Abwandlungen} mit eigenen Änderungen',
     hideForks: 'Abwandlungen ausblenden',
     unchanged: '+{count} unverändert',
     unchangedHint: 'Kopien ohne eigene Änderungen werden nicht einzeln gezeigt.',

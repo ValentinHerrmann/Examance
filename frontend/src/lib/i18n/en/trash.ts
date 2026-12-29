@@ -14,7 +14,7 @@ export const trash: Translations['trash'] = {
     purgeTitle: 'Delete permanently?',
     purgeBody: 'The entries are deleted at once and for good, their scans included.',
     deletedOn: 'Deleted on {date}',
-    daysLeft: '{count} day(s) left in the trash',
+    daysLeft: '{count} {count|day|days} left in the trash',
     inBrowser: 'in this browser',
     browserOnlyHint: 'These results were kept only in this browser. They can be restored only while your account keeps results in the browser.',
     restoredTitle: 'Restored',
