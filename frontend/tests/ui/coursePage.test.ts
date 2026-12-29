@@ -25,7 +25,7 @@ vi.mock('../../src/lib/repositories/rosterRepository', () => ({
       store.students = put(store.students, s);
     },
   },
-  enrolmentRepository: { getAll: async () => store.enrolments, save: async (e: EnrolmentRecord) => void (store.enrolments = put(store.enrolments, e)) },
+  enrolmentRepository: { getAll: async () => store.enrolments, save: async (e: EnrolmentRecord) => { store.enrolments = put(store.enrolments, e); } },
 }));
 
 const { default: CoursePage } = await import('../../src/routes/courses/[id]/+page.svelte');

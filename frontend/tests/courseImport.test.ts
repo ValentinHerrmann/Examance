@@ -53,7 +53,7 @@ describe('a class-list import repeated after a partial failure', () => {
     expect(names()).toEqual(['Berg, Anna', 'Muster, Max', 'Zett, Zoe']);
     expect(store.students.size).toBe(3);
     expect(progress.added.size).toBe(3);
-    expect(members().map((m) => m.enrolment.classPosition).sort()).toEqual([1, 2, 3]);
+    expect(members().map((m) => m.enrolment.classPosition).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([1, 2, 3]);
   });
 
   it('creates nobody twice when the members could not be reloaded either', async () => {
@@ -66,7 +66,7 @@ describe('a class-list import repeated after a partial failure', () => {
   it('keeps two new students of one name apart without asking who is who', async () => {
     const { rest } = await importTwice([row('Muster, Max', { email: 'a@x.de' }), row('Muster, Max', { email: 'b@x.de' })], 3);
     expect(rest.ambiguous).toEqual([]);
-    expect(members().map((m) => m.student.email).sort()).toEqual(['a@x.de', 'b@x.de']);
+    expect(members().map((m) => m.student.email ?? '').sort((a, b) => a.localeCompare(b))).toEqual(['a@x.de', 'b@x.de']);
   });
 
   it('keeps the picks for same-name rows', async () => {

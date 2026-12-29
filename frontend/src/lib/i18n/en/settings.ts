@@ -267,7 +267,7 @@ export const settings: Translations['settings'] = {
     },
     accountData: {
         heading: 'Your account data',
-        description: 'Downloads a JSON file with your account details, your exams and which exercises they contain (without student data), your own exercises with their LaTeX and the log of your actions. Only you can read student data, after unlocking; the server cannot. Export it per student in the GDPR section.',
+        description: 'Downloads a JSON file with your account details, your exams and which exercises they contain (without student data), your own exercises with their LaTeX and the log of your actions. Only you can read student data, after unlocking; the server cannot. Export it per student further down under “Student identities”.',
         descriptionAdmin: 'Downloads a JSON file with your account details and the log of your actions.',
         button: 'Download my account data',
         failed: 'The account data could not be loaded.',

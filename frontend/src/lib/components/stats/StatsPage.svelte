@@ -34,7 +34,7 @@
     exportError?: string;
     onDeleteStatistics?: () => void;
     /** Where the exercises needing attention across exams are listed; unset while the analytics module is off. */
-    problemsHref?: string | undefined;
+    problemsHref?: string;
     /** Version tabs above the numbers (issues #339, #348); only passed while the exam has several versions. */
     versionFilter?: Snippet;
     /** The comparison of the versions, under the charts. */

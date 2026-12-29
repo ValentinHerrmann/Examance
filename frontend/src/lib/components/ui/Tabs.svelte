@@ -47,8 +47,7 @@
   }
 
   $effect(() => {
-    void [value, items.length];
-    showSelected();
+    if (value && items.length) showSelected();
   });
 
   // Turning a tablet or a button appearing beside the strip can cover the tab again.

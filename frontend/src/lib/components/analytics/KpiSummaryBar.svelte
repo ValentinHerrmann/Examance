@@ -11,7 +11,7 @@
     overallAvgPercent: number | null;
     flaggedCount: number;
     /** Where the flagged figure leads. */
-    flaggedHref?: string | undefined;
+    flaggedHref?: string;
   }
 
   let {

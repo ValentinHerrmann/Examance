@@ -36,7 +36,7 @@
 <Card title={$t("settings.accountData.heading")}>
   <p class="mt-0 mb-4 text-sm text-muted">{admin ? $t("settings.accountData.descriptionAdmin") : $t("settings.accountData.description")}</p>
   {#if error}<Alert severity="danger" class="mb-4">{error}</Alert>{/if}
-  <Button icon={actionIcons.download} loading={busy} class="w-full sm:w-auto" onClick={download}>
+  <Button variant="outlined" icon={actionIcons.download} loading={busy} class="w-full sm:w-auto" onClick={download}>
     {$t("settings.accountData.button")}
   </Button>
 </Card>

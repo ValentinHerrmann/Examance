@@ -16,7 +16,7 @@ vi.mock('../../src/lib/repositories/rosterRepository', () => ({
       store.students.set(s.id, s);
     },
   },
-  enrolmentRepository: { save: async (e: EnrolmentRecord) => void store.enrolments.set(e.id, e) },
+  enrolmentRepository: { save: async (e: EnrolmentRecord) => { store.enrolments.set(e.id, e); } },
 }));
 vi.mock('../../src/lib/repositories/studentRepository', () => ({ studentRepository: {} }));
 vi.mock('../../src/lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn() }));
@@ -63,7 +63,7 @@ describe('StudentImport after a partial failure', () => {
 
     await fireEvent.click(button('lms.students.import.apply'));
     await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith({ add: 3, update: 0 }));
-    expect(members().map((m) => m.student.studentName).sort()).toEqual(['Berg, Anna', 'Muster, Max', 'Zett, Zoe']);
+    expect(members().map((m) => m.student.studentName ?? '').sort((a, b) => a.localeCompare(b))).toEqual(['Berg, Anna', 'Muster, Max', 'Zett, Zoe']);
     expect(store.students.size).toBe(3);
   });
 });

@@ -38,7 +38,10 @@ const escape = async () => {
 };
 const discardDialog = () => screen.queryByRole('alertdialog', { name: translate('gradebook.scheme.discardTitle') });
 const categoryName = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: translate('gradebook.scheme.categoryName') })[0];
-const template = (id: 'simple' | 'written_oral') => screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(`^${translate(`gradebook.scheme.templates.${id}.title`)}`) });
+const template = (id: 'simple' | 'written_oral') => {
+  const title = translate(`gradebook.scheme.templates.${id}.title`);
+  return screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(`^${title}`) });
+};
 
 beforeEach(() => {
   document.body.innerHTML = '<div class="app-main"></div>';

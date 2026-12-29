@@ -13,7 +13,7 @@
     /** Marks a figure that needs a look. */
     attention?: boolean;
     /** Makes the value a link to what it counts. */
-    href?: string | undefined;
+    href?: string;
   }
 </script>
 
