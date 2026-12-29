@@ -52,11 +52,16 @@ it('records a sheet that is already compiled for the current content without a c
   await waitFor(() => expect(saved.checks).toEqual([{ printMade: { exam: 'c1' } }]));
 });
 
-it('drops the mark of a sheet the compile cache knows as outdated, so the sidebar and the page agree', async () => {
+it('keeps a valid mark when only the compile cache misses (app update, other engine, other device)', async () => {
   examChecksState.set({ examId: 'e', checks: { printMade: { exam: 'c1', qr: 's1' } }, stamps: { content: 'c1', students: 's1' } });
   plan('stale');
-  await waitFor(() => expect(saved.checks).toEqual([{ printMade: { qr: 's1' } }]));
-  expect(screen.getByText(translate('exam.print.ready.pdfStale'))).toBeTruthy();
+  expect(await screen.findByText(translate('exam.print.ready.pdfCurrent'))).toBeTruthy();
+  expect(saved.checks).toEqual([]);
+});
+
+it('calls a stale sheet without a mark outdated', async () => {
+  plan('stale');
+  expect(await screen.findByText(translate('exam.print.ready.pdfStale'))).toBeTruthy();
 });
 
 it('calls files of an earlier visit current instead of asking to create them', async () => {

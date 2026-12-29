@@ -185,24 +185,30 @@
     if (multi && (job === "exam" || job === "solution")) return sheetVersions.every((v) => versionCurrent(v.id, job === "exam" ? "angabe" : "loesung"));
     if (job === "solution") return solutionCurrent;
     if (job === "exam") return pdfCurrent && (!imposed || jobPdf.exam?.key === fileKey("exam"));
-    return !!stamps && jobPdf[job]?.key === fileKey(job) && !outdated(job);
+    return !!stamps && jobPdf[job]?.key === fileKey(job);
   }
 
-  /** The compile cache or the held file shows that the job's PDF no longer fits, whatever its stored mark says (a new logo or package changes no stamp). */
+  /** The last compile in this browser no longer matches. Never a reason to drop a stored mark: the cache also misses after an app update, an engine switch or a compile on another device. */
+  function sheetStale(job: PrintJobId): boolean {
+    if (job !== "exam" && job !== "solution") return false;
+    const variant = job === "exam" ? "angabe" : "loesung";
+    if (multi) return sheetVersions.some((v) => versions?.statuses.get(v.id)?.[variant] === "stale");
+    return (job === "exam" ? preview?.pdf : preview?.solution) === "stale";
+  }
+
+  /** The file held here was made for the current content, but the print settings (sticker choice, count) changed since. */
   function outdated(job: PrintJobId): boolean {
-    if (job === "exam" || job === "solution") {
-      const variant = job === "exam" ? "angabe" : "loesung";
-      if (multi) return sheetVersions.some((v) => versions?.statuses.get(v.id)?.[variant] === "stale");
-      return (job === "exam" ? preview?.pdf : preview?.solution) === "stale";
-    }
     const file = jobPdf[job];
-    return (!!file && file.key !== fileKey(job)) || (job !== "qr" && outdated("exam"));
+    if (!file || !stamps || file.key === fileKey(job)) return false;
+    // One version's imposed sheet names the compile, not the content: only its print settings are compared.
+    if (job === "exam" && !multi) return !file.key.startsWith(`${printFileKey("exam", booklet, stickers, "empty", print.bookletOffsetMm)}:`);
+    return file.key.includes(`:${stamps[job]}`);
   }
 
   const marked = (job: PrintJobId) => !!stamps && printMadeValid(cs?.checks, job, stamps);
 
   function fileState(job: PrintJobId): PrintFileState {
-    return printFileState({ inHand: inHand(job), outdated: outdated(job), marked: marked(job), hadOlder: !!cs?.checks.printMade?.[job] || (!!stamps && printCheckChanged(cs?.checks, job, stamps)) });
+    return printFileState({ inHand: inHand(job), outdated: outdated(job), marked: marked(job), hadOlder: sheetStale(job) || !!cs?.checks.printMade?.[job] || (!!stamps && printCheckChanged(cs?.checks, job, stamps)) });
   }
 
   /** Plan choices, ticks and print settings save at once; the card header shows the status (issue #228). */
@@ -421,7 +427,7 @@
     }
   };
 
-  // The sidebar only reads the stored marks, so they follow what this page sees: a sheet compiled elsewhere on this page counts as made, an outdated file no longer does. A failed save is not repeated by itself.
+  // The sidebar only reads the stored marks, so they follow what this page sees: a sheet compiled elsewhere on this page counts as made, a file made here with other print settings no longer does. A failed save is not repeated by itself.
   let marksFailed = "";
   $effect.pre(() => {
     if (!cs?.stamps || !stamps || cs.stamps.content !== sourcesStamp || preparing || saving || busy || preview?.busy) return;
