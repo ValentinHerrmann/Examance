@@ -29,6 +29,7 @@
   let error = $state("");
   let warnings = $state<string[]>([]);
   let none = $state(false);
+  const titleId = $props.id();
   let duplex = $state(true);
   let review = $state(loadReviewPrint("export"));
   // The settings the file was built with: a file made with other ones is never offered as the current one.
@@ -67,57 +68,43 @@
   }
 </script>
 
-<section class="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl bg-surface-raised p-4 shadow-sm">
-  <header class="flex min-h-9 flex-wrap items-center justify-between gap-2">
-    <div class="flex min-w-0 items-center gap-2">
-      <h2 class="m-0 truncate text-base font-semibold text-content">{$t("exam.archive.gradedTitle")}</h2>
-      <InfoTip text={$t("exam.archive.gradedIntro")} />
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <Button size="sm" iconOnly icon={actionIcons.download} href={current || "#"} disabled={!current} download={examFileName(fileExam, [FILE_KIND.gradedAll], "pdf")} ariaLabel={$t("exam.archive.gradedDownload")} title={$t("exam.archive.gradedDownload")} />
-      <Button
-        size="sm"
-        variant={current ? "outlined" : "solid"}
-        severity={current ? "secondary" : "primary"}
-        iconOnly
-        icon={faArrowsRotate}
-        loading={busy}
-        disabled={busy}
-        ariaLabel={url ? $t("exam.archive.gradedRecreate") : $t("exam.archive.gradedCreate")}
-        title={url ? $t("exam.archive.gradedRecreate") : $t("exam.archive.gradedCreate")}
-        onClick={create}
-      />
-    </div>
-  </header>
-  <div class="flex min-h-8 flex-wrap items-center gap-2 text-sm">
-    <!-- Two cases with a word each, as tiles (issue #228). -->
-    <div class="@container w-full" role="radiogroup" aria-label={$t("exam.archive.gradedTitle")}>
-      <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
-        <OptionTile compact name="graded-sides" value="simplex" checked={!duplex} disabled={busy} icon={faFile} title={$t("exam.archive.gradedSimplex")} text={$t("exam.archive.gradedSimplexText")} onchange={() => (duplex = false)} />
-        <OptionTile compact name="graded-sides" value="duplex" checked={duplex} disabled={busy} icon={faCopy} title={$t("exam.archive.gradedDuplex")} text={$t("exam.archive.gradedDuplexText")} onchange={() => (duplex = true)} />
-      </div>
-    </div>
-    <div class="w-full"><ReviewPrintOptions bind:options={review} scope="export" {hasReviews} disabled={busy} attachUnavailable={$t("export.review.options.attachCombined")} /></div>
-    {#if current}<span class="text-xs text-muted">{$t("exam.archive.gradedPages", { count: pages })}</span>{/if}
+<section class="flex min-w-0 flex-col gap-3">
+  <div class="flex min-w-0 items-center gap-2">
+    <h3 id={titleId} class="m-0 min-w-0 text-base font-semibold text-content">{$t("exam.archive.gradedTitle")}</h3>
+    <InfoTip text={$t("exam.archive.gradedIntro")} />
   </div>
-  <div class="flex min-h-0 flex-1 flex-col gap-3">
-    {#if error}<Alert severity="danger">{error}</Alert>{/if}
-    {#if busy}<ExportProgressBar step={$t("exam.archive.gradedBusy")} {fraction} />{/if}
-    {#if outdated && !busy}
-      <Alert severity="warning">{$t("exam.archive.gradedOutdated")}</Alert>
-    {:else if !url && !busy && !none}
-      <!-- Before the first run the pane itself offers the labelled button. -->
-      <div class="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-line-strong p-6 text-center text-sm text-muted">
-        {$t("exam.archive.gradedEmpty")}
-        <Button size="sm" icon={faArrowsRotate} onClick={create}>{$t("exam.archive.gradedCreate")}</Button>
+  <details class="min-w-0 text-sm">
+    <summary class="cursor-pointer py-1 pointer-coarse:min-h-11 pointer-coarse:py-3">
+      {$t("exam.archive.printOptions")} <span class="text-muted">({duplex ? $t("exam.archive.gradedDuplex") : $t("exam.archive.gradedSimplex")})</span>
+    </summary>
+    <div class="mt-2 flex flex-col gap-3">
+      <!-- Two cases with a word each, as tiles (issue #228). -->
+      <div class="@container" role="radiogroup" aria-label={$t("exam.archive.printOptions")}>
+        <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+          <OptionTile compact name="graded-sides" value="simplex" checked={!duplex} disabled={busy} icon={faFile} title={$t("exam.archive.gradedSimplex")} text={$t("exam.archive.gradedSimplexText")} onchange={() => (duplex = false)} />
+          <OptionTile compact name="graded-sides" value="duplex" checked={duplex} disabled={busy} icon={faCopy} title={$t("exam.archive.gradedDuplex")} text={$t("exam.archive.gradedDuplexText")} onchange={() => (duplex = true)} />
+        </div>
       </div>
-    {:else}
-      <PdfPane {busy} busyText={$t("exam.archive.gradedBusy")} url={current} empty={none ? $t("exam.archive.gradedNone") : ""} />
-    {/if}
-    {#if warnings.length}
-      <Alert severity="warning" title={$t("export.dialog.doneWithWarnings")}>
-        <ul class="list-disc pl-5">{#each warnings as w}<li>{w}</li>{/each}</ul>
-      </Alert>
+      <ReviewPrintOptions bind:options={review} scope="export" {hasReviews} disabled={busy} attachUnavailable={$t("export.review.options.attachCombined")} />
+    </div>
+  </details>
+  <div class="flex flex-wrap items-center gap-2">
+    <Button variant="outlined" severity="secondary" icon={faArrowsRotate} loading={busy} aria-describedby={titleId} onClick={create}>
+      {url ? $t("exam.archive.pdfRecreate") : $t("exam.archive.pdfCreate")}
+    </Button>
+    {#if current}
+      <Button variant="outlined" icon={actionIcons.download} href={current} download={examFileName(fileExam, [FILE_KIND.gradedAll], "pdf")} aria-describedby={titleId}>{$t("exam.archive.pdfDownload")}</Button>
+      <span class="text-sm text-muted">{$t("exam.archive.gradedPages", { count: pages })}</span>
     {/if}
   </div>
+  {#if error}<Alert severity="danger">{error}</Alert>{/if}
+  {#if busy}<ExportProgressBar step={$t("exam.archive.gradedBusy")} {fraction} />{/if}
+  {#if outdated && !busy}<Alert severity="warning">{$t("exam.archive.gradedOutdated")}</Alert>{/if}
+  {#if none}<p class="m-0 text-sm text-muted" role="status">{$t("exam.archive.gradedNone")}</p>{/if}
+  {#if current && !busy}<PdfPane url={current} />{/if}
+  {#if warnings.length}
+    <Alert severity="warning" title={$t("export.dialog.doneWithWarnings")}>
+      <ul class="list-disc pl-5">{#each warnings as w}<li>{w}</li>{/each}</ul>
+    </Alert>
+  {/if}
 </section>

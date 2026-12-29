@@ -24,3 +24,9 @@ describe('per-version export (#405)', () => {
     expect(hasExportPart(new Set(['version:a', 'csv']))).toBe(true);
   });
 });
+
+describe('order of the parts', () => {
+  it('lists results first and sources last', () => {
+    expect(examExportOptions(false, tr).map((o) => o.key)).toEqual(['graded', 'gradedCombined', 'summary', 'csv', 'pdf', 'latex']);
+  });
+});

@@ -31,22 +31,23 @@ export function examExportOptions(withheld: boolean, tr: (key: TranslationKey, p
        { key: 'gradedCombined', label: tr('export.exam.options.gradedCombined'), hint: tr('export.exam.options.gradedCombinedHint') },
      ]
     : [];
+  // Results first, sources last (the version tiles narrow the sources).
   return [
     ...graded,
-    {
-      key: 'latex',
-      label: tr('export.exam.options.latex'),
-      hint: withheld ? tr('export.exam.options.withheld') : tr('export.exam.options.latexHint'),
-      disabled: withheld,
-    },
+    { key: 'summary', label: tr('export.exam.options.summary'), hint: tr('export.exam.options.summaryHint') },
+    { key: 'csv', label: tr('export.exam.options.csv'), hint: tr('export.exam.options.csvHint') },
     {
       key: 'pdf',
       label: tr('export.exam.options.pdf'),
       hint: withheld ? tr('export.exam.options.withheld') : tr('export.exam.options.pdfHint'),
       disabled: withheld,
     },
-    { key: 'summary', label: tr('export.exam.options.summary'), hint: tr('export.exam.options.summaryHint') },
-    { key: 'csv', label: tr('export.exam.options.csv'), hint: tr('export.exam.options.csvHint') },
+    {
+      key: 'latex',
+      label: tr('export.exam.options.latex'),
+      hint: withheld ? tr('export.exam.options.withheld') : tr('export.exam.options.latexHint'),
+      disabled: withheld,
+    },
     ...versionTiles,
   ];
 }

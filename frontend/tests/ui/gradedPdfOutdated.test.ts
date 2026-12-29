@@ -13,10 +13,10 @@ afterEach(cleanup);
 
 it('stops offering the graded PDF after switching single/double-sided', async () => {
   const view = render(GradedPdfPanel, { examId: 'e1', fileExam: {}, hasReviews: false });
-  const download = () => view.getByLabelText(translate('exam.archive.gradedDownload'));
-  await fireEvent.click(view.getAllByRole('button', { name: translate('exam.archive.gradedCreate') })[0]);
-  await waitFor(() => expect(download().getAttribute('href')).toBe('blob:graded'));
-  await fireEvent.click(view.getByRole('radio', { name: new RegExp(translate('exam.archive.gradedSimplex')) }));
-  expect(download().getAttribute('href')).toBeNull();
+  const download = () => view.queryByRole('link', { name: translate('exam.archive.pdfDownload') });
+  await fireEvent.click(view.getByRole('button', { name: translate('exam.archive.pdfCreate') }));
+  await waitFor(() => expect(download()?.getAttribute('href')).toBe('blob:graded'));
+  await fireEvent.click(view.getByRole('radio', { name: new RegExp(translate('exam.archive.gradedSimplex')), hidden: true }));
+  expect(download()).toBeNull();
   expect(view.getByText(translate('exam.archive.gradedOutdated'))).toBeTruthy();
 });
