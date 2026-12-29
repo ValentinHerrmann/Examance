@@ -13,13 +13,25 @@ function latestChecks(examId: string, base: StepChecks): StepChecks {
   return lastSaved.get(examId) ?? base;
 }
 
+const revisions = new Map<string, number>();
+/** Counts the saves of an exam that were started or finished; unchanged across a read means that read holds the newest checks. */
+export const checksRevision = (examId: string): number => revisions.get(examId) ?? 0;
+const bumpRevision = (examId: string) => revisions.set(examId, checksRevision(examId) + 1);
+
+/** The checks a sidebar read found, unless a save ran meanwhile: then the newer ones already shown. */
+export function checksAfterRead(examId: string, read: StepChecks, revisionAtStart: number): StepChecks {
+  return checksRevision(examId) === revisionAtStart && !queues.has(examId) ? read : latestChecks(examId, read);
+}
+
 /** Saves the hand-set ticks and shows them in the sidebar at once. Saves of one exam run one after another, and each builds `update` from the checks the previous one stored, so two quick ticks never overwrite each other (issue #298); `base` is used only when nothing newer is known. */
 export function saveExamChecks(examId: string, base: StepChecks, update: (checks: StepChecks) => StepChecks): Promise<void> {
+  bumpRevision(examId);
   const previous = queues.get(examId) ?? Promise.resolve();
   const step = previous.then(async () => {
     const checks = update(latestChecks(examId, base));
     await examRepository.saveStepChecks(examId, checks);
     lastSaved.set(examId, checks);
+    bumpRevision(examId);
     const state = get(examChecksState);
     if (state?.examId === examId) examChecksState.set({ ...state, checks });
   });

@@ -14,6 +14,7 @@
   import { printSettingsOf } from "#lib/exam/printLayout";
   import { loadExamHeader } from "#lib/exam/examHeader";
   import { watchExamChanges, type ExamWatch } from "#lib/stores/examChanges";
+  import { checksAfterRead, checksRevision } from "#lib/exam/examChecksService";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { isGradeActivePath } from "#lib/stores/navigationStore";
 
@@ -54,6 +55,7 @@
   /** Loads the sidebar's data; a newer load (another exam, a later write) wins. Runs on entry, after a write (`examChanges`, issue #414) and on a revisit of stale data. */
   async function loadHeader(id: string) {
     const stale = guard.begin();
+    const revision = checksRevision(id);
     const data = await loadExamHeader(id, get(sessionStore).sessionKey, { resultDelivery: !!get(featuresStore).result_delivery });
     if (stale() || id !== examId) return;
     watch?.loaded();
@@ -61,7 +63,7 @@
     submissionCount = data.submissionCount;
     counts = data.counts;
     loaded = true;
-    examChecksState.set({ examId: id, checks: data.checks, stamps: data.stamps });
+    examChecksState.set({ examId: id, checks: checksAfterRead(id, data.checks, revision), stamps: data.stamps });
     examMcState.set(data.mc ? { examId: id, ...data.mc } : null);
   }
 

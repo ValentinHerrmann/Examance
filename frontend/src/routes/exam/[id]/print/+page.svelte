@@ -89,11 +89,9 @@
   let solutionPrinted = $derived(($examChecksState?.examId === examId ? $examChecksState.checks.printPlan : null)?.solution ?? DEFAULT_PRINT_PLAN.solution);
   let previewSheets = $derived(several && view === "version" ? { angabe: true, loesung: solutionPrinted } : { angabe: shown?.angabe ?? false, loesung: shown?.loesung ?? false });
 
-  // The sidebar's print status (ticks and made files) plus what only this page sees: the last compile is outdated.
+  // The sidebar's print status: `PrintPlan` keeps its marks in step with the files, so both always say the same.
   let nav = $derived($examNavContext?.examId === examId ? $examNavContext : null);
-  let printState = $derived(nav?.progress.print);
-  let printStatus = $derived(printState?.ready && preview?.pdf === "stale" ? { ...printState, ready: false } : printState);
-  let filled = $derived(filledButton("print", { loaded: !!loadError || (!!ctx && !!nav?.loaded), status: loadError ? undefined : printStatus, resultsOnly }));
+  let filled = $derived(filledButton("print", { loaded: !!loadError || (!!ctx && !!nav?.loaded), status: loadError ? undefined : nav?.progress.print, resultsOnly }));
 
   async function loadPins() {
     if (!ctx) return;
@@ -181,15 +179,18 @@
     if (fresh && id === examId && ctx?.exam.id === id) ctx = fresh;
   }
 
+  /** The content stamp of the exam as this page read it, every version included. */
+  const stampOf = (c: ExamCompileContext) => contentStamp(unbindVersion(c.exam), c.allExercises ?? c.exercises);
+  let sourcesStamp = $derived(ctx ? stampOf(ctx) : "");
+
   /** The made PDFs and ticks are checked against the content stamp, which covers the print settings and every version. */
   function restamp(shown: ExamCompileContext) {
-    const content = contentStamp(unbindVersion(shown.exam), shown.allExercises ?? shown.exercises);
+    const content = stampOf(shown);
     examChecksState.update((cs) => (cs && cs.examId === shown.exam.id && cs.stamps ? { ...cs, stamps: { ...cs.stamps, content } } : cs));
   }
 
   /** Before print files are made: takes changes from another tab or device over, so no file of an older state counts as made for the current one. */
   async function refreshBeforeMaking() {
-    const stampOf = (c: ExamCompileContext) => contentStamp(unbindVersion(c.exam), c.allExercises ?? c.exercises);
     const before = ctx && stampOf(ctx);
     await refreshSources();
     if (!ctx || before === stampOf(ctx)) return;
@@ -402,6 +403,7 @@
           {compile}
           refresh={refreshBeforeMaking}
           createFilled={filled === "createFiles"}
+          {sourcesStamp}
           print={printSettingsOf(ctx.exam)}
           onPrintChange={savePrint}
           onPin={pin}

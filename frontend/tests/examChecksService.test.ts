@@ -9,7 +9,7 @@ const saveStepChecks = vi.fn(async (_examId: string, checks: StepChecks) => {
 });
 vi.mock("../src/lib/repositories/examRepository", () => ({ examRepository: { saveStepChecks: (id: string, c: StepChecks) => saveStepChecks(id, c) } }));
 
-const { saveExamChecks } = await import("../src/lib/exam/examChecksService");
+const { saveExamChecks, checksAfterRead, checksRevision } = await import("../src/lib/exam/examChecksService");
 const { examChecksState } = await import("../src/lib/stores/shell");
 
 const tick = (key: string) => (c: StepChecks) => ({ ...c, [key]: true }) as StepChecks;
@@ -50,5 +50,20 @@ describe("saveExamChecks (issue #298)", () => {
     await next;
     expect(saved.at(-1)).toMatchObject({ b: true });
     expect(saved.at(-1)).not.toHaveProperty("a");
+  });
+});
+
+describe("a sidebar read that overlaps a save", () => {
+  it("keeps the newer checks instead of the older ones it read", async () => {
+    gate = Promise.resolve();
+    examChecksState.set({ examId: "r1", checks: {}, stamps: null } as never);
+    const before = checksRevision("r1");
+    await saveExamChecks("r1", {} as StepChecks, tick("a"));
+    expect(checksAfterRead("r1", {} as StepChecks, before)).toMatchObject({ a: true });
+  });
+
+  it("takes what it read when nothing was saved meanwhile", () => {
+    examChecksState.set({ examId: "r2", checks: { old: true }, stamps: null } as never);
+    expect(checksAfterRead("r2", { fresh: true } as unknown as StepChecks, checksRevision("r2"))).toEqual({ fresh: true });
   });
 });

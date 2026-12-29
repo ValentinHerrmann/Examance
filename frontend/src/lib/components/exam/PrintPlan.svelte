@@ -16,16 +16,15 @@
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from "svelte";
   import type { OmrPinSource } from "#lib/grading/omrTemplateChoice";
-  import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser } from "@fortawesome/free-solid-svg-icons";
   import { downloadBlob } from "#lib/utils/download";
   import { createPrintFiles, type SavedFile } from "#lib/exam/printFiles.svelte";
+  import { printFilesState, printFileState, type PrintFileState } from "#lib/exam/printFileState";
   import { printReadiness } from "#lib/exam/printReadiness";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
-  import { t, translate } from "#lib/i18n";
+  import { t } from "#lib/i18n";
   import { compileExtraSheet } from "#lib/exam/examPreview";
-  import { fmt } from "#lib/utils/format";
-  import { contentHref, studentsHref } from "#lib/utils/links";
   import { examStepHref } from "#lib/exam/steps";
   import { examChecksState } from "#lib/stores/shell";
   import { saveExamChecks } from "#lib/exam/examChecksService";
@@ -41,25 +40,26 @@
     withPrintCheck,
     withPrintMade,
     withPrintPlan,
+    withoutPrintMade,
     type PrintJobId,
     type PrintPlan,
   } from "#lib/exam/examChecks";
   import type { StickerEntry } from "#lib/qr/stickerSheet";
-  import { downloadBookletTestSheet, imposeBooklet } from "#lib/qr/booklet";
-  import { slug } from "#lib/export/zip";
+  import { imposeBooklet } from "#lib/qr/booklet";
   import { pdfCollector } from "#lib/export/pdfCollector";
   import { examFileName, FILE_KIND, type ExamFileFields } from "#lib/export/fileName";
-  import { clampBookletOffset, MAX_BOOKLET_OFFSET, printFileKey, stickersPerCopy, type PrintSettings } from "#lib/exam/printLayout";
+  import { printFileKey, stickersPerCopy, type PrintSettings } from "#lib/exam/printLayout";
   import type { ExamLayoutPatch } from "#lib/exam/saveExamLayout";
   import type { ExamPreviewStatus } from "#lib/components/exam/ExamPreviewPanel.svelte";
   import StickerSheetForm from "#lib/components/sharing/StickerSheetForm.svelte";
   import PrintSingleStudents from "#lib/components/exam/PrintSingleStudents.svelte";
+  import PrintBookletOptions from "#lib/components/exam/PrintBookletOptions.svelte";
   import PrintJobRow from "#lib/components/exam/PrintJobRow.svelte";
-  import { Alert, Badge, Button, Card, Checkbox, Field, Icon, OptionTile, SaveStatus, actionIcons, controlClass, controlCompactClass } from "#lib/components/ui";
+  import { Alert, Button, Card, Icon, OptionTile, SaveStatus } from "#lib/components/ui";
   import { createAutosave } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
   import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
-  import { copyVersionOf, unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
+  import { copyVersionOf, versionsInUse } from "#lib/exam/versionPrint";
   import { versionReady, type VersionSheets } from "#lib/exam/versionCompile";
   import type { ExamVersion } from "#lib/db/schema";
 
@@ -85,6 +85,8 @@
     refresh: () => Promise<void>;
     /** Fills the "create print files" button while a file is missing or outdated. */
     createFilled: boolean;
+    /** The content stamp of the exam as this page read it; marks are only corrected while the sidebar knows the same state. */
+    sourcesStamp: string;
     /** The exam's multi-sheet layout (issue #220): page codes, duplex or booklet, sticker box per sheet. */
     print: PrintSettings;
     /** Saves a print setting on the exam (the booklet offset); the look is set in the Layout step. */
@@ -110,7 +112,7 @@
     class?: string;
   }
 
-  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, refresh, createFilled, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", onShowFiles, class: className = "" }: Props = $props();
+  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, refresh, createFilled, sourcesStamp, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", onShowFiles, class: className = "" }: Props = $props();
 
   let cs = $derived($examChecksState && $examChecksState.examId === examId ? $examChecksState : null);
   let stamps = $derived(cs?.stamps ? printStamps(cs.stamps.content, cs.stamps.students, print) : null);
@@ -155,9 +157,11 @@
 
   // The made files a key, a pane or a download belongs to.
   type FileJob = "exam" | "solution" | "qr" | "copies" | "copiesA3";
+  let filesState = $derived(stamps ? printFilesState(jobs.map(fileState)) : undefined);
+  let missingJobs = $derived(jobs.filter((job) => fileState(job) !== "current").map((job) => $t(`exam.print.job.${job}`)));
   let readiness = $derived(
     printReadiness(
-      { examId, exerciseCount, entries, entriesError, studentCount, multi, versionPlan: versionPlan?.exam, versionsReadyCount, preview, hasMc, mode: print.mode, copiesUnavailable },
+      { examId, files: filesState, missingJobs, exerciseCount, entries, entriesError, studentCount, multi, versionPlan: versionPlan?.exam, versionsReadyCount, preview, hasMc, mode: print.mode, copiesUnavailable },
       $t,
     ),
   );
@@ -171,17 +175,34 @@
     if (job === "solution" || (multi && job === "exam")) return `${job === "exam" ? printFileKey("exam", booklet, 0, "empty", print.bookletOffsetMm) : job}:${stamps?.exam ?? ""}:${sheetVersions.map((v) => v.id).join(",")}`;
     const key = printFileKey(job, booklet, stickers, "empty", print.bookletOffsetMm);
     if (job === "exam") return `${key}:${preview?.version ?? 0}:${activeVersionId}`;
-    return severalVersions && (job === "copies" || job === "copiesA3") ? `${key}:${copiesOrder}` : key;
+    const stamped = `${key}:${stamps?.[job] ?? ""}`;
+    if (job === "qr") return `${stamped}:${stickerChoice}`;
+    return severalVersions ? `${stamped}:${copiesOrder}` : stamped;
   }
 
-  /** Whether the job's PDF exists for the current content and print settings: the compiled preview for the sheets (the imposed A3 sheets for an Examance booklet), a made PDF for the QR jobs. */
-  function made(job: PrintJobId): boolean {
+  /** Whether this page holds the job's PDF for the current content and print settings: the compiled sheets (the imposed A3 sheets for an Examance booklet), else the made file. */
+  function inHand(job: PrintJobId): boolean {
     if (multi && (job === "exam" || job === "solution")) return sheetVersions.every((v) => versionCurrent(v.id, job === "exam" ? "angabe" : "loesung"));
     if (job === "solution") return solutionCurrent;
     if (job === "exam") return pdfCurrent && (!imposed || jobPdf.exam?.key === fileKey("exam"));
-    // A file made in this visit must also match the print settings; one made before (only its stamp is stored) counts by the stamp.
+    return !!stamps && jobPdf[job]?.key === fileKey(job) && !outdated(job);
+  }
+
+  /** The compile cache or the held file shows that the job's PDF no longer fits, whatever its stored mark says (a new logo or package changes no stamp). */
+  function outdated(job: PrintJobId): boolean {
+    if (job === "exam" || job === "solution") {
+      const variant = job === "exam" ? "angabe" : "loesung";
+      if (multi) return sheetVersions.some((v) => versions?.statuses.get(v.id)?.[variant] === "stale");
+      return (job === "exam" ? preview?.pdf : preview?.solution) === "stale";
+    }
     const file = jobPdf[job];
-    return !!stamps && printMadeValid(cs?.checks, job, stamps) && (!file || file.key === fileKey(job));
+    return (!!file && file.key !== fileKey(job)) || (job !== "qr" && outdated("exam"));
+  }
+
+  const marked = (job: PrintJobId) => !!stamps && printMadeValid(cs?.checks, job, stamps);
+
+  function fileState(job: PrintJobId): PrintFileState {
+    return printFileState({ inHand: inHand(job), outdated: outdated(job), marked: marked(job), hadOlder: !!cs?.checks.printMade?.[job] || (!!stamps && printCheckChanged(cs?.checks, job, stamps)) });
   }
 
   /** Plan choices, ticks and print settings save at once; the card header shows the status (issue #228). */
@@ -190,13 +211,14 @@
   /** Each save builds from the checks the previous one stored (`saveExamChecks` queues them), so quick ticks are all kept. */
   // Queued saves overlap: `busy` holds until the last one ends.
   let savesInFlight = 0;
-  async function save(base: StepChecks, update: (checks: StepChecks) => StepChecks) {
+  async function save(base: StepChecks, update: (checks: StepChecks) => StepChecks): Promise<boolean> {
     savesInFlight++;
     busy = true;
     try {
       await autosave.track(saveExamChecks(examId, base, update));
+      return true;
     } catch {
-      // Shown in the header's save status.
+      return false; // Shown in the header's save status.
     } finally {
       savesInFlight--;
       busy = savesInFlight > 0;
@@ -207,6 +229,8 @@
   const files = createPrintFiles();
   let jobPdf = $derived(files.jobPdf);
   let extraSheet = $derived(files.extra);
+  // What the sticker form is set to (stickers, keys, count, used labels): another choice means another file.
+  let stickerChoice = $state("");
   let creators = $state<Partial<Record<PrintJobId, () => Promise<void>>>>({});
 
   let preparing = $state(false);
@@ -241,6 +265,7 @@
     if (preparing) return;
     preparing = true;
     error = "";
+    marksFailed = "";
     onShowFiles?.();
     try {
       await refresh();
@@ -262,11 +287,11 @@
         if (multi && (job === "exam" || job === "solution")) {
           if (jobPdf[job]?.key !== fileKey(job)) await combineVersions(job); // NOSONAR: one PDF at a time
         } else if (job === "exam" && imposed && jobPdf.exam?.key !== fileKey("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
-        if ((job === "qr" || job === "copies" || job === "copiesA3") && !(made(job) && jobPdf[job])) await creators[job]?.(); // NOSONAR: one PDF at a time
+        if ((job === "qr" || job === "copies" || job === "copiesA3") && !inHand(job)) await creators[job]?.(); // NOSONAR: one PDF at a time
       }
       if (!extraMade) await makeExtraSheet();
       // The QR jobs record themselves; the sheets are recorded here, so the step knows that every file is made.
-      for (const job of ["exam", "solution"] as const) if (jobs.includes(job) && made(job)) recordMade(job);
+      for (const job of ["exam", "solution"] as const) if (jobs.includes(job) && inHand(job)) recordMade(job);
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -325,7 +350,14 @@
     }
   }
 
-  function downloadJob(job: PrintJobId) {
+  /** Files live only in this visit: one made earlier is made again before it is downloaded. */
+  async function ensured(isReady: () => boolean): Promise<boolean> {
+    if (!isReady()) await prepare();
+    return isReady();
+  }
+
+  async function downloadJob(job: PrintJobId) {
+    if (!(await ensured(() => inHand(job)))) return;
     const made = jobPdf[job];
     if (!made) return;
     const file = made.download ?? { bytes: made.bytes, fileName: made.fileName, type: "application/pdf" };
@@ -336,7 +368,7 @@
 
   /** One version's current task sheet (imposed as A3 sheets for a booklet Examance arranges) or solution, named with its label. */
   async function downloadVersionSheet(version: ExamVersion, job: "exam" | "solution") {
-    if (!versions) return;
+    if (!versions || !(await ensured(() => versionCurrent(version.id, job === "exam" ? "angabe" : "loesung")))) return;
     error = "";
     try {
       const pdf = await versions.loadSheet(version.id, job === "exam" ? "angabe" : "loesung");
@@ -356,21 +388,12 @@
   /** The plain task sheet or solution; for a booklet Examance arranges, the imposed A3 sheets the preview shows. */
   async function downloadSheet(job: "exam" | "solution") {
     if (job === "exam" && imposed) return downloadJob("exam");
+    if (!(await ensured(() => inHand(job)))) return;
     await downloadPdf(job === "exam" ? "angabe" : "loesung");
     if (job === "exam") onPin?.("download");
   }
 
   onDestroy(() => files.dispose());
-
-  let testing = $state(false);
-  async function downloadTestSheet() {
-    testing = true;
-    try {
-      await downloadBookletTestSheet();
-    } finally {
-      testing = false;
-    }
-  }
 
   const setPlan = (patch: Partial<PrintPlan>) => cs && save(cs.checks, (c) => withPrintPlan(c, { ...(c.printPlan ?? DEFAULT_PRINT_PLAN), ...patch }));
   let saving = $state(false);
@@ -398,6 +421,23 @@
     }
   };
 
+  // The sidebar only reads the stored marks, so they follow what this page sees: a sheet compiled elsewhere on this page counts as made, an outdated file no longer does. A failed save is not repeated by itself.
+  let marksFailed = "";
+  $effect.pre(() => {
+    if (!cs?.stamps || !stamps || cs.stamps.content !== sourcesStamp || preparing || saving || busy || preview?.busy) return;
+    const drop = jobs.filter((job) => outdated(job) && marked(job));
+    const add = jobs.filter((job) => inHand(job) && !marked(job));
+    const { checks } = cs;
+    const now = stamps;
+    const wanted = JSON.stringify([drop, add, now]);
+    if (!drop.length && !add.length) return;
+    untrack(() => {
+      if (wanted === marksFailed) return;
+      void save(checks, (c) => add.reduce((next, job) => withPrintMade(next, job, now[job]), withoutPrintMade(c, drop))).then((ok) => {
+        if (!ok) marksFailed = wanted;
+      });
+    });
+  });
   // Every newly shown task sheet is counted once (the sticker count follows it); an outdated sheet is not.
   let countedFor = -1;
   $effect.pre(() => {
@@ -413,8 +453,8 @@
   $effect.pre(() => {
     // Several versions: the combined sheets while every printed version is current; one version: the imposed sheet of the current task sheet.
     const ready = (job: FileJob) => {
-      if (multi && (job === "exam" || job === "solution")) return made(job) && jobPdf[job]?.key === fileKey(job);
-      return job === "exam" ? pdfCurrent && jobPdf.exam?.key === fileKey("exam") : made(job);
+      if (multi && (job === "exam" || job === "solution")) return inHand(job) && jobPdf[job]?.key === fileKey(job);
+      return job === "exam" ? pdfCurrent && jobPdf.exam?.key === fileKey("exam") : inHand(job);
     };
     const madeJobs = (["exam", "solution", "qr", "copies", "copiesA3"] as const).filter((job) => jobPdf[job]?.url && jobs.includes(job) && ready(job));
     const next: PrintPreviews = {
@@ -480,37 +520,7 @@
           {/if}
 
           {#if booklet}
-            <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="print-booklet-label">
-              <SectionHeading id="print-booklet-label" label={$t("exam.print.booklet.legend")} info={$t("exam.print.booklet.info")} />
-              <div class="@container">
-                <div class="grid grid-cols-1 gap-2 @xs:grid-cols-2">
-                  <OptionTile compact name="print-booklet" value="impose" checked={booklet === "impose"} icon={faWandMagicSparkles} title={$t("exam.print.booklet.impose")} text={$t("exam.print.booklet.imposeText")} onchange={() => setPlan({ booklet: "impose" })} />
-                  <OptionTile compact name="print-booklet" value="printer" checked={booklet === "printer"} icon={faPrint} title={$t("exam.print.booklet.printer")} text={$t("exam.print.booklet.printerText")} onchange={() => setPlan({ booklet: "printer" })} />
-                </div>
-              </div>
-            </div>
-            {#if booklet === "impose"}
-              <!-- A printer that prints off-centre moves the fold away from the paper's middle; the shift puts it back (issue #228). -->
-              <div class="flex flex-wrap items-end gap-2">
-                <Field compact label={$t("exam.print.booklet.offset")} forId="print-booklet-offset" info={$t("exam.print.booklet.offsetInfo")} class="w-40">
-                  <input
-                    id="print-booklet-offset"
-                    type="number"
-                    min={-MAX_BOOKLET_OFFSET}
-                    max={MAX_BOOKLET_OFFSET}
-                    step="0.5"
-                    value={print.bookletOffsetMm}
-                    onchange={(e) => {
-                      const next = clampBookletOffset(e.currentTarget.value);
-                      e.currentTarget.value = String(next);
-                      if (next !== print.bookletOffsetMm) void change({ bookletOffsetMm: next });
-                    }}
-                    class="{controlClass} {controlCompactClass}"
-                  />
-                </Field>
-                <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} loading={testing} disabled={testing} onClick={downloadTestSheet}>{$t("exam.print.booklet.testSheet")}</Button>
-              </div>
-            {/if}
+            <PrintBookletOptions {booklet} offsetMm={print.bookletOffsetMm} onBooklet={(next) => setPlan({ booklet: next })} onOffset={(mm) => change({ bookletOffsetMm: mm })} />
           {/if}
         </fieldset>
 
@@ -543,15 +553,15 @@
   <ol class="m-0 flex list-none flex-col gap-3 p-0">
     {#each jobs as job, i (job)}
       {@const valid = !!stamps && printCheckValid(cs?.checks, job, stamps)}
-      {@const isMade = made(job)}
+      {@const available = fileState(job) === "current"}
       <PrintJobRow
         {job}
         index={i + 1}
-        {isMade}
-        hasPdf={!!jobPdf[job]}
+        {available}
+        making={preparing || !!preview?.busy}
         {valid}
         changed={!!stamps && printCheckChanged(cs?.checks, job, stamps)}
-        canTick={valid || isMade || (!!stamps && printMadeValid(cs?.checks, job, stamps))}
+        canTick={valid || available}
         hasStamps={!!stamps}
         printedAt={cs?.checks.print?.[job]?.at ?? ""}
         {busy}
@@ -571,6 +581,7 @@
         bookletOffsetMm={print.bookletOffsetMm}
         {stickers}
         bind:create={creators[job]}
+        onChoice={(choice) => (stickerChoice = choice)}
         onDownloadSheet={downloadSheet}
         onDownload={() => downloadJob(job)}
         onDownloadVersion={downloadVersionSheet}

@@ -169,17 +169,20 @@ export function withPrintMade(checks: StepChecks | null | undefined, id: PrintJo
     return { ...checks, printMade: { ...checks?.printMade, [id]: stamp } };
 }
 
+/** The checks without the "made" marks of `ids`: their files no longer fit. */
+export function withoutPrintMade(checks: StepChecks | null | undefined, ids: readonly PrintJobId[]): StepChecks {
+    const printMade = { ...checks?.printMade };
+    for (const id of ids) delete printMade[id];
+    return { ...checks, printMade };
+}
+
 /** The checks with a new plan; other page arranging or copies order means other files, so those made before no longer count. */
 export function withPrintPlan(checks: StepChecks | null | undefined, plan: PrintPlan): StepChecks {
     const old = checks?.printPlan;
     const arranged = (old?.booklet ?? 'impose') !== (plan.booklet ?? 'impose');
     const ordered = (old?.copiesOrder ?? 'roster') !== (plan.copiesOrder ?? 'roster');
     if (!arranged && !ordered) return { ...checks, printPlan: plan };
-    const printMade = { ...checks?.printMade };
-    delete printMade.copies;
-    delete printMade.copiesA3;
-    if (arranged) delete printMade.exam;
-    return { ...checks, printPlan: plan, printMade };
+    return { ...withoutPrintMade(checks, arranged ? ['copies', 'copiesA3', 'exam'] : ['copies', 'copiesA3']), printPlan: plan };
 }
 
 /** How many sure detections the chosen mode wants looked at. */
