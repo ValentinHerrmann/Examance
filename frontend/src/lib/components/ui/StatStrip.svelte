@@ -12,6 +12,8 @@
     color?: string;
     /** Marks a figure that needs a look. */
     attention?: boolean;
+    /** Makes the value a link to what it counts. */
+    href?: string | undefined;
   }
 </script>
 
@@ -46,7 +48,11 @@
         class="m-0 font-semibold tabular-nums {rows ? 'shrink-0 text-lg' : 'text-xl'} {item.attention ? 'text-danger-fg' : 'text-content'}"
         style={item.color ? `color: ${item.color}` : undefined}
       >
-        {item.value}{#if item.suffix}<span class="text-sm text-muted">{item.suffix}</span>{/if}
+        {#if item.href}
+          <a href={item.href} aria-label="{item.label}: {item.value}" class="inline-flex min-w-11 items-center text-inherit underline pointer-coarse:min-h-11">{item.value}</a>
+        {:else}
+          {item.value}
+        {/if}{#if item.suffix}<span class="text-sm text-muted">{item.suffix}</span>{/if}
       </dd>
       {#if item.note}<dd class="m-0 text-xs text-muted">{item.note}</dd>{/if}
     </div>

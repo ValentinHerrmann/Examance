@@ -1,9 +1,11 @@
 <script lang="ts">
   import { faChartColumn } from '@fortawesome/free-solid-svg-icons';
-  import { Badge, Button, Card, CrossLink, EmptyState, TableScroller } from "#lib/components/ui";
+  import { Badge, Button, Card, CrossLink, EmptyState, LinkButton, TableScroller } from "#lib/components/ui";
   import { t } from '#lib/i18n';
   import { fmt } from '#lib/utils/format';
   import { exerciseGroupHref } from '#lib/utils/links';
+  import { PROBLEM_PERCENT } from '#lib/analytics/versionFairness';
+  import ExamRefLinks from './ExamRefLinks.svelte';
   import type { ExercisePerformance } from '#lib/analytics/analyticsTypes';
 
   interface Props {
@@ -11,22 +13,21 @@
     displayedExerciseStats: ExercisePerformance[];
     examsCount: number;
     showAll: boolean;
+    onOpenExercise: (exerciseId: string) => void;
   }
 
   let {
     exerciseStats,
     displayedExerciseStats,
     examsCount,
-    showAll = $bindable()
+    showAll = $bindable(),
+    onOpenExercise
   }: Props = $props();
 </script>
 
 <Card>
   <div class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-    <div class="min-w-0 flex-1 basis-64">
-      <h3 class="m-0 text-lg font-semibold text-content">{$t('stats.exerciseQuality.title')}</h3>
-      <p class="m-0 mt-1 text-sm text-muted">{$t('stats.exerciseQuality.description')}</p>
-    </div>
+    <h2 class="m-0 min-w-0 flex-1 basis-64 text-lg font-semibold text-content">{$t('stats.exerciseQuality.title')}</h2>
 
     {#if exerciseStats.some((e) => e.avgScorePercent === null)}
       <Button variant="outlined" severity="secondary" size="sm" onClick={() => (showAll = !showAll)}>
@@ -34,6 +35,10 @@
       </Button>
     {/if}
   </div>
+
+  {#if exerciseStats.some((e) => e.avgScorePercent !== null) && !exerciseStats.some((e) => e.flaggedProblematic)}
+    <p class="m-0 mb-3 text-sm text-muted">{$t('stats.exerciseQuality.noneFlagged', { percent: $fmt.percent(PROBLEM_PERCENT / 100, 0) })}</p>
+  {/if}
 
   {#if displayedExerciseStats.length === 0}
     <EmptyState
@@ -58,7 +63,7 @@
           <tr>
             <th>{$t('stats.exerciseQuality.colName')}</th>
             <th>{$t('stats.exerciseQuality.colTopicTag')}</th>
-            <th>{$t('stats.exerciseQuality.colExamsIncluded')}</th>
+            <th>{$t('stats.analyticsPage.colExams')}</th>
             <th>{$t('stats.exerciseQuality.colAvgScore')}</th>
             <th>{$t('stats.exerciseQuality.colQualityStatus')}</th>
           </tr>
@@ -69,12 +74,15 @@
               <td class="font-semibold">
                 {#if ex.groupId}
                   <CrossLink href={exerciseGroupHref(ex.groupId)} class="text-content">{ex.name}</CrossLink>
+                {:else if ex.exerciseId}
+                  {@const id = ex.exerciseId}
+                  <LinkButton onClick={() => onOpenExercise(id)} class="text-left font-semibold">{ex.name}</LinkButton>
                 {:else}
                   {ex.name}
                 {/if}
               </td>
               <td><Badge size="xs">{ex.topicTag || $t('stats.exerciseQuality.generalTag')}</Badge></td>
-              <td>{$t('stats.exerciseQuality.examsCountSuffix', { count: $fmt.number(ex.totalAppeared) })}</td>
+              <td><ExamRefLinks exams={ex.exams} /></td>
               <td>
                 {#if ex.avgScorePercent !== null}
                   <div class="flex w-40 items-center gap-3">

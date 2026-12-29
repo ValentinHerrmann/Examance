@@ -41,6 +41,7 @@
   {@const total = distribution.counted + distribution.ungraded + distribution.withoutMaxPoints}
   <ChartCard
     class={className}
+    headingLevel="h2"
     title={$t('stats.overallHistogram.title')}
     subtitle={$t('stats.overallHistogram.subtitle')}
     domain={100}
@@ -85,7 +86,7 @@
   </ChartCard>
 {:else}
   <Card class={className}>
-    <h3 class="text-lg font-semibold text-content">{$t('stats.overallHistogram.title')}</h3>
+    <h2 class="text-lg font-semibold text-content">{$t('stats.overallHistogram.title')}</h2>
     <p class="mt-1 text-xs text-muted">{$t('stats.overallHistogram.subtitle')}</p>
     <EmptyState
       icon={faChartColumn}

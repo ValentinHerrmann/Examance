@@ -33,6 +33,8 @@
     fileName: string;
     class?: string;
     children?: Snippet;
+    /** `h2` where the card is a section of the page. */
+    headingLevel?: 'h2' | 'h3';
   }
 
   let {
@@ -49,7 +51,8 @@
     exam = null,
     fileName,
     class: className = '',
-    children
+    children,
+    headingLevel = 'h3'
   }: Props = $props();
 
   type ExportFormat = 'svg' | 'pdf' | 'png';
@@ -86,7 +89,7 @@
 <Card class={className}>
   <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
     <div class="min-w-0 flex-1 basis-64">
-      <h3 class="text-lg font-semibold text-content">{title}</h3>
+      <svelte:element this={headingLevel} class="text-lg font-semibold text-content">{title}</svelte:element>
       {#if subtitle}
         <p class="mt-1 text-xs text-muted">{subtitle}</p>
       {/if}

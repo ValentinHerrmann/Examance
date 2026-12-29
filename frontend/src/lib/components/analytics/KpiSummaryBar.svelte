@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
   import { fmt } from '#lib/utils/format';
-  import { Alert, Card, StatStrip, type Stat } from '#lib/components/ui';
+  import { Card, StatStrip, type Stat } from '#lib/components/ui';
 
   interface Props {
     examsCount: number;
@@ -10,6 +10,8 @@
     /** Mean percentage of every graded result, each against its own exam's maximum. */
     overallAvgPercent: number | null;
     flaggedCount: number;
+    /** Where the flagged figure leads. */
+    flaggedHref?: string | undefined;
   }
 
   let {
@@ -17,7 +19,8 @@
     totalSubmissionsCount,
     gradedSubmissionsCount,
     overallAvgPercent,
-    flaggedCount
+    flaggedCount,
+    flaggedHref = undefined
   }: Props = $props();
 
   let items = $derived<Stat[]>([
@@ -28,17 +31,10 @@
       value: overallAvgPercent === null ? $t('stats.kpi.avgScoreNA') : $fmt.percent(overallAvgPercent / 100, 0),
       note: overallAvgPercent === null ? $t('stats.kpi.avgScoreNoRecords') : $t('stats.kpi.avgScoreAcrossGraded'),
     },
-    { label: $t('stats.kpi.flaggedExercises'), value: $fmt.number(flaggedCount), attention: flaggedCount > 0 },
+    { label: $t('stats.kpi.flaggedExercises'), value: $fmt.number(flaggedCount), attention: flaggedCount > 0, href: flaggedHref },
   ]);
 </script>
 
 <Card padded={false} class="@container mb-6">
   <StatStrip {items} />
 </Card>
-
-{#if gradedSubmissionsCount === 0}
-  <Alert class="mb-6">
-    <strong>{$t('stats.kpi.noticeBannerLead')}</strong>
-    {$t('stats.kpi.noticeBannerBody')}
-  </Alert>
-{/if}
