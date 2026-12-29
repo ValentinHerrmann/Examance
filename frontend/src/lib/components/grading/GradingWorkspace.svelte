@@ -33,7 +33,6 @@
     exercises: ExerciseRecord[];
     currentIndex: number;
     currentSub: SubmissionRecord | undefined;
-    calculatedGrade: { grade: string; label: string } | null;
     /** Grade of the points so far; preliminary until `isFullyGraded` (issue #330). */
     gradeDetail: GradeDetail | null;
     isFullyGraded: boolean;
@@ -80,7 +79,6 @@
     exercises,
     currentIndex,
     currentSub,
-    calculatedGrade,
     gradeDetail,
     isFullyGraded,
     sumGradedScores,
@@ -154,6 +152,8 @@
   // Solution and scan are two columns beside the toolbox (issue #237): 40/60 by default, the share remembered per browser (`solutionLayout.ts`).
   const SOLUTION_SPLIT_KEY = "grading_solution_split";
   let areaWidth = $state(0);
+  /** On a portrait tablet the scan starts right beside the rail: a one-line zoom bar would lie on it. */
+  let wrapZoomBar = $derived(cardMode === "rail" && areaWidth > 0 && areaWidth < 1000);
   let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_SPLIT_KEY)) || SOLUTION_DEFAULT_SHARE);
   let columnsRoom = $derived(areaWidth - 12 - toolboxWidth - 2 * RAIL_GAP - 12);
   let panelWidth = $derived(solutionPanelWidth(columnsRoom, solutionShare));
@@ -295,7 +295,6 @@
   {currentIndex}
   submissionsLength={submissions.length}
   {currentSub}
-  calculatedGrade={unit ? null : calculatedGrade}
   {unit}
   {backHref}
   {lead}
@@ -310,10 +309,10 @@
 />
 
 <!-- `flex-1 min-h-0` rather than a viewport-height magic number: the grade page root is a flex column that fills the space above the footer. From `md` the scan takes the whole card and the controls float on the teacher's side (issue #328): a rail with the toolbox and the score card, the bottom bar below it (issue #330). On phones the rail dissolves (`contents`): toolbox strip above the scan, bottom bar and score sheet below it. -->
-<div class="box-border flex min-h-0 w-full flex-1 flex-col overflow-hidden p-2" data-controls-side={side}>
-  <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-md border border-line bg-surface-sunken md:gap-0" bind:clientWidth={areaWidth}>
+<div class="box-border flex min-h-0 w-full flex-1 flex-col overflow-hidden" data-controls-side={side}>
+  <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1 overflow-hidden bg-surface-sunken p-1 md:gap-0 md:p-0" bind:clientWidth={areaWidth}>
     <div
-      class="contents md:pointer-events-none md:absolute md:top-3 md:bottom-16 md:z-40 md:flex md:gap-2 {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
+      class="contents md:pointer-events-none md:absolute md:top-3 md:z-40 md:flex md:gap-2 {wrapZoomBar ? 'md:bottom-28' : 'md:bottom-16'} {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
       data-grading-rail
     >
       <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={toolboxWidth}>
@@ -354,6 +353,7 @@
       onZoomIn={() => viewerRef?.zoomIn()}
       onResetZoom={() => viewerRef?.resetZoom()}
       {side}
+      wrap={wrapZoomBar}
     />
   </div>
 </div>

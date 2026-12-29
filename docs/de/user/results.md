@@ -10,7 +10,7 @@ Jede Prüfung endet mit drei Schritten in der Seitenleiste: **Ergebnisse** zeigt
 
 ## Notenschlüssel {#grading-key}
 
-Der Notenschlüssel legt fest, welcher Prozentwert welche Note (1 bis 6) ergibt. Sie bearbeiten ihn im Schritt **Ergebnisse**, über der Verteilung; Änderungen zeigen sich sofort in den Diagrammen und werden mit **Speichern** gesichert, das erscheint, sobald Sie etwas ändern. Wählen Sie eine Voreinstellung oder legen Sie eigene Grenzen fest:
+Der Notenschlüssel legt fest, welcher Prozentwert welche Note (1 bis 6) ergibt. Sie bearbeiten ihn im Schritt **Ergebnisse**, neben der Verteilung (auf schmalen Bildschirmen darunter); Änderungen zeigen sich sofort in den Diagrammen und werden mit **Speichern** gesichert, das erscheint, sobald Sie etwas ändern. Wählen Sie eine Voreinstellung oder legen Sie eigene Grenzen fest:
 
 | Voreinstellung | Note 4 ab |
 |---|---|
@@ -52,7 +52,7 @@ Abgaben, bei denen noch nicht alle Aufgaben korrigiert sind, fließen mit einem 
 
 ### Diagramme herunterladen {#charts-download}
 
-Die Schaltflächen **SVG**, **PDF** und **PNG** laden jedes Diagramm mit transparentem Hintergrund und dunkler Schrift herunter, bereit für eine helle Seite oder eine Folie. SVG und PDF sind Vektorgrafiken; PNG wird in 8K (7680 × 4320) erzeugt, auf iPads und anderen Geräten mit wenig Speicher in 4K (3840 × 2160).
+Das Download-Menü (Pfeilsymbol) jedes Diagramms speichert es als **SVG**, **PDF** oder **PNG** mit transparentem Hintergrund und dunkler Schrift, bereit für eine helle Seite oder eine Folie. SVG und PDF sind Vektorgrafiken; PNG wird in 8K (7680 × 4320) erzeugt, auf iPads und anderen Geräten mit wenig Speicher in 4K (3840 × 2160).
 
 ## Ergebnisse exportieren {#export}
 

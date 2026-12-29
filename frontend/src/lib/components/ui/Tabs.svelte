@@ -21,6 +21,8 @@
     panelId?: string;
     /** Below `sm`, show only icons (and counts); labels stay for screen readers. Every item needs an icon. */
     compact?: boolean;
+    /** One rounded track with the selected segment raised, for a few views of the same page. */
+    segmented?: boolean;
     class?: string;
   }
 
@@ -31,6 +33,7 @@
     onChange = undefined,
     panelId = undefined,
     compact = false,
+    segmented = false,
     class: className = "",
   }: Props = $props();
 
@@ -79,8 +82,12 @@
     if (!items[next]?.href) select(items[next].id);
   }
 
-  const base =
-    "inline-flex shrink-0 cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-3 text-base font-semibold whitespace-nowrap no-underline pointer-coarse:min-h-11";
+  let base = $derived(
+    segmented
+      ? "inline-flex min-h-8 flex-auto shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border-0 px-1.5 py-1 text-xs font-semibold whitespace-nowrap no-underline sm:flex-none sm:text-sm sm:px-4 pointer-coarse:min-h-11"
+      : "inline-flex shrink-0 cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-3 text-base font-semibold whitespace-nowrap no-underline pointer-coarse:min-h-11",
+  );
+  let active = $derived(segmented ? "bg-surface-raised text-content shadow-sm" : "-mb-px border-b-2 border-primary text-accent");
 </script>
 
 <div
@@ -88,14 +95,14 @@
   role="tablist"
   aria-label={label}
   tabindex="-1"
-  class="scroll-pane flex overflow-x-auto overflow-y-hidden border-b border-line {className}"
+  class="scroll-pane flex overflow-x-auto overflow-y-hidden {segmented ? 'max-w-full gap-0.5 rounded-xl bg-surface-track p-0.5 sm:w-fit' : 'border-b border-line'} {className}"
   onkeydown={onKeydown}
 >
   {#each items as item (item.id)}
     {@const selected = item.id === value}
     {@const state = selected
-      ? "-mb-px border-b-2 border-primary text-accent"
-      : "text-muted hover:text-content"}
+      ? active
+      : "bg-transparent text-muted hover:text-content"}
     {#if item.href}
       <a
         href={item.href}
@@ -107,7 +114,7 @@
         class="{base} {state} {compact ? 'flex-1 justify-center sm:flex-none' : ''}"
         onclick={() => select(item.id)}
       >
-        {#if item.icon}<Icon icon={item.icon} />{/if}<span class={compact ? "sr-only sm:not-sr-only" : ""}>{item.label}</span>{#if item.count !== undefined}<span
+        {#if item.icon}<span class={segmented ? "hidden sm:inline" : ""}><Icon icon={item.icon} /></span>{/if}<span class={compact ? "sr-only sm:not-sr-only" : ""}>{item.label}</span>{#if item.count !== undefined}<span
             class="rounded-md bg-surface-inset px-1.5 text-sm font-normal text-muted">{item.count}</span
           >{/if}
       </a>
@@ -122,7 +129,7 @@
         class="{base} {state} {compact ? 'flex-1 justify-center sm:flex-none' : ''}"
         onclick={() => select(item.id)}
       >
-        {#if item.icon}<Icon icon={item.icon} />{/if}<span class={compact ? "sr-only sm:not-sr-only" : ""}>{item.label}</span>{#if item.count !== undefined}<span
+        {#if item.icon}<span class={segmented ? "hidden sm:inline" : ""}><Icon icon={item.icon} /></span>{/if}<span class={compact ? "sr-only sm:not-sr-only" : ""}>{item.label}</span>{#if item.count !== undefined}<span
             class="rounded-md bg-surface-inset px-1.5 text-sm font-normal text-muted">{item.count}</span
           >{/if}
       </button>

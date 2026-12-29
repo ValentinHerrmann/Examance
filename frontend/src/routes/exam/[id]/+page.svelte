@@ -35,7 +35,6 @@
   import { capabilitiesStore, featuresStore } from "#lib/stores/capabilities";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
-  import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { t, translate, type TranslationKey } from "#lib/i18n";
   import { Alert, Button, Card, ConfirmDialog, Menu, MenuItem, PageShell, SaveStatus, StatStrip, actionIcons } from "#lib/components/ui";
   import KeepStatisticsOption from "#lib/components/stats/KeepStatisticsOption.svelte";
@@ -195,15 +194,6 @@
   <ExamPageHeader {examId} step="overview" title={$t("exam.sidebar.overview")} hint={subtitle || undefined} next={false}>
     {#snippet actions()}
       {#if exam}
-        <span class="inline-flex items-center gap-1">
-          <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.export} onClick={() => (exportOpen = true)}>
-            {$t("exam.overview.backup")}
-          </Button>
-          <InfoTip text={$t("exam.overview.backupHint")} />
-        </span>
-        {#if $moduleOn("exam_timer")}
-          <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
-        {/if}
         {#if sharingEnabled}
           {@const current = exam}
           <SharingButtons
@@ -221,6 +211,11 @@
         {/if}
         <Menu label={$t("exam.overview.more")} icon={actionIcons.more} align="end">
           {#snippet children({ close })}
+            <!-- Its explanation opens the dialog itself. -->
+            <MenuItem icon={actionIcons.export} onSelect={() => { close(); exportOpen = true; }}>{$t("exam.overview.backup")}</MenuItem>
+            {#if $moduleOn("exam_timer")}
+              <MenuItem icon={faStopwatch} onSelect={() => { close(); if (exam) timer?.open(exam); }}>{$t("export.timer.action")}</MenuItem>
+            {/if}
             <MenuItem icon={actionIcons.duplicate} disabled={isDuplicating} onSelect={() => { close(); void duplicateExam(); }}>
               {$t("common.duplicate")}
             </MenuItem>
@@ -253,7 +248,12 @@
     <div class="text-muted">{$t("exam.page.loading")}</div>
   {:else if exam}
     <!-- The details are edited in place: the page has the room, a dialog would only hide them (issue #212). -->
-    <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
+      <!-- Only what the step badges don't already show. -->
+      <Card padded={false} class="@container">
+        <StatStrip items={figures.map(([labelKey, value]) => ({ label: $t(labelKey), value: String(value) }))} columns="grid-cols-2 @md:grid-cols-3" />
+      </Card>
+
       <Card title={$t("exam.overview.details")}>
         {#snippet actions()}<SaveStatus status={detailsStatus} />{/snippet}
         <ExamDetailsForm
@@ -264,12 +264,7 @@
         />
       </Card>
 
-      <Card title={$t("exam.overview.keyFigures")}>
-        <!-- Only what the workflow badges below don't already show. -->
-        <StatStrip layout="rows" items={figures.map(([labelKey, value]) => ({ label: $t(labelKey), value: String(value) }))} />
-      </Card>
-
-      <Card class="lg:col-span-2" title={$t("exam.overview.workflow")}>
+      <Card title={$t("exam.overview.workflow")}>
         <ExamStepLinks {examId} {progress} layout="stepper" digitalGrading={exam?.digitalGrading} />
       </Card>
     </div>

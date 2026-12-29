@@ -80,7 +80,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Empty lists and "nothing here yet" → `ui/EmptyState`. Progress of long work (determinate or not) → `ui/ProgressBar` (`thin` for small notices). "Copy" buttons → `utils/copyState.svelte.ts` `createCopyState` (`copy(text)`, `reset()` when the copied text changes).
 - A floating panel kept inside the viewport → `utils/floating.ts` `clampToViewport` (`ui/Menu`, `ui/Popover`, `ui/Tooltip`, `common/SuggestInput`). A generated element id → `$props.id()` (prefix it for readability), never a counter or `Math.random()`.
 - Whether a main link is the current section, and the data/LaTeX indicator texts → `layout/mainNav.ts` (`isNavActive`, `DATA_PLACE_KEYS`, `LATEX_PLACE_KEYS`; navbar and drawer). The module switch tree, compact for the admin's block list → `modules/ModuleToggles` (`compact`).
-- Tab strip → `ui/Tabs`; give it `panelId` and wrap the content in `ui/TabPanel` (same id, the strip's `value`) so screen readers pair tab and panel (`students/StudentImport`, `collected/ScoreImportDialog`).
+- Tab strip → `ui/Tabs` (`segmented` for a few views of one page); give it `panelId` and wrap the content in `ui/TabPanel` (same id, the strip's `value`) so screen readers pair tab and panel (`students/StudentImport`, `collected/ScoreImportDialog`).
 - Field hint, error and required state reach the control through `ui/Field` (`aria-describedby`, `aria-invalid`, `aria-required`, set on the element with the field's id).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
@@ -112,7 +112,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Default `Badge` size for one region → `ui/BadgeScope` (the card's chip row).
 - Text order in lists people read → `compareText` (`utils/listSort.ts`, natural, case-insensitive); byte-stable order (hashes, fingerprints, cache keys) → `compareCodeUnits` (`utils/compare.ts`); a bare `sort()` is a Sonar bug (S2871).
 - Comparing passkey ids → `sameCredential` (`services/keyEnvelopeService.ts`); one spelling for hashes → `canonicalCredentialId` (`crypto/keyEnvelope.ts`). Key copies carry standard base64, the passkey list and the browser base64url.
-- Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
+- Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason, or `reveal`s them with the first selection; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
 - Writing an existing library exercise → `exerciseRepository.update(id, patch)` (one PATCH, queued offline; never `save()`, whose create POST answers 409 first); a free variant key in a target group (moves) → `exercise-library/groupExercises.ts` `freeVariantKey` (#469).
 - Multi-item field edits → `common/BulkEditDialog` + `lib/bulk/bulkEdit.ts` (exams: `dashboard/ExamBulkActions`, which also owns the exam list's single delete and export; exercise groups: `exercise-library/BulkGroupFlow`, group metadata only through `saveGroupMetadata`; #261).
 - Write queues → `utils/writeQueue.svelte.ts`; long-press → `utils/longPress.ts`.

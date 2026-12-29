@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import { setContext, tick } from "svelte";
   import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
-  import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
+  import { faChevronDown, faSpinner } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
 
   /** Dropdown menu: trigger button plus a `role="menu"` panel of <MenuItem>s. Outside click and Escape close it (Escape refocuses the trigger); arrows/Home/End move between items. Trigger styled via `triggerClass`. The panel is fixed and placed from the trigger, so scroll containers never clip it. */
@@ -15,6 +15,8 @@
     /** Extra classes for the visible label, e.g. `hidden 2xl:inline`. */
     labelClass?: string;
     chevron?: boolean;
+    /** Work started from the menu is running: the trigger's icon turns into a spinner. */
+    busy?: boolean;
     align?: "start" | "end";
     triggerClass?: string;
     panelClass?: string;
@@ -27,6 +29,7 @@
     showLabel = true,
     labelClass = "",
     chevron = true,
+    busy = false,
     align = "end",
     triggerClass = "inline-flex min-h-10 items-center gap-2 rounded-md border border-line-strong bg-surface-raised px-3 py-2 text-sm text-content hover:bg-surface-inset pointer-coarse:min-h-11",
     panelClass = "",
@@ -136,12 +139,13 @@
     class={triggerClass}
     aria-haspopup="menu"
     aria-expanded={open}
+    aria-busy={busy || undefined}
     aria-label={label}
     title={label}
     onclick={() => (open ? close(false) : show())}
     onkeydown={onTriggerKeydown}
   >
-    {#if icon}<Icon {icon} />{/if}
+    {#if busy}<Icon icon={faSpinner} spin />{:else if icon}<Icon {icon} />{/if}
     {#if showLabel}<span class="truncate {labelClass}">{label}</span>{/if}
     {#if chevron}<Icon icon={faChevronDown} class="text-xs opacity-70" />{/if}
   </button>

@@ -56,6 +56,7 @@
   <div class="text-muted">
     {#if isFullyGraded || gradedCount === 0}
       <span title={$t("grading.summary.percentTotalTitle")}><strong class="text-content tabular-nums">{$fmt.percent(percentTotal, 0)}</strong></span>
+      {#if gradeDetail && isFullyGraded}· {gradeLabelText(gradeDetail.label, $t)}{/if}
     {:else}
       <span title={$t("grading.summary.percentGradedTitle")}><strong class="text-content tabular-nums">{$fmt.percent(percentGraded, 0)}</strong> {$t("grading.summary.percentGraded")}</span>
       ·

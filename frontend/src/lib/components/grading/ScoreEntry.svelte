@@ -73,10 +73,10 @@
         <span class="text-sm font-bold text-content">{exerciseTag(ex)}</span>
         <!-- MC answers are checked in their own tab, never in the narrow score card (issue #367). -->
         {#if locked && submissionId}
-          <CrossLink href={mcCheckHref(examId, { submissionId, exerciseId: ex.id, queue: "all" })} title={$t("grading.scoreEntry.mcCheckHint")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
+          <CrossLink href={mcCheckHref(examId, { submissionId, exerciseId: ex.id, queue: "all" })} title={$t("grading.scoreEntry.mcCheckHint")} class="text-xs pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
         {:else if mc && $moduleOn("omr")}
           <!-- No reading the MC check could open: its overview, and the score is typed here. -->
-          <CrossLink href={mcCheckHref(examId)} title={$t("grading.scoreEntry.mcCheckNoReading")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
+          <CrossLink href={mcCheckHref(examId)} title={$t("grading.scoreEntry.mcCheckNoReading")} class="text-xs pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
         {/if}
       {/snippet}
     </ScoreRow>

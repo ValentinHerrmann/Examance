@@ -129,9 +129,9 @@
     <EmptyState title={$t("dashboard.examList.noResults")} />
   </Card>
 {:else}
-  <div class="flex flex-col gap-4 xl:gap-6">
+  <div class="flex flex-col gap-5 xl:gap-6">
     {#each sections as section (section.key)}
-      <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
+      <CollapsibleSection grouped title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
         {#each section.items as exam (exam.id)}
           {@render card(exam)}
         {/each}
@@ -145,6 +145,7 @@
       {@const stats = examStatsMap.get(exam.id)}
       {@const isExpanded = !!expandedExams[exam.id]}
       <ExpandableCard
+        row
         title={exam.title || $t("dashboard.examList.untitledExam")}
         expanded={isExpanded}
         onToggle={() => onToggleExam(exam.id)}
@@ -153,7 +154,7 @@
         preview={(exam.datum || exam.createdAt) && !titleStates(exam, exam.datum) ? preview : undefined}
       >
         {#snippet badges()}
-          <ExamSummary {exam} {stats} part="badges" />
+          <ExamSummary {exam} {stats} part="facts" />
           {#if hasSeveralVersions(exam)}
             <Badge severity="secondary">{$t("dashboard.examList.versionsCount", { count: versionsOf(exam).length })}</Badge>
           {/if}

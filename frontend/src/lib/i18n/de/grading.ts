@@ -11,12 +11,10 @@ export const grading = {
     },
     header: {
         examFallback: 'Prüfung',
-        examTypeFallback: 'Prüfung',
         classLabel: 'Klasse:',
         subjectLabel: 'Fach:',
         anonymousStudent: 'Anonyme:r Schüler:in #{index} von {total}',
         idPrefix: 'ID:',
-        gradeLabel: 'Note:',
     },
     workspace: {
         scorePanel: 'Bewertung',

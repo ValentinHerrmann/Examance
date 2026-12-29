@@ -139,11 +139,6 @@
   let gradedMaxPoints = $derived(totals.gradedMaxPoints);
   let gradeDetailSoFar = $derived(totals.gradeSoFar);
   let calculatedGradeDetail = $derived(totals.grade);
-  let calculatedGrade = $derived(
-    calculatedGradeDetail
-      ? { grade: calculatedGradeDetail.grade, label: calculatedGradeDetail.label }
-      : null
-  );
 
   onMount(async () => {
     await awaitSessionReady();
@@ -605,7 +600,6 @@
       {exercises}
       {currentIndex}
       {currentSub}
-      {calculatedGrade}
       gradeDetail={gradeDetailSoFar}
       {isFullyGraded}
       {sumGradedScores}

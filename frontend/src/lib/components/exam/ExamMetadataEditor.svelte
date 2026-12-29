@@ -232,7 +232,7 @@
     onReset={() => (editTitle = generatedTitle)}
   />
   <!-- The course row first (issue #374): the course and the values it fills, shown as text with a pen so they read as filled in, not typed. -->
-  <div class="mb-2.5 grid grid-cols-2 items-start gap-x-3 gap-y-2.5 rounded-md bg-surface-sunken p-2 @lg:grid-cols-6 @2xl:grid-cols-12">
+  <div class="mb-3 grid xl:mb-4 grid-cols-2 items-start gap-x-3 gap-y-3 border-y border-line py-3 xl:py-4 @lg:grid-cols-6 @2xl:grid-cols-12">
     {#if $moduleOn("courses")}<CoursePicker compact emphasize class="{field} col-span-2 @2xl:col-span-3" value={editCourseId} onChange={pickCourse} onResolve={(c) => (linkedCourse = c)} />{/if}
     <OverridableText
       variant="field"
@@ -292,33 +292,12 @@
       onReset={() => (editCourse = linked ? linked.title.slice(0, 50) : "")}
     />
   </div>
-  <!-- 12 columns on wide cards: short fields (number) get narrow cells (issue #212). -->
-  <div class="mb-1 grid grid-cols-2 items-start gap-x-3 gap-y-2.5 @lg:grid-cols-6 @2xl:grid-cols-12">
-    <SuggestField compact id="editTestart" class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.testart")} storageKey="exam.testart" bind:value={editTestart} maxlength={100} />
-    <Field compact class="{field} @2xl:col-span-1" label={$t("exam.metadataEditor.nr")} forId="editNr">
+  <!-- What the exam is, then its times; 12 columns on wide cards, so each group is one row (issue #212). -->
+  <div class="mb-3 grid xl:mb-4 grid-cols-2 items-start gap-x-3 gap-y-3 @lg:grid-cols-6 @2xl:grid-cols-12">
+    <SuggestField compact id="editTestart" class="{field} @lg:col-span-4 @2xl:col-span-3" label={$t("exam.metadataEditor.testart")} storageKey="exam.testart" bind:value={editTestart} maxlength={100} />
+    <Field compact class="{field} @lg:col-span-2 @2xl:col-span-1" label={$t("exam.metadataEditor.nr")} forId="editNr">
       {#snippet children({ id })}
         <input {id} type="text" bind:value={editNr} maxlength={10} class={input} />
-      {/snippet}
-    </Field>
-    <SuggestField compact id="editLehrernachname" class="{field} @lg:col-span-3 @2xl:col-span-2" label={$t("exam.metadataEditor.lehrernachname")} storageKey="exam.lehrernachname" bind:value={editLehrernachname} maxlength={100} />
-    <Field compact class="{field} @lg:col-span-2 @2xl:col-span-2" label={$t("exam.metadataEditor.datum")} forId="editDatumDate" hint={datumUnclear ? $t("exam.metadataEditor.datumUnclear") : undefined}>
-      {#snippet children({ id })}
-        <input {id} type="text" bind:value={editDatumDate} oninput={handleDatumChange} placeholder="14.08.2026" class={input} />
-      {/snippet}
-    </Field>
-    <Field compact class="{field} @lg:col-span-2" label={$t("exam.metadataEditor.dauer")} forId="editDauer" hint={legacyDauer && !durationInvalid ? $t("exam.metadataEditor.dauerLegacy", { text: legacyDauer }) : undefined} error={durationInvalid ? $t("exam.metadataEditor.dauerInvalid") : undefined}>
-      {#snippet children({ id })}
-        <input {id} type="text" inputmode="numeric" bind:value={durationText} oninput={handleDurationInput} aria-invalid={durationInvalid ? "true" : undefined} placeholder="30" class={input} />
-      {/snippet}
-    </Field>
-    <Field compact class="{field} @lg:col-span-2" label={$t("exam.metadataEditor.reading")} info={$t("exam.metadataEditor.readingHint")} forId="editReading" error={readingInvalid ? $t("exam.metadataEditor.readingInvalid") : undefined}>
-      {#snippet children({ id })}
-        <input {id} type="text" inputmode="numeric" bind:value={readingText} oninput={handleReadingInput} aria-invalid={readingInvalid ? "true" : undefined} placeholder="0" class={input} />
-      {/snippet}
-    </Field>
-    <Field compact class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.retentionUntil")} info={$t("exam.metadataEditor.retentionHint")} forId="editRetention" error={retentionInvalid ? $t(retentionMessage[retentionInvalid], retentionLimits) : undefined}>
-      {#snippet children({ id })}
-        <input {id} type="date" bind:value={editRetentionUntil} aria-invalid={retentionInvalid ? "true" : undefined} class={input} />
       {/snippet}
     </Field>
     <SuggestField
@@ -331,8 +310,31 @@
       bind:value={editTopic}
       maxlength={200}
       placeholder={$t("exam.metadataEditor.topicPlaceholder")}
-      class="{field} col-span-2 @2xl:col-span-5"
+      class="{field} col-span-2 @lg:col-span-3 @2xl:col-span-5"
     />
+    <SuggestField compact id="editLehrernachname" class="{field} col-span-2 @lg:col-span-3 @2xl:col-span-3" label={$t("exam.metadataEditor.lehrernachname")} storageKey="exam.lehrernachname" bind:value={editLehrernachname} maxlength={100} />
+  </div>
+  <div class="border-t border-line pt-3 xl:pt-4 grid grid-cols-2 items-start gap-x-3 gap-y-3 @lg:grid-cols-6 @2xl:grid-cols-12">
+    <Field compact class="{field} @lg:col-span-3 @2xl:col-span-3" label={$t("exam.metadataEditor.datum")} forId="editDatumDate" hint={datumUnclear ? $t("exam.metadataEditor.datumUnclear") : undefined}>
+      {#snippet children({ id })}
+        <input {id} type="text" bind:value={editDatumDate} oninput={handleDatumChange} placeholder="14.08.2026" class={input} />
+      {/snippet}
+    </Field>
+    <Field compact class="{field} @lg:col-span-3 @2xl:col-span-3" label={$t("exam.metadataEditor.dauer")} forId="editDauer" hint={legacyDauer && !durationInvalid ? $t("exam.metadataEditor.dauerLegacy", { text: legacyDauer }) : undefined} error={durationInvalid ? $t("exam.metadataEditor.dauerInvalid") : undefined}>
+      {#snippet children({ id })}
+        <input {id} type="text" inputmode="numeric" bind:value={durationText} oninput={handleDurationInput} aria-invalid={durationInvalid ? "true" : undefined} placeholder="30" class={input} />
+      {/snippet}
+    </Field>
+    <Field compact class="{field} @lg:col-span-3 @2xl:col-span-3" label={$t("exam.metadataEditor.reading")} info={$t("exam.metadataEditor.readingHint")} forId="editReading" error={readingInvalid ? $t("exam.metadataEditor.readingInvalid") : undefined}>
+      {#snippet children({ id })}
+        <input {id} type="text" inputmode="numeric" bind:value={readingText} oninput={handleReadingInput} aria-invalid={readingInvalid ? "true" : undefined} placeholder="0" class={input} />
+      {/snippet}
+    </Field>
+    <Field compact class="{field} @lg:col-span-3 @2xl:col-span-3" label={$t("exam.metadataEditor.retentionUntil")} info={$t("exam.metadataEditor.retentionHint")} forId="editRetention" error={retentionInvalid ? $t(retentionMessage[retentionInvalid], retentionLimits) : undefined}>
+      {#snippet children({ id })}
+        <input {id} type="date" bind:value={editRetentionUntil} aria-invalid={retentionInvalid ? "true" : undefined} class={input} />
+      {/snippet}
+    </Field>
   </div>
 {/snippet}
 

@@ -18,8 +18,8 @@
 
   interface Props {
     exam: ExamRecord;
-    /** "badges" renders only the header badges (for ExpandableCard's badges slot). */
-    part?: "badges" | "body";
+    /** "badges" renders only the header badges (for ExpandableCard's badges slot), "facts" the same facts as one quiet line of text. */
+    part?: "badges" | "facts" | "body";
     stats?: ExamBadgeStats | undefined;
     /** Undefined = not requested yet (shown as loading). */
     exercises?: LazyEntry<ExerciseRecord[]> | undefined;
@@ -36,6 +36,17 @@
   let versionLists = $derived(
     used?.status === "ready" ? versionsOf(exam).map((version) => ({ version, exercises: exercisesOfVersion(used.value, exam, version.id) })) : []
   );
+  // A fact the title already states is left out, as with the badges.
+  let facts = $derived.by(() => {
+    const course = examCourse(exam);
+    const said = [
+      course && !titleStates(exam, course) && $t("dashboard.examList.classLabel", { course }),
+      ...[exam.fach, exam.testart, exam.topic].map((v) => (titleStates(exam, v) ? "" : v)),
+      stats && stats.avgScore !== null && $t("dashboard.examList.averageScore", { score: $fmt.number(stats.avgScore) }),
+      stats && stats.count > 0 && $t("dashboard.examList.gradedCount", { count: stats.count }),
+    ];
+    return said.filter(Boolean) as string[];
+  });
   let severalVersions = $derived(hasSeveralVersions(exam));
 
   const SOURCE_LABEL = {
@@ -46,7 +57,9 @@
   } as const satisfies Record<LogoSource, TranslationKey>;
 </script>
 
-{#if part === "badges"}
+{#if part === "facts"}
+  {#if facts.length}<span class="min-w-0 text-sm text-muted wrap-anywhere">{facts.join(" · ")}</span>{/if}
+{:else if part === "badges"}
   {@const courseLabel = examCourse(exam)}
   <!-- A tag never repeats what the title already says. -->
   {#if courseLabel && !titleStates(exam, courseLabel)}

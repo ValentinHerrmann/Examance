@@ -10,7 +10,7 @@ Each exam ends with three steps in the sidebar: **Results** shows the grade dist
 
 ## Grading key {#grading-key}
 
-The grading key decides which percentage earns which grade (1 to 6). You edit it on the **Results** step, above the distribution; changes show in the charts immediately and are stored with **Save**, which appears once you change something. Choose a preset or set your own thresholds:
+The grading key decides which percentage earns which grade (1 to 6). You edit it on the **Results** step, beside the distribution (below it on narrow screens); changes show in the charts immediately and are stored with **Save**, which appears once you change something. Choose a preset or set your own thresholds:
 
 | Preset | Grade 4 from |
 |---|---|
@@ -52,7 +52,7 @@ Submissions where not every exercise is graded yet are included with a **provisi
 
 ### Download charts {#charts-download}
 
-The **SVG**, **PDF** and **PNG** buttons download each chart with a transparent background and dark text, ready for a light page or a slide. SVG and PDF are vector graphics; PNG is rendered at 8K (7680 × 4320), on iPads and other devices with little memory at 4K (3840 × 2160).
+The download menu (arrow icon) of each chart saves it as **SVG**, **PDF** or **PNG** with a transparent background and dark text, ready for a light page or a slide. SVG and PDF are vector graphics; PNG is rendered at 8K (7680 × 4320), on iPads and other devices with little memory at 4K (3840 × 2160).
 
 ## Export results {#export}
 

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { gradeLabelText } from "#lib/analytics/gradeLabel";
   import type { ExamRecord, SubmissionRecord } from "#lib/db/schema";
-  import { examCourse } from "#lib/utils/examLabel";
+  import { examCourse, titleStates } from "#lib/utils/examLabel";
   import { t } from "#lib/i18n";
   import { faArrowLeft, faChevronLeft, faChevronRight, faForwardFast } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, SaveStatus } from "#lib/components/ui";
@@ -18,7 +17,6 @@
     currentIndex: number;
     submissionsLength: number;
     currentSub: SubmissionRecord | undefined;
-    calculatedGrade: { grade: string; label: string } | null;
     /** The autosave's state, next to the student it belongs to (issue #233). */
     saveStatus: AutosaveStatus;
     /** An exercise pass (issue #236): the position counts the pass's students. */
@@ -46,7 +44,6 @@
     currentIndex,
     submissionsLength,
     currentSub,
-    calculatedGrade,
     saveStatus,
     unit = null,
     backHref,
@@ -59,6 +56,17 @@
     onNextUngraded,
     nextUngradedDisabled = false
   }: Props = $props();
+
+  // The title says most of it; the grade stands in the score card.
+  let facts = $derived.by(() => {
+    if (!exam) return [];
+    const course = examCourse(exam);
+    return [
+      titleStates(exam, exam.testart) ? "" : exam.testart,
+      !course || titleStates(exam, course) ? "" : `${$t("grading.header.classLabel")} ${course}`,
+      !exam.fach || titleStates(exam, exam.fach) ? "" : `${$t("grading.header.subjectLabel")} ${exam.fach}`
+    ].filter(Boolean);
+  });
 
   // Only exams printed in several versions show which one this booklet is.
   let versionLabel = $derived(exam && currentSub && hasSeveralVersions(exam) ? findVersion(exam, currentSub.versionId).label : null);
@@ -84,32 +92,31 @@
 </script>
 
 <div
-  class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-sunken px-3 py-1 {lead ? '' : 'lg:flex-nowrap lg:py-0'}"
+  class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-bar px-3 py-1 {lead ? '' : 'lg:flex-nowrap lg:py-0'}"
 >
-  <div class="flex min-w-0 items-center gap-3">
+  <div class="flex min-w-0 items-center gap-3 {lead ? '' : 'w-full sm:w-auto'}">
     <Button
       href={backHref}
       size="sm"
       variant="outlined"
       severity="secondary"
       icon={faArrowLeft}
+      class="pointer-coarse:min-w-11"
       title={$t("grading.pass.backTitle")}
-    >{$t("grading.pass.back")}</Button>
+    ><span class="sr-only sm:not-sr-only">{$t("grading.pass.back")}</span></Button>
     {#if lead}
       {@render lead()}
     {:else}
-      <div class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
+      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap">
         <h1 class="m-0 min-w-0 overflow-hidden text-ellipsis text-base font-semibold text-content">{exam?.title || $t("grading.header.examFallback")}</h1>
-        <span class="text-xs text-muted">
-          {exam?.testart || $t("grading.header.examTypeFallback")} • {$t("grading.header.classLabel")} {(exam ? examCourse(exam) : "") || "-"} • {$t("grading.header.subjectLabel")} {exam?.fach || "-"}
-        </span>
+        {#if facts.length}<span class="text-xs text-muted">{facts.join(" • ")}</span>{/if}
       </div>
       <!-- A pass shows them in its lead, beside the parts switch. -->
       <div class="flex shrink-0 items-center gap-3"><GradingViewSwitches /></div>
     {/if}
   </div>
 
-  <div class="flex shrink-0 items-center justify-center gap-1">
+  <div class="flex min-w-0 items-center justify-center gap-1 {score || next ? 'shrink-0' : 'w-full sm:w-auto sm:shrink-0 lg:mx-auto'}">
     <Button
       size="sm"
       variant="outlined"
@@ -121,14 +128,17 @@
       title={$t("grading.actions.prevKey")}
       ariaLabel={$t("grading.actions.prev")}
     />
-    <div class="flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface-raised px-3 py-0.5 text-xs">
+    <!-- On phones the ID stands under the anonymous number, so the row fits. -->
+    <div class="flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface-raised px-3 py-0.5 text-xs">
+      <div class="min-w-0 leading-tight whitespace-normal sm:contents">
       <span class="font-semibold text-content">{$t(unit ? "grading.pass.studentOf" : "grading.header.anonymousStudent", { index: currentIndex + 1, total: submissionsLength })}</span>
-      <InfoTip text={$t("help.tips.blindGrading")} topic="grading" />
-      <span class="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-muted" title={displayId}>
+      <span class="font-mono text-xs whitespace-nowrap text-muted sm:order-1 sm:rounded-sm sm:bg-surface-sunken sm:px-1.5 sm:py-0.5" title={displayId}>
         {$t("grading.header.idPrefix")}{displayId.length > 10 ? `${displayId.substring(0, 10)}…` : displayId || "–"}
       </span>
+      </div>
+      <InfoTip text={$t("help.tips.blindGrading")} topic="grading" />
       {#if versionLabel}
-        <Badge size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
+        <Badge size="xs" class="sm:order-2">{$t("versions.badge", { label: versionLabel })}</Badge>
       {/if}
     </div>
     {#if score}
@@ -154,6 +164,7 @@
         variant="outlined"
         severity="secondary"
         icon={faForwardFast}
+        class="pointer-coarse:min-w-11"
         disabled={nextUngradedDisabled}
         onClick={onNextUngraded}
         title={nextUngradedDisabled ? $t("grading.actions.noMoreUngraded") : $t("grading.actions.nextUngraded")}
@@ -161,16 +172,6 @@
       ><span class="hidden lg:inline">{$t("grading.actions.nextUngraded")}</span></Button>
     {/if}
     <SaveStatus status={saveStatus} />
-  </div>
-
-  <div class="flex flex-wrap items-center gap-2">
-    {#if calculatedGrade}
-      <Badge severity="info">
-        {$t("grading.header.gradeLabel")}
-        <strong class="mx-1 text-base">{calculatedGrade.grade}</strong>
-        ({gradeLabelText(calculatedGrade.label, $t)})
-      </Badge>
-    {/if}
   </div>
 </div>
 {@render note?.()}

@@ -9,49 +9,68 @@
  * Tailwind v4 drops theme variables not spelled out in source, and some are only read at runtime (charts, canvas). */
 @theme static {
   /* Surfaces: the gray canvas with white tiles is the Artemis shell look. */
-  --color-surface-base: #e9ecef;
+  --color-surface-base: #dfe7ef;
   --color-surface-raised: #ffffff;
-  --color-surface-sunken: #f8fafc;
-  --color-surface-inset: #f1f5f9;
-  --color-surface-viewer: #cfd6df;
+  --color-surface-sunken: #f3f7fa;
+  --color-surface-inset: #e9eff5;
+  /* Track of a segmented control (`ui/Tabs` `segmented`): darker than the page it sits on. */
+  --color-surface-track: #cfdae5;
+  --color-surface-viewer: #c5d1de;
   /* Printed paper: previews of what goes on the sheet (exam logo). Same in dark mode. */
   --color-paper: #ffffff;
   /* Ink on the always-white paper of page sketches (Layout step, issue #272): dark in both themes. */
   --color-ink: #1a1a1a;
+  /* Lightly tinted areas between canvas and tiles: sidebar and footer, tool headers, table heads, key figures, quiet buttons. */
+  --color-surface-nav: #eef3f8;
+  --color-surface-bar: #eef3f8;
+  --color-table-head: #f1f5f9;
+  --color-stat-strip: #f7fafc;
+  --color-quiet: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface-raised));
+
+  /* Rounder than Tailwind's defaults; `float` is for panels lying over content. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-float: 0.875rem;
+  /* Tiles use `shadow-sm`, floating panels `shadow-md`; both switch with the theme. */
+  --shadow-sm: var(--tile-shadow);
+  --shadow-md: var(--float-shadow);
   --color-control: #ffffff;
   /* Text fields' border: darker than tiles', so a field reads as one (issue #272). */
-  --color-control-line: #94a3b8;
+  --color-control-line: #71829a;
 
-  --color-line: #e2e8f0;
-  --color-line-strong: #cbd5e1;
+  --color-line: #d9e2eb;
+  --color-line-strong: #bccad8;
   --color-line-hover: #94a3b8;
 
   /* Text. `muted` reaches AA on surfaces, not on the canvas. `subtle` is an
      alias kept for the chart code; new code uses `muted`. */
   --color-content: #334155;
-  --color-muted: #556274;
-  --color-subtle: #556274;
+  --color-muted: #4f5d6f;
+  --color-subtle: #4f5d6f;
 
   /* `accent` is the link / active-tab colour; `primary` is the fill. Never use
      a fill as text colour. */
   --color-accent: #1f5c9a;
   --color-primary: #3779b4;
   --color-primary-contrast: #ffffff;
-  --color-focus: #3e8acc;
+  --color-focus: #245f98;
 
-  --color-highlight: #ecf3fa;
-  --color-highlight-strong: #d8e7f5;
+  --color-highlight: #d9e6f3;
+  --color-highlight-strong: #cadcee;
   --color-on-highlight: #1f5c9a;
 
   --color-disabled: #e2e8f0;
   --color-tooltip: #334155;
   --color-backdrop: rgb(15 23 42 / 0.5);
 
-  /* The navbar is the same dark slate in both themes. */
-  --color-navbar: #353d47;
+  /* The navbar is dark slate in both themes. */
+  --color-navbar: #36434f;
   --color-navbar-muted: rgb(255 255 255 / 0.7);
   --color-navbar-content: #ffffff;
   --color-navbar-hover: rgb(255 255 255 / 0.1);
+  --color-navbar-active: rgb(255 255 255 / 0.13);
 
   /* State families: `x` is the fill, `x-contrast` text on that fill, `x-fg`
      the state colour used as text on a surface. */
@@ -102,30 +121,42 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-surface-base: #22272e;
-  --color-surface-raised: #16191d;
-  --color-surface-sunken: #101214;
-  --color-surface-inset: #262b31;
-  --color-surface-viewer: #0d0f12;
-  --color-control: #1f242a;
-  --color-control-line: #5e6a78;
+  --tile-shadow: 0 1px 2px rgb(0 0 0 / 0.22), 0 6px 16px -6px rgb(0 0 0 / 0.35);
+  --float-shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 28px -8px rgb(0 0 0 / 0.6);
+  --grade-ink: #ffffff;
+  --grade-share: 52%;
 
-  --color-line: #2c3238;
-  --color-line-strong: #434c56;
+  --color-surface-base: #16202a;
+  --color-surface-raised: #202d39;
+  --color-surface-sunken: #1b2732;
+  --color-surface-inset: #2a3a49;
+  --color-surface-track: #101921;
+  --color-surface-viewer: #10181f;
+  --color-surface-nav: #1e2b37;
+  --color-surface-bar: #1e2b37;
+  --color-table-head: #293b4b;
+  --color-stat-strip: #293b4b;
+  --color-control: #233545;
+  --color-control-line: #7a8fa3;
+
+  --color-line: #2d4153;
+  --color-line-strong: #486075;
   --color-line-hover: #5e6a78;
 
   --color-content: #f1f3f5;
-  --color-muted: #8f9baa;
-  --color-subtle: #8f9baa;
+  --color-muted: #a9b8c7;
+  --color-subtle: #a9b8c7;
 
-  --color-accent: #7fb1dc;
+  --color-navbar: #283947;
+
+  --color-accent: #8bbae2;
   --color-primary: #65a1d6;
   --color-primary-contrast: #16191d;
   --color-focus: #7fb1dc;
 
-  --color-highlight: #232f3b;
-  --color-highlight-strong: #293a49;
-  --color-on-highlight: #dedede;
+  --color-highlight: #2b4761;
+  --color-highlight-strong: #345675;
+  --color-on-highlight: #e4eef7;
 
   --color-disabled: #343a42;
   --color-tooltip: #343a42;
@@ -136,7 +167,7 @@
   --color-danger-fg: #ef8b80;
   --color-success: #00bc8c;
   --color-success-contrast: #00231a;
-  --color-success-fg: #00bc8c;
+  --color-success-fg: #24cc9f;
   --color-warning: #f39c12;
   --color-warning-contrast: #362203;
   --color-warning-fg: #f39c12;
@@ -161,6 +192,12 @@
   --z-toast: 3000;
 
   color-scheme: light;
+
+  --tile-shadow: 0 1px 2px rgb(30 48 71 / 0.05), 0 4px 14px -4px rgb(30 48 71 / 0.09);
+  --float-shadow: 0 1px 3px rgb(30 48 71 / 0.1), 0 10px 26px -8px rgb(30 48 71 / 0.24);
+  /* A grade colour used as text is mixed with this ink, or pale yellow is unreadable on a light tile. */
+  --grade-ink: #1b2530;
+  --grade-share: 42%;
 }
 
 html {
@@ -205,7 +242,8 @@ body {
   [role="menuitem"],
   [role="tab"],
   a.touch-target,
-  select {
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]) {
     min-height: 2.75rem;
   }
 }
@@ -254,7 +292,8 @@ body {
     text-align: start;
     font-weight: 600;
     white-space: nowrap;
-    background-color: var(--color-surface-raised);
+    color: var(--color-muted);
+    background-color: var(--color-table-head);
     border-bottom: 1px solid var(--color-line-strong);
     vertical-align: bottom;
   }

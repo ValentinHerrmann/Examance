@@ -10,10 +10,12 @@
     count?: number;
     open: boolean;
     onToggle: (open: boolean) => void;
+    /** One rounded group with hairlines between its rows instead of separate cards. */
+    grouped?: boolean;
     children: Snippet;
   }
 
-  let { title, count, open, onToggle, children }: Props = $props();
+  let { title, count, open, onToggle, grouped = false, children }: Props = $props();
 
   const uid = $props.id();
   const bodyId = `collapsible-section-${uid}`;
@@ -36,7 +38,7 @@
     </button>
   </h2>
   {#if open}
-    <div id={bodyId} class="flex flex-col gap-2 xl:gap-3">
+    <div id={bodyId} class={grouped ? "divide-y divide-line overflow-hidden rounded-xl bg-surface-raised shadow-sm" : "flex flex-col gap-2 xl:gap-3"}>
       {@render children()}
     </div>
   {/if}

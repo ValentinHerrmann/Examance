@@ -23,4 +23,4 @@
 {:else}
   <span class="{big} text-info-fg">{text[stamp.key]}</span>
 {/if}
-{#if label}<span class="text-xs font-semibold">{$t(`grading.toolbar.${stamp.key}`)}</span>{/if}
+{#if label}<span class="text-[0.6875rem] leading-4 font-semibold tracking-tight">{$t(`grading.toolbar.${stamp.key}`)}</span>{/if}

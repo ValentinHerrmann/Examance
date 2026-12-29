@@ -49,7 +49,7 @@
   let topics = $derived(withSelected(topicOptions, selectedTopic));
 </script>
 
-<div class="flex min-w-0 flex-col gap-4">
+<div class="flex min-w-0 flex-col gap-3">
   <div data-filter-section="search">
     <TextInput type="text" placeholder={searchPlaceholder} aria-label={$t("common.filters.search")} bind:value={searchQuery} />
   </div>
@@ -57,7 +57,7 @@
   {#if sortOptions.length > 0}
     <div class="flex min-w-0 flex-col gap-1 text-sm text-content" data-filter-section="sort">
       <label class="text-muted" for="{id}-sort">{$t("common.sort.label")}</label>
-      <Select id="{id}-sort" bind:value={sortKey}>
+      <Select size="sm" class="px-2! pointer-coarse:min-h-11 pointer-coarse:text-base" id="{id}-sort" bind:value={sortKey}>
         {#each sortOptions as option (option.value)}
           <option value={option.value}>{option.label}</option>
         {/each}
@@ -69,7 +69,7 @@
     {#if grades.length > 0}
       <div class="flex min-w-0 flex-col gap-1 text-sm text-content" data-filter-section="grade">
         <label class="text-muted" for="{id}-grade">{$t("common.filters.grade")}</label>
-        <Select id="{id}-grade" bind:value={selectedGrade}>
+        <Select size="sm" class="px-2! pointer-coarse:min-h-11 pointer-coarse:text-base" id="{id}-grade" bind:value={selectedGrade}>
           <option value="ALL">{$t("common.filters.allGrades")}</option>
           {#each grades as g}
             <option value={g}>{$t("common.filters.gradeOption", { grade: g })}</option>
@@ -81,7 +81,7 @@
     {#if subjects.length > 0}
       <div class="flex min-w-0 flex-col gap-1 text-sm text-content" data-filter-section="subject">
         <label class="text-muted" for="{id}-subject">{$t("common.filters.subject")}</label>
-        <Select id="{id}-subject" bind:value={selectedSubject}>
+        <Select size="sm" class="px-2! pointer-coarse:min-h-11 pointer-coarse:text-base" id="{id}-subject" bind:value={selectedSubject}>
           <option value="ALL">{$t("common.filters.allSubjects")}</option>
           {#each subjects as s}
             <option value={s}>{s}</option>
@@ -93,7 +93,7 @@
     {#if topics.length > 0}
       <div class="flex min-w-0 flex-col gap-1 text-sm text-content sm:col-span-2 lg:col-span-1 xl:col-span-2" data-filter-section="topic">
         <label class="text-muted" for="{id}-topic">{$t("common.filters.topic")}</label>
-        <Select id="{id}-topic" bind:value={selectedTopic}>
+        <Select size="sm" class="px-2! pointer-coarse:min-h-11 pointer-coarse:text-base" id="{id}-topic" bind:value={selectedTopic}>
           <option value="ALL">{$t("common.filters.allTopics")}</option>
           {#each topics as topic}
             <option value={topic}>{topic}</option>

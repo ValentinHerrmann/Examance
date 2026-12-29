@@ -2,7 +2,7 @@
   import { moduleOn } from "#lib/modules/modules";
   import { faAnglesLeft, faAnglesRight, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { examCourse } from "#lib/utils/examLabel";
+  import { examCourse, titleStates } from "#lib/utils/examLabel";
   import { minWidth } from "#lib/stores/viewport";
   import { sidebarPreference, setSidebarCollapsed, type ExamNavContext } from "#lib/stores/shell";
   import { Icon, Tooltip } from "#lib/components/ui";
@@ -28,17 +28,19 @@
   let items = $derived(examNavItems(context.examId, pathname, context.exam?.digitalGrading, $moduleOn));
   let exam = $derived(context.exam);
   let course = $derived(exam ? examCourse(exam) : "");
-  let metaLines = $derived(exam ? [exam.testart, [course, exam.fach].filter(Boolean).join(", "), exam.datum].filter(Boolean) : []);
+  // The page's heading names the exam: only facts its title leaves out are listed here.
+  let metaLines = $derived(exam ? [exam.testart, course, exam.fach, exam.datum].filter((v): v is string => !!v && !titleStates(exam, v)) : []);
 </script>
 
 <aside
-  class="hidden shrink-0 flex-col border-r border-line bg-surface-raised transition-[width] duration-200 motion-reduce:transition-none lg:flex {collapsed
+  class="hidden shrink-0 flex-col border-r border-line bg-surface-nav transition-[width] duration-200 motion-reduce:transition-none lg:flex {collapsed
     ? 'w-16'
     : 'w-56'}"
   aria-label={$t("exam.sidebar.label")}
 >
-  <div class="flex flex-col gap-2 border-b border-line px-2 py-3">
-    <Tooltip text={$t("exam.sidebar.back")} placement="right" disabled={!collapsed} wrapperClass="flex w-full">
+  <div class="border-b border-line px-2 py-2">
+    <div class="flex items-center">
+    <Tooltip text={$t("exam.sidebar.back")} placement="right" disabled={!collapsed} wrapperClass="flex min-w-0 flex-1">
       <a
         href="/exams"
         class="flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted no-underline hover:bg-surface-inset hover:text-content pointer-coarse:min-h-11"
@@ -48,14 +50,13 @@
         {#if !collapsed}<span class="truncate">{$t("exam.sidebar.back")}</span>{/if}
       </a>
     </Tooltip>
-    {#if !collapsed && exam}
-      <div class="flex items-start gap-1 pl-3">
-        <div class="min-w-0 flex-1">
-          {#each metaLines as line}
-            <p class="m-0 truncate text-xs text-muted" title={line}>{line}</p>
-          {/each}
-        </div>
-        <InfoTip text={$t("exam.sidebar.legend")} label={$t("exam.sidebar.legendLabel")} />
+    {#if !collapsed && exam}<InfoTip text={$t("exam.sidebar.legend")} label={$t("exam.sidebar.legendLabel")} />{/if}
+    </div>
+    {#if !collapsed && metaLines.length}
+      <div class="px-3 pb-1">
+        {#each metaLines as line}
+          <p class="m-0 truncate text-xs text-muted" title={line}>{line}</p>
+        {/each}
       </div>
     {/if}
   </div>
@@ -65,7 +66,7 @@
       {#each items as item (item.step)}
         {#if item.branch === "B"}
           <!-- B replaces 5A–7A: a separator says so before it. -->
-          <li aria-hidden="true" class="flex items-center gap-2 px-3 py-0.5 text-xs text-muted" title={$t("exam.sidebar.orHint")}>
+          <li aria-hidden="true" class="flex items-center gap-2 px-3 py-1.5 text-xs leading-none text-muted" title={$t("exam.sidebar.orHint")}>
             <span class="h-px flex-1 bg-line"></span>{#if !collapsed}<span>{$t("exam.sidebar.or")}</span><span class="h-px flex-1 bg-line"></span>{/if}
           </li>
         {/if}

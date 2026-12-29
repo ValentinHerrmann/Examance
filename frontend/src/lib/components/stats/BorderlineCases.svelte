@@ -56,7 +56,7 @@
             <span class="truncate text-right">{$t('stats.borderline.col.boundary')}</span>
             <span class="truncate text-right">{$t('stats.borderline.col.distance')}</span>
           </div>
-          <ul class="flex flex-col gap-1">
+          <ul class="m-0 list-none divide-y divide-line border-t border-line p-0">
             {#each group.items as c (c.submissionId + c.side)}
               {@const index = indexOf.get(c.submissionId) ?? 0}
               <li>
@@ -64,7 +64,7 @@
                   href={$moduleOn('onscreen_grading') ? gradeHref(examId, { submissionId: c.submissionId }) : `${examHref(examId)}/manual`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="{ROW} rounded-md border border-line px-2 py-1.5 text-xs tabular-nums sm:px-3 sm:text-sm hover:border-line-strong hover:bg-surface-sunken"
+                  class="{ROW} px-2 py-1.5 text-xs pointer-coarse:min-h-11 tabular-nums sm:px-3 sm:text-sm hover:bg-surface-sunken"
                   title={$fmt.percent(c.percentage / 100, 1)}
                   aria-label={$t('stats.borderline.openAria', { index })}
                 >

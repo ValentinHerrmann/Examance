@@ -19,6 +19,8 @@
     /** With `onSelect`, a list-selection checkbox sits before the title (issue #261); its clicks never toggle the card. */
     selected?: boolean;
     onSelect?: (on: boolean) => void;
+    /** A row of a grouped list (`CollapsibleSection grouped`): no box of its own, tighter padding. */
+    row?: boolean;
   }
 
   let {
@@ -32,11 +34,14 @@
     footer,
     selected = false,
     onSelect,
+    row = false,
   }: Props = $props();
 
   const uid = $props.id();
   const bodyId = `expandable-card-${uid}`;
   let showPreview = $derived(!expanded && !!preview);
+  let rowTone = $derived(selected ? "bg-highlight" : "hover:bg-surface-sunken");
+  let closedCorners = $derived(expanded ? "" : "rounded-b-xl");
 
   let rowEl = $state<HTMLElement>();
   let titleEl = $state<HTMLElement>();
@@ -93,9 +98,9 @@
   });
 </script>
 
-<div class="rounded-xl border border-line bg-surface-raised">
+<div class={row ? "" : "rounded-xl border border-line bg-surface-raised"}>
   <div
-    class="flex cursor-pointer items-start gap-2 rounded-t-xl px-3 py-3 transition-colors hover:bg-highlight xl:gap-3 xl:px-4 xl:py-4 {expanded ? '' : 'rounded-b-xl'}"
+    class="flex cursor-pointer items-start gap-2 px-3 transition-colors xl:gap-3 xl:px-4 {row ? `py-2 xl:py-2.5 ${rowTone}` : `rounded-t-xl py-3 hover:bg-highlight xl:py-4 ${closedCorners}`}"
     role="presentation"
     onclick={onToggle}
   >
@@ -104,10 +109,10 @@
         <Checkbox checked={selected} onChange={onSelect} aria-label={title} />
       </span>
     {/if}
-    <div class="flex min-w-0 flex-1 flex-col gap-2">
+    <div class="flex min-w-0 flex-1 flex-col {row ? 'gap-0.5' : 'gap-2'}">
       <!-- Row 1: the title, then the preview pills and actions; both get their own rows when sharing one would squeeze the title (utils/titleRowLayout). -->
       <div bind:this={rowEl} class="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1">
-        <h3 class="m-0 min-w-0 text-base font-semibold wrap-anywhere text-content xl:text-lg {showPreview && stacked ? 'basis-full' : 'flex-1'}">
+        <h3 class="m-0 min-w-0 text-base font-semibold wrap-anywhere text-content {row ? '' : 'xl:text-lg'} {showPreview && stacked ? 'basis-full' : 'flex-1'}">
           <button
             bind:this={titleEl}
             type="button"
@@ -122,7 +127,7 @@
         </h3>
         {#if showPreview || actions}
           <!-- Centred in a box as tall as the title's first line (24px, 28px from xl), so pill and star (taller on touch) share its centre; baseline alignment would pick its last line. -->
-          <div class="flex min-h-6 min-w-0 items-center gap-x-2 xl:min-h-7 {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
+          <div class="flex min-h-6 min-w-0 items-center gap-x-2 xl:min-h-7 {row ? '-my-1 pointer-coarse:-my-2' : ''} {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
             {#if showPreview}
               <div
                 bind:this={pillsEl}
@@ -150,7 +155,7 @@
   </div>
 
   {#if expanded}
-    <div id={bodyId} class="rounded-b-xl border-t border-line bg-surface-sunken/30 px-3 pb-3 pt-2 xl:px-5 xl:pb-5 xl:pt-4">
+    <div id={bodyId} class="{row ? '' : 'rounded-b-xl'} border-t border-line bg-surface-sunken/30 px-3 pb-3 pt-2 xl:px-5 xl:pb-5 xl:pt-4">
       {@render body?.()}
       {#if footer}
         <div class="mt-3 flex flex-wrap justify-end gap-2 border-t border-dashed border-line pt-3">
