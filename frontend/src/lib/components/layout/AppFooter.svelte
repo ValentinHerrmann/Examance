@@ -50,7 +50,7 @@
 <!-- svelte-ignore a11y_no_redundant_roles -->
 <footer
   role="contentinfo"
-  class="mt-auto flex min-h-8 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface-raised px-4 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-xs"
+  class="mt-auto flex min-h-8 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface-nav px-4 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-xs"
 >
   <nav class="flex items-center gap-x-4" aria-label={$t("nav.legal")}>
     <a href="/legal/impressum" class={item}>{$t("nav.imprint")}</a>

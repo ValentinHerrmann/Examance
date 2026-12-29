@@ -32,7 +32,7 @@
 </script>
 
 <aside
-  class="hidden shrink-0 flex-col border-r border-line bg-surface-raised transition-[width] duration-200 motion-reduce:transition-none lg:flex {collapsed
+  class="hidden shrink-0 flex-col border-r border-line bg-surface-nav transition-[width] duration-200 motion-reduce:transition-none lg:flex {collapsed
     ? 'w-16'
     : 'w-56'}"
   aria-label={$t("exam.sidebar.label")}

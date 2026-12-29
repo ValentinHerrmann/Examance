@@ -58,7 +58,7 @@
   // Full literal class strings only: Tailwind v4 cannot see interpolated names like `bg-${severity}`.
   const solid: Record<Severity, string> = {
     primary: "border-transparent bg-primary text-primary-contrast",
-    secondary: "border-transparent bg-surface-inset text-content",
+    secondary: "border-transparent bg-quiet text-content",
     success: "border-transparent bg-success text-success-contrast",
     info: "border-transparent bg-info text-info-contrast",
     warning: "border-transparent bg-warning text-warning-contrast",

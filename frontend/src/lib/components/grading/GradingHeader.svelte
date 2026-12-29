@@ -84,7 +84,7 @@
 </script>
 
 <div
-  class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-sunken px-3 py-1 {lead ? '' : 'lg:flex-nowrap lg:py-0'}"
+  class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-bar px-3 py-1 {lead ? '' : 'lg:flex-nowrap lg:py-0'}"
 >
   <div class="flex min-w-0 items-center gap-3">
     <Button

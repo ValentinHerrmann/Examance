@@ -76,7 +76,7 @@
 
 <section
   class="z-30 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden bg-surface-raised
-    {stripped ? 'w-full' : 'rounded-md border border-line md:w-52 md:self-start md:shadow-md'} {collapsed ? '' : 'h-[70dvh] md:h-auto md:max-h-full'} {className}"
+    {stripped ? 'w-full' : 'rounded-float border border-line md:w-52 md:self-start md:shadow-md'} {collapsed ? '' : 'h-[70dvh] md:h-auto md:max-h-full'} {className}"
   aria-label={$t("grading.workspace.scorePanel")}
 >
   <!-- Folded in the solution strip, summary and the target's field share one row (issue #237). -->

@@ -30,7 +30,7 @@
 
 <!-- Docked below the canvas on phones, floating in the controls' corner from `md` up. -->
 <div
-  class="z-30 flex shrink-0 items-center justify-center gap-0.5 rounded-md border border-line bg-surface-raised p-0.5 text-xs
+  class="z-30 flex shrink-0 items-center justify-center gap-0.5 rounded-float border border-line bg-surface-raised p-0.5 text-xs
     md:absolute md:bottom-3 md:shadow-md {side === 'right' ? 'md:right-3' : 'md:left-3'}"
 >
   <Button {...btn} icon={faRotateLeft} disabled={!$gradingStore.canUndo} onClick={onUndo} title={$t("grading.toolbar.undoTitle")} ariaLabel={$t("grading.toolbar.undoTitle")} />

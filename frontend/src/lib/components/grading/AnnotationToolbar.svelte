@@ -55,7 +55,7 @@
 <!-- The wrapper takes the room the toolbox may use (the rail's height from `md`, the canvas width below); the bar inside keeps its own size. -->
 <div class="flex min-h-0 min-w-0 shrink-0 md:h-full" use:observe>
   <div
-    class="z-40 flex shrink-0 flex-row self-start {fit.dense ? 'gap-0.5' : 'gap-1'} rounded-md border border-line bg-surface-raised p-1 md:flex-col md:shadow-md"
+    class="z-40 flex shrink-0 flex-row self-start {fit.dense ? 'gap-0.5' : 'gap-1'} rounded-float border border-line bg-surface-raised p-1 md:flex-col md:shadow-md"
     data-toolbar-step={step}
     data-toolbar-dense={fit.dense}
   >

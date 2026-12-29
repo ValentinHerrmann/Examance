@@ -133,7 +133,7 @@
           class="relative flex items-center px-3 text-sm font-medium no-underline hover:text-navbar-content {isActive(
             link.href,
           )
-            ? 'text-navbar-content after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-navbar-content'
+            ? 'text-navbar-content after:absolute after:inset-x-0.5 after:inset-y-2 after:rounded-md after:bg-navbar-active'
             : 'text-navbar-muted'}"
         >
           {link.label}
