@@ -177,6 +177,13 @@ body {
   overflow: hidden;
 }
 
+/* Hidden labels are absolutely positioned: a scroll area must hold its own, or they stretch the page past its footer. */
+@layer base {
+  :where([class*="overflow-auto"], [class*="overflow-x-auto"], [class*="overflow-y-auto"]) {
+    position: relative;
+  }
+}
+
 /* One focus ring for everything keyboard-reachable (Artemis: 2px focus colour,
  * 2px offset). Components do not spell their own. */
 :focus-visible {

@@ -63,26 +63,28 @@
         {$t('stats.overallHistogram.noMaxPoints', { count: num(distribution.withoutMaxPoints) })}
       {/if}
     </p>
-    <!-- The SVG is a single image to assistive technology; the same numbers as a table. -->
-    <table class="sr-only">
-      <caption>{$t('stats.overallHistogram.title')}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{$t('stats.overallHistogram.colRange')}</th>
-          <th scope="col">{$t('stats.overallHistogram.colCount')}</th>
-          <th scope="col">{$t('stats.overallHistogram.colShare')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each columns as c}
+    <!-- The SVG is a single image to assistive technology; the same numbers as a table. The wrapper hides it: a table ignores the 1px size of `sr-only` and made the page scroll past its footer. -->
+    <div class="sr-only">
+      <table>
+        <caption>{$t('stats.overallHistogram.title')}</caption>
+        <thead>
           <tr>
-            <th scope="row">{c.lines[0]} %</th>
-            <td>{num(c.count)}</td>
-            <td>{share(c.count, distribution.counted)}</td>
+            <th scope="col">{$t('stats.overallHistogram.colRange')}</th>
+            <th scope="col">{$t('stats.overallHistogram.colCount')}</th>
+            <th scope="col">{$t('stats.overallHistogram.colShare')}</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each columns as c}
+            <tr>
+              <th scope="row">{c.lines[0]} %</th>
+              <td>{num(c.count)}</td>
+              <td>{share(c.count, distribution.counted)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   </ChartCard>
 {:else}
   <Card class={className}>
