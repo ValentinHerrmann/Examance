@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import FactorCard from "./FactorCard.svelte";
   /** The authenticator app with its backup codes. Backup codes live here because they are the authenticator's stand-in, not a separate factor. */
   import { Button } from "#lib/components/ui";
@@ -24,6 +25,7 @@
   const LOW_WATERMARK = 3;
 
   let errorMsg = $state("");
+  useTopicPanel({ onLeave: () => (errorMsg = "") });
   let showEnroll = $state(false);
   let freshCodes: string[] | null = $state.raw(null);
   let isWorking = $state(false);

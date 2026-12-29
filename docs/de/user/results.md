@@ -4,7 +4,7 @@ editLink: false
 
 # Ergebnisse und Auswertung
 
-Jede Prüfung endet mit drei Schritten in der Seitenleiste: **Ergebnisse** zeigt die Notenverteilung, Kennzahlen und Grenzfälle, **Einsicht** gibt die korrigierten Prüfungen an die Schüler:innen weiter (Reiter **An Schüler:innen senden**, siehe [Ergebnisse teilen](#share)) und sammelt ihre Einsprüche (Reiter **Einsprüche**), und **Export** exportiert Übersichtsblatt, korrigierte Prüfungen und mehr für Ihre Unterlagen, siehe [Prüfung archivieren](#archive). Die **Auswertung** in der Navigationsleiste fasst mehrere Prüfungen zusammen. Beide lesen dieselben verschlüsselten Ergebnisse; auf dem Server wird nichts berechnet.
+Jede Prüfung endet mit drei Schritten in der Seitenleiste: **Ergebnisse** zeigt die Notenverteilung, Kennzahlen und Grenzfälle, **Einsicht** gibt die korrigierten Prüfungen an die Schüler:innen weiter (Reiter **An Schüler:innen senden**, siehe [Ergebnisse teilen](#share)) und sammelt ihre Einsprüche (Reiter **Einsprüche**), und **Export** exportiert Übersichtsblatt, korrigierte Prüfungen und mehr für Ihre Unterlagen, siehe [Export](#archive). Die **Auswertung** in der Navigationsleiste fasst mehrere Prüfungen zusammen. Beide lesen dieselben verschlüsselten Ergebnisse; auf dem Server wird nichts berechnet.
 
 ![Prüfungsergebnisse](../../screenshots/pitch/08-results.jpg)
 
@@ -63,10 +63,11 @@ Der **CSV-Export** der Noten, zum Beispiel für die Notenverwaltung der Schule, 
 | Teil | Enthält |
 |---|---|
 | **Korrigierte Scans (PDF)** | jede Abgabe mit eingezeichneten Korrekturen und [ausgefüllten Punktekästchen](./grading#score-boxes); auch teilweise korrigierte (Dateiname mit `_teilweise`, unkorrigierte mit `_unkorrigiert`); der Name steht in Rot oben auf jeder Seite |
-| **LaTeX-Quelltext** | eine eigene ZIP mit Prüfung und Lösung, ihren Dateien und dem Logo, bereit für Overleaf (Compiler XeLaTeX); nur mit diesem Teil lässt sich die ZIP später (ohne Ergebnisse) wieder importieren |
-| **Kompilierte Angabe und Lösung (PDF)** | die Blätter mit Angabe und Lösung (das Kompilieren kann etwas dauern) |
+| **Alle korrigierten Arbeiten in einer PDF (zum Ausdrucken)** | eine Datei, nach Namen sortiert |
 | **Zusammenfassung (PDF)** | Metadaten, Notenschlüssel in Punkten und Prozent, Durchschnitt, das kombinierte Diagramm und die Schülerliste mit Punkten und Noten, teilweise korrigierte hervorgehoben |
 | **Noten (CSV)** | Excel-kompatible Notenliste |
+| **Kompilierte Angabe und Lösung (PDF)** | die Blätter mit Angabe und Lösung (das Kompilieren kann etwas dauern) |
+| **LaTeX-Quelltext** | eine eigene ZIP mit Prüfung und Lösung, ihren Dateien und dem Logo, bereit für Overleaf (Compiler XeLaTeX); nur mit diesem Teil lässt sich die ZIP später (ohne Ergebnisse) wieder importieren |
 
 ::: warning Klarnamen, unverschlüsselt
 CSV und ZIP enthalten **Klarnamen** und sind **nicht verschlüsselt**. Bewahren Sie sie nur an sicheren Orten auf und löschen Sie sie nach der Verwendung. Jeder ZIP-Export wird protokolliert.
@@ -84,13 +85,22 @@ Jede heruntergeladene Datei einer Prüfung beginnt mit dem Prüfungsdatum, damit
 
 Der Reiter **An Schüler:innen senden** im Schritt **Einsicht** gibt jedem:jeder Schüler:in die korrigierte Prüfung. Er ist eine Seite mit vier nummerierten Schritten: 1 die Schüler:innen, 2 der Weg (Zettel zum Austeilen, E-Mail, Artemis oder Mebis-Dateien) mit seiner Einrichtung und der Sprache der Nachricht, 3 Schutz und Optionen (Linkschutz, Schlüssel bzw. Code in der Nachricht, Musterlösung, Notenschlüssel, Klassenstatistik, Gültigkeit), 4 Vorschau und Versand; die Schaltfläche zum Senden bleibt unten sichtbar. Darunter stehen die aktiven Links, die sich widerrufen lassen, alle auf einmal mit **Alle Links widerrufen**. Einzelheiten: [Korrigierte Prüfungen mit Schüler:innen teilen](./students#share-results).
 
-## Prüfung archivieren {#archive}
+## Die Seite Export {#archive}
 
-Der Schritt **Export** sammelt, was Sie für Ihre Unterlagen aufbewahren möchten. Das **Übersichtsblatt der Ergebnisse** (Prüfungsdaten, Notenschlüssel, Statistik und das Ergebnis jeder Person) sehen Sie als Vorschau und laden es einzeln als PDF herunter. Jede Karte hat dieselben Symbole im Kopf (der Name erscheint beim Darüberfahren): den Download-Pfeil, ausgegraut, solange es die Datei noch nicht gibt, und die Kreispfeile zum Erstellen bzw. Aktualisieren. Daneben fasst **Alle korrigierten Arbeiten (Druck-PDF)** alle korrigierten Scans mit eingebrannten Anmerkungen in einer nach Namen sortierten Datei zusammen, fertig zum Ausdrucken für die Ablage; mit **Jede Arbeit auf einem neuen Blatt beginnen** fängt beim beidseitigen Druck jede Arbeit auf einer Vorderseite an. Sie entsteht erst mit **PDF erstellen**, weil dafür jeder Scan gelesen wird. Zuletzt wählen Sie per Häkchen, was in ein ZIP kommt: korrigierte Prüfungen (einzeln und/oder alle in einer Druck-PDF), LaTeX-Code, erstellte PDFs, das Übersichtsblatt und die Noten als CSV. Der letzte Eintrag, **Wieder importierbare Sicherung (passwortgeschützt, eigene Datei)**, lädt zusätzlich eine `.examance-exam`-Datei herunter, die Examance wieder importieren kann (siehe [Sicherung und Übertragung](./backup#exam-backup)); dafür vergeben Sie ein Passwort. Das ZIP enthält personenbezogene Daten Ihrer Schüler:innen; bewahren Sie es so sorgfältig auf wie die Prüfung selbst.
+Der Schritt **Export** sammelt, was Sie für Ihre Unterlagen aufbewahren möchten.
+
+**Archiv als ZIP** ist die Hauptaufgabe der Seite. Haken Sie an, was hineinkommt: zuerst die Ergebnisse (**Korrigierte Scans (PDF)**, **Alle korrigierten Arbeiten in einer PDF (zum Ausdrucken)**, **Zusammenfassung (PDF)**, **Noten (CSV)**), zuletzt die Quellen (**Kompilierte Angabe und Lösung (PDF)**, **LaTeX-Quelltext**). Am Anfang ist alles Verfügbare angehakt. Mit **Zusätzlich eine Sicherung** kommt eine eigene, passwortgeschützte Datei dazu, die Examance wieder importieren kann (siehe [Sicherung und Übertragung](./backup#exam-backup)). Dann starten Sie mit **ZIP herunterladen**. Ist der Export fertig, nennt die Seite den Dateinamen. Das ZIP enthält personenbezogene Daten Ihrer Schüler:innen und ist nicht verschlüsselt. Bewahren Sie es so sorgfältig auf wie die Prüfung selbst.
+
+**Einzelne PDFs** stehen auf breiten Bildschirmen daneben, sonst darunter:
+
+- **Übersichtsblatt der Ergebnisse** (Prüfungsdaten, Notenschlüssel, Statistik und die Ergebnisse aller Schüler:innen).
+- **Alle korrigierten Arbeiten (Druck-PDF)**: alle korrigierten Scans mit eingebrannten Anmerkungen in einer nach Namen sortierten Datei. Unter **Druckoptionen** wählen Sie, ob jede Arbeit auf einem neuen Blatt beginnt oder die Arbeiten direkt hintereinander stehen. Gibt es Einsprüche, wählen Sie dort auch, wie sie mitgedruckt werden. Diesen Teil gibt es nur, wenn die Funktion Scans eingeschaltet ist.
+
+Beide Dateien entstehen erst, wenn Sie **PDF erstellen** wählen. Danach zeigt die Seite eine Vorschau, **PDF herunterladen** und **Neu erstellen**. Ändern Sie eine Druckoption, ist die alte Druck-PDF veraltet: Die Seite meldet **Einstellungen geändert, neu erstellen.** und bietet sie nicht mehr an.
 
 ## Auswertung über mehrere Prüfungen {#analytics}
 
-Die **Auswertung** fasst mehrere Prüfungen zusammen und zeigt, wie sich Ergebnisse über die Zeit, über Jahrgänge und über Fächer entwickeln.
+Die **Auswertung** fasst mehrere Prüfungen zusammen. Die Seite zeigt zuerst, was Aufmerksamkeit braucht: die Kennzahlen, Hinweise, die [Aufgaben](#topics), die [Varianten](#variant-fairness), das Histogramm und unten die Statistiken gelöschter Prüfungen. Solange keine Abgabe bewertet ist, steht dort **Noch nichts ausgewertet** mit **Zu den Prüfungen**; die Statistiken gelöschter Prüfungen bleiben sichtbar. Lässt sich die Seite nicht laden, wählen Sie **Erneut versuchen**.
 
 Das **Histogramm der Gesamtergebnisse** ordnet alle vollständig korrigierten Abgaben nach dem Anteil der Maximalpunkte ihrer Prüfung in 5-%-Bereiche ein. Wie die Statistik einer Prüfung zeigt es Notenbereiche, Mittelwert, Median, Standardabweichung und eine Normalverteilungskurve. Weil die Prüfungen verschiedene Notenschlüssel haben können, folgen Farben und Bereiche einem einheitlichen Referenzschlüssel (linear, bestanden ab 40 %).
 
@@ -107,9 +117,11 @@ Sie überdauern die Ergebnisse: Endet die Aufbewahrungsfrist einer Prüfung und 
 - **Meine persönlichen Statistiken löschen** auf der Statistikseite einer Prüfung entfernt sie, sobald keine Ergebnisse mehr vorhanden sind.
 - Die passwortgeschützte Sicherung nimmt sie mit.
 
-### Themen und Wissenslücken {#topics}
+### Aufgaben mit schwachen Ergebnissen {#topics}
 
-Die **Themen-Heatmap** zeigt, wo wiederholt Punkte verloren gehen, unabhängig von einer einzelnen Prüfung: ein Hinweis darauf, was im Unterricht zu wiederholen ist.
+Die Tabelle **Qualität der Aufgaben und Fragen** beginnt mit den schwächsten Aufgaben. Jede Zeile nennt Themenschlagwort, Prüfungen, durchschnittliche Punktzahl und Qualitätsstatus. Die Prüfungen sind Links (eine gelöschte Prüfung steht nur als Text da), und der Name der Aufgabe öffnet die Aufgabe. Die Kennzahl **Auffällige Aufgaben (< 60%)** führt zu dieser Tabelle, sobald sie größer als 0 ist; liegt keine Aufgabe darunter, sagt die Tabelle das. Gibt es Aufgaben ohne Bewertung, blendet **Alle Aufgaben anzeigen (inkl. unbewertet)** sie ein. Jede Tabelle hat dafür ihren eigenen Schalter.
+
+Von den Ergebnissen einer Prüfung führt **Auffällige Aufgaben** direkt hierher, wenn die Funktion Auswertungen eingeschaltet ist.
 
 ### Variantenfairness {#variant-fairness}
 

@@ -57,6 +57,8 @@ for (const theme of THEMES) {
           mainV: main ? main.scrollHeight - main.clientHeight : 0,
           outside,
           h1: document.querySelectorAll('h1').length,
+          // Hidden content below the last footer lets the page scroll on into nothing.
+          belowFooter: main ? Math.round(main.scrollHeight - main.scrollTop - ([...main.querySelectorAll('footer')].at(-1)?.getBoundingClientRect().bottom ?? NaN) + main.getBoundingClientRect().top) : NaN,
           theme: document.documentElement.dataset.theme,
         };
       });
@@ -66,10 +68,15 @@ for (const theme of THEMES) {
       expect.soft(m.mainH, `${where}: .app-main overflows horizontally ${m.outside.join(' | ')}`).toBeLessThanOrEqual(1);
       expect.soft(m.outside, `${where}: elements stick out of the viewport`).toEqual([]);
       expect.soft(m.h1, `${where}: number of h1`).toBe(1);
+      if (Number.isFinite(m.belowFooter)) expect.soft(m.belowFooter, `${where}: empty scroll space below the footer`).toBeLessThanOrEqual(1);
       expect.soft(m.theme, `${where}: <html data-theme>`).toBe(theme);
       // No sliver scrolling (frontend/CLAUDE.md): a page fits or scrolls by real content.
       if (SLIVER_CHECKED.includes(projectName())) {
         expect.soft(m.mainV === 0 || m.mainV >= SLIVER_MIN, `${where}: .app-main scrolls by only ${m.mainV}px`).toBe(true);
+      }
+      // The buttons of a course page once pushed its open tab out of a tablet's view.
+      if (route.name.startsWith('course-')) {
+        await expect.soft(page.locator('.app-main [aria-current="page"], .app-main [role=tab][aria-selected=true]').first(), `${where}: open tab in view`).toBeInViewport({ ratio: 0.95 });
       }
     }
   });

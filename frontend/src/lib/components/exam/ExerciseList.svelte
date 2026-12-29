@@ -12,7 +12,7 @@
   import { variantOf, versionOf } from '#lib/components/exam/ExerciseLabel.svelte';
   import PageBreakDivider from '#lib/components/exam/PageBreakDivider.svelte';
   import { t } from '#lib/i18n';
-  import { faArrowUp, faArrowDown, faCodeBranch, faPlus, faTag, faXmark } from '@fortawesome/free-solid-svg-icons';
+  import { faArrowUp, faArrowDown, faCodeBranch, faTag, faXmark } from '@fortawesome/free-solid-svg-icons';
   import InfoTip from '#lib/components/help/InfoTip.svelte';
   import { Badge, Button, Card, Icon, SaveStatus, actionIcons } from '#lib/components/ui';
   import { IDLE_SAVE, type AutosaveStatus } from '#lib/utils/autosave';
@@ -31,6 +31,8 @@
     examItems?: ExamItemRef[];
     onRemove: (exerciseId: string) => void;
     onAddExercises?: (() => void) | undefined;
+    /** Fills the "add exercises" button of an empty list while that is the page's main task. */
+    addFilled?: boolean;
     onMoveUp?: ((index: number) => void) | undefined;
     onMoveDown?: ((index: number) => void) | undefined;
     onMoveExamItem?: ((index: number, direction: "up" | "down") => void) | undefined;
@@ -52,6 +54,7 @@
     examItems = [],
     onRemove,
     onAddExercises = undefined,
+    addFilled = true,
     onMoveUp = undefined,
     onMoveDown = undefined,
     onMoveExamItem = undefined,
@@ -175,20 +178,17 @@
     <!-- Guidance behind ⓘ, like the Print step (issue #228). -->
     <InfoTip text={$t("exam.exerciseList.info")} />
     {#if onAddExercises && totalItemCount > 0}
-      <Button size="sm" icon={actionIcons.add} onClick={onAddExercises}>{$t("exam.exerciseList.addExercises")}</Button>
+      <Button size="sm" variant="outlined" icon={actionIcons.add} onClick={onAddExercises}>{$t("exam.exerciseList.addExercises")}</Button>
     {/if}
   {/snippet}
 
   {#if totalItemCount === 0}
-    <!-- The first step as a tile: what to do and the one action that does it. -->
+    <!-- The first step as a box: what to do and the one action that does it. -->
     {#if onAddExercises}
-      <button type="button" class="flex w-full cursor-pointer items-start gap-3 rounded-md border border-dashed border-line-strong bg-surface-sunken p-4 text-left hover:border-line-hover" onclick={onAddExercises}>
-        <Icon icon={faPlus} class="mt-0.5 shrink-0 text-accent" />
-        <span class="min-w-0">
-          <span class="block font-medium text-content">{$t("exam.exerciseList.addExercises")}</span>
-          <span class="block text-sm text-muted">{$t("exam.exerciseList.emptyText")}</span>
-        </span>
-      </button>
+      <div class="flex flex-col items-start gap-3 rounded-md border border-dashed border-line-strong bg-surface-sunken p-4">
+        <p class="m-0 text-sm text-muted">{$t("exam.exerciseList.emptyText")}</p>
+        <Button variant={addFilled ? "solid" : "outlined"} icon={actionIcons.add} onClick={onAddExercises}>{$t("exam.exerciseList.addExercises")}</Button>
+      </div>
     {:else}
       <p class="m-0 rounded-md border border-dashed border-line-strong py-4 xl:p-8 text-center text-muted">{$t("exam.exerciseList.empty")}</p>
     {/if}

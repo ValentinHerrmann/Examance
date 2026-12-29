@@ -14,14 +14,17 @@
     /** Instead of contacts: the list's raw text, for readers of other lists (grades, issue #375). */
     onText?: (text: string, source: string) => void;
     /** Overrides of the class-list wording for such readers. */
+    /** The typed or pasted text; bind it to keep it while this is unmounted (another source tab). */
+    text?: string;
+    /** `outlined` once another button leads the dialog. */
+    variant?: "solid" | "outlined";
     texts?: { fileHint?: string; pasteLabel?: string; pasteHint?: string; placeholder?: string };
   }
 
-  let { disabled = false, mode = "file", onContacts, onText, texts = {} }: Props = $props();
+  let { disabled = false, mode = "file", onContacts, onText, text: pasted = $bindable(""), variant = "solid", texts = {} }: Props = $props();
 
   let fileInput: HTMLInputElement | undefined = $state();
   let error = $state("");
-  let pasted = $state("");
 
   async function picked(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -60,7 +63,7 @@
   {#if mode === "file"}
     <p class="m-0 text-sm text-muted">{texts.fileHint ?? $t("lms.file.hint")}</p>
     <div class="mt-1">
-      <Button size="sm" icon={faFileCsv} {disabled} onClick={() => fileInput?.click()}>{$t("lms.file.pick")}</Button>
+      <Button size="sm" {variant} icon={faFileCsv} {disabled} onClick={() => fileInput?.click()}>{$t("lms.file.pick")}</Button>
     </div>
   {:else}
     <div class="flex flex-col gap-2">
@@ -70,7 +73,7 @@
         {/snippet}
       </Field>
       <div>
-        <Button size="sm" disabled={disabled || !pasted.trim()} onClick={applyPasted}>{$t("lms.paste.apply")}</Button>
+        <Button size="sm" {variant} disabled={disabled || !pasted.trim()} onClick={applyPasted}>{$t("lms.paste.apply")}</Button>
       </div>
     </div>
   {/if}

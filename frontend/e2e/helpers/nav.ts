@@ -1,5 +1,6 @@
 /** App-shell navigation (header, menus, footer, help, exam tab strip). A shell redesign must only require changes HERE: selectors prefer landmarks, roles and catalog-derived names. */
 import type { Download, Locator, Page } from '@playwright/test';
+import { topicAnchor, type SettingsTopicId } from '../../src/lib/settings/sections';
 import { expect } from './guards';
 import { DEFAULT_LOCALE, label, labelExact, type Locale } from './i18n';
 
@@ -163,6 +164,14 @@ export async function gotoSettings(page: Page): Promise<void> {
     await page.getByRole('menuitem', { name: label('nav.settings', undefined, locale) }).click();
   }
   await page.waitForURL((url) => url.pathname === '/settings');
+}
+
+/** Opens a topic of the settings page: its link from `lg`, the select below. */
+export async function openSettingsTopic(page: Page, id: SettingsTopicId): Promise<void> {
+  const link = page.locator(`nav a[href="#${topicAnchor(id)}"]`);
+  if (await link.isVisible()) await link.click();
+  else await page.locator('#settings-topic').selectOption(id);
+  await page.waitForURL((url) => url.hash === `#${topicAnchor(id)}`);
 }
 
 /** The in-app manual page (`/help`), not the help panel. */

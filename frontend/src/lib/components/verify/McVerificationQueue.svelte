@@ -17,6 +17,8 @@
     queueTag: string;
     /** With several versions each row names its submission's version (issues #339, #348). */
     exam?: Pick<ExamRecord, "id" | "versions"> | null;
+    /** The item whose button is the page's one filled button. */
+    filledItem?: McDetectionItem | null;
   }
 
   let {
@@ -26,7 +28,8 @@
     studentProgress = new Map(),
     emptyMessage,
     queueTag,
-    exam = null
+    exam = null,
+    filledItem = null
   }: Props = $props();
 
   let versioned = $derived(exam && hasSeveralVersions(exam) ? exam : null);
@@ -91,7 +94,7 @@
               </div>
 
               <div class="flex items-center gap-2 self-start sm:self-auto">
-                <Button size="sm" href={mcCheckHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: queueTag })}>{$t("scanning.queue.verifyItem")}</Button>
+                <Button size="sm" variant={item === filledItem ? "solid" : "outlined"} href={mcCheckHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: queueTag })}>{$t("scanning.queue.verifyItem")}</Button>
                 <Button size="sm" variant="outlined" severity="secondary" title={$t("scanning.queue.openGrading")} href={gradeHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId })}>
                   {$t("scanning.queue.canvas")}
                 </Button>

@@ -1,6 +1,7 @@
 import { beforeNavigate, goto } from "$app/navigation";
 import { get } from "svelte/store";
-import { sessionStore } from "./session";
+import { isUnlocked, sessionStore } from "./session";
+import { askConfirm } from "./appDialogs";
 import { translate } from "#lib/i18n";
 import { parseShareLink, SHARE_PATH } from "#lib/sharing/shareCrypto";
 import { SIGNUP_PATH } from "#lib/sharing/signupCrypto";
@@ -8,7 +9,9 @@ import { toBase64url } from "#lib/crypto/aesGcm";
 
 /** Registers a navigation guard that warns about unsaved changes (sessionStore's isDirty flag). Call once at app init. */
 export function registerNavigationGuard(): void {
-  beforeNavigate(({ cancel }) => {
+  beforeNavigate(({ cancel, from, to }) => {
+    // Another anchor of the same page (settings topics) leaves nothing.
+    if (from && to && from.url.pathname === to.url.pathname && from.url.search === to.url.search && from.url.hash !== to.url.hash) return;
     const session = get(sessionStore);
     if (session.isDirty) {
       if (!confirm(translate("common.unsavedChangesConfirm"))) {
@@ -31,6 +34,23 @@ export function resumeNavigation(target: URL, delta?: number): void {
   if (delta) history.go(delta);
   else if (target.origin !== location.origin) location.href = target.href;
   else void goto(target);
+}
+
+/** Asks before the page is left while *active* holds; closing the tab gets the browser's own prompt. Lock and sign-out pass, and so does a move within the page. Call during component init; it ends with the component. */
+export function guardLeave(active: () => boolean, ask: () => Parameters<typeof askConfirm>): void {
+  let leaving = false;
+  beforeNavigate((nav) => {
+    const target = nav.to?.url;
+    if (leaving || !active() || !mayGuardLeave(get(isUnlocked), target)) return;
+    if (nav.type !== "leave" && target && nav.from?.url.origin === target.origin && nav.from.url.pathname === target.pathname) return;
+    nav.cancel();
+    if (nav.type === "leave" || !target) return;
+    void askConfirm(...ask()).then((leave) => {
+      if (!leave) return;
+      leaving = true;
+      resumeNavigation(target, nav.type === "popstate" ? nav.delta : undefined);
+    });
+  });
 }
 
 /** True for a grading view: /grade within an exam with a student (`submissionId`), the full review (`view`) or an exercise pass (`exercise`, issue #236); the bare /grade is the grading start page. */

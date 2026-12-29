@@ -12,10 +12,11 @@ const PROJECTS = ['desktop', 'laptop-150', 'ipad-portrait', 'ipad-landscape', 'p
 
 for (const theme of THEMES) {
   test(`@screens screenshots (${theme})`, async ({ page }) => {
+    test.setTimeout(240_000); // as the layout spec: every main route in one test
     const project = test.info().project.name;
     test.skip(!PROJECTS.includes(project), 'screens run on the review devices only');  // NOSONAR: conditional per-device skip, reason given
     await pinTheme(page, theme);
-    const examId = await seedWorkspace(page);
+    const examId = await seedWorkspace(page, { course: true });
     const shot = (name: string) => `test-results/screens/${project}/${theme}-${name}.png`;
 
     for (const route of mainRoutes(examId)) {

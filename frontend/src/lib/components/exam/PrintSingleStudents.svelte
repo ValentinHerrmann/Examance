@@ -46,12 +46,12 @@
 </script>
 
 <li class="flex min-w-0 flex-col gap-2 rounded-xl border border-line bg-surface-raised p-4">
-  <div class="flex items-start justify-between gap-3">
-    <div class="min-w-0 flex-1">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-48 flex-1">
       <h3 class="m-0 flex items-center gap-1.5 text-base font-semibold"><Icon icon={faNoteSticky} class="text-muted" />{$t("exam.print.extra.title")}</h3>
       <p class="m-0 mt-0.5 text-sm text-muted">{$t("exam.print.extra.hint", { paper: $t(`exam.layout.paper.${paperStyle}`) })}</p>
     </div>
-    <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!extraMade} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={onDownloadExtra} />
+    <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!extraMade} onClick={onDownloadExtra}>{$t("exam.print.job.download")}</Button>
   </div>
   {#if !extraMade}<span class="text-xs text-muted">{$t("exam.print.extra.needsPdf")}</span>{/if}
   <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">

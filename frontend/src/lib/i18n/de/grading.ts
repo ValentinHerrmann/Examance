@@ -148,7 +148,7 @@ export const grading = {
         stay: 'Hier bleiben',
     },
     start: {
-        title: 'Korrigieren',
+        title: 'Digitale Korrektur',
         hint: 'Reihenfolge: zuerst im Reiter „MC prüfen“ Multiple Choice kontrollieren, dann hier Aufgabe für Aufgabe korrigieren, danach im Reiter „Ganze Arbeiten“ jede Arbeit noch einmal ganz ansehen. Jede Korrektur geht alle Arbeiten in derselben festen Reihenfolge durch, auch bereits korrigierte; beginnen Sie am Anfang oder bei der nächsten unkorrigierten Arbeit. Beim Korrigieren nach Aufgaben sehen Sie nur den Ausschnitt der Aufgabe und keine anderen Punkte oder Noten. Veröffentlichen und Einsprüche folgen im Schritt „Einsicht“.',
         graded: '{count} / {total} korrigiert',
         gradedOf: '{reviewed} / {total} korrigiert',
@@ -156,6 +156,7 @@ export const grading = {
         byExercise: 'Aufgaben',
         aiOpen: '{count} {count|KI-Vorschlag|KI-Vorschläge} offen',
         fromBeginning: 'Von Anfang an',
+        toScans: 'Zu den Scans',
         nextUngraded: 'Mit nächster unkorrigierter Arbeit beginnen',
         wholeHeading: 'Ganze Arbeiten',
         wholeRow: 'Vollständig korrigierte Arbeiten',
@@ -230,7 +231,7 @@ export const grading = {
         partRowLabel: 'Teilaufgabe {label})',
         sumOfParts: 'Ergibt sich aus den Teilaufgaben, sobald alle bewertet sind',
         scoresLoading: 'Die gespeicherten Punkte werden noch geladen …',
-        mcReadonly: 'Die MC-Punkte ergeben sich aus den angekreuzten Antworten; ändern Sie sie unter „Automatik prüfen“ → MC-Erkennung.',
+        mcReadonly: 'Die MC-Punkte ergeben sich aus den angekreuzten Antworten; ändern Sie sie unter „Digitale Korrektur“, Tab „MC prüfen“.',
         mcCheck: 'MC prüfen',
         mcCheckNoReading: 'Der Scan hat keine verwertbare Lesung dieser Frage, die MC-Erkennung kann sie nicht prüfen: Tippen Sie die Punkte hier ein.',
         mcCheckHint: "Diese MC-Frage dieser Person im Tab MC-Erkennung prüfen",
@@ -258,7 +259,7 @@ export const grading = {
     },
     manual: {
         container: {
-            title: 'Papierkorrektur: Punkte von Hand eintragen',
+            title: 'Papierkorrektur',
             subtitle: 'Für Prüfungen, die Sie auf Papier korrigiert haben: Tragen Sie die Punkte pro Aufgabe selbst ein oder fügen Sie sie aus Excel ein. Scannen und Korrigieren am Bildschirm sind dafür nicht nötig.',
             importButton: 'Aus Excel importieren (Strg+V)',
             tabExerciseFirst: 'Aufgabenweise Eingabe (alle Schüler:innen pro Aufgabe)',
@@ -303,7 +304,6 @@ export const grading = {
             pointsSuffix: '{points} Pkt.',
         },
         roster: {
-            emptyState: 'Noch keine Schüler:innen in dieser Prüfung. Fügen Sie sie auf der Seite „Schüler:innen“ hinzu; die Excel-Einfügung ordnet nur Punkte bereits vorhandenen Schüler:innen zu.',
             colNum: '#',
             colEmail: 'E-Mail',
             colActions: 'Aktionen',
@@ -320,7 +320,7 @@ export const grading = {
             ambiguous: 'Name mehrdeutig',
             duplicate: 'Doppelt: diese Zeile zählt',
             superseded: 'Durch spätere Zeile ersetzt',
-            mcSkipped: '{count} {count|MC-Punktzahl|MC-Punktzahlen} setzt der MC-Check aus den Ankreuzungen; sie {count|wird|werden} nicht importiert. Ändern Sie sie unter „Automatik prüfen“ → MC-Erkennung.',
+            mcSkipped: '{count} {count|MC-Punktzahl|MC-Punktzahlen} setzt der MC-Check aus den Ankreuzungen; sie {count|wird|werden} nicht importiert. Ändern Sie sie unter „Digitale Korrektur“, Tab „MC prüfen“.',
             mcCellSkipped: 'Setzt der MC-Check; wird nicht importiert',
             duplicatesWarning: 'Manche Zeilen sind nicht eindeutig: Bei doppelten Zeilen für dieselbe Person gilt die letzte; Namen, die mehrere Schüler:innen tragen, werden ohne passende Schüler-ID übersprungen.',
             title: 'Punkte aus Excel importieren (kopieren und einfügen)',

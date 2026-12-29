@@ -27,6 +27,7 @@ SvelteKit 3 on **Svelte 5 (runes only, no legacy syntax)**, TypeScript 6, Vite 8
 - **Never use a fill colour (`primary`, `danger`, …) as text colour;** use `accent` / `*-fg`. No emoji/glyph chrome: icons through `ui/Icon` (FontAwesome, plus the few it lacks in `ui/customIcons.ts`, e.g. `faCropRotate`), common verbs from `ui/actionIcons`. Variant maps hold literal class strings so Tailwind sees them. `PageShell` is the one page root.
 - Every dialog goes through `Modal` (sizes `small|medium|large|full` + `tall`, `cover`; backdrop click off by default; container variants `@md:`/`@xl:` inside; inline errors via its `error` prop). Tables: `.data-table` in `TableScroller`. Overview lists: extend `ui/FilterLayout` & co., don't fork. Details: `docs/dev/ui_shell.md`.
 - **Calm pages:** badge colour only for states (shared, update, done, flagged), facts (class, subject, points, version) are `secondary`; no fact twice on one card; no card inside a card; key figures in one `ui/StatStrip`; no subtitle that only describes the page. Three heading levels: page `text-2xl`, card `text-lg`, inside a card `text-base`, all `font-semibold`.
+- **One lead per page:** one filled button per screen and state (exam steps: `filledButton()`); one block leads each page, equal cards only for equal things; rare actions sit behind a button (`docs/dev/ui_shell.md`).
 
 ## Responsive and app shell
 

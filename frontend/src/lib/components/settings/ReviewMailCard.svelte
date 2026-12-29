@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { faEnvelope } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
@@ -9,6 +10,7 @@
   let on = $derived($capabilitiesStore?.reviewMail !== false);
   let busy = $state(false);
   let error = $state("");
+  useTopicPanel({ unsaved: () => !!error, onLeave: () => (error = "") });
 
   async function toggle(next: boolean) {
     busy = true;

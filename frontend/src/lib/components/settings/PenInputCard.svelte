@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { faEraser } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
@@ -12,6 +13,7 @@
   let scratchOn = $derived($capabilitiesStore?.gradingScratchOut !== false);
   let busy = $state(false);
   let error = $state("");
+  useTopicPanel({ unsaved: () => !!error, onLeave: () => { error = ""; done = false; } });
 
   async function toggleScratchOut(next: boolean) {
     busy = true;

@@ -46,7 +46,7 @@
         {#if back}
           <a
             href={back.href}
-            class="inline-flex shrink-0 items-center gap-2 text-sm text-muted no-underline hover:text-content"
+            class="-m-2 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 p-2 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted no-underline hover:text-content"
             aria-label={back.label}
             title={back.label}
           >

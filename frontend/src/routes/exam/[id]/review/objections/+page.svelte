@@ -11,7 +11,7 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="review" title={$t("review.overview.title")} hint={$t("review.overview.intro")} helpTopic="stats" />
+  <ExamPageHeader {examId} step="review" title={$t("review.overview.title")} hint={$t("review.overview.intro")} taskOpen={false} helpTopic="stats" />
   {#if examId}
     <ObjectionPasses {examId} />
     <ReviewOverview {examId} />

@@ -59,6 +59,8 @@
     onDone?: (kind: "stickers" | "copies" | "keys") => void;
     /** Instead of downloading, hand the made PDF to the page (the Print step previews it and offers the download itself); the form then shows no button of its own and the page calls `create`. `download` replaces the PDF as the file to save (the per-student ZIP). */
     onPdf?: (pdf: Uint8Array, kind: "stickers" | "copies" | "keys", fileName: string, download?: SavedFile) => void;
+    /** Tells the page the sheet's settings as one key, so it knows when a made PDF no longer fits them. */
+    onChoice?: (choice: string) => void;
     /** Out: makes the PDF (with `onPdf`). */
     create?: () => Promise<void>;
   }
@@ -81,6 +83,7 @@
     stickersPerStudent = 1,
     onDone,
     onPdf,
+    onChoice,
     create = $bindable(),
   }: Props = $props();
 
@@ -250,6 +253,11 @@
 
   $effect.pre(() => {
     untrack(() => (create = download));
+  });
+
+  $effect.pre(() => {
+    const choice = [what, copies, skip].join("|");
+    untrack(() => onChoice?.(choice));
   });
 
   // The choice holds list positions: a new or reordered list would point them at other students.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
   import { setShareDefault } from "#lib/api/exerciseSharing";
@@ -26,6 +27,15 @@
   let confirmed = $state(false);
   let busy = $state(false);
   let error = $state("");
+  // An "always" that was never confirmed is not a choice: leaving the topic drops it.
+  useTopicPanel({
+    unsaved: () => !!error,
+    onLeave: () => {
+      error = "";
+      pendingAlways = false;
+      confirmed = false;
+    },
+  });
 
   async function save(choice: Choice) {
     busy = true;

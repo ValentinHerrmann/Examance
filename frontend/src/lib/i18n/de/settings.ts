@@ -1,10 +1,19 @@
 export const settings = {
     pageTitle: 'Einstellungen',
-    groups: {
-        general: 'Allgemein',
-        workspace: 'Arbeitsbereich',
-        account: 'Konto und Datenschutz',
+    topic: 'Thema',
+    topics: {
+        features: 'Funktionen',
+        grading: 'Korrektur und Scans',
+        printing: 'LaTeX und Druck',
+        storage: 'Speicher und Teilen',
+        courses: 'Kurse',
+        display: 'Darstellung',
+        signIn: 'Anmeldung und Sicherheit',
+        data: 'Daten und Datenschutz',
     },
+    unsaved: 'nicht gespeichert',
+    unsavedIn: 'Nicht gespeichert: {topics}',
+    layoutTemplatesHint: 'Vorlagen für das Layout finden Sie in jeder Prüfung im Schritt „Layout“.',
     language: {
         heading: 'Sprache',
         description: 'Sprache der Benutzeroberfläche auswählen:',
@@ -254,7 +263,7 @@ export const settings = {
     },
     accountData: {
         heading: 'Ihre Kontodaten',
-        description: 'Lädt eine JSON-Datei mit Ihren Kontoangaben, Ihren Prüfungen und den darin enthaltenen Aufgaben (ohne Schülerdaten), Ihren eigenen Aufgaben mit LaTeX-Text und dem Protokoll Ihrer Aktionen. Schülerdaten können nur Sie nach dem Entsperren lesen, der Server nicht; exportieren Sie sie pro Schüler:in im Abschnitt DSGVO.',
+        description: 'Lädt eine JSON-Datei mit Ihren Kontoangaben, Ihren Prüfungen und den darin enthaltenen Aufgaben (ohne Schülerdaten), Ihren eigenen Aufgaben mit LaTeX-Text und dem Protokoll Ihrer Aktionen. Schülerdaten können nur Sie nach dem Entsperren lesen, der Server nicht; exportieren Sie sie pro Schüler:in weiter unten unter „Schüleridentitäten“.',
         descriptionAdmin: 'Lädt eine JSON-Datei mit Ihren Kontoangaben und dem Protokoll Ihrer Aktionen.',
         button: 'Meine Kontodaten herunterladen',
         failed: 'Die Kontodaten konnten nicht geladen werden.',

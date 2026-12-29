@@ -73,4 +73,9 @@ export default [
     files: ['tests/**', 'e2e/**'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
+  {
+    // `{@render snippet()}` is how a snippet is shown; the rule takes it for the use of a missing return value.
+    files: ['**/*.svelte'],
+    rules: { 'sonarjs/no-use-of-empty-return-value': 'off' },
+  },
 ];

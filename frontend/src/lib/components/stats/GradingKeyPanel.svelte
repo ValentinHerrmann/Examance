@@ -38,7 +38,8 @@
     const gradingKey = $state.snapshot(edit) as GradingKeyConfig;
     const json = JSON.stringify(gradingKey);
     // An unordered or out-of-range key would grade wrongly: it waits until the editor's hint is resolved.
-    if (json === initial || !cutoffsValid(gradingKey.cutoffs)) return;
+    if (json === initial) return;
+    if (!cutoffsValid(gradingKey.cutoffs)) return "invalid" as const;
     // Only the key goes to the server; the local copy takes the server's whole record, never this page's older one (#465).
     const updated = await saveExamLayout(exam, { gradingKey });
     initial = json;
@@ -64,7 +65,8 @@
     const d = dirty;
     untrack(() => {
       onPreview(JSON.parse(json));
-      if (d) autosave.schedule();
+      // Back at the stored key after an invalid one: the warning goes.
+      if (d || $autosave.state === "invalid") autosave.schedule();
     });
   });
 </script>

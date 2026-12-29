@@ -41,6 +41,8 @@ export interface ExamNavContext {
     examId: string;
     exam: ExamRecord | null;
     submissionCount: number;
+    /** False until the exam's data was read once; afterwards a step without an entry could not be read. */
+    loaded: boolean;
     /** Step badges (issue #212); a step without an entry shows none. */
     progress: ExamProgress;
 }

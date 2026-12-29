@@ -41,6 +41,7 @@
   {@const total = distribution.counted + distribution.ungraded + distribution.withoutMaxPoints}
   <ChartCard
     class={className}
+    headingLevel="h2"
     title={$t('stats.overallHistogram.title')}
     subtitle={$t('stats.overallHistogram.subtitle')}
     domain={100}
@@ -62,30 +63,32 @@
         {$t('stats.overallHistogram.noMaxPoints', { count: num(distribution.withoutMaxPoints) })}
       {/if}
     </p>
-    <!-- The SVG is a single image to assistive technology; the same numbers as a table. -->
-    <table class="sr-only">
-      <caption>{$t('stats.overallHistogram.title')}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{$t('stats.overallHistogram.colRange')}</th>
-          <th scope="col">{$t('stats.overallHistogram.colCount')}</th>
-          <th scope="col">{$t('stats.overallHistogram.colShare')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each columns as c}
+    <!-- The SVG is a single image to assistive technology; the same numbers as a table. The wrapper hides it: a table ignores the 1px size of `sr-only` and made the page scroll past its footer. -->
+    <div class="sr-only">
+      <table>
+        <caption>{$t('stats.overallHistogram.title')}</caption>
+        <thead>
           <tr>
-            <th scope="row">{c.lines[0]} %</th>
-            <td>{num(c.count)}</td>
-            <td>{share(c.count, distribution.counted)}</td>
+            <th scope="col">{$t('stats.overallHistogram.colRange')}</th>
+            <th scope="col">{$t('stats.overallHistogram.colCount')}</th>
+            <th scope="col">{$t('stats.overallHistogram.colShare')}</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each columns as c}
+            <tr>
+              <th scope="row">{c.lines[0]} %</th>
+              <td>{num(c.count)}</td>
+              <td>{share(c.count, distribution.counted)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   </ChartCard>
 {:else}
   <Card class={className}>
-    <h3 class="text-lg font-semibold text-content">{$t('stats.overallHistogram.title')}</h3>
+    <h2 class="text-lg font-semibold text-content">{$t('stats.overallHistogram.title')}</h2>
     <p class="mt-1 text-xs text-muted">{$t('stats.overallHistogram.subtitle')}</p>
     <EmptyState
       icon={faChartColumn}

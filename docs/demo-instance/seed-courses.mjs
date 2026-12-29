@@ -31,13 +31,13 @@ async function createCourse({ name, year, grade }) {
   return page.url().split('/courses/')[1];
 }
 
-/** A Mebis participant export (as `contactsFromMebisCsv` reads it) for the class, or a pasted list (Q12, no Mebis course). */
+/** A Mebis participant export (as `contactsFromMebisCsv` reads it) for the class, or a pasted list (Q12, no Mebis course); an empty course has the import on its page. */
 async function importList(key, rows) {
   if (await page.getByText(`Schüler:innen (${rows.length})`).count()) return;
   if (key === 'q12') {
     await page.getByText('Einfügen', { exact: true }).click();
     await page.locator('main textarea').fill(rows.map((s) => `${s.name}\t${s.email}`).join('\n'));
-    await page.getByRole('button', { name: /^Übernehmen$/ }).first().click();
+    await page.getByRole('button', { name: /^Liste prüfen$/ }).click();
   } else {
     const csv = path.join(STATE, `mebis-${key}.csv`);
     const lines = rows.map((s) => { const [last, first] = s.name.split(', '); return `${first};${last};Teilnehmer/in${s.id};${s.email}`; });
@@ -67,7 +67,8 @@ async function setSpecialNeeds(rows) {
 }
 
 async function rollover(c) {
-  await page.getByRole('button', { name: /Ins nächste Schuljahr/ }).click();
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await page.getByRole('menuitem', { name: /Ins nächste Schuljahr/ }).click();
   const d = page.getByRole('dialog').last();
   await d.getByLabel(/Name des neuen Kurses/).fill(c.name);
   await d.getByLabel(/^Schuljahr/).fill(c.year);

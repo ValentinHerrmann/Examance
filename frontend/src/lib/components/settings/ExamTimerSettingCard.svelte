@@ -1,11 +1,13 @@
 <script lang="ts">
   /** The address of the room timer Examtimer that "Open in Examtimer" points to (issue #265); kept in this browser, saved when the field is left. */
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { t } from "#lib/i18n";
   import { Card, Field, TextInput } from "#lib/components/ui";
   import { DEFAULT_TIMER_URL, setTimerUrl, timerUrl } from "#lib/export/examTimer";
 
   let value = $state(timerUrl());
   let invalid = $state(false);
+  useTopicPanel({ unsaved: () => invalid });
 
   function save() {
     invalid = !setTimerUrl(value);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import FactorCard from "./FactorCard.svelte";
   /** The password as a factor you can view and change. Changing re-wraps the data key in the browser and sends both in one request, avoiding the reset-then-recovery-code detour. */
   import { Button, Field, TextInput } from "#lib/components/ui";
@@ -27,6 +28,7 @@
   let confirmPassword = $state("");
   let errorMsg = $state("");
   let successMsg = $state("");
+  useTopicPanel({ unsaved: () => !!errorMsg, onLeave: () => { errorMsg = ""; successMsg = ""; } });
   let isWorking = $state(false);
 
   let enrolled = $derived(status.enrolled.includes("password"));

@@ -3,6 +3,7 @@
   import { faClipboard, faPen, faUser } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Button, Card, Tabs } from "#lib/components/ui";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
@@ -58,6 +59,10 @@
     await refreshAllData();
   });
 
+  /** Every listed student has points: only then is typing or importing them over. */
+  let allGraded = $state(false);
+  let filled = $derived(filledButton("manual", { loaded: !loading, status: loadError ? undefined : { done: allGraded } }));
+
   // Loading state only on the first load: hiding the grid on a refresh remounts it and resets its tab/student.
   let loaded = false;
   // Blur and change both save, so refreshes overlap; only the newest may write.
@@ -101,9 +106,11 @@
         }
         newScoresMap.set(sub.id, mapForSub);
       }
-      const nextGroups = manualVersionGroups(nextExam, nextExercises, nextStudents, await buildSubmissionMap(nextSubmissions, nextStudents));
+      const submissionMap = await buildSubmissionMap(nextSubmissions, nextStudents);
+      const nextGroups = manualVersionGroups(nextExam, nextExercises, nextStudents, submissionMap);
       if (seq !== refreshSeq) return;
       groups = nextGroups;
+      allGraded = nextStudents.length > 0 && nextStudents.every((st) => Number.isFinite(submissionMap.get(st.pseudonymHmac)?.totalScore));
       exam = nextExam;
       exercises = nextExercises;
       students = nextStudents;
@@ -141,9 +148,10 @@
     step="manual"
     title={$t("grading.manual.container.title")}
     hint={$t("grading.manual.container.subtitle")}
+    taskOpen={filled !== "next"}
   >
     {#snippet actions()}
-      <Button icon={faClipboard} onClick={() => (showImportModal = true)}>
+      <Button variant={filled === "import" ? "solid" : "outlined"} icon={faClipboard} onClick={() => (showImportModal = true)}>
         {$t("grading.manual.container.importButton")}
       </Button>
     {/snippet}

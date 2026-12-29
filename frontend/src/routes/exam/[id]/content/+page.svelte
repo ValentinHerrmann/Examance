@@ -31,6 +31,7 @@
   import ExamExercisePicker from "#lib/components/exam/ExamExercisePicker.svelte";
   import ExamPreviewPanel from "#lib/components/exam/ExamPreviewPanel.svelte";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
   import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import { t, translate } from "#lib/i18n";
   import { Alert, Button, ConfirmDialog, Field, PageShell, Tabs, TextInput } from "#lib/components/ui";
@@ -322,6 +323,10 @@
     }
   }
 
+  // Counted over every version, as the sidebar does; the page knows of an added exercise before the sidebar reloads.
+  let hasExercises = $derived(exercises.length > 0 || [...versionContents].some(([id, content]) => id !== activeVersionId && content.exercises.length > 0));
+  let filled = $derived(filledButton("content", { loaded: loaded || !!errorMsg, status: loaded ? { done: hasExercises } : undefined }));
+
   let tabItems = $derived([
     { id: "exercises", label: $t("exam.content.tabExercises"), icon: faLayerGroup, count: exercises.length || undefined },
     ...($isXl ? [] : [{ id: "preview", label: $t("exam.content.tabPreview"), icon: faEye }]),
@@ -351,7 +356,7 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="content" title={$t("exam.sidebar.content")} helpTopic="examCreation">
+  <ExamPageHeader {examId} step="content" title={$t("exam.sidebar.content")} taskOpen={filled !== "next"} helpTopic="examCreation">
     {#snippet actions()}
       {#if exam}
         <VersionTabs
@@ -418,6 +423,7 @@
             {libraryExercises}
             {examItems}
             saveStatus={$linksSave}
+            addFilled={filled === "addExercises"}
             onRemove={removeExerciseLink}
             onAddExercises={() => picker?.open()}
             onMoveUp={(idx) => moveExamItem(idx, "up")}

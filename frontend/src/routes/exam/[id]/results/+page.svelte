@@ -13,6 +13,7 @@
   import { studentRepository } from '#lib/repositories/studentRepository';
   import { sessionStore, awaitSessionReady } from '#lib/stores/session';
   import { t, translate } from '#lib/i18n';
+  import { moduleOn } from '#lib/modules/modules';
   import { summarizeExam, type ExamStats } from '#lib/analytics/stats';
   import { buildSubmissionMap } from '#lib/utils/studentLookup';
   import { buildGradeRows, computeExamResults, type ComputedResults } from '#lib/analytics/examResults';
@@ -212,6 +213,7 @@
 <StatsPage
   {exam}
   {stats}
+  problemsHref={$moduleOn('analytics') ? '/analytics#exercise-quality' : undefined}
   {loadError}
   {totalMaxPoints}
   submissionCount={shownSubmissions.length}

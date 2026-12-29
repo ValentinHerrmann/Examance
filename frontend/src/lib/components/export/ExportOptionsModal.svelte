@@ -79,7 +79,7 @@
         await showArchiveReport(report);
         return;
       }
-      warnings = await runZipExport((sel, prog) => run!(sel, prog, reviewPrint), selected, progress);
+      ({ warnings } = await runZipExport((sel, prog) => run!(sel, prog, reviewPrint), selected, progress));
       if (warnings.length) finished = true;
       else onClose();
     } catch (err) {

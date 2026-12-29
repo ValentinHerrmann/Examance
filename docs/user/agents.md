@@ -11,7 +11,7 @@ Whether your account may use agents is decided by the administrators of your ins
 ## Set up the connector {#setup}
 
 1. Install [Node.js](https://nodejs.org/) 22 or newer on your computer.
-2. In Examance open **Settings → AI agents (MCP)** and click **Download the connector**. Save the file `examance-mcp.mjs` in a folder of your choice.
+2. In Examance open **Settings → Sign-in and security → AI agents (MCP)** and click **Download the connector**. Save the file `examance-mcp.mjs` in a folder of your choice.
 3. Create an access token (see below) and copy it.
 4. Add the connector to your AI client. Right after you create a token, the dialog shows a ready-made command for **Claude Code** and a configuration block for **other MCP clients** (Claude Desktop, LM Studio, Cline, …) **with your token already filled in** and, for a token with student data, with `--allow-student-data`. Only replace `/path/to/examance-mcp.mjs` with where you saved the file. Settings shows the same templates (there with `exa_…` as a placeholder; the **With student data** switch adds `--allow-student-data`).
 5. Restart your AI client so it loads the connector.

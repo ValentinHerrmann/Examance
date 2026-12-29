@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onMount } from "svelte";
   import { faBan, faRotateLeft, faUpload } from "@fortawesome/free-solid-svg-icons";
   import { t, translate, type TranslationKey } from "#lib/i18n";
@@ -32,6 +33,13 @@
   let loading = $state(true);
   let busy = $state(false);
   let error = $state("");
+  let loadFailed = $state(false);
+  useTopicPanel({
+    unsaved: () => !!error && !loadFailed,
+    onLeave: () => {
+      if (!loadFailed) error = "";
+    },
+  });
   let fileInput: HTMLInputElement | undefined = $state();
 
   function messageOf(err: unknown): string {
@@ -49,6 +57,7 @@
   async function run(action: () => Promise<void>) {
     busy = true;
     error = "";
+    loadFailed = false;
     try {
       await action();
     } catch (err) {
@@ -89,6 +98,7 @@
     try {
       await show(await getAccountLogoInfo());
     } catch (err) {
+      loadFailed = true;
       error = messageOf(err);
     } finally {
       loading = false;

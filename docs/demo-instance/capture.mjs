@@ -129,7 +129,8 @@ async function teacher() { // NOSONAR: a linear list of UI steps
   }
   if (want('rollover')) {
     await go(page, `/courses/${courses['10a']}`);
-    await page.getByRole('button', { name: /Ins nächste Schuljahr/ }).click();
+    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+    await page.getByRole('menuitem', { name: /Ins nächste Schuljahr/ }).click();
     await page.waitForTimeout(1200);
     await snap(page, 'rollover', dialog(page));
     await page.keyboard.press('Escape');
@@ -219,7 +220,7 @@ async function teacher() { // NOSONAR: a linear list of UI steps
   if (want('analytics')) {
     await go(page, '/analytics', 7000);
     await shot(page, 'analytics');
-    await scrollTo(page, page.getByText(/Schwierigkeits- & Fairnessvergleich/), 120);
+    await scrollTo(page, page.getByText(/Varianten im Vergleich/), 120);
     await shot(page, 'analytics-variants');
   }
   if (want('shared')) {
@@ -248,8 +249,7 @@ async function teacher() { // NOSONAR: a linear list of UI steps
   }
   if (want('agents')) {
     await page.setViewportSize({ width: 1600, height: 1400 });
-    await go(page, '/settings');
-    await page.getByRole('link', { name: 'KI-Agenten (MCP)', exact: true }).click();
+    await go(page, '/settings#agents');
     await page.waitForTimeout(1500);
     await snap(page, 'agents', page.locator('#agents'), 4);
     await page.setViewportSize({ width: 1600, height: 1000 });
@@ -257,8 +257,7 @@ async function teacher() { // NOSONAR: a linear list of UI steps
   if (want('agent-token')) {
     // The new-access dialog filled in, not created.
     await page.setViewportSize({ width: 1600, height: 1300 });
-    await go(page, '/settings');
-    await page.getByRole('link', { name: 'KI-Agenten (MCP)', exact: true }).click();
+    await go(page, '/settings#agents');
     await page.waitForTimeout(1000);
     await page.getByRole('button', { name: /Neuer Zugang/ }).first().click();
     const d = dialog(page);
@@ -418,12 +417,11 @@ async function guide() {
     await snap(page, 'guide-help', dialog(page));
     await page.keyboard.press('Escape');
   }
-  // The settings section nav scrolls the page itself; each shot clips to its section.
+  // A card's address opens its topic and scrolls to it; each shot clips to the card.
   await page.setViewportSize({ width: 1600, height: 1400 });
-  for (const [name, link, id] of [['settings-storage', 'Speicherort', 'storage-policy'], ['settings-mc', 'MC-Erkennung (OMR) feinjustieren', 'omr'], ['settings-packages', 'LaTeX-Pakete', 'latex-packages'], ['security', 'Anmeldung und Sicherheit', 'security']]) {
+  for (const [name, id] of [['settings-storage', 'storage-policy'], ['settings-mc', 'omr'], ['settings-packages', 'latex-packages'], ['security', 'security']]) {
     if (!g(name)) continue;
-    await go(page, '/settings'); // NOSONAR: UI steps run in order in one browser
-    await page.getByRole('link', { name: link, exact: true }).first().click(); // NOSONAR
+    await go(page, `/settings#${id}`); // NOSONAR: UI steps run in order in one browser
     await page.waitForTimeout(1200); // NOSONAR
     await snap(page, 'guide-' + name, page.locator('#' + id), 4); // NOSONAR
   }

@@ -61,6 +61,19 @@ describe('RubricEditor (#465)', () => {
     expect(updateCriterionSheet).not.toHaveBeenCalled();
   });
 
+  // Regression: unreadable levels left "Saved" on screen and closed without a question.
+  it('says that unreadable levels are not saved and asks before closing', async () => {
+    updateCriterionSheet.mockResolvedValue({ ...sheet, updatedAt: 't2' });
+    const onClose = vi.fn();
+    render(RubricEditor, { sheet, onSaved: vi.fn(), onClose });
+    await tick();
+    await fireEvent.input(screen.getByDisplayValue('0, 1, 2'), { target: { value: '0, x' } });
+    await vi.waitFor(() => expect(screen.getAllByText(translate('common.saveInvalid')).length).toBeGreaterThan(0), { timeout: 3000 });
+    await fireEvent.click(screen.getByRole('button', { name: translate('common.close') }));
+    await vi.waitFor(() => expect(askConfirm).toHaveBeenCalledWith(translate('rubrics.editor.closeInvalid'), expect.anything()));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('asks before closing when an edit made during a refused save still waits', async () => {
     let refuse!: (err: Error) => void;
     updateCriterionSheet.mockImplementation(() => new Promise((_resolve, reject) => (refuse = reject)));

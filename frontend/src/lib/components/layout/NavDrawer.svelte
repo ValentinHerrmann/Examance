@@ -44,6 +44,14 @@
   onDestroy(() => release?.());
 
   afterNavigate(() => mobileNavOpen.set(false));
+  // An anchor of the open page (settings topics) changes the address without a navigation.
+  let anchor = $derived(page.url.hash);
+  let shownAnchor = untrack(() => anchor);
+  $effect.pre(() => {
+    if (anchor === shownAnchor) return;
+    shownAnchor = anchor;
+    untrack(() => mobileNavOpen.set(false));
+  });
 
   function close() {
     mobileNavOpen.set(false);

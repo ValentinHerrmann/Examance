@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { STORAGE_MODES, type StorageMode } from "#lib/stores/storagePolicy";
   import { t, LOCALES, LOCALE_LABELS, type Locale, type TranslationKey } from "#lib/i18n";
   import { themePreference, setThemePreference, THEME_PREFERENCES } from "#lib/stores/theme";
@@ -8,6 +9,7 @@
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import HelpButton from "#lib/components/help/HelpButton.svelte";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
+  import CardNotice, { type Notice } from "./CardNotice.svelte";
   import { lowMemoryDevice } from "#lib/hardware/detect";
 
   interface Props {
@@ -24,6 +26,8 @@
     onLocaleChange?: (val: Locale) => void;
     /** Which cards to render, so the page can order them by how often they are used. */
     part: "storage" | "latex" | "general";
+    /** Outcome of the last choice in the LaTeX or language card. */
+    notice?: Notice | null;
   }
 
   let {
@@ -36,6 +40,7 @@
     serverLatexEnabled = false,
     onLocaleChange = () => {},
     part,
+    notice = $bindable(null),
   }: Props = $props();
 
   const themeLabels = {
@@ -51,6 +56,7 @@
   let drawnPages = $derived($capabilitiesStore?.previewDrawnPages !== false);
   let previewBusy = $state(false);
   let previewError = $state("");
+  useTopicPanel({ unsaved: () => !!previewError, onLeave: () => (previewError = "") });
 
   /** Gated: the tile switches only once the account saved the choice (the store follows the save). */
   async function setPreviewDrawn(next: boolean) {
@@ -139,6 +145,7 @@
         {#snippet titleExtra()}{#if serverRecommended}<Badge severity="success" size="xs">{$t("settings.latex.recommended")}</Badge>{/if}<InfoTip text={$t("help.tips.latexServer")} topic="settings" />{/snippet}
       </OptionTile>
     </div>
+    <CardNotice bind:notice class="mt-3" />
     {#if !serverLatexEnabled}
       <p class="m-0 mt-3 text-xs text-muted">{$t($serverLatexInstalled ? "storagePolicy.notEnabled" : "settings.latex.notInstalled")}</p>
     {/if}
@@ -184,6 +191,7 @@
         <OptionTile name="uiLocale" value={code} checked={uiLocale === code} title={LOCALE_LABELS[code]} text={$t("settings.language.hint")} onchange={() => onLocaleChange(code)} />
       {/each}
     </div>
+    <CardNotice bind:notice class="mt-3" />
   </Card>
 </div>
 

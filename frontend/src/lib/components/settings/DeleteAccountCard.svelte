@@ -1,5 +1,6 @@
 <script lang="ts">
   // Deleting one's own account (GDPR Art. 17). This only asks: the server mails a single-use link whose page (`routes/delete-account`) confirms the deletion. The holder may keep their library exercises on the server without their name, for sharing later.
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { apiErrorMessage } from "#lib/api/client";
   import { requestAccountDeletion } from "#lib/api/account";
   import { t } from "#lib/i18n";
@@ -15,6 +16,7 @@
   let busy = $state(false);
   let error = $state("");
   let sentMinutes = $state<number | null>(null);
+  useTopicPanel({ onLeave: () => { error = ""; sentMinutes = null; } });
 
   async function request() {
     if (busy) return;

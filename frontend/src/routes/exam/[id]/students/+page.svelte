@@ -5,19 +5,20 @@
   import { goto } from "$app/navigation";
   import { contentHref } from "#lib/utils/links";
   import { page } from "$app/state";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
-  import { Alert, Button, PageShell, Spinner } from "#lib/components/ui";
+  import { Alert, Button, PageShell, Spinner, actionIcons } from "#lib/components/ui";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
   import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
   import AssignVersionsDialog from "#lib/components/students/AssignVersionsDialog.svelte";
   import { hasSeveralVersions, nextRetakeLabel } from "#lib/exam/versions";
-  import { faLayerGroup, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import { faLayerGroup, faRotate, faStopwatch, faUsers } from "@fortawesome/free-solid-svg-icons";
   import ExamCoursePanel from "#lib/components/courses/ExamCoursePanel.svelte";
   import ExamSyncDialog from "#lib/components/courses/ExamSyncDialog.svelte";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
   import RosterManager from "#lib/components/manual-grading/RosterManager.svelte";
   import { numberStudents } from "#lib/students/classList";
   import type { CourseRecord, ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
@@ -47,9 +48,29 @@
   // The linked course's take-over or sync (issue #374); opens by itself on an empty list or with `?sync=1`.
   let syncing = $state(false);
   const hasSubmission = (st: StudentRecord) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac);
+  let coursePanel: ReturnType<typeof ExamCoursePanel> | undefined = $state();
+  let roster: ReturnType<typeof RosterManager> | undefined = $state();
   let timer: ReturnType<typeof ExamTimerDialog> | undefined = $state();
   let retake: ReturnType<typeof CreateRetakeDialog> | undefined = $state();
   let assign: ReturnType<typeof AssignVersionsDialog> | undefined = $state();
+
+  // A failed exam read leaves nothing to link a course to; single students can still be added.
+  let coursesUsable = $derived($moduleOn("courses") && !!exam);
+  let filled = $derived(filledButton("students", { loaded: !loading, status: error ? undefined : { done: students.length > 0 }, courses: coursesUsable }));
+
+  function chooseCourse() {
+    if (exam?.courseId) syncing = true;
+    else coursePanel?.focusPicker();
+  }
+
+  /** Loads after the first students arrived; the empty list's buttons are gone then, so the focus moves to the list's own. */
+  async function loadAdded() {
+    const wasEmpty = students.length === 0;
+    await load();
+    if (!wasEmpty || !students.length) return;
+    await tick();
+    if (!document.activeElement || document.activeElement === document.body) roster?.focusAdd();
+  }
 
   async function load() {
     const key = get(sessionStore).sessionKey;
@@ -113,7 +134,7 @@
 
 <PageShell width="fluid">
   <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
-    <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")} />
+    <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")} taskOpen={filled !== "next"} />
 
     {#if error}
       <Alert severity="danger">{error}</Alert>
@@ -123,7 +144,7 @@
       <!-- One strip for what belongs to the whole exam: its course (students come from it, issue #374) and the exam tools. -->
       <div class="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-xl border border-line bg-surface-raised p-3">
         {#if $moduleOn("courses")}
-          <ExamCoursePanel courseId={exam?.courseId} hasStudents={students.length > 0} disabled={!exam} onSync={() => (syncing = true)} onLink={linkCourse} />
+          <ExamCoursePanel bind:this={coursePanel} courseId={exam?.courseId} hasStudents={students.length > 0} disabled={!exam} onSync={() => (syncing = true)} onLink={linkCourse} />
         {/if}
         <div class="flex flex-wrap items-center gap-2">
           {#if $moduleOn("exam_timer")}
@@ -138,7 +159,14 @@
       {#if examError}<Alert severity="warning">{examError}</Alert>{/if}
       {#if resetError}<Alert severity="danger" onDismiss={() => (resetError = "")}>{resetError}</Alert>{/if}
       {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
-      <RosterManager {examId} {students} {submissions} {exam} onRosterChanged={load} onAdd={() => (adding = true)} onResetOverride={resetOverride} />
+      <RosterManager bind:this={roster} {examId} {students} {submissions} {exam} onRosterChanged={load} onAdd={() => (adding = true)} onResetOverride={resetOverride}>
+        {#snippet emptyActions()}
+          {#if coursesUsable}
+            <Button variant={filled === "chooseCourse" ? "solid" : "outlined"} icon={faUsers} onClick={chooseCourse}>{exam?.courseId ? $t("courses.sync.takeOver") : $t("lms.students.empty.chooseCourse")}</Button>
+          {/if}
+          <Button variant={filled === "addStudent" ? "solid" : "outlined"} icon={actionIcons.add} onClick={() => (adding = true)}>{$t("lms.students.add.action")}</Button>
+        {/snippet}
+      </RosterManager>
     {/if}
   </div>
 </PageShell>
@@ -156,7 +184,7 @@
     {exam}
     onSaved={() => {
       adding = false;
-      void load();
+      void loadAdded();
     }}
     onClose={() => (adding = false)}
   />
@@ -172,7 +200,7 @@
     onDone={() => {
       syncing = false;
       courseMembers = null;
-      void load();
+      void loadAdded();
     }}
     onClose={() => (syncing = false)}
   />

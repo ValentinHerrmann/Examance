@@ -29,6 +29,7 @@ import {
   gotoExerciseLibrary,
   gotoLegal,
   gotoSettings,
+  openSettingsTopic,
   helpDialog,
   importWorkspace,
   lockApp,
@@ -361,13 +362,13 @@ test.describe('exam', () => {
     await createExam(page, { title: 'Tab exam', exercises: ['Tab exercise'] });
 
     await gotoExamTab(page, 'scan');
-    await expect(page.getByRole('heading', { name: await t(page, 'scanning.pageTitle') })).toBeVisible();
+    await expect(page.getByRole('heading', { name: await t(page, 'scanning.pageTitle'), exact: true, level: 1 })).toBeVisible();
 
     await gotoExamTab(page, 'grade');
-    await expect(page.getByRole('heading', { name: await t(page, 'grading.start.title') })).toBeVisible();
+    await expect(page.getByRole('heading', { name: await t(page, 'grading.start.title'), exact: true, level: 1 })).toBeVisible();
 
     await gotoExamTab(page, 'manual');
-    await expect(page.getByRole('heading', { name: await t(page, 'grading.manual.container.title') })).toBeVisible();
+    await expect(page.getByRole('heading', { name: await t(page, 'grading.manual.container.title'), exact: true, level: 1 })).toBeVisible();
 
     await gotoExamTab(page, 'results');
     await expect(page.getByRole('heading', { name: await t(page, 'stats.page.title') })).toBeVisible();
@@ -426,11 +427,22 @@ test.describe('exam', () => {
 /* -------------------------------------------------------------------------- */
 
 test.describe('settings', () => {
-  test('[settings] section links scroll the page body, never the shell', async ({ page }) => {
+  test('[settings] a topic has its address, and card links scroll the page body, never the shell', async ({ page }) => {
     await signInFirstTime(page);
     await gotoSettings(page);
-    await page.locator('nav a[href="#delete-account"]').click();
-    await expect(page).toHaveURL(/#delete-account$/);
+    await openSettingsTopic(page, 'data');
+    await expect(page.locator('#delete-account')).toBeVisible();
+    await expect(page.locator('#logo')).toBeHidden();
+    await openSettingsTopic(page, 'printing');
+    await expect(page.locator('#delete-account')).toBeHidden();
+    // Back returns to the previous topic, a reload stays there.
+    await page.goBack();
+    await expect(page.locator('#delete-account')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('#delete-account')).toBeVisible();
+
+    await page.goto('/settings#logo');
+    await expect(page.locator('#logo')).toBeInViewport();
     // The document stays put (a scrolled document left a gap under the footer), .app-main did the scrolling.
     expect(await page.evaluate(() => document.scrollingElement!.scrollTop)).toBe(0);
     expect(await page.evaluate(() => document.querySelector('.app-main')!.scrollTop)).toBeGreaterThan(0);
@@ -455,6 +467,7 @@ test.describe('settings', () => {
 
     // And back through the radio group on the settings page itself.
     await gotoSettings(page);
+    await openSettingsTopic(page, 'display');
     await page.getByRole('radio', { name: 'English' }).check();
     await expect(page.getByRole('heading', { level: 1, name: label('settings.pageTitle', undefined, 'en') })).toBeVisible();
     await page.reload();

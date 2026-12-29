@@ -13,7 +13,7 @@
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import type { ExamRecord, ExerciseRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
   import { t } from "#lib/i18n";
-  import { createAutosave } from "#lib/utils/autosave";
+  import { createAutosave, type SaveOutcome } from "#lib/utils/autosave";
   import { gradeHref } from "#lib/utils/links";
   import { createSubmissionResolver } from "#lib/grading/submissionResolver";
   import { createKeyedQueue } from "#lib/utils/keyedOnce";
@@ -160,36 +160,38 @@
     return sub;
   }
 
-  async function saveStudent() {
+  async function saveStudent(): Promise<SaveOutcome> {
     const st = currentStudent;
     const known = currentSub;
     // Read before any await: a student switch meanwhile refills the inputs with the next student's scores.
     const values = new Map<string, number | null>();
+    let outcome: SaveOutcome;
     exercises.forEach((ex, idx) => {
       if (ownedByMcCheck(known, ex.id) || !isEdited(known, ex.id, rawInputs[idx])) return;
       // Invalid or out-of-range text is not written; the field stays marked invalid.
       const next = scoreToWrite(rawInputs[idx], ex.maxPoints);
       if (next) values.set(ex.id, next.write);
+      else outcome = "invalid";
     });
     // Nothing typed: no save, and no empty submission for a student who has none.
-    if (values.size === 0 || (!known && [...values.values()].every((v) => v === null))) return;
-    const sub = await submissionOf(st);
-    if (!sub) return;
-    await persist(sub, values);
+    const typed = values.size > 0 && (!!known || [...values.values()].some((v) => v !== null));
+    const sub = typed ? await submissionOf(st) : undefined;
+    if (sub) await persist(sub, values);
+    return outcome;
   }
 
-  async function saveCell(index: number) {
+  async function saveCell(index: number): Promise<SaveOutcome> {
     const ex = activeExercise;
     const st = students[index];
     const known = st && submissionMap.get(st.pseudonymHmac);
     if (!ex || !st || ownedByMcCheck(known, ex.id) || !isEdited(known, ex.id, rawInputs[index])) return;
     const next = scoreToWrite(rawInputs[index], ex.maxPoints);
-    if (!next) return; // stays marked invalid; the stored score is kept
-    const val = next.write;
-    if (val === null && !known) return;
-    const sub = await submissionOf(st);
-    if (!sub) return;
-    await persist(sub, new Map([[ex.id, val]]));
+    // Refused points stay marked invalid; the stored score is kept.
+    const outcome: SaveOutcome = next ? undefined : "invalid";
+    // An empty cell of a student without a submission needs none.
+    const sub = next && (known || next.write !== null) ? await submissionOf(st) : undefined;
+    if (next && sub) await persist(sub, new Map([[ex.id, next.write]]));
+    return outcome;
   }
 
   /** False when nothing was written; the error is shown inline and the selection stays. */
@@ -252,7 +254,7 @@
 <div class="flex min-w-0 flex-col gap-4">
   {#if emptyKind === "students"}
     <EmptyState title={$t("grading.manual.grid.noStudents")}>
-      <Button icon={faUsers} onClick={onOpenRoster}>{$t("grading.manual.grid.openRoster")}</Button>
+      <Button variant="outlined" icon={faUsers} onClick={onOpenRoster}>{$t("grading.manual.grid.openRoster")}</Button>
     </EmptyState>
   {:else if emptyKind === "exercises"}
     <EmptyState title={$t("grading.manual.grid.noExercises")}>

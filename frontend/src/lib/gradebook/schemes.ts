@@ -107,6 +107,30 @@ export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, labe
   return { ...fresh, symbols: rescaled.symbols, terms, participation: rescaled.participation, riskThreshold: rescaled.riskThreshold };
 }
 
+/** Whether template *id* would drop terms the teacher made or changed: it runs over another number of school years, and no template has them. */
+export function replacesOwnTerms(current: Pick<GradingScheme, 'terms'>, id: SchemeTemplateId, label: SchemeLabel): boolean {
+  if (courseYears(current) === courseYears(schemeFromTemplate(id, label))) return false;
+  const shape = (terms: readonly GradeTerm[]) => JSON.stringify(orderedTerms(terms).map((t) => [t.name, t.start, offsetOf(t)]));
+  const own = shape(current.terms);
+  return !SCHEME_TEMPLATES.some((template) => shape(schemeFromTemplate(template, label).terms) === own);
+}
+
+/** Whether template *id* would drop categories the teacher made or changed (none of the templates has them), so the editor asks first. */
+export function replacesOwnCategories(current: Pick<GradingScheme, 'categories'>, id: SchemeTemplateId, label: SchemeLabel): boolean {
+  const shape = (categories: readonly GradeCategory[]) => JSON.stringify(categories.map((c) => [c.name, c.weight, !!c.examDefault]));
+  const own = shape(current.categories);
+  const of = (template: SchemeTemplateId) => shape(schemeFromTemplate(template, label).categories);
+  return own !== of(id) && !SCHEME_TEMPLATES.some((template) => of(template) === own);
+}
+
+/** A field's text as typed, until it is a valid value again; *bad* once it was left that way. */
+export interface TypedText {
+  text: string;
+  bad: boolean;
+}
+/** The number cells of a symbol row that hold such a text. */
+export type TypedSymbol = Partial<Record<'value' | 'points', TypedText>>;
+
 /** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
 export function symbolRenames(origins: readonly (string | null)[], symbols: readonly Pick<GradeSymbol, 'symbol'>[]): Map<string, string> {
   const renames = new Map<string, string>();
@@ -233,13 +257,28 @@ export const newCategoryId = (): string => `c-${crypto.randomUUID()}`;
 /** A new term id, never one used before (as `newCategoryId`). */
 export const newTermId = (): string => `t-${crypto.randomUUID()}`;
 
-/** Whether a scheme draft cannot be saved: symbols and the participation steps always (both focuses show them); `participation` skips the hidden categories, terms and risk threshold. Symbol values are free; step grades and the risk threshold must lie on the scale (#467). */
-export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols' | 'scale' | 'participation' | 'riskThreshold'>, focus?: 'participation'): boolean {
+/** Why a scheme draft cannot be saved, as the editor names it beside its Save button. */
+export type SchemeProblem = 'symbolBlank' | 'symbolDouble' | 'stepRange' | 'riskRange' | 'categoryMissing' | 'categoryName' | 'categoryWeight' | 'termMissing' | 'termName';
+
+/** Symbols and the participation steps count always (both focuses show them); `participation` skips the hidden categories, terms and risk threshold. Symbol values are free; step grades and the risk threshold must lie on the scale (#467). */
+export function schemeProblems(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols' | 'scale' | 'participation' | 'riskThreshold'>, focus?: 'participation'): SchemeProblem[] {
   const names = draft.symbols.map((s) => s.symbol.trim());
-  // Grades and notes find their symbol by its text: a blank or doubled one would lose them.
-  if (names.some((n) => !n) || new Set(names).size !== names.length) return true;
-  if (draft.participation?.calc === 'points' && draft.participation.thresholds?.some((t) => !inScaleRange(t.value, draft.scale))) return true;
-  if (focus) return false;
-  if (draft.riskThreshold !== undefined && !inScaleRange(draft.riskThreshold, draft.scale)) return true;
-  return draft.categories.length === 0 || draft.terms.length === 0 || draft.categories.some((c) => !c.name.trim() || c.weight <= 0) || draft.terms.some((term) => !term.name.trim());
+  const filled = names.filter(Boolean);
+  const hidden = focus === 'participation';
+  const checks: Record<SchemeProblem, boolean> = {
+    // Grades and notes find their symbol by its text: a blank or doubled one would lose them.
+    symbolBlank: filled.length !== names.length,
+    symbolDouble: new Set(filled).size !== filled.length,
+    stepRange: draft.participation?.calc === 'points' && !!draft.participation.thresholds?.some((t) => !inScaleRange(t.value, draft.scale)),
+    riskRange: !hidden && draft.riskThreshold !== undefined && !inScaleRange(draft.riskThreshold, draft.scale),
+    categoryMissing: !hidden && draft.categories.length === 0,
+    categoryName: !hidden && draft.categories.some((c) => !c.name.trim()),
+    categoryWeight: !hidden && draft.categories.some((c) => c.weight <= 0),
+    termMissing: !hidden && draft.terms.length === 0,
+    termName: !hidden && draft.terms.some((term) => !term.name.trim()),
+  };
+  return (Object.keys(checks) as SchemeProblem[]).filter((problem) => checks[problem]);
 }
+
+/** Whether a scheme draft cannot be saved. */
+export const schemeInvalid = (draft: Parameters<typeof schemeProblems>[0], focus?: 'participation'): boolean => schemeProblems(draft, focus).length > 0;

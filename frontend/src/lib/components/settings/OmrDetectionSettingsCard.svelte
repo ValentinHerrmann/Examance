@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onDestroy, untrack } from "svelte";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -85,18 +86,28 @@
   async function save() {
     const params = draftParams();
     const key = paramsKey(params);
-    if (key === savedKey) return;
-    errors = onSave(params);
-    if (errors.length === 0) savedKey = key;
+    errors = key === savedKey ? [] : onSave(params);
+    if (errors.length) return "invalid" as const;
+    savedKey = key;
   }
 
   const autosave = createAutosave({ run: save });
   onDestroy(() => autosave.dispose());
+  useTopicPanel({ unsaved: () => ["error", "invalid"].includes($autosave.state), onLeave: () => (statusMsg = "") });
+
+  function show(params: OmrDetectionParams) {
+    draft = toDraft(params);
+    draftShapeAnalysis = params.shapeAnalysis;
+    draftAlgorithm = params.algorithm;
+    errors = [];
+  }
 
   function handleReset() {
     statusMsg = "";
     onReset();
-    errors = [];
+    // Also when the stored values were the defaults already: an invalid entry must not stay in the form.
+    savedKey = paramsKey(profile.params);
+    show(profile.params);
     statusMsg = translate("settings.omr.resetDone");
   }
 
@@ -119,22 +130,19 @@
         const key = paramsKey(current.params);
         if (key === savedKey) return;
         savedKey = key;
-        draft = toDraft(current.params);
-        draftShapeAnalysis = current.params.shapeAnalysis;
-        draftAlgorithm = current.params.algorithm;
-        errors = [];
+        show(current.params);
       }
     });
   });
 
-  // Every edit schedules a save.
+  // Every edit schedules a save; going back to the stored values after an invalid one clears the warning.
   $effect.pre(() => {
     const key = paramsKey(draftParams());
     untrack(() => {
       if (key !== savedKey) {
         statusMsg = "";
         autosave.schedule();
-      }
+      } else if ($autosave.state === "invalid") autosave.schedule();
     });
   });
 </script>

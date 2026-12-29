@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { continueStep, examProgress, nextStep } from '../src/lib/exam/examProgress';
-import { EXAM_STEPS, examNavItems, stepNumber } from '#lib/exam/steps';
+import { continueStep, examProgress, filledButton, nextStep, type StepTaskInput } from '../src/lib/exam/examProgress';
+import { EXAM_STEPS, examNavItems, stepNumber, type ExamStep } from '#lib/exam/steps';
 
 describe('examProgress', () => {
   it('leaves unknown counts out instead of showing 0', () => {
@@ -73,6 +73,13 @@ describe('paper grading (digitalGrading false)', () => {
     expect(nextStep('print')).toBe('scan');
   });
 
+  it('leads from the greyed-out scan branch to Paper grading, not past it', () => {
+    expect(nextStep('scan', false)).toBe('manual');
+    expect(nextStep('grade', false)).toBe('manual');
+    expect(nextStep('scan', true)).toBe('grade');
+    expect(nextStep('grade', true)).toBe('results');
+  });
+
   it('greys out the scan branch A, never the other steps', () => {
     const items = examNavItems('e1', '/exam/e1', false);
     expect(items).toHaveLength(EXAM_STEPS.length);
@@ -87,5 +94,60 @@ describe('paper grading (digitalGrading false)', () => {
     const progress = examProgress({ exerciseCount: 1, studentCount: 1, print: { done: true }, submissionCount: 0, gradedCount: 0 });
     expect(continueStep(progress)).toBe('scan');
     expect(continueStep(progress, false)).toBe('results');
+  });
+});
+
+describe('the one filled button of a step page', () => {
+  const open = { loaded: true, status: { done: false } };
+  const done = { loaded: true, status: { done: true } };
+  const unreadable = { loaded: true };
+  type Case = [name: string, step: ExamStep, input: StepTaskInput, filled: ReturnType<typeof filledButton>];
+
+  const cases: Case[] = [
+    ['Exercises: empty', 'content', open, 'addExercises'],
+    ['Exercises: done', 'content', done, 'next'],
+    ['Exercises: unreadable', 'content', unreadable, 'next'],
+    ['Layout: open', 'layout', open, 'next'],
+    ['Layout: done', 'layout', done, 'next'],
+    ['Layout: unreadable', 'layout', unreadable, 'next'],
+    ['Students: empty with courses', 'students', { ...open, courses: true }, 'chooseCourse'],
+    ['Students: empty without courses', 'students', { ...open, courses: false }, 'addStudent'],
+    ['Students: done', 'students', { ...done, courses: true }, 'next'],
+    ['Students: unreadable', 'students', { ...unreadable, courses: true }, 'next'],
+    ['Print: a file missing or outdated', 'print', open, 'createFiles'],
+    ['Print: files up to date', 'print', { loaded: true, status: { done: false, ready: true } }, 'next'],
+    ['Print: ticked', 'print', done, 'next'],
+    ['Print: unreadable', 'print', unreadable, 'next'],
+    ['Print: results only', 'print', { ...open, resultsOnly: true }, 'next'],
+    ['Print: graded on paper still prints', 'print', { ...open, digitalGrading: false }, 'createFiles'],
+    ['Scans: empty', 'scan', open, 'upload'],
+    ['Scans: upload running', 'scan', { ...open, busy: true }, null],
+    ['Scans: another upload running', 'scan', { ...done, busy: true }, null],
+    ['Scans: done', 'scan', done, 'next'],
+    ['Scans: unreadable', 'scan', unreadable, 'next'],
+    ['Scans: graded on paper', 'scan', { ...open, digitalGrading: false }, 'next'],
+    ['Digital grading: no scans', 'grade', { ...open, noScans: true }, 'toScans'],
+    ['Digital grading: open work', 'grade', open, 'gradeNext'],
+    ['Digital grading: done', 'grade', done, 'next'],
+    ['Digital grading: unreadable', 'grade', unreadable, 'next'],
+    ['Digital grading: graded on paper', 'grade', { ...open, noScans: true, digitalGrading: false }, 'next'],
+    ['Paper grading: empty or open', 'manual', open, 'import'],
+    ['Paper grading: done', 'manual', done, 'next'],
+    ['Paper grading: unreadable', 'manual', unreadable, 'next'],
+    ['Paper grading: graded on paper', 'manual', { ...open, digitalGrading: false }, 'import'],
+    ['Review: nothing sent', 'review', open, 'send'],
+    ['Review: sent', 'review', done, 'next'],
+  ];
+  it.each(cases)('%s', (_name, step, input, filled) => {
+    expect(filledButton(step, input)).toBe(filled);
+  });
+
+  it('is none while the step is loading, whatever is known already', () => {
+    for (const { step } of EXAM_STEPS) expect(filledButton(step, { loaded: false, status: { done: true }, digitalGrading: false })).toBeNull();
+  });
+
+  it('keeps a printed-files-ready step as the one to continue with', () => {
+    const progress = examProgress({ exerciseCount: 1, studentCount: 1, print: { count: 0, total: 2, done: false, ready: true }, submissionCount: 0, gradedCount: 0 });
+    expect(continueStep(progress)).toBe('print');
   });
 });

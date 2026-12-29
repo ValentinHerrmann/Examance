@@ -1,6 +1,6 @@
 export const scanning = {
     hardwareCard: {
-        title: 'Hardware-Umgebungsprofil',
+        title: 'Leistung dieses Geräts',
         cpuCores: 'CPU-Kerne:',
         ramEstimate: 'RAM-Schätzung:',
         ramUnknown: 'unbekannt',
@@ -230,7 +230,7 @@ export const scanning = {
     splitGraded: 'Dieser Scan ist schon korrigiert (Anmerkungen oder eingetragene Punkte). Entfernen Sie die Korrektur zuerst, dann lässt er sich teilen.',
     splitError: 'Abgabe konnte nicht geteilt werden: {message}',
     splitSuccess: 'Abgabe in 2 PDFs geteilt (Seiten 1–{firstEnd} und Seiten {secondStart}–{totalPages})!',
-    pageTitle: 'Scan-Einlese-Pipeline',
+    pageTitle: 'Scans',
     check: {
         ai: {
             noNote: 'KI-Vorschlag ohne Begründung',
@@ -259,7 +259,6 @@ export const scanning = {
             undoMessage: 'Die sicheren Erkennungen dieser Sammel-Markierung ({count}) gelten wieder als ungeprüft. Erkennungen, die Sie seitdem einzeln geprüft haben, bleiben geprüft.',
             undoConfirm: 'Rückgängig machen',
         },
-        heading: 'MC-Erkennungen prüfen',
         description: 'Überprüfen Sie automatisch erkannte Multiple-Choice-Antworten und bestätigen Sie unsichere Lesungen. Die Punkte der MC-Fragen ändern Sie nur hier, nicht in der Korrektur.',
         rerunning: 'MC-Erkennung wird erneut ausgeführt…',
         rerun: 'MC-Erkennung erneut ausführen',
@@ -337,7 +336,6 @@ export const scanning = {
         emptyTitle: 'Keine MC-Erkennungen gefunden',
         emptyDescription: 'Für diese Prüfung liegen noch keine OMR-Erkennungsergebnisse vor. Stellen Sie sicher, dass Sie OMR auf der Prüfungsseite vorbereitet und Scans mit MC-Fragen eingelesen haben.',
         examSetup: 'Prüfungseinrichtung',
-        goToScan: 'Zur Scan-Erfassung',
         queueFailed: 'a) Fehlgeschlagene Erkennungen',
         queueUnsure: 'b) Unsichere / mehrdeutige Erkennungen',
         queueOther: 'c) Alle übrigen Erkennungen',

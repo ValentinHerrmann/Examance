@@ -1,5 +1,6 @@
 <script lang="ts">
   // Settings › Features (issue #219): every app module the account may use, saved at once on each switch.
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
   import { saveModuleChoices, type ModuleName } from "#lib/stores/capabilities";
@@ -9,6 +10,7 @@
 
   let busy = $state(false);
   let error = $state("");
+  useTopicPanel({ unsaved: () => !!error, onLeave: () => (error = "") });
   let values = $derived(Object.fromEntries($moduleStates.map((m) => [m.name, m.enabled])) as Partial<Record<ModuleName, boolean>>);
 
   async function toggle(name: ModuleName, on: boolean) {

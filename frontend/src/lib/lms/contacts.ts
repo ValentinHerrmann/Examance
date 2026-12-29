@@ -121,7 +121,8 @@ export function studentIdFor(source: ContactSource, student: StudentRecord): str
   return stickerLmsId(student);
 }
 
-const contactIdKey = (source: ContactSource, id: string) => `${source}:${normalizeLmsId(id) ?? id}`;
+/** Two list rows with the same key are the same person listed twice. */
+export const contactIdKey = (source: ContactSource, id: string) => `${source}:${normalizeLmsId(id) ?? id}`;
 
 /** Contacts by source and id; a repeated id is the same person listed twice, so the first row counts and later ones leave `left`. */
 function contactsById(contacts: readonly Contact[], left: Set<Contact>): Map<string, Contact> {

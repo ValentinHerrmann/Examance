@@ -14,6 +14,7 @@
   import { printSettingsOf } from "#lib/exam/printLayout";
   import { loadExamHeader } from "#lib/exam/examHeader";
   import { watchExamChanges, type ExamWatch } from "#lib/stores/examChanges";
+  import { checksAfterRead, checksRevision } from "#lib/exam/examChecksService";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { isGradeActivePath } from "#lib/stores/navigationStore";
 
@@ -32,6 +33,7 @@
   // Raw: the record is handed to examNavContext, which must not receive a proxy.
   let exam: ExamRecord | null = $state.raw(null);
   let submissionCount = $state(0);
+  let loaded = $state(false);
   // Raw: handed to the store like the record. Each count is read on its own, so a failed read drops only its badge.
   let counts: ExamProgressInput = $state.raw({});
 
@@ -53,13 +55,15 @@
   /** Loads the sidebar's data; a newer load (another exam, a later write) wins. Runs on entry, after a write (`examChanges`, issue #414) and on a revisit of stale data. */
   async function loadHeader(id: string) {
     const stale = guard.begin();
+    const revision = checksRevision(id);
     const data = await loadExamHeader(id, get(sessionStore).sessionKey, { resultDelivery: !!get(featuresStore).result_delivery });
     if (stale() || id !== examId) return;
     watch?.loaded();
     exam = data.exam;
     submissionCount = data.submissionCount;
     counts = data.counts;
-    examChecksState.set({ examId: id, checks: data.checks, stamps: data.stamps });
+    loaded = true;
+    examChecksState.set({ examId: id, checks: checksAfterRead(id, data.checks, revision), stamps: data.stamps });
     examMcState.set(data.mc ? { examId: id, ...data.mc } : null);
   }
 
@@ -79,6 +83,7 @@
         exam = null;
         submissionCount = 0;
         counts = {};
+        loaded = false;
       }
       void loadHeader(id);
       watch = watchExamChanges(id, () => void loadHeader(id), { minGapMs: SIDEBAR_RELOAD_GAP_MS, staleAfterMs: SIDEBAR_STALE_MS });
@@ -95,6 +100,7 @@
     const current = exam;
     const count = submissionCount;
     const input = counts;
+    const ready = loaded;
     const mc = $examMcState;
     const cs = $examChecksState;
     if (browser && id) {
@@ -104,7 +110,7 @@
         mc: mc && mc.examId === id ? mcStatus(mc, checks) : undefined,
         print: cs && cs.examId === id && cs.stamps ? printStatus(cs.checks, printStamps(cs.stamps.content, cs.stamps.students, current ? printSettingsOf(current) : undefined), current?.printMode, cs.stamps.large) : undefined,
       });
-      untrack(() => examNavContext.set({ examId: id, exam: current && current.id === id ? current : null, submissionCount: count, progress }));
+      untrack(() => examNavContext.set({ examId: id, exam: current && current.id === id ? current : null, submissionCount: count, loaded: ready, progress }));
     }
   });
 </script>

@@ -80,7 +80,7 @@ export const help = {
             summary: 'Einen KI-Agenten wie Claude Code über einen Connector mit Aufgaben und Prüfungen arbeiten lassen.',
             s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem Befehl, den der Dialog mit Ihrem Zugang zeigt, in Ihrem KI-Client ein; für Schülerdaten steht --allow-student-data nach dem Dateipfad. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter. Starten Sie ihn in einem eigenen Ordner und bewahren Sie den Zugang außerhalb davon auf; vorhandene Dateien ersetzt der Connector nie.' },
             s2: { h: 'Berechtigungen', p1: 'Jeder Zugang hat eigene Berechtigungen und läuft nach 1 bis 90 Tagen ab. Änderungen an Aufgaben werden als neue Version gespeichert, Gelöschtes landet im Papierkorb, Prüfungen kann ein Agent nicht löschen.' },
-            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; ein Hinweis über dem Blatt bittet Sie, es durchzusehen („Durchgesehen“), darauf warten auch PDFs; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs dieser Person, bis Sie sie bestätigen oder ändern.' },
+            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; im Schritt „Digitale Korrektur“, Reiter „Nach Aufgaben“, prüfen und bestätigen Sie sie. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; ein Hinweis über dem Blatt bittet Sie, es durchzusehen („Durchgesehen“), darauf warten auch PDFs; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs dieser Person, bis Sie sie bestätigen oder ändern.' },
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },
         },
         storageModes: {
@@ -149,7 +149,7 @@ export const help = {
             },
             s6: {
                 h: 'Bilder, Dateien und Pakete',
-                p1: 'Hängen Sie Dateien an, die der Quelltext einbindet (kein SVG, vorher in PDF umwandeln). Eigene Pakete fügen Sie unter Einstellungen → „LaTeX-Pakete“ für alle Prüfungen hinzu oder im Editor unter „Pakete dieser Aufgabe“ nur für diese Aufgabe.',
+                p1: 'Hängen Sie Dateien an, die der Quelltext einbindet (kein SVG, vorher in PDF umwandeln). Eigene Pakete fügen Sie unter Einstellungen → „LaTeX und Druck“ → „LaTeX-Pakete“ für alle Prüfungen hinzu oder im Editor unter „Pakete dieser Aufgabe“ nur für diese Aufgabe.',
             },
             s7: {
                 h: 'Wenn das Kompilieren scheitert',
@@ -222,11 +222,11 @@ export const help = {
             },
             s4: {
                 h: 'MC-Erkennung prüfen',
-                p1: 'Angekreuzte Kästchen werden beim Einlesen automatisch erkannt. Im Schritt „Automatik prüfen“, Tab MC-Erkennung, bestätigen oder korrigieren Sie unsichere Erkennungen zuerst; jede bestätigte oder korrigierte Frage gilt als geprüft. MC-Punkte ändern Sie nur dort, die Korrektur überspringt MC-Fragen. „Stichprobe prüfen“ öffnet eine zufällige sichere Erkennung.',
+                p1: 'Angekreuzte Kästchen werden beim Einlesen automatisch erkannt. Im Schritt „Digitale Korrektur“, Reiter „MC prüfen“, bestätigen oder korrigieren Sie unsichere Erkennungen zuerst; jede bestätigte oder korrigierte Frage gilt als geprüft. MC-Punkte ändern Sie nur dort, die Korrektur überspringt MC-Fragen. „Stichprobe prüfen“ öffnet eine zufällige sichere Erkennung.',
             },
             s5: {
                 h: 'Erkennung erneut ausführen',
-                p1: '„MC-Erkennung erneut ausführen“ wertet alle Scans mit den aktuellen Einstellungen neu aus. Geprüfte Fragen und von Hand eingetragene Punkte bleiben unverändert. Das Erkennungsverfahren wählen Sie unter Einstellungen → MC-Erkennung.',
+                p1: '„MC-Erkennung erneut ausführen“ wertet alle Scans mit den aktuellen Einstellungen neu aus. Geprüfte Fragen und von Hand eingetragene Punkte bleiben unverändert. Das Erkennungsverfahren wählen Sie unter Einstellungen → „Korrektur und Scans“ → „MC-Erkennung (OMR) feinjustieren“.',
             },
             s6: {
                 h: 'QR-Codes',
@@ -267,7 +267,7 @@ export const help = {
             },
             s4: {
                 h: 'Auf Papier korrigierte Klassen',
-                p1: 'Unter „Papier und Excel“ tragen Sie Punkte ohne Scans direkt in eine Tabelle ein oder fügen sie aus Excel ein (Strg + V).',
+                p1: 'Im Schritt „Papierkorrektur“ tragen Sie Punkte ohne Scans direkt in eine Tabelle ein oder fügen sie aus Excel ein (Strg + V).',
             },
             s5: {
                 h: 'Zwischenstand',
@@ -304,14 +304,14 @@ export const help = {
         },
         analytics: {
             title: 'Übergreifende Analysen',
-            summary: 'Themen-Heatmaps, Aufgabenqualität und Variantenfairness über mehrere Prüfungen.',
+            summary: 'Aufgaben mit schwachen Ergebnissen und Variantenfairness über mehrere Prüfungen.',
             s1: {
                 h: 'Über Prüfungen hinweg',
                 p1: 'Die Analysen fassen mehrere Prüfungen zusammen und zeigen die Entwicklung über die Zeit, über Jahrgangsstufen und Fächer. Das Histogramm ordnet alle vollständig korrigierten Abgaben nach ihrem Prozentsatz; Farben und Bänder folgen einem gemeinsamen Referenzschlüssel.',
             },
             s2: {
-                h: 'Themen und Wissenslücken',
-                p1: 'Die Themen-Heatmap zeigt, wo wiederholt Punkte verloren gehen, unabhängig von einer einzelnen Prüfung.',
+                h: 'Aufgaben mit schwachen Ergebnissen',
+                p1: 'Die Tabelle „Qualität der Aufgaben und Fragen“ beginnt mit den schwächsten Aufgaben. Die Prüfungen darin sind Links, der Name öffnet die Aufgabe. Die Kennzahl „Auffällige Aufgaben (< 60%)“ führt dorthin.',
             },
             s3: {
                 h: 'Variantenfairness',
@@ -407,7 +407,7 @@ export const help = {
             summary: 'Klassen einmal anlegen, Zeitzuschläge behalten, ins nächste Schuljahr mitnehmen.',
             s1: {
                 h: 'Kurse anlegen',
-                p1: 'Unter „Kurse“ legen Sie Ihre Klassen und Kurse an und importieren die Klassenliste einmal (Mebis, eingefügte Liste oder Artemis). Zeitzuschlag und A3-Druck tragen Sie bei der Person ein; sie gelten dann für jede Prüfung des Kurses.',
+                p1: 'Unter „Kurse“ legen Sie Ihre Klassen und Kurse an und importieren die Klassenliste einmal („Liste importieren“: Mebis, eingefügte Liste oder Artemis). Zeitzuschlag und A3-Druck tragen Sie bei der Person ein; sie gelten dann für jede Prüfung des Kurses.',
             },
             s2: {
                 h: 'Prüfungen verknüpfen',
@@ -415,7 +415,7 @@ export const help = {
             },
             s3: {
                 h: 'Austritte und neues Schuljahr',
-                p1: 'Verlässt ein:e Schüler:in den Kurs, tragen Sie den Austritt ein: Die Person bleibt ausgegraut sichtbar, mit ihren bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ legt einen neuen Kurs mit den gewählten Schüler:innen an und archiviert den alten; der Verlauf jeder Person bleibt erhalten.',
+                p1: 'Verlässt ein:e Schüler:in den Kurs, tragen Sie den Austritt ein: Die Person bleibt ausgegraut sichtbar, mit ihren bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ (im Menü „Weitere Aktionen“) legt einen neuen Kurs mit den gewählten Schüler:innen an und archiviert auf Wunsch den alten; der Verlauf jeder Person bleibt erhalten.',
             },
             s4: {
                 h: 'Datenschutz',
@@ -446,7 +446,7 @@ export const help = {
         },
         settings: {
             title: 'Einstellungen',
-            summary: 'Speicherort, LaTeX-Kompilierung, Prüfungslogo, Sprache, MC-Erkennung und Datenlöschung.',
+            summary: 'Ein Thema auf einmal: Funktionen, Korrektur und Scans, LaTeX und Druck, Speicher und Teilen, Kurse, Darstellung, Anmeldung und Sicherheit sowie Daten und Datenschutz.',
             shareDefault: {
                 h: 'Neue Aufgaben teilen',
                 p1: 'Legt fest, ob Examance nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt, ob sie geteilt werden soll, sie immer teilt oder nie fragt. „Immer teilen“ verlangt einmal die Bestätigung, dass Ihre Aufgaben keine personenbezogenen Daten enthalten.',
@@ -477,7 +477,7 @@ export const help = {
             },
             s7: {
                 h: 'Sitzung und Löschung',
-                p1: 'Die Sitzung sperrt sich nach einer Weile ohne Aktivität. Unter Datenlöschung löschen Sie einzelne Schülerdatensätze (DSGVO-Anfragen); „Konto löschen“ löscht nach Bestätigung per E-Mail Ihr ganzes Konto. Beides ist endgültig und läuft nicht über den Papierkorb.',
+                p1: 'Die Sitzung sperrt sich nach einer Weile ohne Aktivität. Unter „Daten und Datenschutz“ löschen Sie einzelne Schülerdatensätze (DSGVO-Anfragen); „Konto löschen“ löscht nach Bestätigung per E-Mail Ihr ganzes Konto. Beides ist endgültig und läuft nicht über den Papierkorb.',
             },
             s8: {
                 h: 'Updates und Wartung',

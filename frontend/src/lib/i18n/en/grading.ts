@@ -150,7 +150,7 @@ export const grading: Translations['grading'] = {
         stay: 'Stay here',
     },
     start: {
-        title: 'Grading',
+        title: 'Digital grading',
         hint: 'Order: check multiple choice in the tab "Check MC" first, then grade exercise by exercise here, then look through every exam once more in the tab "Whole exams". Grading always goes through every exam in the same fixed order, graded ones included; start at the beginning or at the next ungraded exam. When grading by exercise you see only the exercise\'s part of the scan and no other points or grades. Publishing and objections follow in the step "Review".',
         graded: '{count} / {total} graded',
         gradedOf: '{reviewed} / {total} graded',
@@ -158,6 +158,7 @@ export const grading: Translations['grading'] = {
         byExercise: 'Exercises',
         aiOpen: '{count} AI {count|suggestion|suggestions} open',
         fromBeginning: 'Start from beginning',
+        toScans: 'Go to scans',
         nextUngraded: 'Start with next ungraded submission',
         wholeHeading: 'Whole exams',
         wholeRow: 'Fully graded exams',
@@ -232,7 +233,7 @@ export const grading: Translations['grading'] = {
         partRowLabel: 'Part {label})',
         sumOfParts: 'Follows from the parts once all of them are graded',
         scoresLoading: 'The saved scores are still loading …',
-        mcReadonly: 'MC points follow from the ticked answers; change them in “Check automatic results” → MC detection.',
+        mcReadonly: 'MC points follow from the ticked answers; change them in “Digital grading”, tab “Check MC”.',
         mcCheck: 'Check MC',
         mcCheckNoReading: 'The scan has no usable reading of this question, so the MC check cannot check it: type the points here.',
         mcCheckHint: "Check this student's MC question in the MC detection tab",
@@ -260,7 +261,7 @@ export const grading: Translations['grading'] = {
     },
     manual: {
         container: {
-            title: 'Paper grading: enter the points by hand',
+            title: 'Paper grading',
             subtitle: 'For exams you graded on paper: type in the points per exercise yourself or paste them from Excel. Scanning and grading on screen are not needed for this.',
             importButton: 'Import from Excel (Ctrl+V)',
             tabExerciseFirst: 'Exercise-first entry (all students per exercise)',
@@ -305,7 +306,6 @@ export const grading: Translations['grading'] = {
             pointsSuffix: '{points} pts',
         },
         roster: {
-            emptyState: 'No students in this exam yet. Add them on the Students page; pasting from Excel only fills in scores for students who already exist.',
             colNum: '#',
             colEmail: 'E-mail',
             colActions: 'Actions',
@@ -322,7 +322,7 @@ export const grading: Translations['grading'] = {
             ambiguous: 'Ambiguous name',
             duplicate: 'Duplicate: this row counts',
             superseded: 'Replaced by a later row',
-            mcSkipped: '{count} MC {count|score|scores} {count|follows|follow} from the ticked answers in the MC check and {count|is|are} not imported. Change {count|it|them} in “Check automatic results” → MC detection.',
+            mcSkipped: '{count} MC {count|score|scores} {count|follows|follow} from the ticked answers in the MC check and {count|is|are} not imported. Change {count|it|them} in “Digital grading”, tab “Check MC”.',
             mcCellSkipped: 'Set by the MC check; not imported',
             duplicatesWarning: 'Some rows are not unique: when several rows name the same student, the last one wins; names that several students share are skipped unless a student ID matches.',
             title: 'Import scores from Excel (copy and paste)',

@@ -11,7 +11,7 @@ Ob Ihr Konto Agenten verwenden darf, entscheidet die Administration Ihrer Instal
 ## Connector einrichten {#setup}
 
 1. Installieren Sie [Node.js](https://nodejs.org/) 22 oder neuer auf Ihrem Rechner.
-2. Öffnen Sie in Examance **Einstellungen → KI-Agenten (MCP)** und klicken Sie auf **Connector herunterladen**. Speichern Sie die Datei `examance-mcp.mjs` in einem Ordner Ihrer Wahl.
+2. Öffnen Sie in Examance **Einstellungen → Anmeldung und Sicherheit → KI-Agenten (MCP)** und klicken Sie auf **Connector herunterladen**. Speichern Sie die Datei `examance-mcp.mjs` in einem Ordner Ihrer Wahl.
 3. Erstellen Sie einen Zugang (siehe unten) und kopieren Sie ihn.
 4. Tragen Sie den Connector in Ihrem KI-Client ein. Gleich nach dem Erstellen zeigt der Dialog einen fertigen Befehl für **Claude Code** und einen Konfigurationsblock für **andere MCP-Clients** (Claude Desktop, LM Studio, Cline, …), **mit Ihrem Zugang schon eingesetzt** und, bei einem Zugang mit Schülerdaten, mit `--allow-student-data`. Ersetzen Sie nur `/path/to/examance-mcp.mjs` durch den Speicherort der Datei. Dieselben Vorlagen stehen in den Einstellungen (dort mit `exa_…` als Platzhalter; der Schalter **Mit Schülerdaten** fügt `--allow-student-data` an).
 5. Starten Sie Ihren KI-Client neu, damit er den Connector lädt.

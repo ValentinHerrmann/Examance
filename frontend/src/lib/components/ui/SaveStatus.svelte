@@ -16,15 +16,17 @@
     pending: { icon: faSpinner, iconClass: "text-muted!", key: "common.saving" },
     saving: { icon: faSpinner, iconClass: "text-muted!", key: "common.saving" },
     saved: { icon: faCheck, iconClass: "text-success-fg!", key: "common.saved" },
+    invalid: { icon: faCircleExclamation, iconClass: "text-danger-fg!", key: "common.saveInvalid" },
     error: { icon: faCircleExclamation, iconClass: "text-danger-fg!", key: "common.saveFailed" },
   } as const;
 
   let look = $derived(status.state === "idle" ? null : looks[status.state]);
+  let failed = $derived(status.state === "error" || status.state === "invalid");
   let text = $derived(look ? $t(look.key, { message: status.error }) : "");
 </script>
 
-<span class="inline-flex min-w-0 items-center {status.state === 'error' ? '' : 'shrink-0'} {className}">
+<span class="inline-flex min-w-0 items-center {failed ? '' : 'shrink-0'} {className}">
   {#if look}<InfoTip {text} icon={look.icon} iconClass={look.iconClass} spin={look.icon === faSpinner} />{/if}
-  {#if status.state === "error"}<span class="ms-1 min-w-0 text-sm text-danger-fg" aria-hidden="true">{text}</span>{/if}
+  {#if failed}<span class="ms-1 min-w-0 text-sm text-danger-fg" aria-hidden="true">{text}</span>{/if}
   <span class="sr-only" role="status">{text}</span>
 </span>

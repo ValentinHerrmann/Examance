@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { t, translate } from "#lib/i18n";
   import { Alert, Card, SaveStatus, Switch } from "#lib/components/ui";
@@ -41,7 +42,8 @@
     const sent = draft;
     // Shown only once a save was skipped, not while a just-added row is still empty.
     showInvalid = entriesError(sent) !== null;
-    if (showInvalid || JSON.stringify(sent) === JSON.stringify(saved)) return;
+    if (showInvalid) return "invalid" as const;
+    if (JSON.stringify(sent) === JSON.stringify(saved)) return;
     const stored = await saveAccountPackages(sent);
     saved = stored;
     // Edits made during the save stay; the next save takes them.
@@ -64,6 +66,12 @@
 
   const autosave = createAutosave({ run: save });
   onDestroy(() => autosave.dispose());
+  useTopicPanel({
+    unsaved: () => !loadFailed && (!!error || ["error", "invalid"].includes($autosave.state)),
+    onLeave: () => {
+      if (!loadFailed) error = "";
+    },
+  });
 
   onMount(async () => {
     const [account, templateResult] = await Promise.allSettled([fetchAccountPackages(), getTemplatePackages()]);
@@ -78,12 +86,12 @@
     loading = false;
   });
 
-  // Every edit schedules a save.
+  // Every edit schedules a save; going back to the stored list after an invalid one clears the warning.
   $effect.pre(() => {
     const d = dirty;
     void draft;
     untrack(() => {
-      if (d) autosave.schedule();
+      if (d || $autosave.state === "invalid") autosave.schedule();
     });
   });
 </script>

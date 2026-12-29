@@ -4,6 +4,7 @@
   import type { StudentRecord } from "#lib/db/schema";
   import { t } from "#lib/i18n";
   import { Alert, Button, Card, Select, TableScroller, TextInput } from "#lib/components/ui";
+  import CardNotice, { type Notice } from "./CardNotice.svelte";
 
   interface Props {
     students: StudentRecord[];
@@ -12,11 +13,13 @@
     /** A failed read: shown instead of the "no students stored" text, which would be untrue. */
     loadError?: string;
     isErasing: boolean;
+    /** Outcome of the last export or deletion. */
+    notice?: Notice | null;
     onErase: (student: StudentRecord) => void;
     onExport: (student: StudentRecord) => void;
   }
 
-  let { students, exams, loadError = "", isErasing, onErase, onExport }: Props = $props();
+  let { students, exams, loadError = "", isErasing, notice = $bindable(null), onErase, onExport }: Props = $props();
 
   const PAGE_SIZE = 10;
 
@@ -50,6 +53,7 @@
 </script>
 
 <Card title={$t("admin.gdprErasureTable.title")}>
+  <CardNotice bind:notice class="mb-4" />
   {#if loadError}
     <Alert severity="danger">{loadError}</Alert>
   {:else if students.length === 0}

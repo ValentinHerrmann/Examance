@@ -2,11 +2,20 @@ import type { Translations } from '../types';
 
 export const settings: Translations['settings'] = {
     pageTitle: 'Settings',
-    groups: {
-        general: 'General',
-        workspace: 'Workspace',
-        account: 'Account and privacy',
+    topic: 'Topic',
+    topics: {
+        features: 'Features',
+        grading: 'Grading and scans',
+        printing: 'LaTeX and printing',
+        storage: 'Storage and sharing',
+        courses: 'Courses',
+        display: 'Display',
+        signIn: 'Sign-in and security',
+        data: 'Data and privacy',
     },
+    unsaved: 'not saved',
+    unsavedIn: 'Not saved: {topics}',
+    layoutTemplatesHint: 'Layout templates are in the “Layout” step of each exam.',
     language: {
         heading: 'Language',
         description: 'Select the language of the user interface:',
@@ -258,7 +267,7 @@ export const settings: Translations['settings'] = {
     },
     accountData: {
         heading: 'Your account data',
-        description: 'Downloads a JSON file with your account details, your exams and which exercises they contain (without student data), your own exercises with their LaTeX and the log of your actions. Only you can read student data, after unlocking; the server cannot. Export it per student in the GDPR section.',
+        description: 'Downloads a JSON file with your account details, your exams and which exercises they contain (without student data), your own exercises with their LaTeX and the log of your actions. Only you can read student data, after unlocking; the server cannot. Export it per student further down under “Student identities”.',
         descriptionAdmin: 'Downloads a JSON file with your account details and the log of your actions.',
         button: 'Download my account data',
         failed: 'The account data could not be loaded.',

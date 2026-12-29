@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { faHandPointLeft, faHandPointRight } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
@@ -9,6 +10,7 @@
   let side = $derived($capabilitiesStore?.gradingControlsSide ?? "left");
   let busy = $state(false);
   let error = $state("");
+  useTopicPanel({ unsaved: () => !!error, onLeave: () => (error = "") });
 
   async function choose(next: ControlsSide) {
     if (next === side) return;

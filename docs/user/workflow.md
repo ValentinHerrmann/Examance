@@ -58,7 +58,7 @@ More: [Grading](./grading).
 - **Share with students**: **Review → Send to students** gives every student their graded exam through an encrypted link, by e-mail, Artemis or Mebis files, see [Share graded exams](./students#share-results).
 
 - **Exam statistics**: grade and percentage distributions, average, pass rate, borderline cases, per-exercise analysis and variant comparison.
-- **Analytics across exams**: topic heatmaps, exercise quality and variant fairness over time, grades and subjects.
+- **Analytics across exams**: exercises with weak results, variant fairness and the score distribution over time, grades and subjects.
 - **Export**: CSV for the school's grade management (it contains real names), or a readable ZIP with the graded submissions as PDFs with the corrections drawn in, the LaTeX source and a statistical summary.
 - **Backup**: a password-protected `.examance` archive backs up or moves a whole workspace.
 

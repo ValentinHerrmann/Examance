@@ -2,13 +2,17 @@
   import { errorText } from "#lib/utils/errorText";
   /** The course's grading structure (issue #375): a template, the scale, categories with weights, terms and symbol values. `focus="participation"` shows only the symbols (sign → grade) and how participation suggests a grade, for the participation tab (issue #389). A multi-row form, so it keeps a Save button. */
   import { onMount } from "svelte";
-  import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
+  import SchemeCategoriesTable from "./SchemeCategoriesTable.svelte";
+  import SchemeSymbolsTable from "./SchemeSymbolsTable.svelte";
+  import SchemeTermsTable from "./SchemeTermsTable.svelte";
+  import SchemeThresholdsTable from "./SchemeThresholdsTable.svelte";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
-  import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import type { CourseRecord, CourseScale, GradingScheme } from "#lib/db/schema";
+  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, orderedTerms, replacesOwnCategories, replacesOwnTerms, schemeFromTemplate, schemeProblems, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId, type TypedSymbol, type TypedText } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
+  import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { riskThresholdOf } from "#lib/gradebook/insights";
   import { inScaleRange } from "#lib/gradebook/scales";
 
@@ -38,6 +42,20 @@
   /** Symbols that grades or notes use (null while loading): those cannot be deleted. */
   let inUse = $state.raw<Set<string> | null>(null);
 
+  /** A term's start as typed, until it is a date again; *bad* once it was left that way. */
+  let typedStarts = $state<Record<string, TypedText>>({});
+  /** Each symbol row's value or points as typed, while they are no number. */
+  let symbolTyped = $state<TypedSymbol[]>(initial().symbols.map(() => ({})));
+
+  const signature = () => JSON.stringify($state.snapshot([draft, typedStarts, symbolTyped]));
+  const loaded = JSON.stringify([initial(), {}, initial().symbols.map(() => ({}))]);
+  /** Escape, X and "Abbrechen" ask before edits are lost. */
+  const dirty = createDirtyClose({ isDirty: () => signature() !== loaded, onClose: () => onClose() });
+  /** A save writes grades and the course, so nothing closes the dialog meanwhile. */
+  const requestClose = () => {
+    if (!busy) dirty.request();
+  };
+
   onMount(() => {
     if (!course.gradingScheme) {
       inUse = new Set();
@@ -51,72 +69,54 @@
 
   const symbolLocked = (i: number): boolean => !inUse || (!!symbolFrom[i] && inUse.has(symbolFrom[i] ?? ""));
 
+  /** The template waiting for the go-ahead to replace what the teacher made. */
+  let pendingTemplate = $state.raw<{ id: SchemeTemplateId; years: number; part: "categories" | "terms" | "both" } | null>(null);
+
+  /** What template *id* would replace of the teacher's own; null applies it without asking. */
+  function ownPart(id: SchemeTemplateId): "categories" | "terms" | "both" | null {
+    const categories = replacesOwnCategories(draft, id, label);
+    const terms = replacesOwnTerms(draft, id, label);
+    if (categories && terms) return "both";
+    if (categories) return "categories";
+    return terms ? "terms" : null;
+  }
+
+  function askTemplate(id: SchemeTemplateId) {
+    const part = ownPart(id);
+    if (part) pendingTemplate = { id, part, years: courseYears(schemeFromTemplate(id, label)) };
+  }
+
   function useTemplate(id: SchemeTemplateId) {
+    pendingTemplate = null;
     draft = applyTemplate($state.snapshot(draft) as GradingScheme, id, label);
+    typedStarts = {};
   }
 
-  function removeSymbol(i: number) {
-    draft.symbols = draft.symbols.filter((_, j) => j !== i);
-    symbolFrom = symbolFrom.filter((_, j) => j !== i);
-  }
-
-  /** Derived from the terms, so it turns off once every term is back in the first year; the switch only turns it on, so no term moves silently. */
   let twoYears = $derived(courseYears(draft) > 1);
-
-  /** The last term moves into the second school year; a lone term gets a copy there instead, so each year keeps a term. */
-  function setTwoYears(on: boolean) {
-    if (!on || twoYears || !draft.terms.length) return;
-    const last = draft.terms[draft.terms.length - 1];
-    if (draft.terms.length === 1) draft.terms = [...draft.terms, { id: newTermId(), name: label("term2"), start: last.start, yearOffset: 1 }];
-    else last.yearOffset = 1;
-    // The year average would span both school years under a "whole school year" label.
-    draft.yearAverage = false;
-    draft.templateId = "custom";
-  }
-
-  function setTermYear(i: number, offset: number) {
-    draft.terms[i].yearOffset = offset || undefined;
-    if (offset) draft.yearAverage = false;
-    draft.templateId = "custom";
-  }
 
   function setScale(scale: CourseScale) {
     draft = { ...withScale($state.snapshot(draft), scale), templateId: "custom" };
   }
 
-  /** MM-DD as the German day and month ("15.02"). */
-  const dayMonth = (start: string) => start.split("-").reverse().join(".");
-  function parseDayMonth(text: string): string | null {
-    const m = /^(\d{1,2})\.(\d{1,2})\.?$/.exec(text.trim());
-    if (!m) return null;
-    const [d, mo] = [Number(m[1]), Number(m[2])];
-    return d >= 1 && d <= 31 && mo >= 1 && mo <= 12 ? `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
-  }
+  let badTerms = $derived(focus ? [] : draft.terms.map((term, i) => ({ term, i })).filter(({ term }) => typedStarts[term.id]?.bad));
+
+  let badNumbers = $derived(
+    draft.symbols.flatMap((sym, i) =>
+      (["value", "points"] as const)
+        // The points column shows only while participation adds up points.
+        .filter((cell) => symbolTyped[i]?.[cell]?.bad && (cell === "value" || draft.participation?.calc === "points"))
+        .map((cell) => ({ i, cell, name: sym.symbol.trim() }))
+    )
+  );
 
   let calc = $derived(draft.participation?.calc ?? "mean");
-  let thresholds = $derived(draft.participation?.thresholds ?? []);
 
   function setCalc(next: "mean" | "points") {
     draft.participation = { ...draft.participation, calc: next };
   }
 
-  /** Steps stay ordered by points (numeric compare), so the list reads like the table it is. */
-  function setThresholds(next: ParticipationThreshold[]) {
-    draft.participation = { ...draft.participation, calc: "points", thresholds: [...next].sort((a, b) => a.minPoints - b.minPoints) };
-  }
-
   function setDirectGrades(on: boolean) {
     draft.participation = { ...draft.participation, calc, grades: on || undefined };
-  }
-
-  /** A typed step cell commits on change; text that is no number goes back to the stored one. */
-  function setThreshold(i: number, field: keyof ParticipationThreshold, input: HTMLInputElement) {
-    const n = parseDecimal(input.value);
-    if (n === null) {
-      input.value = String(thresholds[i][field]);
-      return;
-    }
-    setThresholds(thresholds.map((th, j) => (j === i ? { ...th, [field]: n } : th)));
   }
 
   /** Empty goes back to the default; text that is no number to the stored value. */
@@ -130,11 +130,12 @@
     else draft.riskThreshold = n;
   }
 
-  let invalid = $derived(schemeInvalid(draft, focus));
+  let problems = $derived(schemeProblems(draft, focus));
+  let invalid = $derived(problems.length > 0 || badTerms.length > 0 || badNumbers.length > 0);
+  const reasonsId = $props.id();
   /** The allowed range of step grades and the risk threshold, shown when a value leaves it (#467). */
   let rangeText = $derived($t(draft.scale === "points15" ? "gradebook.scheme.rangePoints" : "gradebook.scheme.rangeGrades"));
   let riskOutOfRange = $derived(draft.riskThreshold !== undefined && !inScaleRange(draft.riskThreshold, draft.scale));
-  let stepsOutOfRange = $derived(thresholds.some((th) => !inScaleRange(th.value, draft.scale)));
 
   let confirmConvert = $state(0);
 
@@ -157,11 +158,17 @@
     return $t("gradebook.scheme.removeCategoryBody", { count, name, exams: nameOf(defaultCategory("exam", rest)), others: nameOf(defaultCategory("other", rest)) });
   });
 
+  let categoriesTable = $state<ReturnType<typeof SchemeCategoriesTable>>();
+  let termsTable = $state<ReturnType<typeof SchemeTermsTable>>();
+
   function dropEntry(kind: "category" | "term", id: string) {
     pendingRemoval = null;
+    const table = kind === "category" ? categoriesTable : termsTable;
+    const index = (kind === "category" ? draft.categories : draft.terms).findIndex((x) => x.id === id);
     if (kind === "category") draft.categories = draft.categories.filter((c) => c.id !== id);
     else draft.terms = draft.terms.filter((x) => x.id !== id);
     draft.templateId = "custom";
+    void table?.focusRow(index);
   }
 
   /** A new scale converts the entered grades, so it asks first. */
@@ -194,7 +201,7 @@
   }
 </script>
 
-<Modal open title={focus ? $t("participation.symbols.title") : $t("gradebook.scheme.title")} size={focus ? "medium" : "large"} {onClose} {error}>
+<Modal open title={focus ? $t("participation.symbols.title") : $t("gradebook.scheme.title")} size={focus ? "medium" : "large"} onClose={requestClose} closeOnEscape={!busy} closing={busy} focusField={false} {error}>
   <div class="flex flex-col gap-6">
     {#if !focus}
       <section>
@@ -209,6 +216,7 @@
               title={$t(`gradebook.scheme.templates.${id}.title`)}
               text={$t(`gradebook.scheme.templates.${id}.text`)}
               onToggle={() => useTemplate(id)}
+              onRequest={ownPart(id) ? () => askTemplate(id) : undefined}
             />
           {/each}
         </div>
@@ -239,133 +247,11 @@
         </Field>
       </section>
 
-      <section>
-        <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.categories")}</h3>
-        <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.categoriesHint")}</p>
-        <ul class="m-0 flex list-none flex-col gap-2 p-0">
-          {#each draft.categories as cat, i (cat.id)}
-            <li class="flex flex-wrap items-center gap-2">
-              <TextInput bind:value={cat.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.categoryName")} oninput={() => (draft.templateId = "custom")} />
-              <TextInput
-                value={String(cat.weight)}
-                size="sm"
-                inputmode="decimal"
-                class="w-20"
-                aria-label={$t("gradebook.scheme.weight")}
-                invalid={cat.weight <= 0}
-                oninput={(e: Event) => ((draft.categories[i].weight = parseDecimal((e.currentTarget as HTMLInputElement).value) ?? 0), (draft.templateId = "custom"))}
-              />
-              <Radio name="exam-category" value={cat.id} group={draft.categories.find((c) => c.examDefault)?.id} label={$t("gradebook.scheme.examDefault")} onchange={() => ((draft.categories = draft.categories.map((c) => ({ ...c, examDefault: c.id === cat.id }))), (draft.templateId = "custom"))} />
-              <Button
-                iconOnly
-                size="sm"
-                variant="text"
-                severity="secondary"
-                icon={faXmark}
-                ariaLabel={$t("gradebook.scheme.removeCategory")}
-                disabled={draft.categories.length < 2}
-                onClick={() => removeEntry("category", cat.id, cat.name)}
-              />
-            </li>
-          {/each}
-        </ul>
-        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.categories = [...draft.categories, { id: newCategoryId(), name: "", weight: 1 }]), (draft.templateId = "custom"))}>
-          {$t("gradebook.scheme.addCategory")}
-        </Button>
-      </section>
-
-      <section>
-        <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.terms")}</h3>
-        <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.termsHint")}</p>
-        <ul class="m-0 flex list-none flex-col gap-2 p-0">
-          {#each draft.terms as term, i (term.id)}
-            <li class="flex flex-wrap items-center gap-2">
-              <TextInput bind:value={term.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.termName")} oninput={() => (draft.templateId = "custom")} />
-              <TextInput
-                value={dayMonth(term.start)}
-                size="sm"
-                class="w-24"
-                placeholder="15.02."
-                aria-label={$t("gradebook.scheme.termStart")}
-                onchange={(e: Event) => {
-                  const start = parseDayMonth((e.currentTarget as HTMLInputElement).value);
-                  if (!start) return;
-                  draft.terms[i].start = start;
-                  draft.templateId = "custom";
-                }}
-              />
-              {#if twoYears}
-                <Select size="sm" class="w-40" value={String(term.yearOffset ?? 0)} aria-label={$t("gradebook.scheme.termYear")} onchange={(e: Event) => setTermYear(i, Number((e.currentTarget as HTMLSelectElement).value))}>
-                  <option value="0">{$t("gradebook.scheme.firstYear")}</option>
-                  <option value="1">{$t("gradebook.scheme.secondYear")}</option>
-                </Select>
-              {/if}
-              <Button
-                iconOnly
-                size="sm"
-                variant="text"
-                severity="secondary"
-                icon={faXmark}
-                ariaLabel={$t("gradebook.scheme.removeTerm")}
-                disabled={draft.terms.length < 2}
-                onClick={() => removeEntry("term", term.id, term.name)}
-              />
-            </li>
-          {/each}
-        </ul>
-        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.terms = [...draft.terms, { id: newTermId(), name: "", start: "08-01" }]), (draft.templateId = "custom"))}>
-          {$t("gradebook.scheme.addTerm")}
-        </Button>
-        <div class="mt-3">
-          <Switch checked={twoYears} disabled={twoYears} label={$t("gradebook.scheme.twoYears")} onChange={setTwoYears} />
-          <p class="mt-1 mb-0 text-sm text-muted">{$t(twoYears ? "gradebook.scheme.twoYearsLocked" : "gradebook.scheme.twoYearsHint")}</p>
-        </div>
-      </section>
+      <SchemeCategoriesTable bind:this={categoriesTable} bind:draft onRemove={(id, name) => removeEntry("category", id, name)} />
+      <SchemeTermsTable bind:this={termsTable} bind:draft bind:typedStarts {reasonsId} onRemove={(id, name) => removeEntry("term", id, name)} />
     {/if}
 
-    <section>
-      <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.symbols")}</h3>
-      <p class="mt-0 mb-2 text-sm text-muted">{focus ? $t("participation.symbols.hint") : $t("gradebook.scheme.symbolsHint")}</p>
-      <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 @md:grid-cols-2">
-        {#each draft.symbols as sym, i (i)}
-          <li class="flex items-center gap-2">
-            <TextInput bind:value={sym.symbol} size="sm" class="w-20" aria-label={$t("gradebook.scheme.symbol")} invalid={!sym.symbol.trim() || draft.symbols.some((o, j) => j !== i && o.symbol.trim() === sym.symbol.trim())} />
-            <TextInput
-              value={sym.value === null ? "" : String(sym.value)}
-              size="sm"
-              inputmode="decimal"
-              class="w-32"
-              placeholder={$t("gradebook.scheme.noteOnly")}
-              aria-label={$t("gradebook.scheme.symbolValue")}
-              oninput={(e: Event) => (draft.symbols[i].value = parseDecimal((e.currentTarget as HTMLInputElement).value))}
-            />
-            {#if calc === "points"}
-              <TextInput
-                value={sym.points === undefined ? "" : String(sym.points)}
-                size="sm"
-                inputmode="decimal"
-                class="w-20"
-                placeholder={$t("gradebook.scheme.symbolPoints")}
-                aria-label={$t("gradebook.scheme.symbolPoints")}
-                oninput={(e: Event) => (draft.symbols[i].points = parseDecimal((e.currentTarget as HTMLInputElement).value) ?? undefined)}
-              />
-            {/if}
-            <Button
-              iconOnly
-              size="sm"
-              variant="text"
-              severity="secondary"
-              icon={faXmark}
-              ariaLabel={$t("gradebook.scheme.removeSymbol")}
-              title={symbolLocked(i) && inUse ? $t("gradebook.scheme.symbolInUse") : $t("gradebook.scheme.removeSymbol")}
-              disabled={symbolLocked(i)}
-              onClick={() => removeSymbol(i)}
-            />
-          </li>
-        {/each}
-      </ul>
-      <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.symbols = [...draft.symbols, { symbol: "", value: null }]), (symbolFrom = [...symbolFrom, null]))}>{$t("gradebook.scheme.addSymbol")}</Button>
-    </section>
+    <SchemeSymbolsTable bind:draft bind:symbolFrom bind:symbolTyped {reasonsId} locked={symbolLocked} useKnown={!!inUse} hint={focus ? $t("participation.symbols.hint") : $t("gradebook.scheme.symbolsHint")} />
 
     <section>
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.participationTitle")}</h3>
@@ -379,25 +265,25 @@
         <p class="mt-1 mb-0 text-sm text-muted">{$t("gradebook.scheme.directGradesHint")}</p>
       </div>
       {#if calc === "points"}
-        <h4 class="mt-4 mb-1 text-sm font-semibold">{$t("gradebook.scheme.thresholdsTitle")}</h4>
-        <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.thresholdsHint")}</p>
-        <ul class="m-0 flex list-none flex-col gap-2 p-0">
-          {#each thresholds as th, i (i)}
-            <li class="flex items-center gap-2">
-              <TextInput value={String(th.minPoints)} size="sm" inputmode="decimal" class="w-24" aria-label={$t("gradebook.scheme.thresholdMin")} onchange={(e: Event) => setThreshold(i, "minPoints", e.currentTarget as HTMLInputElement)} />
-              <TextInput value={String(th.value)} size="sm" inputmode="decimal" class="w-24" invalid={!inScaleRange(th.value, draft.scale)} aria-label={$t("gradebook.scheme.thresholdValue")} onchange={(e: Event) => setThreshold(i, "value", e.currentTarget as HTMLInputElement)} />
-              <Button iconOnly size="sm" variant="text" severity="secondary" icon={faXmark} ariaLabel={$t("gradebook.scheme.removeThreshold")} onClick={() => setThresholds(thresholds.filter((_, j) => j !== i))} />
-            </li>
-          {/each}
-        </ul>
-        {#if stepsOutOfRange}<p class="mt-2 mb-0 text-sm text-danger-fg" role="alert">{rangeText}</p>{/if}
-        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => setThresholds([...thresholds, { minPoints: 0, value: draft.scale === "grades" ? 3 : 8 }])}>{$t("gradebook.scheme.addThreshold")}</Button>
+        <SchemeThresholdsTable bind:draft {rangeText} />
       {/if}
     </section>
   </div>
   {#snippet footer()}
-    <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
-    <Button loading={busy} disabled={invalid || busy} onClick={requestSave}>{$t("common.save")}</Button>
+    <!-- In the footer, so a greyed-out Save has its reason in view wherever the form is scrolled. -->
+    <div id={reasonsId} role="status" class={invalid ? "w-full text-sm text-danger-fg @lg:w-auto @lg:flex-1" : "sr-only"}>
+      {#each problems as problem (problem)}
+        <p class="m-0">{$t(`gradebook.scheme.problems.${problem}`)}</p>
+      {/each}
+      {#each badTerms as { term, i } (term.id)}
+        <p class="m-0">{$t("gradebook.scheme.problems.termStart", { name: term.name.trim() || $t("gradebook.scheme.row", { n: i + 1 }) })}</p>
+      {/each}
+      {#each badNumbers as { i, cell, name } (`${i}:${cell}`)}
+        <p class="m-0">{$t(cell === "value" ? "gradebook.scheme.problems.symbolValue" : "gradebook.scheme.problems.symbolPoints", { name: name || $t("gradebook.scheme.row", { n: i + 1 }) })}</p>
+      {/each}
+    </div>
+    <Button variant="outlined" severity="secondary" disabled={busy} onClick={requestClose}>{$t("common.cancel")}</Button>
+    <Button loading={busy} disabled={invalid || busy} aria-describedby={invalid ? reasonsId : undefined} onClick={requestSave}>{$t("common.save")}</Button>
   {/snippet}
 </Modal>
 
@@ -419,4 +305,25 @@
   cancelText={$t("common.cancel")}
   onConfirm={() => pendingRemoval && dropEntry(pendingRemoval.kind, pendingRemoval.id)}
   onCancel={() => (pendingRemoval = null)}
+/>
+
+<ConfirmDialog
+  open={!!pendingTemplate}
+  title={$t(`gradebook.scheme.replaceTitle.${pendingTemplate?.part ?? "categories"}`)}
+  message={pendingTemplate ? $t(`gradebook.scheme.replaceBody.${pendingTemplate.part}`, { name: $t(`gradebook.scheme.templates.${pendingTemplate.id}.title`), years: pendingTemplate.years }) : ""}
+  confirmText={$t("gradebook.scheme.replaceConfirm")}
+  cancelText={$t("common.cancel")}
+  onConfirm={() => pendingTemplate && useTemplate(pendingTemplate.id)}
+  onCancel={() => (pendingTemplate = null)}
+/>
+
+<ConfirmDialog
+  open={dirty.confirming}
+  title={$t("gradebook.scheme.discardTitle")}
+  message={$t("gradebook.scheme.discardBody")}
+  confirmText={$t("gradebook.scheme.discard")}
+  cancelText={$t("common.cancel")}
+  severity="danger"
+  onConfirm={dirty.force}
+  onCancel={dirty.cancel}
 />

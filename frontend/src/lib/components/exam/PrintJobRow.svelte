@@ -14,10 +14,10 @@
     job: PrintJobId;
     /** 1-based position in the job list. */
     index: number;
-    /** The job's PDF exists for the current content and print settings. */
-    isMade: boolean;
-    /** A made file is kept in this visit, so it can be downloaded. */
-    hasPdf: boolean;
+    /** The job's PDF was made for the current content and print settings; one of an earlier visit is made again on download. */
+    available: boolean;
+    /** Files are being made: no second run. */
+    making: boolean;
     /** The "printed" tick is current / its content changed since / it may be ticked now. */
     valid: boolean;
     changed: boolean;
@@ -51,33 +51,35 @@
     onDownloadVersion: (version: ExamVersion, job: "exam" | "solution") => void;
     onSingle: (list: StickerEntry[]) => void;
     onPdf: (pdf: Uint8Array, fileName: string, download?: { bytes: Uint8Array; fileName: string; type: string }) => void;
+    /** The sticker form's settings, as a key for the made file. */
+    onChoice: (choice: string) => void;
     onTick: (on: boolean) => void;
   }
 
-  let { job, index, isMade, hasPdf, valid, changed, canTick, hasStamps, printedAt, busy, studentCount, multi, sheetVersions, versionCounts, versionCurrent, entries, list, copiesUnavailable, examId, sharedExam, loadExamPdf, versionPlan, booklet, bookletOffsetMm, stickers, create = $bindable(), onDownloadSheet, onDownload, onDownloadVersion, onSingle, onPdf, onTick }: Props = $props();
+  let { job, index, available, making, valid, changed, canTick, hasStamps, printedAt, busy, studentCount, multi, sheetVersions, versionCounts, versionCurrent, entries, list, copiesUnavailable, examId, sharedExam, loadExamPdf, versionPlan, booklet, bookletOffsetMm, stickers, create = $bindable(), onDownloadSheet, onDownload, onDownloadVersion, onSingle, onPdf, onChoice, onTick }: Props = $props();
 
   let sheet = $derived(job === "exam" || job === "solution");
 </script>
 
   <li class="flex min-w-0 flex-col gap-3 rounded-xl border bg-surface-raised p-4 {valid ? 'border-success' : 'border-line'}">
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0 flex-1">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-48 flex-1">
         <h3 class="m-0 text-base font-semibold"><span class="me-1.5 text-muted tabular-nums">{index}.</span>{$t(`exam.print.job.${job}`)}</h3>
         <p class="m-0 mt-0.5 text-sm text-muted">
           {#if job === "exam"}{studentCount > 0 ? $t("exam.print.job.examHint", { count: studentCount }) : $t("exam.print.job.examHintNoCount")}{:else}{$t(`exam.print.job.${job}Hint`)}{/if}
         </p>
       </div>
-      <div class="flex shrink-0 items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         {#if sheet && multi}
           <!-- Per version below. -->
         {:else if sheet}
-          <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!isMade} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => onDownloadSheet(job === "exam" ? "exam" : "solution")} />
+          <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={making || !available} onClick={() => onDownloadSheet(job === "exam" ? "exam" : "solution")}>{$t("exam.print.job.download")}</Button>
         {:else}
           
           {#if list?.length && !((job === "copies" || job === "copiesA3") && copiesUnavailable)}
             <Button size="sm" variant="outlined" severity="secondary" icon={faUser} disabled={busy} onClick={() => onSingle(list)}>{$t("exam.print.job.single")}</Button>
           {/if}
-          <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!hasPdf} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={onDownload} />
+          <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={making || !available} onClick={onDownload}>{$t("exam.print.job.download")}</Button>
         {/if}
       </div>
     </div>
@@ -87,7 +89,7 @@
         {#each sheetVersions as v (v.id)}
           {@const variant = job === "exam" ? "angabe" : "loesung"}
           <li>
-            <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!versionCurrent(v.id, variant)} title={versionCurrent(v.id, variant) ? undefined : $t("versions.print.table.compileFirst", { label: v.label })} onClick={() => onDownloadVersion(v, job === "exam" ? "exam" : "solution")}>
+            <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={making || !(available || versionCurrent(v.id, variant))} title={available || versionCurrent(v.id, variant) ? undefined : $t("versions.print.table.compileFirst", { label: v.label })} onClick={() => onDownloadVersion(v, job === "exam" ? "exam" : "solution")}>
               {job === "exam" && versionCounts.get(v.id) ? $t("versions.print.table.copies", { label: v.label, count: versionCounts.get(v.id) ?? 0 }) : v.label}
             </Button>
           </li>
@@ -111,6 +113,7 @@
           {bookletOffsetMm}
           stickersPerStudent={stickers}
           bind:create
+          onChoice={job === "qr" ? onChoice : undefined}
           onPdf={(pdf, _kind, fileName, download) => onPdf(pdf, fileName, download)}
         />
       {/if}

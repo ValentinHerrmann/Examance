@@ -110,6 +110,26 @@ describe('createAutosave', () => {
     expect(get(save).state).toBe('saved');
   });
 
+  // Regression: a save that left out an invalid entry was reported as "Saved".
+  it('reports a refused entry as not saved, until a save stores everything', async () => {
+    let entry = 'bad';
+    const save = createAutosave({ run: async () => (entry === 'bad' ? 'invalid' : undefined), delayMs: 10 });
+    save.schedule();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(get(save)).toEqual({ state: 'invalid', error: '' });
+    expect(save.busy).toBe(false);
+    entry = 'good';
+    save.schedule();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(get(save).state).toBe('saved');
+  });
+
+  it('reports a refused entry of an immediate save', async () => {
+    const save = createAutosave({ run: async () => {} });
+    await save.track(Promise.resolve('invalid'));
+    expect(get(save).state).toBe('invalid');
+  });
+
   it('saves a waiting edit on dispose', async () => {
     const run = vi.fn(async () => {});
     const save = createAutosave({ run, delayMs: 1000 });

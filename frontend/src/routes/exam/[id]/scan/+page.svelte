@@ -2,10 +2,10 @@
   import { errorMessage, errorText } from "#lib/utils/errorText";
   import { moduleEnabled } from "#lib/modules/modules";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { page } from "$app/state";
-  import { beforeNavigate } from "$app/navigation";
   import { browser } from "$app/env";
   import {
     detectHardware,
@@ -13,8 +13,8 @@
     type HardwareProfile,
   } from "#lib/hardware/detect";
   import { joinKey } from "#lib/crypto/pseudonymKey";
-  import { sessionStore, awaitSessionReady, isUnlocked } from "#lib/stores/session";
-  import { mayGuardLeave, resumeNavigation } from "#lib/stores/navigationStore";
+  import { sessionStore, awaitSessionReady } from "#lib/stores/session";
+  import { guardLeave } from "#lib/stores/navigationStore";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
   import { askConfirm, askText, tellUser } from "#lib/stores/appDialogs";
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
@@ -83,6 +83,8 @@
     recommendedMode: "parallel",
   });
   let monitor: PipelineMonitor | undefined = $state.raw();
+  /** Mirrors the monitor, which is no state of its own. */
+  let constrained = $state(false);
   let isProcessing = $state(false);
   /** True only while `ingestScans` runs; plain, as only `refreshUnmatched` reads it. */
   let ingesting = false;
@@ -181,7 +183,9 @@
     if (browser) {
       hwProfile = detectHardware();
       monitor = new PipelineMonitor(hwProfile);
+      constrained = monitor.inConstrainedMode;
       monitor.on("downgrade", () => {
+        constrained = true;
         statusText = translate("scanning.status.memoryDowngraded");
       });
       qrPool = new WorkerPool(spawnQrWorker, monitor);
@@ -198,18 +202,7 @@
   });
 
   // Leaving ends the worker pools, which stops a running upload half-saved: ask first (#462). Closing the tab gets the browser's own prompt.
-  let leavingUpload = false;
-  beforeNavigate((nav) => {
-    const target = nav.to?.url;
-    if (!isProcessing || leavingUpload || !mayGuardLeave(get(isUnlocked), target)) return;
-    nav.cancel();
-    if (nav.type === "leave" || !target) return;
-    void askConfirm(translate("scanning.status.leaveWhileUploading"), { severity: "danger" }).then((leave) => {
-      if (!leave) return;
-      leavingUpload = true;
-      resumeNavigation(target, nav.type === "popstate" ? nav.delta : undefined);
-    });
-  });
+  guardLeave(() => isProcessing, () => [translate("scanning.status.leaveWhileUploading"), { severity: "danger" }]);
 
   // Many actions reload the list at once: only the newest read may write it.
   const listGuard = createLoadGuard();
@@ -411,6 +404,17 @@
   }
 
   let uploadDisabledReason = $derived($examNavContext?.exam?.digitalGrading === false ? $t("exam.layout.grading.off") : "");
+  let nav = $derived($examNavContext?.examId === examId ? $examNavContext : null);
+  // Scans without a student keep the step open. A list once shown stays known while it reloads.
+  let listLoaded = $derived(!isLoadingSubmissions || scannedSubmissions.length > 0);
+  let filled = $derived(
+    filledButton("scan", {
+      loaded: !!submissionsLoadError || (listLoaded && !!nav?.loaded),
+      status: submissionsLoadError ? undefined : { done: scannedSubmissions.length > 0 && unmatchedScans.length === 0 },
+      digitalGrading: nav?.exam?.digitalGrading,
+      busy: isProcessing,
+    }),
+  );
   let uploadDisabled = $derived(isProcessing || !!uploadDisabledReason);
 
   function downloadReport() {
@@ -506,9 +510,9 @@
 
 <PageShell width="fluid">
   <ScanDropZone disabled={uploadDisabled} onFiles={handleFiles} onRejected={() => (readError = $t("scanning.uploadPanel.pdfOnly"))} />
-  <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} helpTopic="scanning">
+  <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} taskOpen={filled !== "next"} helpTopic="scanning">
     {#snippet actions()}
-      <UploadButton {isProcessing} disabledReason={uploadDisabledReason} onFiles={handleFiles} />
+      <UploadButton variant={filled === "upload" ? "solid" : "outlined"} {isProcessing} disabledReason={uploadDisabledReason} onFiles={handleFiles} />
     {/snippet}
   </ExamPageHeader>
 
@@ -518,7 +522,7 @@
   <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} onDownloadReport={uploadReport ? downloadReport : undefined} />
 
   <UploadStatus {isProcessing} {progress} {statusText}>
-    <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />
+    <HardwareProfileCard {hwProfile} inConstrainedMode={constrained} />
   </UploadStatus>
 
   {#if readError}
