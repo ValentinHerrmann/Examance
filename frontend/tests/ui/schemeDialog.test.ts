@@ -38,7 +38,8 @@ const escape = async () => {
 };
 const discardDialog = () => screen.queryByRole('alertdialog', { name: translate('gradebook.scheme.discardTitle') });
 const categoryName = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: translate('gradebook.scheme.categoryName') })[0];
-const template = (id: 'simple' | 'written_oral') => {
+const termName = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: translate('gradebook.scheme.termName') })[0];
+const template = (id: 'simple' | 'written_oral' | 'bavaria_oberstufe') => {
   const title = translate(`gradebook.scheme.templates.${id}.title`);
   return screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(`^${title}`) });
 };
@@ -94,10 +95,26 @@ describe('SchemeDialog: edits are not lost', () => {
     await settle();
     expect(categoryName().value).toBe('Own');
     expect(template('simple').checked).toBe(false);
-    const ask = () => screen.getByRole('alertdialog', { name: translate('gradebook.scheme.replaceTitle') });
+    const ask = () => screen.getByRole('alertdialog', { name: translate('gradebook.scheme.replaceTitle.categories') });
     await press(translate('gradebook.scheme.replaceConfirm'), ask());
     expect(categoryName().value).toBe(translate('gradebook.scheme.defaults.all'));
     expect(template('simple').checked).toBe(true);
+  });
+
+  it('asks before a template of other length replaces own terms (regression)', async () => {
+    const own = scheme();
+    own.terms[0].name = 'Own term';
+    await open({ ...own, templateId: 'custom' });
+    await fireEvent.click(template('simple'));
+    await settle();
+    // The same number of school years keeps the terms, so nothing is asked.
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(termName().value).toBe('Own term');
+    await fireEvent.click(template('bavaria_oberstufe'));
+    await settle();
+    expect(termName().value).toBe('Own term');
+    await press(translate('gradebook.scheme.replaceConfirm'), screen.getByRole('alertdialog', { name: translate('gradebook.scheme.replaceTitle.terms') }));
+    expect(termName().value).toBe(translate('gradebook.scheme.defaults.term1'));
   });
 
   it('applies a template at once over untouched categories', async () => {
@@ -132,6 +149,24 @@ describe('SchemeDialog: a greyed-out Save says why', () => {
     expect(save().disabled).toBe(false);
     await press(translate('common.save'));
     expect(saveScheme.mock.calls[0][1].terms[1].start).toBe('03-01');
+  });
+
+  it.each(['symbolValue', 'symbolPoints'] as const)('marks a %s that is no number instead of storing it as empty (regression)', async (key) => {
+    saveScheme.mockImplementation(async (course: CourseRecord) => course);
+    await open({ ...scheme(), participation: { calc: 'points', thresholds: [] } }, 'participation');
+    const field = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: translate(`gradebook.scheme.${key}`) })[1];
+    await type(field(), '2x');
+    expect(field().value).toBe('2x');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(save().disabled).toBe(true);
+    expect(reason()).toContain(translate(`gradebook.scheme.problems.${key}`, { name: '+' }));
+    // Removing the row above keeps the mark on its own row.
+    await press(translate('gradebook.scheme.removeSymbol', { name: '++' }));
+    const moved = screen.getAllByRole<HTMLInputElement>('textbox', { name: translate(`gradebook.scheme.${key}`) })[0];
+    expect(moved.value).toBe('2x');
+    await type(moved, '2,5');
+    await press(translate('common.save'));
+    expect(saveScheme.mock.calls[0][1].symbols[0][key === 'symbolValue' ? 'value' : 'points']).toBe(2.5);
   });
 
   it('does not mark a date while it is being typed', async () => {

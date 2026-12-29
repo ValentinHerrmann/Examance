@@ -9,7 +9,7 @@
   import SchemeThresholdsTable from "./SchemeThresholdsTable.svelte";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, orderedTerms, replacesOwnCategories, schemeFromTemplate, schemeProblems, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, orderedTerms, replacesOwnCategories, replacesOwnTerms, schemeFromTemplate, schemeProblems, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId, type TypedSymbol, type TypedText } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
@@ -43,10 +43,12 @@
   let inUse = $state.raw<Set<string> | null>(null);
 
   /** A term's start as typed, until it is a date again; *bad* once it was left that way. */
-  let typedStarts = $state<Record<string, { text: string; bad: boolean }>>({});
+  let typedStarts = $state<Record<string, TypedText>>({});
+  /** Each symbol row's value or points as typed, while they are no number. */
+  let symbolTyped = $state<TypedSymbol[]>(initial().symbols.map(() => ({})));
 
-  const signature = () => JSON.stringify($state.snapshot([draft, typedStarts]));
-  const loaded = JSON.stringify([initial(), {}]);
+  const signature = () => JSON.stringify($state.snapshot([draft, typedStarts, symbolTyped]));
+  const loaded = JSON.stringify([initial(), {}, initial().symbols.map(() => ({}))]);
   /** Escape, X and "Abbrechen" ask before edits are lost. */
   const dirty = createDirtyClose({ isDirty: () => signature() !== loaded, onClose: () => onClose() });
   /** A save writes grades and the course, so nothing closes the dialog meanwhile. */
@@ -67,8 +69,22 @@
 
   const symbolLocked = (i: number): boolean => !inUse || (!!symbolFrom[i] && inUse.has(symbolFrom[i] ?? ""));
 
-  /** The template waiting for the go-ahead to replace own categories. */
-  let pendingTemplate = $state<SchemeTemplateId | null>(null);
+  /** The template waiting for the go-ahead to replace what the teacher made. */
+  let pendingTemplate = $state.raw<{ id: SchemeTemplateId; years: number; part: "categories" | "terms" | "both" } | null>(null);
+
+  /** What template *id* would replace of the teacher's own; null applies it without asking. */
+  function ownPart(id: SchemeTemplateId): "categories" | "terms" | "both" | null {
+    const categories = replacesOwnCategories(draft, id, label);
+    const terms = replacesOwnTerms(draft, id, label);
+    if (categories && terms) return "both";
+    if (categories) return "categories";
+    return terms ? "terms" : null;
+  }
+
+  function askTemplate(id: SchemeTemplateId) {
+    const part = ownPart(id);
+    if (part) pendingTemplate = { id, part, years: courseYears(schemeFromTemplate(id, label)) };
+  }
 
   function useTemplate(id: SchemeTemplateId) {
     pendingTemplate = null;
@@ -83,6 +99,15 @@
   }
 
   let badTerms = $derived(focus ? [] : draft.terms.map((term, i) => ({ term, i })).filter(({ term }) => typedStarts[term.id]?.bad));
+
+  let badNumbers = $derived(
+    draft.symbols.flatMap((sym, i) =>
+      (["value", "points"] as const)
+        // The points column shows only while participation adds up points.
+        .filter((cell) => symbolTyped[i]?.[cell]?.bad && (cell === "value" || draft.participation?.calc === "points"))
+        .map((cell) => ({ i, cell, name: sym.symbol.trim() }))
+    )
+  );
 
   let calc = $derived(draft.participation?.calc ?? "mean");
 
@@ -106,7 +131,7 @@
   }
 
   let problems = $derived(schemeProblems(draft, focus));
-  let invalid = $derived(problems.length > 0 || badTerms.length > 0);
+  let invalid = $derived(problems.length > 0 || badTerms.length > 0 || badNumbers.length > 0);
   const reasonsId = $props.id();
   /** The allowed range of step grades and the risk threshold, shown when a value leaves it (#467). */
   let rangeText = $derived($t(draft.scale === "points15" ? "gradebook.scheme.rangePoints" : "gradebook.scheme.rangeGrades"));
@@ -191,7 +216,7 @@
               title={$t(`gradebook.scheme.templates.${id}.title`)}
               text={$t(`gradebook.scheme.templates.${id}.text`)}
               onToggle={() => useTemplate(id)}
-              onRequest={replacesOwnCategories(draft, id, label) ? () => (pendingTemplate = id) : undefined}
+              onRequest={ownPart(id) ? () => askTemplate(id) : undefined}
             />
           {/each}
         </div>
@@ -226,7 +251,7 @@
       <SchemeTermsTable bind:this={termsTable} bind:draft bind:typedStarts {reasonsId} onRemove={(id, name) => removeEntry("term", id, name)} />
     {/if}
 
-    <SchemeSymbolsTable bind:draft bind:symbolFrom locked={symbolLocked} useKnown={!!inUse} hint={focus ? $t("participation.symbols.hint") : $t("gradebook.scheme.symbolsHint")} />
+    <SchemeSymbolsTable bind:draft bind:symbolFrom bind:symbolTyped {reasonsId} locked={symbolLocked} useKnown={!!inUse} hint={focus ? $t("participation.symbols.hint") : $t("gradebook.scheme.symbolsHint")} />
 
     <section>
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.participationTitle")}</h3>
@@ -252,6 +277,9 @@
       {/each}
       {#each badTerms as { term, i } (term.id)}
         <p class="m-0">{$t("gradebook.scheme.problems.termStart", { name: term.name.trim() || $t("gradebook.scheme.row", { n: i + 1 }) })}</p>
+      {/each}
+      {#each badNumbers as { i, cell, name } (`${i}:${cell}`)}
+        <p class="m-0">{$t(cell === "value" ? "gradebook.scheme.problems.symbolValue" : "gradebook.scheme.problems.symbolPoints", { name: name || $t("gradebook.scheme.row", { n: i + 1 }) })}</p>
       {/each}
     </div>
     <Button variant="outlined" severity="secondary" disabled={busy} onClick={requestClose}>{$t("common.cancel")}</Button>
@@ -281,11 +309,11 @@
 
 <ConfirmDialog
   open={!!pendingTemplate}
-  title={$t("gradebook.scheme.replaceTitle")}
-  message={pendingTemplate ? $t("gradebook.scheme.replaceBody", { name: $t(`gradebook.scheme.templates.${pendingTemplate}.title`) }) : ""}
+  title={$t(`gradebook.scheme.replaceTitle.${pendingTemplate?.part ?? "categories"}`)}
+  message={pendingTemplate ? $t(`gradebook.scheme.replaceBody.${pendingTemplate.part}`, { name: $t(`gradebook.scheme.templates.${pendingTemplate.id}.title`), years: pendingTemplate.years }) : ""}
   confirmText={$t("gradebook.scheme.replaceConfirm")}
   cancelText={$t("common.cancel")}
-  onConfirm={() => pendingTemplate && useTemplate(pendingTemplate)}
+  onConfirm={() => pendingTemplate && useTemplate(pendingTemplate.id)}
   onCancel={() => (pendingTemplate = null)}
 />
 

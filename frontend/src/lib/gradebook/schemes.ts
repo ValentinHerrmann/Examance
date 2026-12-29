@@ -107,6 +107,14 @@ export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, labe
   return { ...fresh, symbols: rescaled.symbols, terms, participation: rescaled.participation, riskThreshold: rescaled.riskThreshold };
 }
 
+/** Whether template *id* would drop terms the teacher made or changed: it runs over another number of school years, and no template has them. */
+export function replacesOwnTerms(current: Pick<GradingScheme, 'terms'>, id: SchemeTemplateId, label: SchemeLabel): boolean {
+  if (courseYears(current) === courseYears(schemeFromTemplate(id, label))) return false;
+  const shape = (terms: readonly GradeTerm[]) => JSON.stringify(orderedTerms(terms).map((t) => [t.name, t.start, offsetOf(t)]));
+  const own = shape(current.terms);
+  return !SCHEME_TEMPLATES.some((template) => shape(schemeFromTemplate(template, label).terms) === own);
+}
+
 /** Whether template *id* would drop categories the teacher made or changed (none of the templates has them), so the editor asks first. */
 export function replacesOwnCategories(current: Pick<GradingScheme, 'categories'>, id: SchemeTemplateId, label: SchemeLabel): boolean {
   const shape = (categories: readonly GradeCategory[]) => JSON.stringify(categories.map((c) => [c.name, c.weight, !!c.examDefault]));
@@ -114,6 +122,14 @@ export function replacesOwnCategories(current: Pick<GradingScheme, 'categories'>
   const of = (template: SchemeTemplateId) => shape(schemeFromTemplate(template, label).categories);
   return own !== of(id) && !SCHEME_TEMPLATES.some((template) => of(template) === own);
 }
+
+/** A field's text as typed, until it is a valid value again; *bad* once it was left that way. */
+export interface TypedText {
+  text: string;
+  bad: boolean;
+}
+/** The number cells of a symbol row that hold such a text. */
+export type TypedSymbol = Partial<Record<'value' | 'points', TypedText>>;
 
 /** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
 export function symbolRenames(origins: readonly (string | null)[], symbols: readonly Pick<GradeSymbol, 'symbol'>[]): Map<string, string> {
