@@ -5,7 +5,11 @@ import { errorText } from "#lib/utils/errorText";
 import { isSaveConflict, resolveSaveConflict } from "#lib/utils/saveConflict";
 import { get, writable, type Readable } from 'svelte/store';
 
-export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
+/** `invalid`: an entry was refused by the form itself and is not stored. */
+export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'invalid' | 'error';
+
+/** What a save returns when it left out an invalid entry; nothing returned means everything is stored. */
+export type SaveOutcome = 'invalid' | undefined;
 
 export interface AutosaveStatus {
   state: SaveState;
@@ -22,7 +26,7 @@ export interface Autosave extends Readable<AutosaveStatus> {
   flush(): Promise<void>;
   /** Saves now only when an edit is unsaved (waiting, running or failed): before a reload or on leaving, where an idle form's older copy must never be written over a newer one. */
   flushUnsaved(): Promise<void>;
-  /** Shows an immediate save (one that does not go through `run`) in the status; rethrows its error. */
+  /** Shows an immediate save (one that does not go through `run`) in the status, a result of `"invalid"` as not saved; rethrows its error. */
   track<T>(work: Promise<T>): Promise<T>;
   /** An edit is waiting, a save runs or a conflict was left for later: for leave guards. */
   readonly busy: boolean;
@@ -33,8 +37,8 @@ export interface Autosave extends Readable<AutosaveStatus> {
 }
 
 export interface AutosaveOptions {
-  /** Saves what changed since the last save; throws on failure. */
-  run: () => Promise<void>;
+  /** Saves what changed since the last save; returns `"invalid"` when an entry was left out, throws on failure. */
+  run: () => Promise<SaveOutcome | void>;
   delayMs?: number;
   /** The status line's text of a failed save. */
   message?: (err: unknown) => string;
@@ -94,11 +98,10 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
   }
 
   /** One save; a conflict the teacher settles counts as saved, and one met again while keeping theirs asks again. */
-  async function attempt(): Promise<void> {
+  async function attempt(): Promise<SaveOutcome | void> {
     for (;;) {
       try {
-        await run();
-        return;
+        return await run();
       } catch (err) {
         if (!conflict || !isSaveConflict(err)) throw err;
         // The question may wait a while: never claim "Saving…" meanwhile.
@@ -131,9 +134,9 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
   async function runOnce(): Promise<void> {
     set('saving');
     try {
-      await attempt();
+      const outcome = await attempt();
       deferred = false;
-      set(tracked ? 'saving' : 'saved');
+      set(tracked ? 'saving' : (outcome ?? 'saved'));
     } catch (err) {
       failed(err);
     }
@@ -178,7 +181,7 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = err
       try {
         const result = await work;
         tracked--;
-        if (!tracked && !running) set('saved');
+        if (!tracked && !running) set((result as unknown) === 'invalid' ? 'invalid' : 'saved');
         return result;
       } catch (err) {
         tracked--;

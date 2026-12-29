@@ -21,6 +21,7 @@ export const common = {
     saving: 'Wird gespeichert …',
     saved: 'Gespeichert',
     saveFailed: 'Nicht gespeichert: {message}',
+    saveInvalid: 'Nicht gespeichert, bitte Eingaben prüfen',
     delete: 'Löschen',
     close: 'Schließen',
     edit: 'Bearbeiten',

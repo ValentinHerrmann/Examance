@@ -23,6 +23,7 @@ export const common: Translations['common'] = {
     saving: 'Saving…',
     saved: 'Saved',
     saveFailed: 'Not saved: {message}',
+    saveInvalid: 'Not saved, please check your entries',
     delete: 'Delete',
     close: 'Close',
     edit: 'Edit',

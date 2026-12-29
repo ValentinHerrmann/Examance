@@ -2,6 +2,7 @@
 /** The score grid writes only the cells the teacher changed, so an older grid never writes over points entered elsewhere. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { translate } from '../../src/lib/i18n';
 import type { ExerciseRecord, StudentRecord, SubmissionRecord } from '../../src/lib/db/schema';
 
 const save = vi.hoisted(() => vi.fn());
@@ -29,6 +30,15 @@ afterEach(cleanup);
 describe('score grid', () => {
   it.each(['students', 'exercises'] as const)('writes nothing when a cell is left unchanged (%s)', async (orientation) => {
     for (const cell of await open(orientation)) await fireEvent.blur(cell);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  // Regression: points above the maximum are not written, yet the grid said "Saved".
+  it.each(['students', 'exercises'] as const)('says that points above the maximum are not saved (%s)', async (orientation) => {
+    const [a] = await open(orientation);
+    await fireEvent.input(a, { target: { value: '99' } });
+    await fireEvent.blur(a);
+    await waitFor(() => expect(screen.getAllByText(translate('common.saveInvalid')).length).toBeGreaterThan(0));
     expect(save).not.toHaveBeenCalled();
   });
 

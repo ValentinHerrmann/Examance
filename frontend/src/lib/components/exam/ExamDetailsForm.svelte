@@ -83,8 +83,9 @@
     // Taken at the start: edits typed during the request stay unsaved and schedule the next save.
     const values = sent($state.snapshot(edit));
     // The field shows why; the stored date stays until a valid one replaces it.
-    if (retentionError(values.retentionUntil, retentionWindow())) values.retentionUntil = saved.retentionUntil;
-    if (JSON.stringify(values) === JSON.stringify(saved)) return;
+    const invalid = retentionError(values.retentionUntil, retentionWindow()) ? ("invalid" as const) : undefined;
+    if (invalid) values.retentionUntil = saved.retentionUntil;
+    if (JSON.stringify(values) === JSON.stringify(saved)) return invalid;
     // Sent even when empty: "" is how the server learns the topic was cleared.
     const raw = await api.patch<ExamApi>(
       `/exams/${exam.id}`,
@@ -113,6 +114,7 @@
     saved = values;
     editor?.remember();
     onSaved(updated);
+    return invalid;
   }
 
   const autosave = createAutosave({ run: save, message: (err: unknown) => translate("exam.page.metadata.saveFailed", { message: errorText(err) }) });
@@ -134,7 +136,8 @@
     void editKey;
     const d = isDirty;
     untrack(() => {
-      if (d) autosave.schedule();
+      // Back at the stored values after an invalid one: the warning goes.
+      if (d || $autosave.state === "invalid") autosave.schedule();
     });
   });
 

@@ -33,10 +33,12 @@
   let savedAt = start.updatedAt;
   const autosave = createAutosave({
     run: async () => {
-      if (validateRubric(content) || !name.trim()) return;
+      if (validateRubric(content) || !name.trim()) return "invalid";
       const saved = await updateCriterionSheet(start.id, { name: name.trim(), content: $state.snapshot(content) }, savedAt);
       savedAt = saved.updatedAt;
       onSaved(saved);
+      // The sheet keeps its last valid levels until the field can be read again.
+      return levelsInvalid ? "invalid" : undefined;
     },
     conflict: {
       rebase: async () => {
@@ -57,7 +59,7 @@
 
   async function close() {
     // Autosave skips an invalid sheet, so closing would drop the edits since the last valid state (#467).
-    if ((problem || nameMissing) && !(await askConfirm(translate("rubrics.editor.closeInvalid"), { severity: "danger" }))) return;
+    if ((problem || nameMissing || levelsInvalid) && !(await askConfirm(translate("rubrics.editor.closeInvalid"), { severity: "danger" }))) return;
     await autosave.flushUnsaved();
     // A refused save (changed elsewhere, offline), or an edit made during it and still waiting, would otherwise vanish with the dialog.
     if ((get(autosave).state === "error" || autosave.busy) && !(await askConfirm(translate("rubrics.editor.closeUnsaved"), { severity: "danger" }))) return;
@@ -90,10 +92,8 @@
   function setLevels(text: string) {
     levelsText = text;
     const parsed = parseLevels(text);
-    if (parsed) {
-      content.levels = parsed;
-      changed();
-    }
+    if (parsed) content.levels = parsed;
+    changed();
   }
 
   const newId = () => crypto.randomUUID();

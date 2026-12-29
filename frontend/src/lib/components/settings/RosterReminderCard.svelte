@@ -12,8 +12,7 @@
 
   const autosave = createAutosave({
     run: async () => {
-      // An invalid value is not saved, so the status must not say "saved" (#472).
-      if (invalid) throw new Error("invalid");
+      if (invalid) return "invalid";
       await saveRosterReminder(months);
     },
     message: () => translate("courses.form.failed"),
