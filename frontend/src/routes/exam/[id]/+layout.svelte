@@ -32,6 +32,7 @@
   // Raw: the record is handed to examNavContext, which must not receive a proxy.
   let exam: ExamRecord | null = $state.raw(null);
   let submissionCount = $state(0);
+  let loaded = $state(false);
   // Raw: handed to the store like the record. Each count is read on its own, so a failed read drops only its badge.
   let counts: ExamProgressInput = $state.raw({});
 
@@ -59,6 +60,7 @@
     exam = data.exam;
     submissionCount = data.submissionCount;
     counts = data.counts;
+    loaded = true;
     examChecksState.set({ examId: id, checks: data.checks, stamps: data.stamps });
     examMcState.set(data.mc ? { examId: id, ...data.mc } : null);
   }
@@ -79,6 +81,7 @@
         exam = null;
         submissionCount = 0;
         counts = {};
+        loaded = false;
       }
       void loadHeader(id);
       watch = watchExamChanges(id, () => void loadHeader(id), { minGapMs: SIDEBAR_RELOAD_GAP_MS, staleAfterMs: SIDEBAR_STALE_MS });
@@ -95,6 +98,7 @@
     const current = exam;
     const count = submissionCount;
     const input = counts;
+    const ready = loaded;
     const mc = $examMcState;
     const cs = $examChecksState;
     if (browser && id) {
@@ -104,7 +108,7 @@
         mc: mc && mc.examId === id ? mcStatus(mc, checks) : undefined,
         print: cs && cs.examId === id && cs.stamps ? printStatus(cs.checks, printStamps(cs.stamps.content, cs.stamps.students, current ? printSettingsOf(current) : undefined), current?.printMode, cs.stamps.large) : undefined,
       });
-      untrack(() => examNavContext.set({ examId: id, exam: current && current.id === id ? current : null, submissionCount: count, progress }));
+      untrack(() => examNavContext.set({ examId: id, exam: current && current.id === id ? current : null, submissionCount: count, loaded: ready, progress }));
     }
   });
 </script>

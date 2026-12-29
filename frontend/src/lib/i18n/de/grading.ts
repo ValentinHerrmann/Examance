@@ -156,6 +156,7 @@ export const grading = {
         byExercise: 'Aufgaben',
         aiOpen: '{count} {count|KI-Vorschlag|KI-Vorschläge} offen',
         fromBeginning: 'Von Anfang an',
+        toScans: 'Zu den Scans',
         nextUngraded: 'Mit nächster unkorrigierter Arbeit beginnen',
         wholeHeading: 'Ganze Arbeiten',
         wholeRow: 'Vollständig korrigierte Arbeiten',

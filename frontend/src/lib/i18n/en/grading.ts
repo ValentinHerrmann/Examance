@@ -158,6 +158,7 @@ export const grading: Translations['grading'] = {
         byExercise: 'Exercises',
         aiOpen: '{count} AI {count|suggestion|suggestions} open',
         fromBeginning: 'Start from beginning',
+        toScans: 'Go to scans',
         nextUngraded: 'Start with next ungraded submission',
         wholeHeading: 'Whole exams',
         wholeRow: 'Fully graded exams',

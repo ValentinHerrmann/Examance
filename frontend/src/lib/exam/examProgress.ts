@@ -5,6 +5,8 @@ export interface StepStatus {
     count?: number;
     total?: number;
     done?: boolean;
+    /** Everything is made but not ticked yet (Print): the step's own task is over, the step still counts as not done. */
+    ready?: boolean;
     /** Something needs attention, e.g. result mails that did not arrive. */
     alert?: number;
     /** Open objections of students (issue #226): submitted, not yet answered. */
@@ -70,6 +72,45 @@ export function nextStep(step: ExamStep, digitalGrading?: boolean, moduleOn?: Mo
         while (j < steps.length && steps[j].branch === 'A') j++;
     }
     return j < steps.length ? steps[j].step : null;
+}
+
+/** What the one filled button of a step page does while the step's own task is open. */
+export type StepTask = 'addExercises' | 'chooseCourse' | 'addStudent' | 'createFiles' | 'upload' | 'toScans' | 'gradeNext' | 'import' | 'send';
+
+export interface StepTaskInput {
+    /** False while the step's data is still being read. */
+    loaded: boolean;
+    /** Undefined once loaded: the data could not be read. */
+    status?: StepStatus;
+    digitalGrading?: boolean;
+    /** An upload runs: nothing else is offered as the next thing to do. */
+    busy?: boolean;
+    /** The exam holds results only, so there is nothing to print. */
+    resultsOnly?: boolean;
+    /** A course can be chosen for the exam's students. */
+    courses?: boolean;
+    /** Digital grading: no scans were read in yet. */
+    noScans?: boolean;
+}
+
+const STEP_TASKS: Partial<Record<ExamStep, (input: StepTaskInput) => StepTask>> = {
+    content: () => 'addExercises',
+    students: (input) => (input.courses ? 'chooseCourse' : 'addStudent'),
+    print: () => 'createFiles',
+    scan: () => 'upload',
+    grade: (input) => (input.noScans ? 'toScans' : 'gradeNext'),
+    manual: () => 'import',
+    review: () => 'send',
+};
+
+/** The one filled button of a step page: its own task while that is open, else "Next"; null while loading or uploading. A step that cannot be read or does not apply never blocks the way on. */
+export function filledButton(step: ExamStep, input: StepTaskInput): StepTask | 'next' | null {
+    if (!input.loaded) return null;
+    if (stepDisabledReason(step, input.digitalGrading) || (step === 'print' && input.resultsOnly)) return 'next';
+    if (input.busy) return null;
+    const task = STEP_TASKS[step];
+    if (!task || !input.status || input.status.done || input.status.ready) return 'next';
+    return task(input);
 }
 
 const CONTINUE_ORDER: ExamStep[] = ['content', 'students', 'print', 'scan', 'grade', 'results'];

@@ -337,7 +337,6 @@ export const scanning = {
         emptyTitle: 'Keine MC-Erkennungen gefunden',
         emptyDescription: 'Für diese Prüfung liegen noch keine OMR-Erkennungsergebnisse vor. Stellen Sie sicher, dass Sie OMR auf der Prüfungsseite vorbereitet und Scans mit MC-Fragen eingelesen haben.',
         examSetup: 'Prüfungseinrichtung',
-        goToScan: 'Zur Scan-Erfassung',
         queueFailed: 'a) Fehlgeschlagene Erkennungen',
         queueUnsure: 'b) Unsichere / mehrdeutige Erkennungen',
         queueOther: 'c) Alle übrigen Erkennungen',

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { faArrowsRotate, faLayerGroup, faPenToSquare, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
+  import { examStepHref } from "#lib/exam/steps";
+  import { mcStatus } from "#lib/exam/examChecks";
   import { goto } from "$app/navigation";
   import { errorMessage } from "#lib/utils/errorText";
   import { page } from "$app/state";
@@ -26,7 +29,7 @@
   import { omrPinState, versionCandidatesLoader, type OmrPinState } from "#lib/grading/omrTemplatePins";
   import { emptyRereadCounts, omrAnswerKeysOf, rereadEach, spawnOmrRunner } from "#lib/grading/mcRerun";
   import { restoreDetections } from "#lib/grading/mcBulkReview";
-  import { examNavContext } from "#lib/stores/shell";
+  import { examChecksState, examNavContext } from "#lib/stores/shell";
   import McSureCheck from "#lib/components/verify/McSureCheck.svelte";
   import ReviewProgress from "#lib/components/verify/ReviewProgress.svelte";
 
@@ -197,6 +200,22 @@
   let confidentProgress = $derived(buildStudentProgress(otherItems));
 
   let summary = $derived(stats ? summarizeMcCheck(stats.items, stats.agentItems) : null);
+  let nav = $derived($examNavContext?.examId === examId ? $examNavContext : null);
+  let noScans = $derived(nav?.progress.scan?.count === 0);
+  let checks = $derived($examChecksState?.examId === examId ? $examChecksState.checks : null);
+  // The first reading still to look at: failed, then unsure, then the sure ones the chosen mode asks for.
+  let firstOpen = $derived.by(() => {
+    const sureOpen = !!summary && !mcStatus({ ...summary, open: 0 }, checks).done;
+    return [...failedItems, ...unsureItems, ...(sureOpen ? otherItems : [])].find((item) => !item.isReviewed) ?? null;
+  });
+  let filled = $derived(
+    filledButton("grade", {
+      loaded: !!errorMsg || (!!stats && !!nav?.loaded),
+      status: stats ? { done: stats.totalQuestions === 0 ? !noScans : !firstOpen } : undefined,
+      digitalGrading: nav?.exam?.digitalGrading,
+      noScans,
+    }),
+  );
   // The pin note follows each fresh load of the stats (issue #239).
   $effect.pre(() => {
     const id = examId;
@@ -219,6 +238,7 @@
       step="grade"
       title={$t("scanning.verify.heading")}
       hint={$t("scanning.verify.description")}
+      taskOpen={filled !== "next"}
       helpTopic="scanning"
     >
       {#snippet actions()}
@@ -232,6 +252,7 @@
           {isResettingReviews ? $t("scanning.verify.resettingReviews") : $t("scanning.verify.resetReviews")}
         </Button>
         <Button
+          variant="outlined" severity="secondary"
           size="sm"
           icon={actionIcons.compile}
           onClick={requestRerunMcDetection}
@@ -277,7 +298,7 @@
               <Button variant="outlined" severity="secondary" icon={faPenToSquare} href={gradingStartHref(examId)}>{$t("grading.tabs.exercises")}</Button>
             {/if}
             <Button variant="outlined" severity="secondary" icon={faLayerGroup} href={contentHref(examId)}>{$t("scanning.verify.examSetup")}</Button>
-            <Button icon={actionIcons.next} href={`/exam/${examId}/scan`}>{$t("scanning.verify.goToScan")}</Button>
+            <Button variant={filled === "toScans" ? "solid" : "outlined"} icon={actionIcons.next} href={examStepHref(examId, "scan")}>{$t("grading.start.toScans")}</Button>
           {/snippet}
         </EmptyState>
       {:else}
@@ -315,6 +336,7 @@
               emptyMessage={$t("scanning.verify.emptyFailed")}
               queueTag="failed"
               exam={$examNavContext?.exam}
+              filledItem={filled === "gradeNext" ? firstOpen : null}
             />
             <McVerificationQueue
               {examId}
@@ -324,6 +346,7 @@
               emptyMessage={$t("scanning.verify.emptyUnsure")}
               queueTag="unsure"
               exam={$examNavContext?.exam}
+              filledItem={filled === "gradeNext" ? firstOpen : null}
             />
             <McVerificationQueue
               {examId}
@@ -333,6 +356,7 @@
               emptyMessage={$t("scanning.verify.emptyOther")}
               queueTag="confident"
               exam={$examNavContext?.exam}
+              filledItem={filled === "gradeNext" ? firstOpen : null}
             />
           </div>
         </div>

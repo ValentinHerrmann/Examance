@@ -4,6 +4,7 @@
   // Share results with students (issues #207, #212, docs/dev/result_sharing.md): a guided page in four numbered steps (`SendSteps`, shared with criterion sheets), then the delivery status and the active links. Options that do not fit the chosen students are muted with the reason.
   import { page } from "$app/state";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
   import { onDestroy, untrack } from "svelte";
   import { browser } from "$app/env";
   import { t } from "#lib/i18n";
@@ -49,6 +50,9 @@
   let reviewValid = $derived(!reviewOn || form.sendsPdf || (reviewDateValid(reviewDate, limitDays) && reviewDeadline(reviewDate, limitDays) !== null));
   // Open AI suggestions keep results in the app (issue #361); the reason is shown above the steps.
   let agentOpen = $derived(overview?.unconfirmedAgentScores ?? 0);
+
+  let sent = $derived(!!overview && (overview.students.some((s) => s.share) || overview.orphans.length > 0 || overview.deliveries.length > 0));
+  let filled = $derived(filledButton("review", { loaded: !!overview || !loading, status: overview ? { done: sent } : undefined }));
 
   const gradedKeys = (o: ShareOverview) => new Set(o.students.filter((s) => s.hasSubmission && s.state !== "ungraded").map((s) => s.key));
 
@@ -142,7 +146,7 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="review" title={$t("sharing.share.title")} hint={$t("sharing.share.intro")} helpTopic="stats" />
+  <ExamPageHeader {examId} step="review" title={$t("sharing.share.title")} hint={$t("sharing.share.intro")} taskOpen={filled !== "next"} helpTopic="stats" />
 
   <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
     {#if resultsAreLocal()}
@@ -178,6 +182,7 @@
         {keptNames}
         revokeNote={revokeKeptNames.length ? $t("review.replace.revokeNote", { names: revokeKeptNames.join(", ") }) : ""}
         {updatingId}
+        runFilled={filled === "send"}
         onReload={reload}
         onSelectGraded={() => overview && (form.selected = gradedKeys(overview))}
         onSend={send}

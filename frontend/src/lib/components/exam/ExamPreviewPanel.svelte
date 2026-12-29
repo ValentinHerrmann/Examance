@@ -384,6 +384,7 @@
 {#snippet compileButton()}
   <Button
     size="sm"
+    variant="outlined"
     icon={actionIcons.compile}
     onClick={() => handlePreviewExam()}
     loading={isPreviewLoading || isPreparingOmr}

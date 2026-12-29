@@ -156,7 +156,7 @@
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
                   <!-- On a phone the labels go: four icons keep the row inside the screen. -->
                   <Button size="sm" variant="outlined" severity="secondary" icon={faEye} title={$t("scanning.submissionsTable.preview")} onClick={() => onPreview(item)}><span class="sr-only sm:not-sr-only">{$t("scanning.submissionsTable.preview")}</span></Button>
-                  <Button size="sm" icon={faPenToSquare} title={$t("scanning.submissionsTable.goToGrading")} href={gradeHref(examId, { submissionId: item.id })}><span class="sr-only sm:not-sr-only">{$t("scanning.submissionsTable.goToGrading")}</span></Button>
+                  <Button size="sm" variant="outlined" icon={faPenToSquare} title={$t("scanning.submissionsTable.goToGrading")} href={gradeHref(examId, { submissionId: item.id })}><span class="sr-only sm:not-sr-only">{$t("scanning.submissionsTable.goToGrading")}</span></Button>
                   <Button
                     size="sm"
                     variant="outlined"

@@ -59,7 +59,7 @@ export interface StepChecks {
     /** "Printed" ticks per job. */
     print?: Partial<Record<PrintJobId, StepCheck>>;
     printPlan?: PrintPlan;
-    /** The stamp each QR job's PDF was last made for in Examance; its tick is only offered while that matches. */
+    /** The stamp each job's PDF was last made for in Examance; its tick is only offered while that matches. */
     printMade?: Partial<Record<PrintJobId, string>>;
     mc?: McChecks;
 }
@@ -147,11 +147,13 @@ export function printMadeValid(checks: StepChecks | null | undefined, id: PrintJ
     return checks?.printMade?.[id] === stamps[id];
 }
 
-/** Sidebar status of the Print step: valid ticks over the jobs of the plan. */
-export function printStatus(checks: StepChecks | null | undefined, stamps: PrintStamps, mode: 'stickers' | 'copies' = 'stickers', large: LargePrint = 'none'): { count: number; total: number; done: boolean } {
+/** Sidebar status of the Print step: valid ticks over the jobs of the plan; `ready` while every job not ticked yet has its file made for the current content. */
+export function printStatus(checks: StepChecks | null | undefined, stamps: PrintStamps, mode: 'stickers' | 'copies' = 'stickers', large: LargePrint = 'none'): { count: number; total: number; done: boolean; ready?: boolean } {
     const jobs = printJobs(checks?.printPlan, mode, large);
     const count = jobs.filter((id) => printCheckValid(checks, id, stamps)).length;
-    return { count, total: jobs.length, done: count === jobs.length };
+    const done = count === jobs.length;
+    const ready = !done && jobs.every((id) => printCheckValid(checks, id, stamps) || printMadeValid(checks, id, stamps));
+    return { count, total: jobs.length, done, ...(ready ? { ready } : {}) };
 }
 
 /** The checks with one print tick set or cleared. */
@@ -167,8 +169,17 @@ export function withPrintMade(checks: StepChecks | null | undefined, id: PrintJo
     return { ...checks, printMade: { ...checks?.printMade, [id]: stamp } };
 }
 
+/** The checks with a new plan; other page arranging or copies order means other files, so those made before no longer count. */
 export function withPrintPlan(checks: StepChecks | null | undefined, plan: PrintPlan): StepChecks {
-    return { ...checks, printPlan: plan };
+    const old = checks?.printPlan;
+    const arranged = (old?.booklet ?? 'impose') !== (plan.booklet ?? 'impose');
+    const ordered = (old?.copiesOrder ?? 'roster') !== (plan.copiesOrder ?? 'roster');
+    if (!arranged && !ordered) return { ...checks, printPlan: plan };
+    const printMade = { ...checks?.printMade };
+    delete printMade.copies;
+    delete printMade.copiesA3;
+    if (arranged) delete printMade.exam;
+    return { ...checks, printPlan: plan, printMade };
 }
 
 /** How many sure detections the chosen mode wants looked at. */

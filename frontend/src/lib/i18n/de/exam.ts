@@ -207,7 +207,7 @@ export const exam = {
         collapse: 'Seitenleiste einklappen',
         expand: 'Seitenleiste ausklappen',
         legendLabel: 'Bedeutung der Nummern und Zeichen',
-        legend: 'Zahl vor dem Namen: Reihenfolge der Schritte; 5A–6A (mit Scans) oder B (auf Papier korrigiert). Zahl oder Haken dahinter: Fortschritt des Schritts.',
+        legend: 'Zahl vor dem Namen: Reihenfolge der Schritte; 5A–6A (mit Scans) oder B (auf Papier korrigiert). Zahl oder Haken dahinter: Fortschritt des Schritts. Gelber Haken bei „Drucken“: Dateien erstellt, noch nicht als gedruckt abgehakt.',
         or: 'oder',
         orHint: 'Statt 5A–6A: Arbeiten auf Papier korrigiert, Punkte eintippen oder aus Excel einfügen, ohne Scans.',
         insteadOfA: 'statt 5A–6A',
@@ -220,6 +220,7 @@ export const exam = {
             grade: 'Noch offen (MC, KI-Vorschläge, unkorrigierte Arbeiten): {count}',
             review: 'An Schüler:innen gesendet: {count}',
             done: 'Erledigt',
+            ready: 'Dateien erstellt, noch nicht als gedruckt abgehakt',
         },
     },
     layout: {

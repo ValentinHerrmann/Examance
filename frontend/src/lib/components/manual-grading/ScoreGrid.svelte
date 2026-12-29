@@ -252,7 +252,7 @@
 <div class="flex min-w-0 flex-col gap-4">
   {#if emptyKind === "students"}
     <EmptyState title={$t("grading.manual.grid.noStudents")}>
-      <Button icon={faUsers} onClick={onOpenRoster}>{$t("grading.manual.grid.openRoster")}</Button>
+      <Button variant="outlined" icon={faUsers} onClick={onOpenRoster}>{$t("grading.manual.grid.openRoster")}</Button>
     </EmptyState>
   {:else if emptyKind === "exercises"}
     <EmptyState title={$t("grading.manual.grid.noExercises")}>

@@ -81,6 +81,10 @@
     downloadPdf: (variant: "angabe" | "loesung") => Promise<void>;
     /** Compiles the task sheet and, unless `solution: false`, the solution (the preview beside the plan shows them). */
     compile: ((opts?: { solution?: boolean }) => Promise<void>) | undefined;
+    /** Reads the exam again before files are made. */
+    refresh: () => Promise<void>;
+    /** Fills the "create print files" button while a file is missing or outdated. */
+    createFilled: boolean;
     /** The exam's multi-sheet layout (issue #220): page codes, duplex or booklet, sticker box per sheet. */
     print: PrintSettings;
     /** Saves a print setting on the exam (the booklet offset); the look is set in the Layout step. */
@@ -106,7 +110,7 @@
     class?: string;
   }
 
-  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", onShowFiles, class: className = "" }: Props = $props();
+  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, refresh, createFilled, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", onShowFiles, class: className = "" }: Props = $props();
 
   let cs = $derived($examChecksState && $examChecksState.examId === examId ? $examChecksState : null);
   let stamps = $derived(cs?.stamps ? printStamps(cs.stamps.content, cs.stamps.students, print) : null);
@@ -239,6 +243,8 @@
     error = "";
     onShowFiles?.();
     try {
+      await refresh();
+      await tick();
       if (multi && versions) {
         await versions.compileMissing();
         await tick();
@@ -259,6 +265,8 @@
         if ((job === "qr" || job === "copies" || job === "copiesA3") && !(made(job) && jobPdf[job])) await creators[job]?.(); // NOSONAR: one PDF at a time
       }
       if (!extraMade) await makeExtraSheet();
+      // The QR jobs record themselves; the sheets are recorded here, so the step knows that every file is made.
+      for (const job of ["exam", "solution"] as const) if (jobs.includes(job) && made(job)) recordMade(job);
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -512,9 +520,7 @@
           <p class="m-0 flex items-start gap-2 rounded-md bg-surface-sunken p-2 text-sm text-content">
             <Icon icon={faPrint} class="mt-0.5 shrink-0 text-muted" />{$t(`exam.print.howTo.${howTo}`)}
           </p>
-          <Button class="self-start" icon={faArrowsRotate} loading={preparing || !!preview?.busy} disabled={preparing || saving || !!preview?.busy || !compile} onClick={prepare}>{$t(multi ? "versions.print.table.prepare" : "exam.print.prepare")}</Button>
-
-          <section class="mt-1 flex min-w-0 flex-col gap-2" aria-labelledby="print-ready-title">
+          <section class="flex min-w-0 flex-col gap-2" aria-labelledby="print-ready-title">
             <h3 id="print-ready-title" class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">{$t("exam.print.ready.title")}</h3>
             <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
               {#each readiness as row (row.text)}
@@ -525,6 +531,7 @@
               {/each}
             </ul>
           </section>
+          <Button class="self-start" variant={createFilled ? "solid" : "outlined"} icon={faArrowsRotate} loading={preparing || !!preview?.busy} disabled={preparing || saving || !!preview?.busy || !compile} onClick={prepare}>{$t(multi ? "versions.print.table.prepare" : "exam.print.prepare")}</Button>
         </div>
       </div>
     </div>
@@ -544,7 +551,7 @@
         hasPdf={!!jobPdf[job]}
         {valid}
         changed={!!stamps && printCheckChanged(cs?.checks, job, stamps)}
-        canTick={valid || isMade}
+        canTick={valid || isMade || (!!stamps && printMadeValid(cs?.checks, job, stamps))}
         hasStamps={!!stamps}
         printedAt={cs?.checks.print?.[job]?.at ?? ""}
         {busy}

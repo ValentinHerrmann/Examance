@@ -14,7 +14,7 @@
   import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { saveExamLayout, withSavedExam, type ExamLayoutPatch } from "#lib/exam/saveExamLayout";
   import { contentStamp, DEFAULT_PRINT_PLAN } from "#lib/exam/examChecks";
-  import { examChecksState } from "#lib/stores/shell";
+  import { examChecksState, examNavContext } from "#lib/stores/shell";
   import { copiesUnavailable, loadStickerEntries } from "#lib/sharing/stickerEntries";
   import { examBaseMinutes } from "#lib/students/timeExtension";
   import type { StickerEntry } from "#lib/qr/stickerSheet";
@@ -25,6 +25,7 @@
   import ExamPreviewPanel, { type ExamPreviewStatus } from "#lib/components/exam/ExamPreviewPanel.svelte";
   import PrintPlan, { type PrintPreviews } from "#lib/components/exam/PrintPlan.svelte";
   import { printSettingsOf } from "#lib/exam/printLayout";
+  import { filledButton } from "#lib/exam/examProgress";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { t, translate } from "#lib/i18n";
   import { Alert, Button, PageShell } from "#lib/components/ui";
@@ -87,6 +88,12 @@
   let versionError = $state("");
   let solutionPrinted = $derived(($examChecksState?.examId === examId ? $examChecksState.checks.printPlan : null)?.solution ?? DEFAULT_PRINT_PLAN.solution);
   let previewSheets = $derived(several && view === "version" ? { angabe: true, loesung: solutionPrinted } : { angabe: shown?.angabe ?? false, loesung: shown?.loesung ?? false });
+
+  // The sidebar's print status (ticks and made files) plus what only this page sees: the last compile is outdated.
+  let nav = $derived($examNavContext?.examId === examId ? $examNavContext : null);
+  let printState = $derived(nav?.progress.print);
+  let printStatus = $derived(printState?.ready && preview?.pdf === "stale" ? { ...printState, ready: false } : printState);
+  let filled = $derived(filledButton("print", { loaded: !!loadError || (!!ctx && !!nav?.loaded), status: loadError ? undefined : printStatus, resultsOnly }));
 
   async function loadPins() {
     if (!ctx) return;
@@ -172,6 +179,22 @@
     const id = examId;
     const fresh = await loadExamCompileContext(id, key(), activeVersionId);
     if (fresh && id === examId && ctx?.exam.id === id) ctx = fresh;
+  }
+
+  /** The made PDFs and ticks are checked against the content stamp, which covers the print settings and every version. */
+  function restamp(shown: ExamCompileContext) {
+    const content = contentStamp(unbindVersion(shown.exam), shown.allExercises ?? shown.exercises);
+    examChecksState.update((cs) => (cs && cs.examId === shown.exam.id && cs.stamps ? { ...cs, stamps: { ...cs.stamps, content } } : cs));
+  }
+
+  /** Before print files are made: takes changes from another tab or device over, so no file of an older state counts as made for the current one. */
+  async function refreshBeforeMaking() {
+    const stampOf = (c: ExamCompileContext) => contentStamp(unbindVersion(c.exam), c.allExercises ?? c.exercises);
+    const before = ctx && stampOf(ctx);
+    await refreshSources();
+    if (!ctx || before === stampOf(ctx)) return;
+    layoutVersion++;
+    restamp(ctx);
   }
 
   /** Reads whether each version's sheets are compiled from its current sources (`ids`: only those); compiles nothing. */
@@ -307,9 +330,7 @@
     if (!next) return;
     ctx = next;
     layoutVersion++;
-    // The made PDFs and ticks are checked against the content stamp, which covers the print settings and every version.
-    const exercises = ctx.allExercises ?? ctx.exercises;
-    examChecksState.update((cs) => (cs && cs.examId === exam.id && cs.stamps ? { ...cs, stamps: { ...cs.stamps, content: contentStamp(exam, exercises) } } : cs));
+    restamp(ctx);
     void refreshStatuses();
   }
 
@@ -333,7 +354,7 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="print" title={$t("exam.sidebar.print")} helpTopic="examCreation">
+  <ExamPageHeader {examId} step="print" title={$t("exam.sidebar.print")} taskOpen={filled !== "next"} helpTopic="examCreation">
     {#snippet actions()}
       {#if ctx && !resultsOnly}
         <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!nextRetakeLabel(ctx.exam)} onClick={() => ctx && retakeDialog?.open(ctx.exam)}>{$t("versions.print.retake.action")}</Button>
@@ -379,6 +400,8 @@
           {loadExamPdf}
           {downloadPdf}
           {compile}
+          refresh={refreshBeforeMaking}
+          createFilled={filled === "createFiles"}
           print={printSettingsOf(ctx.exam)}
           onPrintChange={savePrint}
           onPin={pin}

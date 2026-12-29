@@ -35,11 +35,13 @@
     onRevoke: (shareId: string) => void;
     onRevokeAll: () => Promise<void>;
     onUpdate?: (share: ResultShareInfo) => void;
+    /** False once sending is no longer the page's main task (the exam's Review step after a first send). */
+    runFilled?: boolean;
     /** Step 3: the options. */
     options: Snippet;
   }
 
-  let { form, listing, studentsHref, blocked = false, examId, keptNames = [], revokeNote = "", partialHint, updatingId = null, onSelectGraded, onReload, onSend, onRevoke, onRevokeAll, onUpdate, options }: Props = $props();
+  let { form, listing, studentsHref, blocked = false, examId, keptNames = [], revokeNote = "", partialHint, updatingId = null, onSelectGraded, onReload, onSend, onRevoke, onRevokeAll, onUpdate, runFilled = true, options }: Props = $props();
 
   let previewing = $state(false);
   // The send confirmation for slips when students with an open objection get a new link (issue #226); e-mail and Artemis name them in their preview.
@@ -194,7 +196,7 @@
     <div class="sticky bottom-0 z-[1] rounded-xl lg:static border border-line bg-surface-raised p-2 xl:p-4 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <StepHeading n={4} title={$t("sharing.page.send")} class="m-0" />
-        <Button icon={form.sendsMessage ? actionIcons.send : actionIcons.share} loading={form.running} disabled={!canRun} onClick={run}>
+        <Button variant={runFilled ? "solid" : "outlined"} icon={form.sendsMessage ? actionIcons.send : actionIcons.share} loading={form.running} disabled={!canRun} onClick={run}>
           {$t(form.runLabelKey)} ({form.selected.size})
         </Button>
       </div>

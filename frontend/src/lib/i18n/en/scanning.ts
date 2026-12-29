@@ -339,7 +339,6 @@ export const scanning: Translations['scanning'] = {
         emptyTitle: 'No MC Detections Found',
         emptyDescription: 'There are no OMR detection results for this exam yet. Make sure you have prepared OMR on the exam page and ingested scans with MC questions.',
         examSetup: 'Exam Setup',
-        goToScan: 'Go to Scan Ingestion',
         queueFailed: 'a) Failed Detections',
         queueUnsure: 'b) Unsure / Ambiguous Detections',
         queueOther: 'c) All Other Detections',

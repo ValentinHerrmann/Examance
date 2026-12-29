@@ -2,6 +2,7 @@
   import { errorMessage, errorText } from "#lib/utils/errorText";
   import { moduleEnabled } from "#lib/modules/modules";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
+  import { filledButton } from "#lib/exam/examProgress";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { page } from "$app/state";
@@ -411,6 +412,17 @@
   }
 
   let uploadDisabledReason = $derived($examNavContext?.exam?.digitalGrading === false ? $t("exam.layout.grading.off") : "");
+  let nav = $derived($examNavContext?.examId === examId ? $examNavContext : null);
+  // Scans without a student keep the step open. A list once shown stays known while it reloads.
+  let listLoaded = $derived(!isLoadingSubmissions || scannedSubmissions.length > 0);
+  let filled = $derived(
+    filledButton("scan", {
+      loaded: !!submissionsLoadError || (listLoaded && !!nav?.loaded),
+      status: submissionsLoadError ? undefined : { done: scannedSubmissions.length > 0 && unmatchedScans.length === 0 },
+      digitalGrading: nav?.exam?.digitalGrading,
+      busy: isProcessing,
+    }),
+  );
   let uploadDisabled = $derived(isProcessing || !!uploadDisabledReason);
 
   function downloadReport() {
@@ -506,9 +518,9 @@
 
 <PageShell width="fluid">
   <ScanDropZone disabled={uploadDisabled} onFiles={handleFiles} onRejected={() => (readError = $t("scanning.uploadPanel.pdfOnly"))} />
-  <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} helpTopic="scanning">
+  <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} taskOpen={filled !== "next"} helpTopic="scanning">
     {#snippet actions()}
-      <UploadButton {isProcessing} disabledReason={uploadDisabledReason} onFiles={handleFiles} />
+      <UploadButton variant={filled === "upload" ? "solid" : "outlined"} {isProcessing} disabledReason={uploadDisabledReason} onFiles={handleFiles} />
     {/snippet}
   </ExamPageHeader>
 

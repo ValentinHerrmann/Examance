@@ -60,24 +60,24 @@
 </script>
 
   <li class="flex min-w-0 flex-col gap-3 rounded-xl border bg-surface-raised p-4 {valid ? 'border-success' : 'border-line'}">
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0 flex-1">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-48 flex-1">
         <h3 class="m-0 text-base font-semibold"><span class="me-1.5 text-muted tabular-nums">{index}.</span>{$t(`exam.print.job.${job}`)}</h3>
         <p class="m-0 mt-0.5 text-sm text-muted">
           {#if job === "exam"}{studentCount > 0 ? $t("exam.print.job.examHint", { count: studentCount }) : $t("exam.print.job.examHintNoCount")}{:else}{$t(`exam.print.job.${job}Hint`)}{/if}
         </p>
       </div>
-      <div class="flex shrink-0 items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         {#if sheet && multi}
           <!-- Per version below. -->
         {:else if sheet}
-          <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!isMade} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => onDownloadSheet(job === "exam" ? "exam" : "solution")} />
+          <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!isMade} onClick={() => onDownloadSheet(job === "exam" ? "exam" : "solution")}>{$t("exam.print.job.download")}</Button>
         {:else}
           
           {#if list?.length && !((job === "copies" || job === "copiesA3") && copiesUnavailable)}
             <Button size="sm" variant="outlined" severity="secondary" icon={faUser} disabled={busy} onClick={() => onSingle(list)}>{$t("exam.print.job.single")}</Button>
           {/if}
-          <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!hasPdf} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={onDownload} />
+          <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!hasPdf} onClick={onDownload}>{$t("exam.print.job.download")}</Button>
         {/if}
       </div>
     </div>
