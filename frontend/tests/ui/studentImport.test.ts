@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { get, readable } from 'svelte/store';
 import type { EnrolmentRecord, RosterStudentRecord } from '../../src/lib/db/schema';
 import { translate } from '../../src/lib/i18n';
 
@@ -21,6 +22,12 @@ vi.mock('../../src/lib/repositories/rosterRepository', () => ({
 vi.mock('../../src/lib/repositories/studentRepository', () => ({ studentRepository: {} }));
 vi.mock('../../src/lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn() }));
 
+type Nav = { type: string; delta?: number; from: { url: URL }; to: { url: URL } | null; cancel: () => void };
+const navigation = vi.hoisted(() => ({ guards: [] as ((nav: unknown) => void)[], goto: vi.fn(), unlocked: true }));
+vi.mock('$app/navigation', () => ({ goto: navigation.goto, beforeNavigate: (guard: (nav: unknown) => void) => navigation.guards.push(guard) }));
+vi.mock('../../src/lib/stores/session', () => ({ sessionStore: readable({}), isUnlocked: { subscribe: (run: (v: boolean) => void) => (run(navigation.unlocked), () => {}) } }));
+
+const { dialogQueue } = await import('../../src/lib/stores/appDialogs');
 const { default: StudentImport } = await import('../../src/lib/components/students/StudentImport.svelte');
 const { applyCourseImport, membersOf } = await import('../../src/lib/courses/courseRoster');
 type Apply = (plan: Parameters<typeof applyCourseImport>[1], progress: Parameters<typeof applyCourseImport>[4]) => Promise<void>;
@@ -32,6 +39,9 @@ beforeEach(() => {
   store.students.clear();
   store.enrolments.clear();
   store.failOnce = '';
+  navigation.guards = [];
+  navigation.goto.mockReset();
+  navigation.unlocked = true;
   document.body.innerHTML = '<div class="app-main"></div>';
 });
 afterEach(cleanup);
@@ -144,5 +154,36 @@ describe('StudentImport as a dialog', () => {
     await paste('Berg, Anna\nZett, Zoe');
     expect(screen.getByText(translate('lms.students.import.missing', { count: 1, names: 'Muster, Max' }))).toBeTruthy();
     expect(screen.getByText(translate('lms.students.import.left', { names: 'Zett, Zoe' }))).toBeTruthy();
+  });
+});
+
+describe('StudentImport: leaving the page', () => {
+  /** Runs the guard as SvelteKit does; true when the move was held back. */
+  function leave(path: string): boolean {
+    const cancel = vi.fn();
+    const nav: Nav = { type: 'link', from: { url: new URL('/courses/c1', location.origin) }, to: { url: new URL(path, location.origin) }, cancel };
+    navigation.guards.forEach((guard) => guard(nav));
+    return cancel.mock.calls.length > 0;
+  }
+
+  it('asks before a pasted list is lost and goes on when it is discarded (regression)', async () => {
+    open();
+    expect(leave('/courses')).toBe(false);
+    await paste('Berg, Anna');
+    expect(leave('/courses')).toBe(true);
+    const [question] = get(dialogQueue);
+    expect(question).toMatchObject({ kind: 'confirm', message: translate('lms.students.import.discardMessage') });
+    expect(navigation.goto).not.toHaveBeenCalled();
+    (question as { settle: (ok: boolean) => void }).settle(true);
+    await vi.waitFor(() => expect(navigation.goto).toHaveBeenCalledWith(new URL('/courses', location.origin)));
+  });
+
+  it('lets a move within the page and the lock through', async () => {
+    open();
+    await paste('Berg, Anna');
+    expect(leave('/courses/c1?tab=x')).toBe(false);
+    expect(leave('/unlock')).toBe(false);
+    navigation.unlocked = false;
+    expect(leave('/courses')).toBe(false);
   });
 });

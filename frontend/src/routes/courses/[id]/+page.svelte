@@ -35,6 +35,8 @@
   let adding = $state(false);
   let rolling = $state(false);
   let deleting = $state(false);
+  /** The course is gone: its import closes, so nothing asks on the way out. */
+  let deleted = $state(false);
   let importing = $state(false);
   /** The import on the page of an empty course holds a text, a preview or an error. */
   let importActive = $state(false);
@@ -49,7 +51,7 @@
   let rows = $derived(members.map(asListRow));
   let readonly = $derived(!!course?.archivedAt);
   // A half-saved import fills the course while its rest and its error are still open, so it stays.
-  let importOnPage = $derived(!readonly && !importing && (members.length === 0 || importActive));
+  let importOnPage = $derived(!deleted && !readonly && !importing && (members.length === 0 || importActive));
   let predecessor = $derived(course?.predecessorId ? data?.courses.find((c) => c.id === course?.predecessorId) : undefined);
   let successors = $derived(data?.courses.filter((c) => c.predecessorId === courseId) ?? []);
   let hasYears = $derived(!!predecessor || successors.length > 0);
@@ -95,6 +97,8 @@
   const removeCourse = () => act(async () => {
     await courseRepository.delete(courseId, { group: newTrashGroup() });
     deleting = false;
+    deleted = true;
+    await tick();
     await goto("/courses");
   });
 

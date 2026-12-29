@@ -3,7 +3,8 @@
   import { failureText } from "#lib/utils/errorText";
   import { faCheck, faFileCsv, faPaste } from "@fortawesome/free-solid-svg-icons";
   /** Imports a class list into a course (issues #209, #374): a Mebis CSV, a pasted or typed list, or an Artemis course. Shows what changes before anything is written. With `onClose` it is a dialog that asks before input is lost, else it stands on the page (an empty course). */
-  import { t } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
+  import { guardLeave } from "#lib/stores/navigationStore";
   import { Button, ConfirmDialog, Modal, Select, TabPanel, Tabs, actionIcons } from "#lib/components/ui";
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
@@ -58,6 +59,8 @@
 
   const isDirty = () => pending !== null || text.trim() !== "";
   const dirtyClose = createDirtyClose({ isDirty, onClose: () => onClose?.() });
+  // A click on another page or Back must not lose the list either.
+  guardLeave(isDirty, () => [translate("lms.students.import.discardMessage"), { title: translate("lms.students.import.discardTitle"), confirmText: translate("lms.students.import.discard"), severity: "danger" }]);
   const requestClose = () => {
     if (!saving) dirtyClose.request();
   };
