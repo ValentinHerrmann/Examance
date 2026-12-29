@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { translate } from '../../src/lib/i18n';
+import { translate, type TranslationKey } from '../../src/lib/i18n';
 import type { CourseRecord, GradingScheme } from '../../src/lib/db/schema';
 
 const saveScheme = vi.fn();
@@ -146,5 +146,36 @@ describe('SchemeDialog: a greyed-out Save says why', () => {
     expect(save().disabled).toBe(true);
     expect(reason()).toContain(translate('gradebook.scheme.problems.categoryName'));
     expect(reason()).toContain(translate('gradebook.scheme.problems.categoryWeight'));
+  });
+});
+
+describe('SchemeDialog: rows keep the focus', () => {
+  const fields = (key: string) => screen.getAllByRole('textbox', { name: translate(`gradebook.scheme.${key}` as TranslationKey) });
+  const remove = (key: string, name: string) => press(translate(`gradebook.scheme.${key}` as TranslationKey, { name }));
+
+  it('focuses a new row and then the neighbour of a removed one', async () => {
+    await open();
+    await press(translate('gradebook.scheme.addCategory'));
+    expect(document.activeElement).toBe(fields('categoryName')[2]);
+    await remove('removeCategory', translate('gradebook.scheme.row', { n: 3 }));
+    expect(document.activeElement).toBe(fields('categoryName')[1]);
+    await remove('removeCategory', scheme().categories[0].name);
+    expect(document.activeElement).toBe(fields('categoryName')[0]);
+    await press(translate('gradebook.scheme.addTerm'));
+    expect(document.activeElement).toBe(fields('termName')[2]);
+    await remove('removeTerm', scheme().terms[0].name);
+    expect(document.activeElement).toBe(fields('termName')[0]);
+  });
+
+  it('falls back to the add button when no row is left', async () => {
+    await open({ ...scheme(), symbols: [{ symbol: '+', value: 2 }] });
+    await remove('removeSymbol', '+');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: translate('gradebook.scheme.addSymbol') }));
+  });
+
+  it('focuses a new step where it was sorted in', async () => {
+    await open({ ...scheme(), participation: { calc: 'points', thresholds: [{ minPoints: -5, value: 4 }, { minPoints: 5, value: 2 }] } }, 'participation');
+    await press(translate('gradebook.scheme.addThreshold'));
+    expect(document.activeElement).toBe(fields('thresholdMin')[1]);
   });
 });
