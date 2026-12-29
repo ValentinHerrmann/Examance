@@ -19,8 +19,10 @@
   let { onClear, side = "left" }: Props = $props();
 
   /* Finger-sized (48px) glyph-over-label tool button, 40px along the bar when dense. `!` beats the Button size recipe's own padding/gap. */
-  const fullBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-1! py-1!";
-  const denseBtn = "h-12 min-h-12 w-10 shrink-0 flex-col gap-0! px-1! py-1! md:h-10 md:min-h-10 md:w-12";
+  const fullBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-0! py-1!";
+  const denseBtn = "h-12 min-h-12 w-10 shrink-0 flex-col gap-0! px-0! py-1! md:h-10 md:min-h-10 md:w-12";
+  /** The longest German labels ("Radierer", "Löschen") must fit the 48px button uncut. */
+  const toolLabel = "text-[0.6875rem] leading-4 font-semibold tracking-tight";
   const separator = "h-8 w-px shrink-0 self-center bg-line md:h-px md:w-8";
 
   // Vertical from `md` (a column in the side rail), a strip above the scan on phones; either way it folds stamps into drawers instead of scrolling (issue #330).
@@ -61,19 +63,19 @@
   >
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "pen"} onClick={() => selectTool("pen")} title={$t("grading.toolbar.penTitle")}>
       <Icon icon={faPen} />
-      <span class="text-xs font-semibold">{$t("grading.toolbar.pen")}</span>
+      <span class={toolLabel}>{$t("grading.toolbar.pen")}</span>
     </Button>
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "line"} onClick={() => selectTool("line")} title={$t("grading.toolbar.lineTitle")}>
       <Icon icon={faRulerHorizontal} />
-      <span class="text-xs font-semibold">{$t("grading.toolbar.line")}</span>
+      <span class={toolLabel}>{$t("grading.toolbar.line")}</span>
     </Button>
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "text"} onClick={() => selectTool("text")} title={$t("grading.toolbar.textTitle")}>
       <Icon icon={faFont} />
-      <span class="text-xs font-semibold">{$t("grading.toolbar.text")}</span>
+      <span class={toolLabel}>{$t("grading.toolbar.text")}</span>
     </Button>
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "eraser"} onClick={() => selectTool("eraser")} title={$t("grading.toolbar.eraserTitle")}>
       <Icon icon={faEraser} />
-      <span class="text-xs font-semibold">{$t("grading.toolbar.eraser")}</span>
+      <span class={toolLabel}>{$t("grading.toolbar.eraser")}</span>
     </Button>
     <div class={separator}></div>
     {#each sections as section, i (i)}
@@ -91,7 +93,7 @@
     <div class={separator}></div>
     <Button size="sm" variant="text" severity="danger" class={toolBtn} onClick={onClear} title={$t("grading.toolbar.clearTitle")}>
       <Icon icon={faTrashCan} />
-      <span class="text-xs font-semibold">{$t("grading.toolbar.clear")}</span>
+      <span class={toolLabel}>{$t("grading.toolbar.clear")}</span>
     </Button>
   </div>
 </div>

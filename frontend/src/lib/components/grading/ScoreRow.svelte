@@ -54,11 +54,13 @@
   let objected = $derived(Boolean(reviewKey && $reviewStore.thread?.objections[reviewKey]?.trim()));
 
   // Flat list row (the list draws the dividers); the stamp target gets an accent bar and highlight instead of a frame, so no width goes to borders or padding (issue #328).
-  const base = "relative flex cursor-pointer items-center gap-1 py-1 pr-0.5 transition-colors pointer-coarse:min-h-10";
+  const base = "relative flex cursor-pointer items-center gap-1 py-1 pr-0.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:py-0";
   let surface = $derived(nested ? "bg-surface-sunken" : "bg-surface-raised");
-  // Literal class strings per row kind, so Tailwind sees them.
-  const PAD = { nested: "pl-5 text-xs", compact: "pl-1", row: "pl-2" } as const;
-  const FIELD = { nested: "w-12! md:w-10!", compact: "w-12! font-bold", row: "w-14! font-bold md:w-11!" } as const;
+  // Literal class strings per row kind, so Tailwind sees them; the field holds "2,25" beside Chrome's spin buttons.
+  const PAD = { nested: "pl-4 text-sm", compact: "pl-1", row: "pl-2" } as const;
+  const FIELD = { nested: "w-14!", compact: "w-14! font-bold", row: "w-14! font-bold" } as const;
+  /** An MC score is never typed: no spin buttons, only as wide as its digits, so the link to the MC check fits beside it. */
+  let locked = $derived(`px-0.5! font-bold [appearance:textfield] ${String(value ?? "").length > 3 ? "w-10!" : "w-8!"}`);
   function kindOf(): keyof typeof PAD {
     if (nested) return "nested";
     return compact ? "compact" : "row";
@@ -93,7 +95,7 @@
     {#if objected}
       <button
         type="button"
-        class="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-xs font-semibold text-warning-fg md:px-1 pointer-coarse:min-h-7"
+        class="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-xs font-semibold text-warning-fg md:px-1 pointer-coarse:min-h-11"
         title={$t("review.thread.objection")}
         onclick={(e) => { e.stopPropagation(); reviewStore.patch({ dialog: "items" }); }}
       >
@@ -124,14 +126,14 @@
       e.stopPropagation();
       onEnter();
     }}
-    class="{controlClass} {controlSmClass} {FIELD[kind]} shrink-0 px-1! text-right read-only:border-transparent read-only:bg-transparent read-only:shadow-none pointer-coarse:min-h-9 pointer-coarse:text-base"
+    class="{controlClass} {controlSmClass} {readonlyReason && !resettable ? locked : `${FIELD[kind]} px-1!`} shrink-0 text-right pointer-coarse:my-0.5 read-only:border-transparent read-only:bg-transparent read-only:shadow-none pointer-coarse:min-h-11 pointer-coarse:text-base"
   />
-  <span class="{compact ? '' : 'w-7'} shrink-0 text-xs whitespace-nowrap text-muted">/{maxLabel ?? max}</span>
-  <!-- Narrow slot, hidden while there is nothing to reset, so the inputs stay aligned; a compact row leaves resetting to the list. -->
+  <span class="{compact ? '' : 'w-6'} shrink-0 text-xs whitespace-nowrap text-muted">/{maxLabel ?? max}</span>
+  <!-- Narrow slot (on touch its hit area reaches back over the maximum), hidden while there is nothing to reset, so the inputs stay aligned; a compact row leaves resetting to the list. -->
   {#if !compact}
   <button
     type="button"
-    class="flex size-6 shrink-0 items-center justify-center rounded text-xs text-muted hover:bg-surface-inset hover:text-content focus-visible:outline-2 focus-visible:outline-primary {(value == null && !manual) || !resettable || loading ? 'invisible' : ''}"
+    class="flex size-6 shrink-0 pointer-coarse:-ml-5 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:justify-end pointer-coarse:pr-1.5 items-center justify-center rounded text-xs text-muted hover:bg-surface-inset hover:text-content focus-visible:outline-2 focus-visible:outline-primary {(value == null && !manual) || !resettable || loading ? 'invisible' : ''}"
     title={$t("grading.scoreEntry.resetTitle")}
     aria-label={$t("grading.scoreEntry.resetTitle")}
     onclick={(e) => { e.stopPropagation(); onReset(); }}

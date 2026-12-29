@@ -4,7 +4,8 @@
   import type { Snippet } from 'svelte';
   import { t, translate } from '#lib/i18n';
   import { faDownload } from '@fortawesome/free-solid-svg-icons';
-  import { Button, Card, Icon } from '#lib/components/ui';
+  import InfoTip from '#lib/components/help/InfoTip.svelte';
+  import { Card, Menu, MenuItem } from '#lib/components/ui';
   import ColumnChart from './ColumnChart.svelte';
   import type { ChartCurve, ChartLayer, ChartMarker, ChartSpan } from './chartColumns';
   import { svgToPdf, svgToPng } from './chartExport';
@@ -18,6 +19,8 @@
   interface Props {
     title: string;
     subtitle?: string;
+    /** How to read the chart, behind an info icon next to the title. */
+    hint?: string;
     layers: ChartLayer[];
     domain: number;
     axisLabel?: string;
@@ -40,6 +43,7 @@
   let {
     title,
     subtitle = '',
+    hint = '',
     layers,
     domain,
     axisLabel = '',
@@ -87,28 +91,18 @@
 </script>
 
 <Card class={className}>
-  <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
-    <div class="min-w-0 flex-1 basis-64">
-      <svelte:element this={headingLevel} class="text-lg font-semibold text-content">{title}</svelte:element>
+  <div class="mb-3 flex items-start justify-between gap-2">
+    <div class="min-w-0 flex-1">
+      <svelte:element this={headingLevel} class="m-0 flex items-center gap-1 text-lg font-semibold text-content">{title}{#if hint}<InfoTip text={hint} />{/if}</svelte:element>
       {#if subtitle}
         <p class="mt-1 text-xs text-muted">{subtitle}</p>
       {/if}
     </div>
-    <div class="flex shrink-0 items-center gap-1" role="group" aria-label={$t('stats.download.group')}>
-      <Icon icon={faDownload} class="mr-1 text-sm text-muted" />
+    <Menu label={$t('stats.download.group')} icon={faDownload} showLabel={false} triggerClass="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-sm text-muted hover:bg-surface-inset hover:text-content pointer-coarse:min-h-11 pointer-coarse:min-w-11">
       {#each EXPORT_FORMATS as format}
-        <Button
-          variant="text"
-          severity="secondary"
-          size="sm"
-          loading={exporting === format}
-          disabled={exporting !== null}
-          title={$t(titleKey(format))}
-          ariaLabel={$t(titleKey(format))}
-          onClick={() => download(format)}>{format.toUpperCase()}</Button
-        >
+        <MenuItem icon={faDownload} disabled={exporting !== null} onSelect={() => void download(format)}>{$t(titleKey(format))}</MenuItem>
       {/each}
-    </div>
+    </Menu>
   </div>
   {#if exportError}
     <p class="mb-2 text-sm text-danger-fg" role="alert">{exportError}</p>

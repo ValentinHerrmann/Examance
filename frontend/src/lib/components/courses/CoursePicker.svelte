@@ -60,6 +60,6 @@
       <option value="">{$t("courses.picker.none")}</option>
       {#each shown as c (c.id)}<option value={c.id}>{label(c)}</option>{/each}
     </Select>
-    {#if value}<a class="self-start text-xs text-accent" href={courseHref(value)} target="_blank" rel="noopener">{$t("courses.picker.open")}</a>{/if}
+    {#if value}<a class="self-start text-xs text-accent pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" href={courseHref(value)} target="_blank" rel="noopener">{$t("courses.picker.open")}</a>{/if}
   </div>
 </Field>

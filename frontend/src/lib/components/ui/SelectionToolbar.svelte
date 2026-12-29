@@ -21,13 +21,15 @@
     end?: Snippet;
     /** Inside a card: no own border or padding. */
     bare?: boolean;
+    /** The actions show once something is selected: in the row from `lg`, as a bar at the bottom edge below it, so the list never moves under the finger. */
+    reveal?: boolean;
   }
 
-  let { count, hint = "", countText, total = 0, onSelectAll, selectAllLabel = "", reason = "", actions, end, bare = false }: Props = $props();
+  let { count, hint = "", countText, total = 0, onSelectAll, selectAllLabel = "", reason = "", actions, end, bare = false, reveal = false }: Props = $props();
 </script>
 
-<div class="flex flex-col gap-1 text-sm {bare ? '' : 'rounded-md border border-line p-2'}">
-  <div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={hint || selectAllLabel || countText || undefined}>
+<div class="flex flex-col gap-1 text-sm {bare ? '' : reveal ? 'px-3 xl:px-4' : 'rounded-md border border-line p-2'}">
+  <div class="flex flex-wrap items-center gap-2 {reveal ? 'min-h-8' : ''}" role="toolbar" aria-label={hint || selectAllLabel || countText || undefined}>
     {#if onSelectAll}
       <Checkbox
         checked={total > 0 && count === total}
@@ -42,9 +44,11 @@
       <span class="mr-2">{count ? countText : hint}</span>
     {/if}
     <!-- One flex item: the actions move to the next line together and wrap inside only when wider than the toolbar. -->
-    <div class="flex min-w-0 flex-wrap items-center gap-2">
-      {@render actions()}
-    </div>
+    {#if !reveal || count}
+      <div class="flex min-w-0 flex-wrap items-center gap-2 {reveal ? 'fixed inset-x-3 bottom-3 z-30 justify-center rounded-xl border border-line bg-surface-raised p-2 shadow-md lg:static lg:z-auto lg:justify-start lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none!' : ''}">
+        {@render actions()}
+      </div>
+    {/if}
     {#if end}<div class="ml-auto flex min-w-0 flex-wrap items-center gap-2">{@render end()}</div>{/if}
   </div>
   {#if reason && count}

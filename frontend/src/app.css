@@ -13,6 +13,8 @@
   --color-surface-raised: #ffffff;
   --color-surface-sunken: #f3f7fa;
   --color-surface-inset: #e9eff5;
+  /* Track of a segmented control (`ui/Tabs` `segmented`): darker than the page it sits on. */
+  --color-surface-track: #cfdae5;
   --color-surface-viewer: #c5d1de;
   /* Printed paper: previews of what goes on the sheet (exam logo). Same in dark mode. */
   --color-paper: #ffffff;
@@ -128,6 +130,7 @@
   --color-surface-raised: #202d39;
   --color-surface-sunken: #1b2732;
   --color-surface-inset: #2a3a49;
+  --color-surface-track: #101921;
   --color-surface-viewer: #10181f;
   --color-surface-nav: #1e2b37;
   --color-surface-bar: #1e2b37;
@@ -239,7 +242,8 @@ body {
   [role="menuitem"],
   [role="tab"],
   a.touch-target,
-  select {
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]) {
     min-height: 2.75rem;
   }
 }

@@ -389,7 +389,6 @@ export const exam = {
     },
     overview: {
         details: 'Angaben',
-        keyFigures: 'Kennzahlen',
         workflow: 'Ablauf',
         workflowScans: 'Mit Scans (5A–6A)',
         backup: 'Sichern / Weitergeben',

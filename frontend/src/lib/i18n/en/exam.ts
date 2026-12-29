@@ -391,7 +391,6 @@ export const exam: Translations['exam'] = {
     },
     overview: {
         details: 'Details',
-        keyFigures: 'Key figures',
         workflow: 'Workflow',
         workflowScans: 'With scans (5A–6A)',
         backup: 'Back up / transfer',

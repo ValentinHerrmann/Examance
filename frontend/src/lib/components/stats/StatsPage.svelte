@@ -96,22 +96,19 @@
       {#if statsOnly && onDeleteStatistics}
         <Button variant="outlined" severity="danger" icon={actionIcons.delete} onClick={onDeleteStatistics}>{$t('stats.page.deleteStatistics')}</Button>
       {:else if !loadError}
-        <Button variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!!exportBlocked} title={exportBlocked || undefined} onClick={onOpenExport}>{$t('stats.page.exportButton')}</Button>
+        <Button variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!!exportBlocked} title={exportBlocked || undefined} onClick={onOpenExport}><span class="sm:hidden" aria-hidden="true">CSV</span><span class="sr-only sm:not-sr-only">{$t('stats.page.exportButton')}</span></Button>
       {/if}
     {/snippet}
   </PageHeader>
-  <!-- From xl the grading key sits beside the charts, which then lay out in two columns (container queries on the main column). -->
-  <div class="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
-  {#if gradingKeyPanel}<div class="min-w-0 xl:order-2">{@render gradingKeyPanel()}</div>{/if}
-  <div class="@container min-w-0 xl:order-1">
   {#if versionFilter}<div class="mb-4 min-w-0">{@render versionFilter()}</div>{/if}
 
-  {#if exportBlocked}<Alert severity="warning" class="mb-6">{exportBlocked}</Alert>{/if}
-  {#if exportError}<Alert severity="danger" class="mb-6">{exportError}</Alert>{/if}
+  {#if exportBlocked}<Alert severity="warning" class="mb-4">{exportBlocked}</Alert>{/if}
+  {#if exportError}<Alert severity="danger" class="mb-4">{exportError}</Alert>{/if}
   {#if statsOnly}
-    <Alert severity="info" class="mb-6">{$t('stats.page.statsOnly')}</Alert>
-  {:else if submissionCount > 0}
-    <div class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+    <Alert severity="info" class="mb-4">{$t('stats.page.statsOnly')}</Alert>
+  {:else if submissionCount > 0 && (graded > full || submissionCount > graded)}
+    <!-- Everything graded: the line under the figures already says how many. -->
+    <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
       <span>{$t('stats.page.statusBanner', { graded, total: submissionCount })}</span>
       {#if graded > full}
         <span class="text-warning-fg">
@@ -128,11 +125,11 @@
 
   {#if stats?.summary}
     <StatsCards {stats} {totalMaxPoints} gradingKey={exam?.gradingKey} />
-    <div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+    <!-- From xl the grading key stands beside the main chart and what follows it; below, it comes right after that chart. -->
+    <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:gap-6">
       <ChartCard
-        class="@3xl:col-span-2"
         title={$t('stats.combined.title')}
-        subtitle={$t('stats.combined.subtitle')}
+        hint={$t('stats.combined.subtitle')}
         domain={100}
         plotHeight={260}
         layers={combined.layers}
@@ -148,6 +145,9 @@
           <p class="mt-2 text-xs text-muted">{$t('stats.combined.markers.legend')}</p>
         {/if}
       </ChartCard>
+      {#if gradingKeyPanel}<div class="min-w-0 xl:row-span-2">{@render gradingKeyPanel()}</div>{/if}
+      <div class="@container min-w-0">
+      <div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2 xl:gap-6">
       {#if !statsOnly}
         <BorderlineCases class="@3xl:col-span-2" cases={stats.borderline} examId={exam?.id ?? ''} {submissionIds} />
       {/if}
@@ -175,6 +175,8 @@
         {exam}
         fileName="prozentverteilung"
       />
+      </div>
+      </div>
     </div>
     {#if provisional}
       <p class="mt-2 flex items-center gap-2 text-xs text-muted">
@@ -182,15 +184,15 @@
         {$t('stats.gradeDistribution.provisionalLegend')}
       </p>
     {/if}
-  {:else if loadError}
-    <Alert severity="danger">{loadError}</Alert>
   {:else}
-    <Card class="text-sm text-muted">{$t('stats.page.emptyStats')}</Card>
+    {#if loadError}
+      <Alert severity="danger" class="mb-4">{loadError}</Alert>
+    {:else}
+      <Card class="mb-4 text-sm text-muted">{$t('stats.page.emptyStats')}</Card>
+    {/if}
+    {@render gradingKeyPanel?.()}
   {/if}
   {#if versionFairness && !loadError}<div class="mt-6 min-w-0">{@render versionFairness()}</div>{/if}
-
-  </div>
-  </div>
 </PageShell>
 
 <ConfirmDialog

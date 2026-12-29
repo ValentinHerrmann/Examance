@@ -48,7 +48,7 @@ On every step page only one button is filled: the task of the step while it is o
 
 ## Overview {#overview}
 
-**Overview** (the first entry of the sidebar, unnumbered) shows the exam's details, a few key figures (points, average, grading key) and, at the bottom, the **Workflow**: every step in order with its badge, each one a link; the step you most likely need next is highlighted. **Continue: …** (followed by the step's name) opens that step. The **Details** card edits the header data in place, **Back up / transfer** packs the exam as a readable ZIP or a password-protected backup that Examance can import again, for moving or sharing it (see [Export](#export)); to keep the results for your records, use the **Export** step instead. The **⋯** menu (**More actions**) holds **Duplicate**, **Delete Submissions** and **Delete** (the exam).
+**Overview** (the first entry of the sidebar, unnumbered) shows a few key figures (points, average, grading key), the exam's details and, at the bottom, the **Workflow**: every step in order with its badge, each one a link; the step you most likely need next is highlighted. **Continue: …** (followed by the step's name) opens that step. The **Details** card edits the header data in place. The **⋯** menu (**More actions**) holds **Back up / transfer**, **Timer**, **Duplicate**, **Delete Submissions** and **Delete** (the exam). **Back up / transfer** packs the exam as a readable ZIP or a password-protected backup that Examance can import again, for moving or sharing it (see [Export](#export)); to keep the results for your records, use the **Export** step instead.
 
 ![Overview of an exam](../screenshots/pitch/04e-exam-overview.jpg)
 

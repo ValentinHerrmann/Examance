@@ -39,7 +39,7 @@
     href={examStepHref(examId, entry.step)}
     aria-current={isNext ? "step" : undefined}
     title={off ? $t(off) : undefined}
-    class="group flex max-w-44 items-center gap-2 rounded-md border px-2.5 py-1.5 leading-tight no-underline transition-colors {off ? 'opacity-50' : ''} {isNext
+    class="group flex max-w-44 pointer-coarse:min-h-11 items-center gap-2 rounded-md border px-2.5 py-1.5 leading-tight no-underline transition-colors {off ? 'opacity-50' : ''} {isNext
       ? 'border-primary bg-highlight font-medium text-on-highlight'
       : 'border-line text-content hover:bg-surface-inset hover:text-accent'}"
   >

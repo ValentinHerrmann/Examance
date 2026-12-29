@@ -91,7 +91,7 @@
   const control =
     "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2.5 text-sm font-medium " +
     "text-navbar-muted no-underline hover:bg-navbar-hover hover:text-navbar-content " +
-    "aria-expanded:bg-navbar-hover aria-expanded:text-navbar-content pointer-coarse:min-h-11";
+    "aria-expanded:bg-navbar-hover aria-expanded:text-navbar-content pointer-coarse:min-h-11 pointer-coarse:min-w-11";
   const iconControl = control + " w-10 justify-center px-0 pointer-coarse:w-11";
 </script>
 
@@ -118,7 +118,7 @@
 
   <a
     href={isAdmin ? ADMIN_HOME : "/"}
-    class="mr-2 inline-flex min-h-10 shrink-0 items-center gap-2.5 pointer-coarse:min-h-11 rounded-md px-1 text-lg font-semibold text-navbar-content no-underline"
+    class="mr-2 inline-flex min-h-10 shrink-0 items-center gap-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-md px-1 text-lg font-semibold text-navbar-content no-underline"
   >
     <img src="/logo-64.png" alt={$t("nav.logoAlt")} class="size-7 rounded-sm object-contain" />
     <span class="hidden sm:inline">Examance</span>

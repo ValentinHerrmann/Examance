@@ -45,10 +45,10 @@
   ]);
 </script>
 
-<Card padded={false} class="mb-2">
+<Card padded={false} class="@container mb-1.5">
   <StatStrip {items} topic="stats" columns="grid-cols-2 @xl:grid-cols-4 @5xl:grid-cols-7" />
 </Card>
 
-<p class="mb-6 text-xs text-muted">
+<p class="mb-4 text-xs text-muted">
   {$t('stats.cards.basis', { count: stats.results.length })}
 </p>

@@ -391,9 +391,11 @@
           severity="secondary"
           disabled={isImporting}
           icon={faUpload}
+          title={$t("dashboard.header.importButton")}
+          class="pointer-coarse:min-w-11"
           onClick={() => fileInput?.click()}
         >
-          {isImporting ? $t("dashboard.header.importing") : $t("dashboard.header.importButton")}
+          <span class="sr-only sm:not-sr-only">{isImporting ? $t("dashboard.header.importing") : $t("dashboard.header.importButton")}</span>
         </Button>
         <input
           bind:this={fileInput}
@@ -404,7 +406,7 @@
           disabled={isImporting}
           hidden
         />
-        <Button href="/exam/new" icon={faPlus}>{$t("dashboard.header.createButton")}</Button>
+        <Button href="/exam/new" icon={faPlus} class="flex-1 sm:flex-none">{$t("dashboard.header.createButton")}</Button>
       {/snippet}
     </PageHeader>
 
@@ -414,7 +416,8 @@
         <Alert severity="danger" class="mb-3 xl:mb-6" onDismiss={() => (pauseError = '')}>{pauseError}</Alert>
       {/if}
       <Tabs
-        class="mb-4"
+        segmented
+        class="mb-3 xl:mb-5"
         label={$t('examSharing.tabsLabel')}
         value={activeView}
         onChange={(id) => switchView(id)}
@@ -485,8 +488,9 @@
           />
         {/snippet}
 
-        <div class="flex min-w-0 flex-col gap-4">
+        <div class="flex min-w-0 flex-col gap-3 {selectedExams.length ? 'pb-32 lg:pb-0' : ''}">
         <SelectionToolbar
+          reveal
           count={selectedExams.length}
           total={filteredExams.length}
           countText={$t('dashboard.bulk.selection', { count: selectedExams.length })}

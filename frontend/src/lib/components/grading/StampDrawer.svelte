@@ -43,7 +43,7 @@
       title={$t(`grading.toolbar.drawerTitle.${id}`)}
     >
       <StampGlyph stamp={chosen ?? stamps[0]} label={false} />
-      <span class="text-xs font-semibold">{chosen ? $t(`grading.toolbar.${chosen.key}`) : $t(`grading.toolbar.drawer.${id}`)}</span>
+      <span class="text-[0.6875rem] leading-4 font-semibold tracking-tight">{chosen ? $t(`grading.toolbar.${chosen.key}`) : $t(`grading.toolbar.drawer.${id}`)}</span>
       <!-- Corner notch: this button opens more. -->
       <Icon icon={faCaretDown} class="absolute right-0.5 bottom-0 -rotate-45 text-[10px] opacity-60" />
     </Button>
