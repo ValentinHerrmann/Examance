@@ -6,7 +6,7 @@
   import { EXAM_STEPS, examStepHref } from "#lib/exam/steps";
   import type { ExamRecord } from "#lib/db/schema";
   import { continueStep, examProgress } from "#lib/exam/examProgress";
-  import { titleStates } from "#lib/utils/examLabel";
+  import { examCourse, titleStates } from "#lib/utils/examLabel";
   import type { ExamStats } from "#lib/utils/examStats";
   import { examHref } from "#lib/utils/links";
   import HomeSection from "./HomeSection.svelte";
@@ -54,7 +54,7 @@
     <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
       {#each exams as exam (exam.id)}
         {@const step = next(exam)}
-        {@const details = [exam.fach, exam.grade || exam.klasse, exam.testart].filter((v) => v && !titleStates(exam, v)).join(" · ")}
+        {@const details = [exam.fach, examCourse(exam), exam.testart].filter((v) => v && !titleStates(exam, v)).join(" · ")}
         <Card class="flex min-w-0 flex-col gap-2">
           <a href={examHref(exam.id)} class="min-w-0 no-underline">
             <span class="block truncate font-semibold text-content">{exam.title || $t("dashboard.examList.untitledExam")}</span>
