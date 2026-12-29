@@ -6,9 +6,10 @@
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, newCategoryId, orderedTerms, newTermId, replacesOwnCategories, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
+  import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { riskThresholdOf } from "#lib/gradebook/insights";
   import { inScaleRange } from "#lib/gradebook/scales";
 
@@ -38,6 +39,15 @@
   /** Symbols that grades or notes use (null while loading): those cannot be deleted. */
   let inUse = $state.raw<Set<string> | null>(null);
 
+  const signature = () => JSON.stringify($state.snapshot(draft));
+  const loaded = JSON.stringify(initial());
+  /** Escape, X and "Abbrechen" ask before edits are lost. */
+  const dirty = createDirtyClose({ isDirty: () => signature() !== loaded, onClose: () => onClose() });
+  /** A save writes grades and the course, so nothing closes the dialog meanwhile. */
+  const requestClose = () => {
+    if (!busy) dirty.request();
+  };
+
   onMount(() => {
     if (!course.gradingScheme) {
       inUse = new Set();
@@ -51,7 +61,11 @@
 
   const symbolLocked = (i: number): boolean => !inUse || (!!symbolFrom[i] && inUse.has(symbolFrom[i] ?? ""));
 
+  /** The template waiting for the go-ahead to replace own categories. */
+  let pendingTemplate = $state<SchemeTemplateId | null>(null);
+
   function useTemplate(id: SchemeTemplateId) {
+    pendingTemplate = null;
     draft = applyTemplate($state.snapshot(draft) as GradingScheme, id, label);
   }
 
@@ -194,7 +208,7 @@
   }
 </script>
 
-<Modal open title={focus ? $t("participation.symbols.title") : $t("gradebook.scheme.title")} size={focus ? "medium" : "large"} {onClose} {error}>
+<Modal open title={focus ? $t("participation.symbols.title") : $t("gradebook.scheme.title")} size={focus ? "medium" : "large"} onClose={requestClose} closeOnEscape={!busy} closing={busy} focusField={false} {error}>
   <div class="flex flex-col gap-6">
     {#if !focus}
       <section>
@@ -209,6 +223,7 @@
               title={$t(`gradebook.scheme.templates.${id}.title`)}
               text={$t(`gradebook.scheme.templates.${id}.text`)}
               onToggle={() => useTemplate(id)}
+              onRequest={replacesOwnCategories(draft, id, label) ? () => (pendingTemplate = id) : undefined}
             />
           {/each}
         </div>
@@ -396,7 +411,7 @@
     </section>
   </div>
   {#snippet footer()}
-    <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
+    <Button variant="outlined" severity="secondary" disabled={busy} onClick={requestClose}>{$t("common.cancel")}</Button>
     <Button loading={busy} disabled={invalid || busy} onClick={requestSave}>{$t("common.save")}</Button>
   {/snippet}
 </Modal>
@@ -419,4 +434,25 @@
   cancelText={$t("common.cancel")}
   onConfirm={() => pendingRemoval && dropEntry(pendingRemoval.kind, pendingRemoval.id)}
   onCancel={() => (pendingRemoval = null)}
+/>
+
+<ConfirmDialog
+  open={!!pendingTemplate}
+  title={$t("gradebook.scheme.replaceTitle")}
+  message={pendingTemplate ? $t("gradebook.scheme.replaceBody", { name: $t(`gradebook.scheme.templates.${pendingTemplate}.title`) }) : ""}
+  confirmText={$t("gradebook.scheme.replaceConfirm")}
+  cancelText={$t("common.cancel")}
+  onConfirm={() => pendingTemplate && useTemplate(pendingTemplate)}
+  onCancel={() => (pendingTemplate = null)}
+/>
+
+<ConfirmDialog
+  open={dirty.confirming}
+  title={$t("gradebook.scheme.discardTitle")}
+  message={$t("gradebook.scheme.discardBody")}
+  confirmText={$t("gradebook.scheme.discard")}
+  cancelText={$t("common.cancel")}
+  severity="danger"
+  onConfirm={dirty.force}
+  onCancel={dirty.cancel}
 />

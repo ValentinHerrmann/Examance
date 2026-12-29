@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { translate } from '../../src/lib/i18n';
+import type { CourseRecord, GradingScheme } from '../../src/lib/db/schema';
+
+const saveScheme = vi.fn();
+vi.mock('../../src/lib/gradebook/gradebookData', () => ({
+  saveScheme,
+  renameSymbols: vi.fn(async () => {}),
+  symbolsInUse: vi.fn(async () => new Set<string>()),
+  gradesToConvert: () => 0,
+}));
+
+const { default: SchemeDialog } = await import('../../src/lib/components/gradebook/SchemeDialog.svelte');
+const { schemeFromTemplate } = await import('../../src/lib/gradebook/schemes');
+
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await tick();
+};
+const scheme = (): GradingScheme => schemeFromTemplate('bavaria_sek1', (k) => translate(`gradebook.scheme.defaults.${k}`));
+const onClose = vi.fn();
+const open = async (gradingScheme = scheme(), focus?: 'participation') => {
+  const course: CourseRecord = { id: 'c1', title: '10a', gradingScheme };
+  render(SchemeDialog, { course, key: null, focus, onSaved: vi.fn(), onClose });
+  await settle();
+};
+const title = () => translate('gradebook.scheme.title');
+const dialog = (name = title()) => screen.getByRole('dialog', { name });
+const press = async (name: string | RegExp, root = document.body) => {
+  await fireEvent.click(within(root).getByRole('button', { name }));
+  await settle();
+};
+const escape = async () => {
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await settle();
+};
+const discardDialog = () => screen.queryByRole('alertdialog', { name: translate('gradebook.scheme.discardTitle') });
+const categoryName = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: translate('gradebook.scheme.categoryName') })[0];
+const template = (id: 'simple' | 'written_oral') => screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(`^${translate(`gradebook.scheme.templates.${id}.title`)}`) });
+
+beforeEach(() => {
+  document.body.innerHTML = '<div class="app-main"></div>';
+  saveScheme.mockReset();
+  onClose.mockReset();
+});
+afterEach(cleanup);
+
+describe('SchemeDialog: edits are not lost', () => {
+  it('opens on the dialog itself, not on the template choice', async () => {
+    await open();
+    expect(document.activeElement).toBe(dialog());
+  });
+
+  it('closes at once without changes', async () => {
+    await open();
+    await escape();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks on Escape, X and cancel after a change (regression)', async () => {
+    await open();
+    await fireEvent.input(categoryName(), { target: { value: 'Own' } });
+    for (const close of [escape, () => press(translate('common.close')), () => press(translate('common.cancel'))]) {
+      await close();
+      expect(discardDialog()).toBeTruthy();
+      await press(translate('common.cancel'), discardDialog()!);
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    await escape();
+    await press(translate('gradebook.scheme.discard'), discardDialog()!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot be closed while it saves', async () => {
+    saveScheme.mockReturnValue(new Promise(() => {}));
+    await open();
+    await press(translate('common.save'));
+    await escape();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: translate('common.close') }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: translate('common.cancel') }).disabled).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks before a template replaces own categories (regression)', async () => {
+    const own = scheme();
+    own.categories[0].name = 'Own';
+    await open({ ...own, templateId: 'custom' });
+    await fireEvent.click(template('simple'));
+    await settle();
+    expect(categoryName().value).toBe('Own');
+    expect(template('simple').checked).toBe(false);
+    const ask = () => screen.getByRole('alertdialog', { name: translate('gradebook.scheme.replaceTitle') });
+    await press(translate('gradebook.scheme.replaceConfirm'), ask());
+    expect(categoryName().value).toBe(translate('gradebook.scheme.defaults.all'));
+    expect(template('simple').checked).toBe(true);
+  });
+
+  it('applies a template at once over untouched categories', async () => {
+    await open();
+    await fireEvent.click(template('written_oral'));
+    await settle();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(categoryName().value).toBe(translate('gradebook.scheme.defaults.written'));
+  });
+});

@@ -107,6 +107,14 @@ export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, labe
   return { ...fresh, symbols: rescaled.symbols, terms, participation: rescaled.participation, riskThreshold: rescaled.riskThreshold };
 }
 
+/** Whether template *id* would drop categories the teacher made or changed (none of the templates has them), so the editor asks first. */
+export function replacesOwnCategories(current: Pick<GradingScheme, 'categories'>, id: SchemeTemplateId, label: SchemeLabel): boolean {
+  const shape = (categories: readonly GradeCategory[]) => JSON.stringify(categories.map((c) => [c.name, c.weight, !!c.examDefault]));
+  const own = shape(current.categories);
+  const of = (template: SchemeTemplateId) => shape(schemeFromTemplate(template, label).categories);
+  return own !== of(id) && !SCHEME_TEMPLATES.some((template) => of(template) === own);
+}
+
 /** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
 export function symbolRenames(origins: readonly (string | null)[], symbols: readonly Pick<GradeSymbol, 'symbol'>[]): Map<string, string> {
   const renames = new Map<string, string>();
