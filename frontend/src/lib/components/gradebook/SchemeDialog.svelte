@@ -6,7 +6,7 @@
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, newCategoryId, orderedTerms, newTermId, replacesOwnCategories, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, applyTemplate, courseStartYear, courseYears, defaultCategory, itemsCountedIn, newCategoryId, orderedTerms, newTermId, replacesOwnCategories, schemeFromTemplate, schemeProblems, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
@@ -39,8 +39,11 @@
   /** Symbols that grades or notes use (null while loading): those cannot be deleted. */
   let inUse = $state.raw<Set<string> | null>(null);
 
-  const signature = () => JSON.stringify($state.snapshot(draft));
-  const loaded = JSON.stringify(initial());
+  /** A term's start as typed, until it is a date again; *bad* once it was left that way. */
+  let typedStarts = $state<Record<string, { text: string; bad: boolean }>>({});
+
+  const signature = () => JSON.stringify($state.snapshot([draft, typedStarts]));
+  const loaded = JSON.stringify([initial(), {}]);
   /** Escape, X and "Abbrechen" ask before edits are lost. */
   const dirty = createDirtyClose({ isDirty: () => signature() !== loaded, onClose: () => onClose() });
   /** A save writes grades and the course, so nothing closes the dialog meanwhile. */
@@ -67,6 +70,7 @@
   function useTemplate(id: SchemeTemplateId) {
     pendingTemplate = null;
     draft = applyTemplate($state.snapshot(draft) as GradingScheme, id, label);
+    typedStarts = {};
   }
 
   function removeSymbol(i: number) {
@@ -107,6 +111,25 @@
     return d >= 1 && d <= 31 && mo >= 1 && mo <= 12 ? `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
   }
 
+  /** The text is kept while typing, so the field never reformats under the cursor; a date applies at once. */
+  function typeStart(i: number, text: string) {
+    const { id } = draft.terms[i];
+    const start = parseDayMonth(text);
+    typedStarts[id] = { text, bad: !start && !!typedStarts[id]?.bad };
+    if (!start) return;
+    draft.terms[i].start = start;
+    draft.templateId = "custom";
+  }
+
+  /** Leaving the field: a date is shown in its usual form, anything else is marked instead of silently dropped. */
+  function commitStart(i: number, text: string) {
+    const { id } = draft.terms[i];
+    if (parseDayMonth(text)) delete typedStarts[id];
+    else typedStarts[id] = { text, bad: true };
+  }
+
+  let badTerms = $derived(focus ? [] : draft.terms.map((term, i) => ({ term, i })).filter(({ term }) => typedStarts[term.id]?.bad));
+
   let calc = $derived(draft.participation?.calc ?? "mean");
   let thresholds = $derived(draft.participation?.thresholds ?? []);
 
@@ -144,7 +167,9 @@
     else draft.riskThreshold = n;
   }
 
-  let invalid = $derived(schemeInvalid(draft, focus));
+  let problems = $derived(schemeProblems(draft, focus));
+  let invalid = $derived(problems.length > 0 || badTerms.length > 0);
+  const reasonsId = $props.id();
   /** The allowed range of step grades and the risk threshold, shown when a value leaves it (#467). */
   let rangeText = $derived($t(draft.scale === "points15" ? "gradebook.scheme.rangePoints" : "gradebook.scheme.rangeGrades"));
   let riskOutOfRange = $derived(draft.riskThreshold !== undefined && !inScaleRange(draft.riskThreshold, draft.scale));
@@ -260,7 +285,7 @@
         <ul class="m-0 flex list-none flex-col gap-2 p-0">
           {#each draft.categories as cat, i (cat.id)}
             <li class="flex flex-wrap items-center gap-2">
-              <TextInput bind:value={cat.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.categoryName")} oninput={() => (draft.templateId = "custom")} />
+              <TextInput bind:value={cat.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.categoryName")} invalid={!cat.name.trim()} oninput={() => (draft.templateId = "custom")} />
               <TextInput
                 value={String(cat.weight)}
                 size="sm"
@@ -295,19 +320,17 @@
         <ul class="m-0 flex list-none flex-col gap-2 p-0">
           {#each draft.terms as term, i (term.id)}
             <li class="flex flex-wrap items-center gap-2">
-              <TextInput bind:value={term.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.termName")} oninput={() => (draft.templateId = "custom")} />
+              <TextInput bind:value={term.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.termName")} invalid={!term.name.trim()} oninput={() => (draft.templateId = "custom")} />
               <TextInput
-                value={dayMonth(term.start)}
+                value={typedStarts[term.id]?.text ?? dayMonth(term.start)}
                 size="sm"
                 class="w-24"
                 placeholder="15.02."
                 aria-label={$t("gradebook.scheme.termStart")}
-                onchange={(e: Event) => {
-                  const start = parseDayMonth((e.currentTarget as HTMLInputElement).value);
-                  if (!start) return;
-                  draft.terms[i].start = start;
-                  draft.templateId = "custom";
-                }}
+                invalid={typedStarts[term.id]?.bad}
+                aria-describedby={typedStarts[term.id]?.bad ? reasonsId : undefined}
+                oninput={(e: Event) => typeStart(i, (e.currentTarget as HTMLInputElement).value)}
+                onchange={(e: Event) => commitStart(i, (e.currentTarget as HTMLInputElement).value)}
               />
               {#if twoYears}
                 <Select size="sm" class="w-40" value={String(term.yearOffset ?? 0)} aria-label={$t("gradebook.scheme.termYear")} onchange={(e: Event) => setTermYear(i, Number((e.currentTarget as HTMLSelectElement).value))}>
@@ -411,8 +434,17 @@
     </section>
   </div>
   {#snippet footer()}
+    <!-- In the footer, so a greyed-out Save has its reason in view wherever the form is scrolled. -->
+    <div id={reasonsId} role="status" class={invalid ? "w-full text-sm text-danger-fg @lg:w-auto @lg:flex-1" : "sr-only"}>
+      {#each problems as problem (problem)}
+        <p class="m-0">{$t(`gradebook.scheme.problems.${problem}`)}</p>
+      {/each}
+      {#each badTerms as { term, i } (term.id)}
+        <p class="m-0">{$t("gradebook.scheme.problems.termStart", { name: term.name.trim() || $t("gradebook.scheme.row", { n: i + 1 }) })}</p>
+      {/each}
+    </div>
     <Button variant="outlined" severity="secondary" disabled={busy} onClick={requestClose}>{$t("common.cancel")}</Button>
-    <Button loading={busy} disabled={invalid || busy} onClick={requestSave}>{$t("common.save")}</Button>
+    <Button loading={busy} disabled={invalid || busy} aria-describedby={invalid ? reasonsId : undefined} onClick={requestSave}>{$t("common.save")}</Button>
   {/snippet}
 </Modal>
 

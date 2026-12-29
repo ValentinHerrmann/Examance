@@ -105,3 +105,46 @@ describe('SchemeDialog: edits are not lost', () => {
     expect(categoryName().value).toBe(translate('gradebook.scheme.defaults.written'));
   });
 });
+
+describe('SchemeDialog: a greyed-out Save says why', () => {
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: translate('common.save') });
+  const start = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: translate('gradebook.scheme.termStart') })[1];
+  const type = async (input: HTMLInputElement, value: string) => {
+    await fireEvent.input(input, { target: { value } });
+    await fireEvent.change(input);
+    await settle();
+  };
+  const reason = () => screen.getByRole('status').textContent ?? '';
+
+  it('marks an invalid term date instead of saving the old one (regression)', async () => {
+    saveScheme.mockImplementation(async (course: CourseRecord) => course);
+    await open();
+    await type(start(), '15/02');
+    expect(start().value).toBe('15/02');
+    expect(start().getAttribute('aria-invalid')).toBe('true');
+    expect(save().disabled).toBe(true);
+    expect(reason()).toContain(translate('gradebook.scheme.problems.termStart', { name: scheme().terms[1].name }));
+    await type(start(), '1.3');
+    expect(start().value).toBe('01.03');
+    expect(save().disabled).toBe(false);
+    await press(translate('common.save'));
+    expect(saveScheme.mock.calls[0][1].terms[1].start).toBe('03-01');
+  });
+
+  it('does not mark a date while it is being typed', async () => {
+    await open();
+    await fireEvent.input(start(), { target: { value: '1' } });
+    await settle();
+    expect(start().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('names a blank category and a zero weight', async () => {
+    await open();
+    await fireEvent.input(categoryName(), { target: { value: ' ' } });
+    await fireEvent.input(screen.getAllByRole('textbox', { name: translate('gradebook.scheme.weight') })[0], { target: { value: '0' } });
+    await settle();
+    expect(save().disabled).toBe(true);
+    expect(reason()).toContain(translate('gradebook.scheme.problems.categoryName'));
+    expect(reason()).toContain(translate('gradebook.scheme.problems.categoryWeight'));
+  });
+});
