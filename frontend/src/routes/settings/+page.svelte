@@ -1,24 +1,18 @@
 <script lang="ts">
   import { errorText } from "#lib/utils/errorText";
-  import { downloadBlob } from "#lib/utils/download";
   import { apiHost } from "#lib/api/origin";
   import { goto } from "$app/navigation";
-  import { db } from "#lib/db/db";
-  import { eraseStudent } from "#lib/gdpr/erasure";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
-  import { askConfirm, tellUser } from "#lib/stores/appDialogs";
-  import { examRepository } from "#lib/repositories/examRepository";
-  import { studentRepository } from "#lib/repositories/studentRepository";
-  import { get } from "svelte/store";
+  import { tellUser } from "#lib/stores/appDialogs";
   import {
     storagePolicyStore,
     type StorageMode,
   } from "#lib/stores/storagePolicy";
-  import type { StudentRecord } from "#lib/db/schema";
   import { onMount } from "svelte";
   import SettingsForm from "#lib/components/settings/SettingsForm.svelte";
   import ExamTimerSettingCard from "#lib/components/settings/ExamTimerSettingCard.svelte";
-  import GdprErasureTable from "#lib/components/settings/GdprErasureTable.svelte";
+  import type { Notice } from "#lib/components/settings/CardNotice.svelte";
+  import StudentDataCard from "#lib/components/settings/StudentDataCard.svelte";
   import OmrDetectionSettingsCard from "#lib/components/settings/OmrDetectionSettingsCard.svelte";
   import { omrSettingsStore } from "#lib/stores/omrSettings";
   import OmrDonationCard from "#lib/components/settings/OmrDonationCard.svelte";
@@ -33,7 +27,6 @@
   import AccountPackagesCard from "#lib/components/latex-packages/AccountPackagesCard.svelte";
   import { trainingDonationStore } from "#lib/stores/trainingDonation";
   import { fetchDonationAvailable } from "#lib/services/trainingDonation";
-  import { exportStudentData, toDownloadableJson } from "#lib/gdpr/subjectAccess";
   import {
     locale,
     setLocale,
@@ -42,7 +35,7 @@
     LOCALE_LABELS,
     type Locale,
   } from "#lib/i18n";
-  import { PageShell, PageHeader, Card, Button, Alert } from "#lib/components/ui";
+  import { PageShell, PageHeader, Card, Button } from "#lib/components/ui";
   import SectionNav from "#lib/components/settings/SectionNav.svelte";
   import SecuritySection from "#lib/components/security/SecuritySection.svelte";
   import SettingsGroupHeading from "#lib/components/settings/SettingsGroupHeading.svelte";
@@ -55,23 +48,8 @@
   import { currentManifest, refreshCapabilities } from "#lib/db/workspace";
   import { allowedStorageModes, effectiveLatexStore, featuresStore } from "#lib/stores/capabilities";
 
-  /** GDPR Art. 15 — hand the data subject a readable copy of their own data. */
-  async function handleExportStudent(student: StudentRecord) {
-    statusMsg = "";
-    try {
-      const data = await exportStudentData(student);
-      downloadBlob(toDownloadableJson(data), `auskunft-${data.pseudonymHmac.slice(0, 8)}.json`);
-      statusMsg = translate("settings.status.exportDownloaded");
-    } catch (err) {
-      statusMsg = (err as Error | undefined)?.message ?? translate("settings.status.exportFailed");
-    }
-  }
-
-  let students: StudentRecord[] = $state.raw([]);
-  let gdprLoadError = $state("");
-  let studentExams: { id: string; title: string }[] = $state.raw([]);
-  let isErasing = $state(false);
-  let statusMsg = $state("");
+  let latexNotice = $state.raw<Notice | null>(null);
+  let languageNotice = $state.raw<Notice | null>(null);
   // Who this browser's workspace is bound to (lib/db/workspace.ts); shown under the storage settings.
   let workspaceOwnerLabel = $state("");
 
@@ -99,26 +77,13 @@
       await goto("/unlock");
       return;
     }
-    if (isAdmin) return;
-    const key = get(sessionStore).sessionKey;
-    try {
-      students = await studentRepository.getAll(key);
-      const exams = await examRepository.getAll(key);
-      studentExams = exams.map((e) => ({ id: e.id, title: e.title || e.id }));
-    } catch (err) {
-      // The table must not claim "no students stored" for a failed read.
-      students = [];
-      gdprLoadError = translate("admin.gdprErasureTable.loadFailed", {
-        message: errorText(err),
-      });
-    }
   });
 
   function handleLatexChange(val: "server" | "local") {
     // The option is disabled when the account may not compile on the server; this guards the handler too.
     if (val === "server" && !$featuresStore.server_latex) return;
     storagePolicyStore.updateSetting("latexCompilation", val);
-    statusMsg = translate("settings.status.latexSet", { mode: val });
+    latexNotice = { severity: "success", text: translate("settings.status.latexSet", { mode: val }) };
   }
 
   /** The root layout's move dialog carries the results over before the mode changes. */
@@ -132,29 +97,10 @@
     try {
       await setLocale(val);
     } catch {
-      statusMsg = translate("statusBar.languageFailed");
+      languageNotice = { severity: "danger", text: translate("statusBar.languageFailed") };
       return;
     }
-    statusMsg = translate("settings.status.languageSet", {
-      language: LOCALE_LABELS[val],
-    });
-  }
-
-  async function handleEraseStudent(student: StudentRecord) {
-    if (!(await askConfirm(translate("settings.alerts.eraseStudentConfirm"), { severity: "danger" }))) return;
-    isErasing = true;
-    try {
-      const result = await eraseStudent(student);
-      students = students.filter((s) => s !== student);
-      statusMsg = translate(
-        result.status === "pending" ? "settings.status.studentErasurePending" : "settings.status.studentErased",
-        { id: result.pseudonymHmac.slice(0, 8) },
-      );
-    } catch (err) {
-      void tellUser(translate("settings.alerts.eraseFailed", { message: errorText(err) }), { severity: "error" });
-    } finally {
-      isErasing = false;
-    }
+    languageNotice = { severity: "success", text: translate("settings.status.languageSet", { language: LOCALE_LABELS[val] }) };
   }
 
   // Ordered by assumed frequency of use within each group, most used first.
@@ -216,16 +162,13 @@
       <SectionNav items={navItems} ariaLabel={$t("settings.pageTitle")} />
 
       <div class="flex min-w-0 flex-1 flex-col gap-4">
-        {#if statusMsg}
-          <Alert severity="success" onDismiss={() => (statusMsg = "")}>{statusMsg}</Alert>
-        {/if}
-
         {#if !isAdmin}
         <SettingsGroupHeading id="group-workspace" title={$t("settings.groups.workspace")} />
         <ModulesCard />
 
         <SettingsForm
           part="latex"
+          bind:notice={latexNotice}
           storageMode={$storagePolicyStore.storageMode}
           latexCompilation={$effectiveLatexStore}
           uiLocale={$locale}
@@ -289,6 +232,7 @@
 
         <SettingsForm
           part="general"
+          bind:notice={languageNotice}
           storageMode={$storagePolicyStore.storageMode}
           latexCompilation={$effectiveLatexStore}
           uiLocale={$locale}
@@ -314,16 +258,7 @@
         {/if}
 
         {#if !isAdmin}
-        <div id="gdpr" class="scroll-mt-16 lg:scroll-mt-4">
-          <GdprErasureTable
-            {students}
-            exams={studentExams}
-            loadError={gdprLoadError}
-            {isErasing}
-            onErase={handleEraseStudent}
-            onExport={handleExportStudent}
-          />
-        </div>
+        <StudentDataCard />
 
         <div id="hygiene" class="scroll-mt-16 lg:scroll-mt-4">
           <Card tone="danger" title={$t("settings.hygiene.heading")}>
