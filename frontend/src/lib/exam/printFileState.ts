@@ -6,11 +6,11 @@ export type PrintFilesState = PrintFileState | "partly";
 export interface PrintFileFacts {
   /** This page holds the file, made for the current content and print settings. */
   inHand: boolean;
-  /** This page knows better than the stored mark: the sheet or the held file no longer fits. */
+  /** This page knows better than the stored mark: its own file no longer fits the print settings. */
   outdated: boolean;
   /** The stored mark says the file was made for the current content (maybe in an earlier visit). */
   marked: boolean;
-  /** A file or a tick of an older state exists. */
+  /** A file, a compile or a tick of an older state exists. */
   hadOlder: boolean;
 }
 
