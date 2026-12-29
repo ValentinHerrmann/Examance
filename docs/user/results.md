@@ -4,7 +4,7 @@ editLink: false
 
 # Results and analysis
 
-Each exam ends with three steps in the sidebar: **Results** shows the grade distribution, key figures and borderline cases, **Review** hands the graded exams to the students (tab **Send to students**, see [Share results](#share)) and collects their objections (tab **Objections**), and **Export** exports the overview sheet, graded exams and more for your records, see [Archive an exam](#archive). **Analytics** in the navigation bar combines several exams. Both read the same encrypted results; nothing is computed on the server.
+Each exam ends with three steps in the sidebar: **Results** shows the grade distribution, key figures and borderline cases, **Review** hands the graded exams to the students (tab **Send to students**, see [Share results](#share)) and collects their objections (tab **Objections**), and **Export** exports the overview sheet, graded exams and more for your records, see [Export](#archive). **Analytics** in the navigation bar combines several exams. Both read the same encrypted results; nothing is computed on the server.
 
 ![Exam results](../screenshots/pitch/08-results.jpg)
 
@@ -63,10 +63,11 @@ The **CSV export** of the grades, for example for the school's grade management,
 | Part | Contains |
 |---|---|
 | **Graded scans (PDF)** | each submission with the corrections drawn in and the [score boxes filled in](./grading#score-boxes); partly graded ones too (file name with `_teilweise`, ungraded with `_unkorrigiert`); the student's name is printed in red at the top of every page |
-| **LaTeX source** | a separate ZIP with exam and solution, their files and logo, ready for Overleaf (compiler XeLaTeX); only with this part can the ZIP be imported again later (without results) |
-| **Compiled exam and solution (PDF)** | the task and solution sheets (compiling may take a while) |
+| **All graded papers in one PDF (for printing)** | one file, sorted by name |
 | **Summary (PDF)** | metadata, grading key in points and percent, average, the combined chart and the student list with points and grades, partly graded ones highlighted |
 | **Grades (CSV)** | Excel-compatible grade list |
+| **Compiled exam and solution (PDF)** | the task and solution sheets (compiling may take a while) |
+| **LaTeX source** | a separate ZIP with exam and solution, their files and logo, ready for Overleaf (compiler XeLaTeX); only with this part can the ZIP be imported again later (without results) |
 
 ::: warning Real names, unencrypted
 CSV and ZIP contain **real names** and are **not encrypted**. Store them only in safe places and delete them after use. Every ZIP export is logged.
@@ -84,13 +85,22 @@ Every downloaded file of an exam starts with the exam date, so a folder sorts by
 
 The **Send to students** tab of the **Review** step gives each student their graded exam. It is a page with four numbered steps: 1 the students, 2 the channel (slips to hand out, e-mail, Artemis or Mebis files) with its setup and the language of the message, 3 protection and options (link protection, key or code in the message, sample solution, grading key, class statistics, validity), 4 preview and send; the send button stays visible at the bottom. Below, the active links are listed and can be revoked, with **Revoke all** for all of them. Details: [Share graded exams with students](./students#share-results).
 
-## Archive an exam {#archive}
+## The Export page {#archive}
 
-The **Export** step collects what you may want to keep for your records. The **results overview sheet** (exam details, grading key, statistics and every student's result) is shown as a preview and can be downloaded as a PDF on its own. Every card has the same icons in its header (hover them for their name): the download arrow, greyed out until the file exists, and the looped arrows to create or refresh it. Next to it, **All graded papers (print PDF)** puts every graded scan with its annotations into one file sorted by name, ready to print for your files; with **Start every paper on a new sheet** each paper begins on a front page when printing two-sided. It is created when you click **Create PDF**, because it reads every scan. Last, tick what should go into a ZIP: graded exams (one file each and/or all in one print PDF), LaTeX code, compiled PDFs, the overview sheet and the grades as CSV. The last entry, **Re-importable backup (password-protected, separate file)**, also downloads a `.examance-exam` file that Examance can import again (see [Backup and transfer](./backup#exam-backup)); it asks for a password. The ZIP contains personal data of your students, so store it as carefully as the exam itself.
+The **Export** step collects what you may want to keep for your records.
+
+**Archive as ZIP** is the main task of the page. Tick what goes in: results first (**Graded scans (PDF)**, **All graded papers in one PDF (for printing)**, **Summary (PDF)**, **Grades (CSV)**), sources last (**Compiled exam and solution (PDF)**, **LaTeX source**). Everything available is ticked at the start. **Add a backup** adds a separate, password-protected file that Examance can import again (see [Backup and transfer](./backup#exam-backup)). Then start with **Download ZIP**. When the export is finished, the page names the file. The ZIP contains personal data of your students and is not encrypted, so store it as carefully as the exam itself.
+
+**Single PDFs** stand beside it on wide screens and below it otherwise:
+
+- **Results overview sheet** (exam details, grading key, statistics and every student's result).
+- **All graded papers (print PDF)**: every graded scan with its annotations in one file sorted by name. Under **Print options** you choose whether each paper begins on a new sheet or the papers follow back to back. If there are objections, you also choose there how they are printed. This part exists only when the Scans feature is on.
+
+Neither file exists until you choose **Create PDF**. The page then shows a preview, **Download PDF** and **Create again**. If you change a print option, the old print PDF is outdated: the page says **Settings changed, create it again.** and no longer offers it.
 
 ## Analytics across exams {#analytics}
 
-**Analytics** combines several exams and shows how results develop over time, across grades and across subjects.
+**Analytics** combines several exams. The page shows first what needs your attention: the key figures, notices, the [exercises](#topics), the [variants](#variant-fairness), the histogram and, at the bottom, the statistics of deleted exams. As long as no submission is graded, it says **Nothing to analyse yet** with **Go to exams**; statistics of deleted exams stay visible. If the page cannot be loaded, choose **Retry**.
 
 The **overall score histogram** sorts all fully graded submissions into 5 % ranges by the share of their exam's maximum points. Like an exam's statistics it shows grade bands, mean, median, standard deviation and a normal curve. Because the exams may use different grading keys, colours and bands follow one reference key (linear, pass mark 40 %).
 
@@ -107,9 +117,11 @@ They outlast the results: when an exam's retention period ends and its results a
 - **Delete my personal statistics** on an exam's statistics page removes them once no results are left.
 - The password-protected backup carries them along.
 
-### Topics and knowledge gaps {#topics}
+### Exercises with weak results {#topics}
 
-The **topic heatmap** shows where points are lost repeatedly, independently of any single exam: a hint for what to repeat in class.
+The table **Quality of exercises and questions** starts with the weakest exercises. Each row names the topic tag, the exams, the average score and the quality status. The exams are links (a deleted exam is plain text), and the exercise name opens the exercise. The figure **Flagged Exercises (< 60%)** leads to this table when it is above 0; when no exercise is below, the table says so. If there are ungraded exercises, **Show All Exercises (Inc. Ungraded)** shows them. Each table has its own switch.
+
+From the results of an exam, **Flagged exercises** leads straight here when the Analytics feature is on.
 
 ### Variant fairness {#variant-fairness}
 

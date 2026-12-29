@@ -58,7 +58,7 @@ Mehr: [Korrigieren](./grading).
 - **Mit Schüler:innen teilen**: **Einsicht → An Schüler:innen senden** gibt jedem:jeder Schüler:in die korrigierte Prüfung über einen verschlüsselten Link, per E-Mail, Artemis oder Mebis-Dateien, siehe [Korrigierte Prüfungen teilen](./students#share-results).
 
 - **Prüfungsstatistik**: Noten- und Prozentverteilung, Durchschnitt, Bestehensquote, Grenzfälle, Analyse je Aufgabe und Variantenvergleich.
-- **Auswertung über mehrere Prüfungen**: Themen-Heatmaps, Aufgabenqualität und Variantenfairness im Zeitverlauf, Noten und Fächer.
+- **Auswertung über mehrere Prüfungen**: Aufgaben mit schwachen Ergebnissen, Variantenfairness und die Notenverteilung über Zeit, Jahrgänge und Fächer.
 - **Export**: CSV für die Notenverwaltung der Schule (enthält Klarnamen) oder ein lesbares ZIP mit den korrigierten Abgaben als PDF mit eingezeichneten Korrekturen, dem LaTeX-Quelltext und einer statistischen Zusammenfassung.
 - **Sicherung**: Ein passwortgeschütztes `.examance`-Archiv sichert oder verschiebt einen ganzen Arbeitsbereich.
 

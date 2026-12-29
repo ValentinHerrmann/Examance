@@ -32,6 +32,8 @@ On the exam's **Scans** step, **Select Scan Files (PDF only)** in the page heade
 
 In hybrid mode the scans never leave your device; in "All on the server" mode they reach the server only as ciphertext. (The one optional exception are anonymised crops of single tick boxes, if you switched on [Improve MC detection](./settings#donation).)
 
+Details of your device (CPU cores, memory, WASM) are behind the ⓘ **Performance of this device**. They appear as a line only when the device limits processing.
+
 The list below shows every imported submission. Each row has **Preview**, **Grade** and the download icon (PDF export); the ⋯ menu holds **Arrange pages**, **Straighten pages** (the same check as after the upload: tilted pages with a straightened preview, only ticked ones are turned; not available once you graded the scan by hand, and the multiple-choice answers are read again), **Restore as scanned** (undoes a straighten: every straightened page of the scan is stored as it was scanned again, the multiple-choice answers are read again; not available once you graded the scan by hand), **Split** (a booklet that was merged by mistake; MC answers read from the moved pages go along, and a scan you already graded by hand cannot be split), **Merge / assign** (see [When assignment fails](#assignment)), **Delete Grading** and **Delete**. While an upload is being saved, these actions wait until it is done, so the upload cannot overwrite them; leaving the page during an upload asks first, because it stops the upload. If you grade a scan in another tab while one of these actions runs, the action stops instead of overwriting your grading. On a phone the list shows **Preview** and **Grade** as icons and hides the student ID and date columns.
 
 A scan with tilted pages shows a **crop-rotate icon** with the number of tilted pages next to its code; click it to check and straighten that scan. **Straighten all tilted pages** above the list opens the same check for every scan at once: it also measures scans uploaded before this marker existed, lists scans you already graded by hand as skipped, and shows every tilted page with its preview. Applying turns the ticked pages; every scan you checked counts as reviewed and loses its marker, even where you left a page unticked.
@@ -105,7 +107,7 @@ A dialog first shows what will change and whether the settings differ from the l
 
 ## Detection method and settings {#detection-methods}
 
-Under **Settings → MC detection** you choose the method:
+Under **Settings → Grading and scans → Fine-tune MC detection (OMR)** you choose the method:
 
 - **v4** (default) analyses the stroke shape;
 - **v2** (older) measures the fill level; its shape analysis can be switched off.

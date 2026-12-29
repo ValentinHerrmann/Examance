@@ -9,11 +9,23 @@ Under **Courses** (in the navigation bar) you manage your classes and courses wi
 ## Create a course and add students {#create}
 
 - **New course** creates a course: name (for example *10a Maths*), subject, school year, grade and notes.
-- **Use a class list** works as on an [exam's Students page](students.md#student-data): a Mebis list, a pasted list or an Artemis course. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name. If a name fits several students (or the list holds a name twice), Examance does not guess: pick who each such row means, or add it as a new student.
-- **Add student** adds a single student by hand.
+- **Import a class list** works with a Mebis list, a pasted list or an Artemis course, see [below](#import).
+- **Add student** (at the top of the card with the student list) adds a single student by hand.
 - **Edit** changes name, student number, Mebis ID, Artemis ID, e-mail address, [time extension and large print (A3)](students.md#special-needs), for one row or several ticked ones at once. Time extension and large print then apply to every exam you take the students into.
 - **Order** and the arrows in a row set the numbers in the course list; exams take them over and print them on the stickers.
 - Every student gets a fixed QR code content when created. Their stickers therefore carry the same code and the same [personal key](students.md#personal-keys) in every exam, even after you change the name.
+
+The course page shows the students first. The course's exams and other school years stand to the right of them on very wide screens, below them otherwise. In the header, **More actions** holds among others **Next school year** and **Archive**.
+
+### Import a class list {#import}
+
+In an empty course the import is already open on the page. In a course with students, **Import list** at the top of the card opens the import in a dialog. An archived course has no import.
+
+1. Choose **File**, **Paste** or **Artemis course**. Check a pasted list with **Check list**.
+2. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name. If a name fits several students (or the list holds a name twice), Examance does not guess: pick who each such row means, or add it as a new student. The preview also names students who are in the course but not on the list (they stay in the course), and students who are on the list but recorded as having left (this stays).
+3. **Apply** saves. The page then says how many are new and how many were updated.
+
+If saving stops halfway, Examance says how many are saved already. **Apply** saves the rest and creates nobody twice. If you close the dialog with pasted text or an open preview, Examance asks first.
 
 ![Course list with the current school year and the archive](../screenshots/pitch/22-courses.jpg)
 
@@ -42,7 +54,7 @@ When a student leaves the course during the school year (change of school, dropp
 
 ## A new school year {#years}
 
-**Next school year** creates a new course: Examance suggests the name and school year (the last number in the name goes up: *10a* → *11a*, *Maths 2025/26* → *Maths 2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along. If the connection drops halfway, the dialog stays open: **Continue** finishes the same new course and adds only the students still missing. If you closed the dialog or reloaded the page before it finished, open **Next school year** again: it offers **Continue this course** for the new course that is already there, so you do not end up with a second one.
+**Next school year** (in the **More actions** menu of the course page) creates a new course: Examance suggests the name and school year (the last number in the name goes up: *10a* → *11a*, *Maths 2025/26* → *Maths 2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along. If the connection drops halfway, the dialog stays open: **Continue** finishes the same new course and adds only the students still missing. If you closed the dialog or reloaded the page before it finished, open **Next school year** again: it offers **Continue this course** for the new course that is already there, so you do not end up with a second one.
 
 A course over two school years (the upper secondary template in the [gradebook](gradebook.md#scheme)) has no **Next school year**: it already holds both years and ends with them. It shows both school years (for example *2025/26–2026/27*); its school year field is the first one.
 
@@ -57,5 +69,5 @@ The Courses page groups courses by school year like the exam list (the current a
 - Only the **course name** is stored unencrypted on the server, like the class of an exam. Subject, school year, grade, notes and all student data (names, IDs, addresses, time extensions, large print, leaving dates) are encrypted.
 - They are stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. When you [switch the storage mode](settings.md#switching), they move along.
 - A [backup](backup.md) of a whole workspace contains courses and students; a backup of a single exam only its link.
-- **Former students.** When students have not been in a running course for longer than the time you set (24 months by default, **Settings → Reminder about former students**), the Courses page suggests deleting them. Nothing is deleted on its own.
+- **Former students.** When students have not been in a running course for longer than the time you set (24 months by default, **Settings → Courses → Reminder about former students**), the Courses page suggests deleting them. Nothing is deleted on its own.
 - **Access and erasure (GDPR).** In **History**, **Export data** exports everything the course management holds about a student. **GDPR erasure** deletes a student from every course at once, without the trash, and ends their criterion sheet links. If changes to courses or grades still wait to be sent, Examance asks you to send or discard them first. If course or grade records cannot be decrypted, it says how many. Export and erase exam results in the exam itself.

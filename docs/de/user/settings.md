@@ -4,13 +4,26 @@ editLink: false
 
 # Einstellungen
 
-Die **Einstellungen** (dorthin führt auch die Angabe **Daten** in der Navigationsleiste) sind in **Allgemein**, **Arbeitsbereich** und **Konto und Datenschutz** gegliedert. Manche Einstellungen gehören zu Ihrem Konto und gelten in jedem Browser; andere werden nur in dem Browser gespeichert, den Sie gerade verwenden. Jeder Abschnitt unten sagt, was zutrifft.
+Die **Einstellungen** (dorthin führt auch die Angabe **Daten** in der Navigationsleiste) zeigen ein Thema auf einmal. Auf breiten Bildschirmen wählen Sie das Thema links; darunter stehen die Karten des offenen Themas. Auf dem Handy und auf schmaleren Bildschirmen wählen Sie es im Feld **Thema**. Jedes Thema hat eine eigene Adresse: **Zurück** führt zum vorigen Thema, und nach dem Neuladen bleibt es offen. Konnte eine Eingabe nicht gespeichert werden, steht beim Thema **nicht gespeichert**, auch wenn Sie inzwischen ein anderes geöffnet haben.
+
+| Thema | Karten |
+|---|---|
+| **Funktionen** | [Funktionen](#features) |
+| **Korrektur und Scans** | [MC-Erkennung (OMR) feinjustieren](#mc-detection), [Anordnung der Korrekturansicht](#grading-layout), [Stifteingabe auf diesem Gerät](#pen-input), [Einsprüche](#review-mail), [MC-Erkennung verbessern](#donation) |
+| **LaTeX und Druck** | [LaTeX-Kompilierung](#latex), [LaTeX-Pakete](#packages), [Logo für Prüfungen](#logo), [Examtimer](./students#special-needs). Die Vorlagen für das Layout finden Sie nicht hier, sondern in jeder Prüfung im Schritt **Layout**. |
+| **Speicher und Teilen** | [Speicherort](#storage), [Neue Aufgaben teilen](#share-default), [Neue Prüfungen teilen](#share-exam-default) |
+| **Kurse** | [Erinnerung an ehemalige Schüler:innen](./courses#privacy), [Räume](#rooms) |
+| **Darstellung** | [Sprache und Farbschema](#language) |
+| **Anmeldung und Sicherheit** | [Anmeldung und Sicherheit](./security#security-page), [KI-Agenten (MCP)](#agents) |
+| **Daten und Datenschutz** | [Ihre Kontodaten](#account-data), [Daten löschen](#deletion), [Konto löschen](#delete-account) |
+
+Ein Thema erscheint nur, wenn Ihr Konto darin mindestens eine Karte hat. Administratorkonten sehen nur **Darstellung** (mit der Stifteingabe), **Anmeldung und Sicherheit** und **Daten und Datenschutz**. Manche Einstellungen gehören zu Ihrem Konto und gelten in jedem Browser; andere werden nur in dem Browser gespeichert, den Sie gerade verwenden. Jeder Abschnitt unten sagt, was zutrifft.
 
 ![Speicherort in den Einstellungen](../../screenshots/guide/settings-storage.jpg)
 
 ## Funktionen {#features}
 
-Examance kann vieles, und nicht alle brauchen alles. Unter **Arbeitsbereich › Funktionen** schalten Sie aus, was Sie nicht nutzen; Menüs, Prüfungsschritte, Aufgaben auf der Startseite und Einstellungen dazu verschwinden. Ihre Daten bleiben erhalten und sind wieder da, sobald Sie die Funktion einschalten. Die Auswahl gehört zu Ihrem Konto und gilt in jedem Browser.
+Examance kann vieles, und nicht alle brauchen alles. Im Thema **Funktionen** schalten Sie aus, was Sie nicht nutzen; Menüs, Prüfungsschritte, Aufgaben auf der Startseite und Einstellungen dazu verschwinden. Ihre Daten bleiben erhalten und sind wieder da, sobald Sie die Funktion einschalten. Die Auswahl gehört zu Ihrem Konto und gilt in jedem Browser.
 
 | Funktion | Wenn aus |
 |---|---|
@@ -33,6 +46,64 @@ Examance kann vieles, und nicht alle brauchen alles. Unter **Arbeitsbereich › 
 Manche Funktionen brauchen andere: Wer eine einschaltet, schaltet mit ein, was sie braucht (die MC-Erkennung braucht Scans, diese die Korrektur), und wer eine ausschaltet, schaltet mit aus, was auf ihr aufbaut. Braucht eine Funktion zwei andere, steht das unter ihrem Namen. Eine Funktion, die Ihre Administration abgeschaltet hat, erscheint ausgegraut.
 
 Nach dem Update, das diese Schalter bringt, und immer wenn ein späteres Update eine Funktion hinzufügt, fragt Examance Sie einmal, welche Funktionen Sie nutzen möchten. **In 2 Tagen erinnern** verschiebt die Frage.
+
+## MC-Erkennung feinjustieren {#mc-detection}
+
+*Wird in diesem Browser gespeichert.* Wählen Sie das Erkennungsverfahren (v4 oder v2, siehe [Erkennungsverfahren](./scanning#detection-methods)) und passen Sie die Schwellenwerte an, zum Beispiel wenn ein Scanner sehr helle oder sehr dunkle Scans erzeugt. Die Standardwerte passen zu den meisten Scannern.
+
+![MC-Erkennung feinjustieren](../../screenshots/guide/settings-mc-detection.jpg)
+
+- Änderungen gelten nur für **künftige** Erkennungsläufe (neue Scans oder **MC-Erkennung erneut ausführen**). Bereits erkannte und geprüfte Ergebnisse ändern sich nicht.
+- Jeder Lauf speichert die verwendeten Werte mit, sodass die Prüfansicht sie vergleichen kann.
+- Jede Änderung wird von selbst gespeichert; der Kartenkopf zeigt dazu ein Symbol (Kreisel: wird gespeichert, Häkchen: gespeichert, Warnzeichen: fehlgeschlagen; Antippen oder Zeigen nennt den Stand). Ein Wert außerhalb des erlaubten Bereichs wird rot markiert und erst gespeichert, wenn er stimmt; bis dahin steht im Kartenkopf **Nicht gespeichert, bitte Eingaben prüfen**.
+- **Auf Standardwerte zurücksetzen** stellt die mitgelieferten Werte wieder her.
+
+## Anordnung der Korrekturansicht {#grading-layout}
+
+*Gehört zu Ihrem Konto.* Legt fest, auf welcher Seite der Korrekturansicht das Feld **Bewertung**, die Stempel und der Zoom liegen: **Rechtshänder: Bedienelemente links** (Standard) oder **Linkshänder: Bedienelemente rechts**. Gilt auf breiten Bildschirmen (Tablet quer und größer) auf jedem Gerät, auf dem Sie sich anmelden; auf Smartphones und Tablets im Hochformat bleiben die Bedienelemente über und unter dem Scan.
+
+## Stifteingabe {#pen-input}
+
+*Wird in diesem Browser gespeichert.* Sobald Sie in der Korrekturansicht einmal einen Stift benutzen, blättern und zoomen Finger dort nur noch und zeichnen nicht mehr, damit eine aufgelegte Handfläche keine Striche macht. Die Karte zeigt, ob auf diesem Gerät ein Stift erkannt wurde. **Stifterkennung zurücksetzen** lässt Finger wieder zeichnen, bis Sie das nächste Mal einen Stift benutzen. Administratorkonten finden diese Karte im Thema **Darstellung**.
+
+*Gehört zu Ihrem Konto.* **Durch Kritzeln radieren** (standardmäßig an): Ein schnelles Hin-und-her-Kritzeln mit dem Werkzeug **Stift** (per Stift, Maus oder Finger) löscht die Striche und Stempel darunter, auf jedem Gerät, auf dem Sie sich anmelden ([so funktioniert es](grading.md#tools)). **Rückgängig** in der Korrekturansicht holt alles zurück, was es gelöscht hat.
+
+## Einsprüche {#review-mail}
+
+*Gehört zu Ihrem Konto.* **E-Mail bei neuen Einsprüchen**: Sie erhalten eine E-Mail mit Prüfungstitel und Link, sobald ein:e Schüler:in einen [Einspruch](./students#grading-review) sendet. Namen oder Texte stehen nie darin.
+
+## MC-Erkennung verbessern (freiwillig) {#donation}
+
+*Wird in diesem Browser gespeichert, standardmäßig aus.* Schalten Sie sie ein, sendet der Browser für jedes Kästchen einer Ankreuzfrage, die Sie **geprüft oder korrigiert** haben, einen kleinen Bildausschnitt an den Server Ihrer Installation: 80 × 48 Pixel, Graustufen, nur das Kästchen und sein Korrekturfeld, kein Fragetext. Dazu kommen Ihre Entscheidung (angekreuzt oder nicht), die ursprüngliche Erkennung und einige Messwerte.
+
+Nie gesendet werden: Namen, Pseudonyme, Prüfungs-, Abgabe- oder Fragen-Kennungen, Zeitstempel. Jedes Kästchen trägt nur eine zufällige Kennung, sodass eine spätere Korrektur die frühere Wertung ersetzt. Zum Beitragen müssen Sie angemeldet sein (das dient nur dem Missbrauchsschutz; Ihr Konto wird nicht mit den Ausschnitten gespeichert).
+
+Ziel ist ein gemeinsamer, besserer Klassifikator, damit auch neue Installationen von Anfang an eine gute Erkennung haben. Schalten Sie die Option aus, endet alles sofort, auch bereits vorbereitete Ausschnitte.
+
+## LaTeX-Kompilierung {#latex}
+
+*Wird in diesem Browser gespeichert.* Legt unabhängig vom Speicherort fest, wo Prüfungen und Aufgaben gesetzt werden:
+
+- **Im Browser** (empfohlen, voreingestellt): am schnellsten, mit Live-Vorschau beim Tippen; der LaTeX-Quelltext verlässt zum Kompilieren Ihr Gerät nicht. Er verwendet dasselbe TeX Live wie der Server, ein Dokument sieht also auf beiden Wegen gleich aus. Die Engine und die Dateien, die die Prüfungsvorlage braucht (etwa 30 MB), werden nach der Anmeldung (oder beim Umstellen auf diese Option) einmalig im Hintergrund heruntergeladen; bis dahin dauert der erste Lauf länger. Ein Paket, das Ihre Dokumente zum ersten Mal verwenden, wird bei Bedarf von Ihrem Examance-Server geholt und danach im Browser behalten. Kann die Engine auf Ihrem Gerät nicht laufen (zu wenig Arbeitsspeicher, oder sie lädt nicht), kompiliert Examance stattdessen auf dem Server, sofern Ihr Konto das erlaubt, und fragt, ob dieser Browser ab jetzt auf dem Server kompilieren soll. Ein LaTeX-Fehler in Ihrem Dokument wird wie gewohnt angezeigt; er schlüge auch auf dem Server fehl.
+- **Server**: langsamer und ohne Live-Vorschau; der LaTeX-Quelltext wird an den Server gesendet. Nur verfügbar, wenn Ihr Konto es erlaubt und Ihr Server es anbietet.
+
+Browser, die bisher auf dem Server kompiliert haben, wurden einmalig auf den Browser umgestellt, mit einem kurzen Hinweis nach der Anmeldung; **Weiter auf dem Server kompilieren** in diesem Hinweis oder diese Einstellung stellt zurück.
+
+Auf Geräten mit wenig Arbeitsspeicher, etwa iPads, kann das Kompilieren im Browser den Tab abstürzen lassen. Erlaubt Ihr Konto den Server, werden diese Geräte einmalig und ohne Hinweis auf **Server** umgestellt, und die Option „Im Browser“ zeigt einen Hinweis; wählen können Sie sie weiterhin.
+
+## LaTeX-Pakete {#packages}
+
+*Gehört zu Ihrem Konto.* Listet die Pakete auf, die die Vorlage lädt, und lässt Sie Pakete, TikZ-Bibliotheken und Optionen für alle Ihre Prüfungen hinzufügen. Wie Pakete von Konto, Prüfung und Aufgabe zusammenwirken, steht unter [LaTeX-Pakete](./exercises#packages). Jede Änderung wird von selbst gespeichert, sobald die Liste gültig ist; die Überschrift zeigt dazu ein Symbol (Kreisel: wird gespeichert, Häkchen: gespeichert, Warnzeichen: fehlgeschlagen; Antippen oder Zeigen nennt den Stand). Ist die Liste nicht gültig, steht dort **Nicht gespeichert, bitte Eingaben prüfen**.
+
+Der Schalter **Alle Fachpakete immer laden** (wird sofort gespeichert) lässt jedes Dokument die Pakete für Chemie, Schaltkreise, UML, Struktogramme, Quelltext und SVG laden, auch wenn es sie nicht verwendet. Lassen Sie ihn für schnelleres Kompilieren aus; die Liste der Vorlage kennzeichnet diese Pakete als **wird bei Bedarf geladen**.
+
+![LaTeX-Pakete für das ganze Konto](../../screenshots/guide/settings-latex-packages.jpg)
+
+## Logo auf der Prüfung {#logo}
+
+*Gehört zu Ihrem Konto.* Oben links auf der ersten Seite jeder Prüfung wird ein Logo gedruckt. Unter **Logo für Prüfungen** laden Sie ein eigenes hoch (PNG, JPEG oder PDF, höchstens 2 MB), wählen **Kein Logo** oder setzen auf das Standardlogo zurück. Ohne Logo bleibt die Stelle frei; das Seitenlayout und die Lage der Antwortkästchen ändern sich dadurch nicht.
+
+Eine einzelne Prüfung kann das Logo im Abschnitt **Deckblatt** des Schritts Layout der Prüfung überschreiben, siehe [Logo](./exams#logo-packages).
 
 ## Speicherort {#storage}
 
@@ -69,56 +140,6 @@ Schaltet eine Administratorin oder ein Administrator „Schülerdaten auf dem Se
 
 Was Sie in der App löschen (Prüfungen, Aufgaben, Dateien, Logos, Schüler:innen, Scans, Punkte und Bewertungen), liegt 7 Tage lang im [Papierkorb](./trash) und lässt sich dort wiederherstellen. Anders ist es mit der **Kopie auf dem Server, die nach einem Wechsel zu Hybrid übrig bleibt**: Sie wird zur Sicherheit ebenfalls 7 Tage aufbewahrt, liegt aber nicht im Papierkorb und lässt sich in der App nicht zurückholen. Ihre Ergebnisse sind nach dem Wechsel in diesem Browser, es geht also nichts verloren. Was Sie kurz vorher gelöscht hatten, übernimmt der Papierkorb dieses Browsers für seine restlichen Tage; die Kopie auf dem Server wird dabei gelöscht. Einträge, die sich nicht übernehmen lassen (etwa weil der Speicherplatz fehlt), bleiben bis zum Ende ihrer 7 Tage auf dem Server, und Examance nennt ihre Zahl.
 
-## LaTeX-Kompilierung {#latex}
-
-*Wird in diesem Browser gespeichert.* Legt unabhängig vom Speicherort fest, wo Prüfungen und Aufgaben gesetzt werden:
-
-- **Im Browser** (empfohlen, voreingestellt): am schnellsten, mit Live-Vorschau beim Tippen; der LaTeX-Quelltext verlässt zum Kompilieren Ihr Gerät nicht. Er verwendet dasselbe TeX Live wie der Server, ein Dokument sieht also auf beiden Wegen gleich aus. Die Engine und die Dateien, die die Prüfungsvorlage braucht (etwa 30 MB), werden nach der Anmeldung (oder beim Umstellen auf diese Option) einmalig im Hintergrund heruntergeladen; bis dahin dauert der erste Lauf länger. Ein Paket, das Ihre Dokumente zum ersten Mal verwenden, wird bei Bedarf von Ihrem Examance-Server geholt und danach im Browser behalten. Kann die Engine auf Ihrem Gerät nicht laufen (zu wenig Arbeitsspeicher, oder sie lädt nicht), kompiliert Examance stattdessen auf dem Server, sofern Ihr Konto das erlaubt, und fragt, ob dieser Browser ab jetzt auf dem Server kompilieren soll. Ein LaTeX-Fehler in Ihrem Dokument wird wie gewohnt angezeigt; er schlüge auch auf dem Server fehl.
-- **Server**: langsamer und ohne Live-Vorschau; der LaTeX-Quelltext wird an den Server gesendet. Nur verfügbar, wenn Ihr Konto es erlaubt und Ihr Server es anbietet.
-
-Browser, die bisher auf dem Server kompiliert haben, wurden einmalig auf den Browser umgestellt, mit einem kurzen Hinweis nach der Anmeldung; **Weiter auf dem Server kompilieren** in diesem Hinweis oder diese Einstellung stellt zurück.
-
-Auf Geräten mit wenig Arbeitsspeicher, etwa iPads, kann das Kompilieren im Browser den Tab abstürzen lassen. Erlaubt Ihr Konto den Server, werden diese Geräte einmalig und ohne Hinweis auf **Server** umgestellt, und die Option „Im Browser“ zeigt einen Hinweis; wählen können Sie sie weiterhin.
-
-## Sprache und Farbschema {#language}
-
-*Wird in diesem Browser gespeichert.* Die Oberfläche gibt es auf Deutsch und Englisch; das Farbschema kann hell, dunkel oder **Wie System** sein. Beides lässt sich auch in der Navigationsleiste umschalten. Keines von beiden betrifft die gedruckte Prüfung, die immer auf Deutsch ist.
-
-## Stifteingabe {#pen-input}
-
-*Wird in diesem Browser gespeichert.* Sobald Sie in der Korrekturansicht einmal einen Stift benutzen, blättern und zoomen Finger dort nur noch und zeichnen nicht mehr, damit eine aufgelegte Handfläche keine Striche macht. Die Karte zeigt, ob auf diesem Gerät ein Stift erkannt wurde. **Stifterkennung zurücksetzen** lässt Finger wieder zeichnen, bis Sie das nächste Mal einen Stift benutzen.
-
-*Gehört zu Ihrem Konto.* **Durch Kritzeln radieren** (standardmäßig an): Ein schnelles Hin-und-her-Kritzeln mit dem Werkzeug **Stift** (per Stift, Maus oder Finger) löscht die Striche und Stempel darunter, auf jedem Gerät, auf dem Sie sich anmelden ([so funktioniert es](grading.md#tools)). **Rückgängig** in der Korrekturansicht holt alles zurück, was es gelöscht hat.
-
-## Anordnung der Korrekturansicht {#grading-layout}
-
-*Gehört zu Ihrem Konto.* Legt fest, auf welcher Seite der Korrekturansicht das Feld **Bewertung**, die Stempel und der Zoom liegen: **Rechtshänder: Bedienelemente links** (Standard) oder **Linkshänder: Bedienelemente rechts**. Gilt auf breiten Bildschirmen (Tablet quer und größer) auf jedem Gerät, auf dem Sie sich anmelden; auf Smartphones und Tablets im Hochformat bleiben die Bedienelemente über und unter dem Scan.
-
-## Logo auf der Prüfung {#logo}
-
-*Gehört zu Ihrem Konto.* Oben links auf der ersten Seite jeder Prüfung wird ein Logo gedruckt. Unter **Logo für Klausuren** laden Sie ein eigenes hoch (PNG, JPEG oder PDF, höchstens 2 MB), wählen **Kein Logo** oder setzen auf das Standardlogo zurück. Ohne Logo bleibt die Stelle frei; das Seitenlayout und die Lage der Antwortkästchen ändern sich dadurch nicht.
-
-Eine einzelne Prüfung kann das Logo im Abschnitt **Deckblatt** des Schritts Layout der Prüfung überschreiben, siehe [Logo](./exams#logo-packages).
-
-## LaTeX-Pakete {#packages}
-
-*Gehört zu Ihrem Konto.* Listet die Pakete auf, die die Vorlage lädt, und lässt Sie Pakete, TikZ-Bibliotheken und Optionen für alle Ihre Prüfungen hinzufügen. Wie Pakete von Konto, Prüfung und Aufgabe zusammenwirken, steht unter [LaTeX-Pakete](./exercises#packages). Jede Änderung wird von selbst gespeichert, sobald die Liste gültig ist; die Überschrift zeigt dazu ein Symbol (Kreisel: wird gespeichert, Häkchen: gespeichert, Warnzeichen: fehlgeschlagen; Antippen oder Zeigen nennt den Stand).
-
-Der Schalter **Alle Fachpakete immer laden** (wird sofort gespeichert) lässt jedes Dokument die Pakete für Chemie, Schaltkreise, UML, Struktogramme, Quelltext und SVG laden, auch wenn es sie nicht verwendet. Lassen Sie ihn für schnelleres Kompilieren aus; die Liste der Vorlage kennzeichnet diese Pakete als **wird bei Bedarf geladen**.
-
-![LaTeX-Pakete für das ganze Konto](../../screenshots/guide/settings-latex-packages.jpg)
-
-## MC-Erkennung feinjustieren {#mc-detection}
-
-*Wird in diesem Browser gespeichert.* Wählen Sie das Erkennungsverfahren (v4 oder v2, siehe [Erkennungsverfahren](./scanning#detection-methods)) und passen Sie die Schwellenwerte an, zum Beispiel wenn ein Scanner sehr helle oder sehr dunkle Scans erzeugt. Die Standardwerte passen zu den meisten Scannern.
-
-![MC-Erkennung feinjustieren](../../screenshots/guide/settings-mc-detection.jpg)
-
-- Änderungen gelten nur für **künftige** Erkennungsläufe (neue Scans oder **MC-Erkennung erneut ausführen**). Bereits erkannte und geprüfte Ergebnisse ändern sich nicht.
-- Jeder Lauf speichert die verwendeten Werte mit, sodass die Prüfansicht sie vergleichen kann.
-- Jede Änderung wird von selbst gespeichert; der Kartenkopf zeigt dazu ein Symbol (Kreisel: wird gespeichert, Häkchen: gespeichert, Warnzeichen: fehlgeschlagen; Antippen oder Zeigen nennt den Stand). Ein Wert außerhalb des erlaubten Bereichs wird rot markiert und erst gespeichert, wenn er stimmt.
-- **Auf Standardwerte zurücksetzen** stellt die mitgelieferten Werte wieder her.
-
 ## Neue Aufgaben teilen {#share-default}
 
 *Gespeichert mit Ihrem Konto; nur sichtbar, wenn Ihr Konto teilen darf.* Nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt Examance einmal, ob Sie sie teilen möchten (siehe [Aufgaben und Prüfungen teilen](./sharing#ask-after-save)). Hier wählen Sie:
@@ -141,25 +162,21 @@ Eigene Aufgaben, die Sie zu einer [geteilten Prüfung](./sharing#share-exam) hin
 
 *Unverschlüsselt mit Ihrem Konto gespeichert; enthält keine Schülerdaten.* Die Tischanordnungen Ihrer Klassenzimmer für die [Sitzpläne](participation.md#seating). Zu jedem Raum sehen Sie, wie viele Tische er hat und welche Kurse ihn verwenden. **Neuer Raum** legt einen an; **Bearbeiten** öffnet seine Tische, dort können Sie ihn auch löschen. Eine Änderung der Tische gilt in jedem Kurs, der den Raum verwendet, mit denselben Warnungen wie im Sitzplan-Editor.
 
-## MC-Erkennung verbessern (freiwillig) {#donation}
+## Sprache und Farbschema {#language}
 
-*Wird in diesem Browser gespeichert, standardmäßig aus.* Schalten Sie sie ein, sendet der Browser für jedes Kästchen einer Ankreuzfrage, die Sie **geprüft oder korrigiert** haben, einen kleinen Bildausschnitt an den Server Ihrer Installation: 80 × 48 Pixel, Graustufen, nur das Kästchen und sein Korrekturfeld, kein Fragetext. Dazu kommen Ihre Entscheidung (angekreuzt oder nicht), die ursprüngliche Erkennung und einige Messwerte.
-
-Nie gesendet werden: Namen, Pseudonyme, Prüfungs-, Abgabe- oder Fragen-Kennungen, Zeitstempel. Jedes Kästchen trägt nur eine zufällige Kennung, sodass eine spätere Korrektur die frühere Wertung ersetzt. Zum Beitragen müssen Sie angemeldet sein (das dient nur dem Missbrauchsschutz; Ihr Konto wird nicht mit den Ausschnitten gespeichert).
-
-Ziel ist ein gemeinsamer, besserer Klassifikator, damit auch neue Installationen von Anfang an eine gute Erkennung haben. Schalten Sie die Option aus, endet alles sofort, auch bereits vorbereitete Ausschnitte.
-
-## KI-Agenten (MCP) {#agents}
-
-Verbinden Sie einen KI-Agenten wie Claude Code mit Ihrem Konto: Connector herunterladen, Zugänge mit eigenen Berechtigungen erstellen und widerrufen. Einzelheiten: [KI-Agenten (MCP)](./agents).
+*Wird in diesem Browser gespeichert.* Die Oberfläche gibt es auf Deutsch und Englisch; das Farbschema kann hell, dunkel oder **Wie System** sein. Beides lässt sich auch in der Navigationsleiste umschalten. Keines von beiden betrifft die gedruckte Prüfung, die immer auf Deutsch ist.
 
 ## Sitzungssperre {#session}
 
 Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind die Inhalte nur noch mit Ihrem Passwort (oder Passkey) erreichbar. Solange Ihre Anmeldung noch gilt (höchstens 7 Tage nach der letzten Anmeldung mit beiden Faktoren), begrüßt Sie die Anmeldeseite mit **Willkommen zurück** und braucht nur Passwort oder Passkey; auf einem Handy, das Examance schon einmal mit Passkey geöffnet hat, erscheint die Passkey-Abfrage von selbst. **Sitzung sperren** im Menü meldet Sie vollständig ab: Nutzen Sie es, wenn Sie einen geteilten Rechner verlassen; danach bleiben keine entschlüsselten Daten im Speicher. Dabei werden auch die Vorschläge in Eingabefeldern (Klasse, Thema, Fach und so weiter) gelöscht.
 
+## KI-Agenten (MCP) {#agents}
+
+Verbinden Sie einen KI-Agenten wie Claude Code mit Ihrem Konto: Connector herunterladen, Zugänge mit eigenen Berechtigungen erstellen und widerrufen. Einzelheiten: [KI-Agenten (MCP)](./agents).
+
 ## Daten löschen {#deletion}
 
-- **Einzelne Schüler:innen**: Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung; er enthält auch Zeitzuschlag, IDs, angekreuzte Antworten, Ergebnis-Links und den Versandstatus. Das Löschen beendet auch die Ergebnis-Links der Person und verwirft Änderungen an ihren Daten, die noch auf die Übertragung warten. Ist der Server nicht erreichbar, bleibt entweder alles bestehen und Sie wiederholen es, oder Examance meldet, dass die Löschung läuft, sobald die Verbindung steht. Änderungen, die ein anderes Gerät vor dem Löschen gemacht hat, werden beim Eintreffen damit verglichen; Änderungen an Sitzplätzen oder Teams warten auf diesem Gerät, bis Sie entscheiden. Die Statistik der Prüfung bleibt erhalten.
+- **Einzelne Schüler:innen** (Karte **Schüleridentitäten: Auskunft und Löschung**): Löschen Sie einen Schülerdatensatz, zum Beispiel bei einem Auskunfts- oder Löschersuchen nach DSGVO. Vor dem Löschen steht ein Auskunftsexport zur Verfügung; er enthält auch Zeitzuschlag, IDs, angekreuzte Antworten, Ergebnis-Links und den Versandstatus. Das Löschen beendet auch die Ergebnis-Links der Person und verwirft Änderungen an ihren Daten, die noch auf die Übertragung warten. Ist der Server nicht erreichbar, bleibt entweder alles bestehen und Sie wiederholen es, oder Examance meldet, dass die Löschung läuft, sobald die Verbindung steht. Änderungen, die ein anderes Gerät vor dem Löschen gemacht hat, werden beim Eintreffen damit verglichen; Änderungen an Sitzplätzen oder Teams warten auf diesem Gerät, bis Sie entscheiden. Die Statistik der Prüfung bleibt erhalten.
 - **Sitzungsdaten bereinigen**: leert alles, was in diesem Browser zwischengespeichert ist, und meldet Sie ab.
 
 Diese Löschungen sind endgültig und laufen nicht über den [Papierkorb](./trash).

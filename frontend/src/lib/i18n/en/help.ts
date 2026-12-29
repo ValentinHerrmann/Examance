@@ -81,7 +81,7 @@ export const help: Translations['help'] = {
             summary: 'Let an AI agent such as Claude Code work with exercises and exams through a connector.',
             s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command the dialog shows with your token; for student data --allow-student-data goes after the file path. The connector updates itself every time it starts. The agent runs on your computer; Examance never talks to the AI provider. Start it in a folder of its own and keep the token outside it; the connector never replaces an existing file.' },
             s2: { h: 'Permissions', p1: 'Every token has its own permissions and expires after 1 to 90 days. Changes to exercises are saved as a new version, deleted ones go to the trash, and an agent cannot delete exams.' },
-            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them, for an exercise with parts each part on its own; the step "Check automatic results" (tab AI suggestions) lists them for checking and confirming. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; a note above the sheet asks you to look through it ("Looked through"), which PDFs wait for; it places them beside the answers, never on what the student wrote. The agent writes a closing remark only for very good work (one word of praise) or a clear general weakness (what goes well and a general hint); it blocks the student\'s PDFs until you confirm or change it.' },
+            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them, for an exercise with parts each part on its own; in the step "Digital grading", tab "By exercise", you check and confirm them. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; a note above the sheet asks you to look through it ("Looked through"), which PDFs wait for; it places them beside the answers, never on what the student wrote. The agent writes a closing remark only for very good work (one word of praise) or a clear general weakness (what goes well and a general hint); it blocks the student\'s PDFs until you confirm or change it.' },
             s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
         },
         storageModes: {
@@ -150,7 +150,7 @@ export const help: Translations['help'] = {
             },
             s6: {
                 h: 'Images, files and packages',
-                p1: 'Attach the files your source includes (no SVG, convert it to PDF first). Add your own packages for all exams under Settings → “LaTeX packages”, or for one exercise under “Packages of this exercise” in the editor.',
+                p1: 'Attach the files your source includes (no SVG, convert it to PDF first). Add your own packages for all exams under Settings → “LaTeX and printing” → “LaTeX packages”, or for one exercise under “Packages of this exercise” in the editor.',
             },
             s7: {
                 h: 'When compiling fails',
@@ -223,11 +223,11 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'Checking MC detection',
-                p1: 'Ticked boxes are detected automatically on import. In the step “Check automatic results”, tab MC detection, you confirm or correct the uncertain detections first; every confirmed or corrected question counts as verified. MC points are changed only there; grading skips MC questions. “Spot-check” opens a random confident detection.',
+                p1: 'Ticked boxes are detected automatically on import. In the step “Digital grading”, tab “Check MC”, you confirm or correct the uncertain detections first; every confirmed or corrected question counts as verified. MC points are changed only there; grading skips MC questions. “Spot-check” opens a random confident detection.',
             },
             s5: {
                 h: 'Re-running detection',
-                p1: '“Re-run MC detection” evaluates all scans again with the current settings. Verified questions and manually entered scores stay unchanged. The detection method is chosen under Settings → MC detection.',
+                p1: '“Re-run MC detection” evaluates all scans again with the current settings. Verified questions and manually entered scores stay unchanged. The detection method is chosen under Settings → “Grading and scans” → “Fine-tune MC detection (OMR)”.',
             },
             s6: {
                 h: 'QR codes',
@@ -268,7 +268,7 @@ export const help: Translations['help'] = {
             },
             s4: {
                 h: 'Classes graded on paper',
-                p1: 'Under “Paper and Excel” you enter points without scans directly in a grid, or paste them from Excel (Ctrl + V).',
+                p1: 'In the step “Paper grading” you enter points without scans directly in a grid, or paste them from Excel (Ctrl + V).',
             },
             s5: {
                 h: 'Work in progress',
@@ -305,14 +305,14 @@ export const help: Translations['help'] = {
         },
         analytics: {
             title: 'Cross-exam analytics',
-            summary: 'Topic heatmaps, exercise quality and variant fairness across exams.',
+            summary: 'Exercises with weak results and variant fairness across exams.',
             s1: {
                 h: 'Across exams',
                 p1: 'Analytics combines several exams and shows how results develop over time, across grades and across subjects. The histogram sorts all fully graded submissions by their percentage; colours and bands follow one shared reference key.',
             },
             s2: {
-                h: 'Topics and knowledge gaps',
-                p1: 'The topic heatmap shows where points are lost repeatedly, independently of any single exam.',
+                h: 'Exercises with weak results',
+                p1: 'The table “Quality of exercises and questions” starts with the weakest exercises. The exams in it are links, and the name opens the exercise. The figure “Flagged Exercises (< 60%)” leads there.',
             },
             s3: {
                 h: 'Variant fairness',
@@ -408,7 +408,7 @@ export const help: Translations['help'] = {
             summary: 'Create classes once, keep time extensions, take them into the next school year.',
             s1: {
                 h: 'Creating courses',
-                p1: 'Under “Courses” you create your classes and courses and import the class list once (Mebis, a pasted list or Artemis). Enter time extension and large print on the student; they then apply to every exam of the course.',
+                p1: 'Under “Courses” you create your classes and courses and import the class list once (“Import list”: Mebis, a pasted list or Artemis). Enter time extension and large print on the student; they then apply to every exam of the course.',
             },
             s2: {
                 h: 'Linking exams',
@@ -416,7 +416,7 @@ export const help: Translations['help'] = {
             },
             s3: {
                 h: 'Leaving students and a new school year',
-                p1: 'When a student leaves the course, record it: they stay visible, greyed out, with their past exams, but are not taken into new exams. “Next school year” creates a new course with the students you pick and archives the old one; every student’s history stays.',
+                p1: 'When a student leaves the course, record it: they stay visible, greyed out, with their past exams, but are not taken into new exams. “Next school year” (in the “More actions” menu) creates a new course with the students you pick and, if you wish, archives the old one; every student’s history stays.',
             },
             s4: {
                 h: 'Privacy',
@@ -447,7 +447,7 @@ export const help: Translations['help'] = {
         },
         settings: {
             title: 'Settings',
-            summary: 'Storage location, LaTeX compilation, exam logo, language, MC detection and data deletion.',
+            summary: 'One topic at a time: Features, Grading and scans, LaTeX and printing, Storage and sharing, Courses, Display, Sign-in and security, and Data and privacy.',
             shareDefault: {
                 h: 'Sharing new exercises',
                 p1: 'Choose whether Examance asks after you save an own exercise that is not shared yet, always shares it, or never asks. “Always share” needs a one-time confirmation that your exercises contain no personal data.',
@@ -478,7 +478,7 @@ export const help: Translations['help'] = {
             },
             s7: {
                 h: 'Session and deletion',
-                p1: 'The session locks itself after a period of inactivity; while your sign-in is still valid (up to 7 days) your password or passkey opens the data again without a new sign-in. Data deletion removes individual student records (GDPR requests); “Delete account” deletes your whole account after confirmation by email. Both are final and bypass the trash.',
+                p1: 'The session locks itself after a period of inactivity; while your sign-in is still valid (up to 7 days) your password or passkey opens the data again without a new sign-in. Under “Data and privacy” you erase individual student records (GDPR requests); “Delete account” deletes your whole account after confirmation by email. Both are final and bypass the trash.',
             },
             s8: {
                 h: 'Updates and maintenance',

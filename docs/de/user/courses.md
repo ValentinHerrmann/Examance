@@ -9,11 +9,23 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 ## Kurs anlegen und Schüler:innen eintragen {#create}
 
 - **Neuer Kurs** legt einen Kurs an: Name (zum Beispiel *10a Mathematik*), Fach, Schuljahr, Jahrgangsstufe und Notizen.
-- **Klassenliste übernehmen** funktioniert wie auf der Seite [Schüler:innen einer Prüfung](students.md#student-data): Mebis-Liste, eingefügte Liste oder Artemis-Kurs. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen. Passt ein Name zu mehreren Schüler:innen (oder steht ein Name zweimal in der Liste), rät Examance nicht: Sie wählen für jede solche Zeile, wen sie meint, oder legen sie als neue:n Schüler:in an.
-- **Schüler:in hinzufügen** legt eine einzelne Person von Hand an.
+- **Klassenliste importieren** funktioniert mit einer Mebis-Liste, einer eingefügten Liste oder einem Artemis-Kurs, siehe [unten](#import).
+- **Schüler:in hinzufügen** (oben in der Karte mit der Schülerliste) legt eine einzelne Person von Hand an.
 - **Bearbeiten** ändert Name, Schülernummer, Mebis-ID, Artemis-ID, E-Mail-Adresse, [Zeitzuschlag und Großdruck (A3)](students.md#special-needs), für eine Zeile oder mehrere angekreuzte auf einmal. Zeitzuschlag und Großdruck gelten ab dann für jede Prüfung, in die Sie die Schüler:innen übernehmen.
 - **Reihenfolge** und die Pfeile in einer Zeile legen die Nummern in der Kursliste fest; sie werden in Prüfungen übernommen und auf Aufkleber gedruckt.
 - Jede Person bekommt beim Anlegen einen festen QR-Code-Inhalt. Dadurch tragen ihre Aufkleber in allen Prüfungen denselben Code und denselben [persönlichen Schlüssel](students.md#personal-keys), auch wenn Sie später den Namen ändern.
+
+Auf der Kursseite stehen die Schüler:innen zuerst. Die Prüfungen des Kurses und andere Schuljahre stehen auf sehr breiten Bildschirmen rechts daneben, sonst darunter. In der Kopfzeile finden Sie unter **Weitere Aktionen** unter anderem **Ins nächste Schuljahr** und **Archivieren**.
+
+### Klassenliste importieren {#import}
+
+In einem leeren Kurs ist der Import schon auf der Seite offen. Hat der Kurs Schüler:innen, öffnet **Liste importieren** oben in der Karte den Import als Dialog. In einem archivierten Kurs gibt es keinen Import.
+
+1. Wählen Sie **Datei**, **Einfügen** oder **Artemis-Kurs**. Eine eingefügte Liste prüfen Sie mit **Liste prüfen**.
+2. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen. Passt ein Name zu mehreren Schüler:innen (oder steht ein Name zweimal in der Liste), rät Examance nicht: Sie wählen für jede solche Zeile, wen sie meint, oder legen sie als neue:n Schüler:in an. Die Vorschau nennt auch, wer im Kurs ist, aber nicht in der Liste steht (diese Schüler:innen bleiben im Kurs), und wer in der Liste steht, aber als ausgetreten eingetragen ist (das bleibt so).
+3. **Übernehmen** speichert. Danach meldet die Seite, wie viele neu und wie viele aktualisiert sind.
+
+Bricht das Speichern ab, sagt Examance, wie viele schon gespeichert sind. **Übernehmen** speichert den Rest, niemand wird doppelt angelegt. Schließen Sie den Dialog mit eingefügtem Text oder offener Vorschau, fragt Examance vorher nach.
 
 ![Kursliste mit dem laufenden Schuljahr und dem Archiv](../../screenshots/pitch/22-courses.jpg)
 
@@ -42,7 +54,7 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 
 ## Neues Schuljahr {#years}
 
-**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (die letzte Zahl im Namen zählt hoch: *10a* → *11a*, *Mathe 2025/26* → *Mathe 2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit. Bricht die Verbindung mittendrin ab, bleibt der Dialog offen: **Fortsetzen** vervollständigt denselben neuen Kurs und trägt nur die noch fehlenden Schüler:innen ein. Haben Sie den Dialog vorher geschlossen oder die Seite neu geladen, öffnen Sie **Ins nächste Schuljahr** noch einmal: Es bietet **Diesen Kurs fortsetzen** für den schon angelegten neuen Kurs an, sodass kein zweiter entsteht.
+**Ins nächste Schuljahr** (im Menü **Weitere Aktionen** der Kursseite) legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (die letzte Zahl im Namen zählt hoch: *10a* → *11a*, *Mathe 2025/26* → *Mathe 2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit. Bricht die Verbindung mittendrin ab, bleibt der Dialog offen: **Fortsetzen** vervollständigt denselben neuen Kurs und trägt nur die noch fehlenden Schüler:innen ein. Haben Sie den Dialog vorher geschlossen oder die Seite neu geladen, öffnen Sie **Ins nächste Schuljahr** noch einmal: Es bietet **Diesen Kurs fortsetzen** für den schon angelegten neuen Kurs an, sodass kein zweiter entsteht.
 
 Ein Kurs über zwei Schuljahre (die Vorlage Oberstufe im [Notenbuch](gradebook.md#scheme)) hat kein **Ins nächste Schuljahr**: Er umfasst beide Jahre schon und endet mit ihnen. Er zeigt beide Schuljahre (etwa *2025/26–2026/27*); sein Feld Schuljahr ist das erste.
 
@@ -57,5 +69,5 @@ Die Seite Kurse ordnet die Kurse wie die Prüfungsliste nach Schuljahr (das lauf
 - Nur der **Kursname** wird unverschlüsselt auf dem Server gespeichert, wie die Klasse einer Prüfung. Fach, Schuljahr, Jahrgangsstufe, Notizen und alle Schülerdaten (Namen, IDs, Adressen, Zeitzuschläge, Großdruck, Austritte) sind verschlüsselt.
 - Sie liegen dort, wo Ihre Ergebnisse liegen: im Modus „Alles auf dem Server“ auf dem Server, im Hybrid-Modus nur in diesem Browser. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um.
 - Die [Sicherung](backup.md) eines ganzen Arbeitsbereichs enthält Kurse und Schüler:innen; die Sicherung einer einzelnen Prüfung nur deren Verknüpfung.
-- **Ehemalige Schüler:innen.** Sind Schüler:innen länger als die eingestellte Zeit (Standard 24 Monate, **Einstellungen → Erinnerung an ehemalige Schüler:innen**) in keinem laufenden Kurs, schlägt die Seite Kurse vor, sie zu löschen. Gelöscht wird nichts von selbst.
+- **Ehemalige Schüler:innen.** Sind Schüler:innen länger als die eingestellte Zeit (Standard 24 Monate, **Einstellungen → Kurse → Erinnerung an ehemalige Schüler:innen**) in keinem laufenden Kurs, schlägt die Seite Kurse vor, sie zu löschen. Gelöscht wird nichts von selbst.
 - **Auskunft und Löschung (DSGVO).** Im **Verlauf** exportiert **Daten exportieren** alles, was die Kursverwaltung über eine Person weiß. **DSGVO-Löschung** löscht eine Person sofort und ohne Papierkorb aus allen Kursen und beendet ihre Links zu Bewertungsrastern. Warten noch Änderungen an Kursen oder Noten auf die Übertragung, bittet Examance Sie, diese zuerst zu senden oder zu verwerfen. Lassen sich Kurs- oder Notendaten nicht entschlüsseln, nennt es ihre Zahl. Ergebnisse in Prüfungen exportieren und löschen Sie in der jeweiligen Prüfung.
