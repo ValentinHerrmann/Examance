@@ -1,6 +1,6 @@
 # Sources of the copied skills
 
-The files are unchanged copies, not plugins. To update one, copy it again from the source and change the commit here. Licenses are in `licenses/`.
+The files are copies, not plugins, and unchanged except for the files left out below. To update one, copy it again from the source, leave the same files out and change the commit here. Licenses are in `licenses/`.
 
 | Source | Commit | License | Copied |
 |---|---|---|---|
@@ -9,6 +9,11 @@ The files are unchanged copies, not plugins. To update one, copy it again from t
 | https://github.com/jakubkrehel/skills | `0c1a63218beb7600046ab5e8b5bd6b6518468a36` | MIT (`licenses/jakubkrehel-skills.LICENSE`) | `afk`, `better-accessibility`, `better-colors`, `better-interface`, `better-layout`, `better-motion`, `better-typography`, `better-ui`, `better-writing`, `break`, `build-design`, `explain-interface`, `interface-review`, `state-machine`, `upskill`, `variant`, `viewport-audit` |
 
 `caveman` names its own source in its `SKILL.md`.
+
+## Left out of impeccable
+
+- `scripts/live-browser*.js` and `scripts/modern-screenshot.umd.js`: the downloaded program contains them and uses its own copy when they are missing.
+- `scripts/data/` (font catalog, 1.1 MB): only used to match fonts in design mockups; without it a short built-in list is used.
 
 ## Hooks
 
