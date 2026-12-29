@@ -3,7 +3,7 @@
 import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
 import type { Contact } from '#lib/lms/contacts';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
-import { EDITABLE_FIELDS, nextClassPosition, type ImportPlan } from '#lib/students/classList';
+import { EDITABLE_FIELDS, nextClassPosition, planImport, type ImportPlan } from '#lib/students/classList';
 import { compareText } from '#lib/utils/listSort';
 import { randomCode } from '#lib/utils/randomCode';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
@@ -104,16 +104,18 @@ export async function saveListRows(members: readonly CourseMember[], rows: reado
 
 /** Enrols a persistent student at the end of the list (joined today). */
 export async function enrol(courseId: string, student: RosterStudentRecord, members: readonly CourseMember[], key: CryptoKey | null, position?: number): Promise<EnrolmentRecord> {
-  const enrolment: EnrolmentRecord = {
-    id: crypto.randomUUID(),
-    courseId,
-    studentId: student.id,
-    joinedOn: today(),
-    classPosition: position ?? nextClassPosition(members.map(asListRow)),
-  };
+  const enrolment = newEnrolment(courseId, student, position ?? nextClassPosition(members.map(asListRow)));
   await enrolmentRepository.save(enrolment, key);
   return enrolment;
 }
+
+const newEnrolment = (courseId: string, student: RosterStudentRecord, classPosition: number | undefined): EnrolmentRecord => ({
+  id: crypto.randomUUID(),
+  courseId,
+  studentId: student.id,
+  joinedOn: today(),
+  classPosition,
+});
 
 /** A persistent student (or a list row) as the contact the class-list tools take; its id is the Mebis id, else the Artemis id. */
 export function contactOf(student: Pick<RosterStudentRecord, 'studentName' | 'mebisId' | 'artemisId' | 'email'>): Contact {
@@ -133,13 +135,52 @@ export async function addTypedStudent(courseId: string, row: StudentRecord, memb
   await enrol(courseId, student, members, key);
 }
 
-/** Writes a class-list import plan (`planImport` over `asListRow` rows) into the course: matched students get the list's address and ids, new ones become persistent students in the file's order. */
-export async function applyCourseImport(courseId: string, plan: ImportPlan, members: readonly CourseMember[], key: CryptoKey | null): Promise<void> {
+/** What one list has written so far, kept over failed attempts so a retry creates nobody twice. */
+export interface ImportProgress {
+  /** New students by list row, minted before their first write: a retry reuses their ids. */
+  minted: Map<Contact, CourseMember>;
+  /** Rows of `minted` that are through. */
+  added: Set<Contact>;
+  /** Ids of the matched students that were updated. */
+  updated: Set<string>;
+  /** The teacher's picks for same-name rows: a student's id, or null for a new student. */
+  picks: Map<Contact, string | null>;
+}
+
+export const newImportProgress = (): ImportProgress => ({ minted: new Map(), added: new Set(), updated: new Set(), picks: new Map() });
+
+/** Progress for a list read again after a failure: a student saved without a course entry is taken up again, not left behind beside a second one. */
+export function restartProgress(previous: ImportProgress, contacts: readonly Contact[]): ImportProgress {
+  const next = newImportProgress();
+  const same = (a: Contact, b: Contact) => a.name === b.name && a.id === b.id && a.email === b.email && a.source === b.source;
+  for (const [row, member] of previous.minted) {
+    const again = previous.added.has(row) ? undefined : contacts.find((c) => same(c, row) && !next.minted.has(c));
+    if (again) next.minted.set(again, member);
+  }
+  return next;
+}
+
+/** What importing *contacts* still has to write, given what *progress* says is done: *rows* are the reloaded members (rows written meanwhile count as unchanged even when the reload failed), earlier picks stay. */
+export function planCourseImport(contacts: readonly Contact[], rows: readonly StudentRecord[], progress: ImportProgress): ImportPlan {
+  const present = new Map(rows.map((r) => [r.pseudonymHmac, r]));
+  const decided = new Map<Contact, StudentRecord | null>();
+  for (const [contact, id] of progress.picks) {
+    const student = id === null ? null : present.get(id);
+    if (student !== undefined) decided.set(contact, student);
+  }
+  for (const [contact, member] of progress.minted) decided.set(contact, present.get(member.student.id) ?? (progress.added.has(contact) ? asListRow(member) : null));
+  return planImport(rows, contacts, decided);
+}
+
+/** Writes a class-list import plan (`planImport` over `asListRow` rows) into the course: matched students get the list's address and ids, new ones become persistent students in the file's order. Each row written is noted in *progress*; after an error, retry with `planCourseImport` and the same progress. */
+export async function applyCourseImport(courseId: string, plan: ImportPlan, members: readonly CourseMember[], key: CryptoKey | null, progress: ImportProgress = newImportProgress()): Promise<void> {
   const byStudent = new Map(members.map((m) => [m.student.id, m]));
   for (const { student: row, changes } of plan.update) {
     const member = byStudent.get(row.pseudonymHmac);
     const login = plan.logins.get(row.pseudonymHmac);
-    if (member) await rosterStudentRepository.save({ ...withRowFields(member.student, { ...row, ...changes }), ...(login ? { artemisLogin: login } : {}) }, key); // NOSONAR: one row at a time keeps the order and the error report simple
+    if (!member) continue;
+    await rosterStudentRepository.save({ ...withRowFields(member.student, { ...row, ...changes }), ...(login ? { artemisLogin: login } : {}) }, key); // NOSONAR: one row at a time keeps the order and the error report simple
+    progress.updated.add(member.student.id);
   }
   // A list that changes nothing else may still bring the Artemis usernames.
   const updated = new Set(plan.update.map((u) => u.student.pseudonymHmac));
@@ -147,11 +188,18 @@ export async function applyCourseImport(courseId: string, plan: ImportPlan, memb
     const member = byStudent.get(id);
     if (member && !updated.has(id) && member.student.artemisLogin !== login) await rosterStudentRepository.save({ ...member.student, artemisLogin: login }, key); // NOSONAR: as above
   }
-  const next = nextClassPosition(members.map(asListRow));
-  for (const [i, contact] of plan.add.entries()) {
-    const student = newRosterStudent(contact);
-    await rosterStudentRepository.save(student, key); // NOSONAR: as above
-    await enrol(courseId, student, members, key, next === undefined ? undefined : next + i); // NOSONAR: as above
+  let next = nextClassPosition([...members, ...progress.minted.values()].map(asListRow));
+  for (const contact of plan.add) {
+    let member = progress.minted.get(contact);
+    if (!member) {
+      const student = newRosterStudent(contact);
+      member = { student, enrolment: newEnrolment(courseId, student, next) };
+      progress.minted.set(contact, member);
+      if (next !== undefined) next++;
+    }
+    await rosterStudentRepository.save(member.student, key); // NOSONAR: as above
+    await enrolmentRepository.save(member.enrolment, key); // NOSONAR: as above
+    progress.added.add(contact);
   }
 }
 

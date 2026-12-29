@@ -9,20 +9,23 @@
   import type { ArtemisStudent } from "#lib/api/integrations";
   import type { StudentRecord } from "#lib/db/schema";
   import type { Contact } from "#lib/lms/contacts";
-  import { planImport, resolveImport, type ImportPlan } from "#lib/students/classList";
+  import { resolveImport, type ImportPlan } from "#lib/students/classList";
+  import { newImportProgress, planCourseImport, restartProgress, type ImportProgress } from "#lib/courses/courseRoster";
   import { formatStudentName } from "#lib/utils/studentQr";
 
   interface Props {
     students: readonly StudentRecord[];
     /** The import was written; the page reloads its students. */
     onImported: () => void;
-    /** Writes the plan (into a course, issue #374: exams take their students from a course). */
-    apply: (plan: ImportPlan) => Promise<void>;
+    /** Writes the plan (into a course, issue #374: exams take their students from a course) and notes each row in *progress*. */
+    apply: (plan: ImportPlan, progress: ImportProgress) => Promise<void>;
+    /** Reloads `students` after a failed import without leaving the page; never throws. */
+    refresh: () => Promise<void>;
     intro: string;
     storedNote: string;
   }
 
-  let { students, onImported, apply: applyPlan, intro, storedNote }: Props = $props();
+  let { students, onImported, apply: applyPlan, refresh, intro, storedNote }: Props = $props();
   const panelId = $props.id();
 
   let pending = $state.raw<{ plan: ImportPlan; source: string } | null>(null);
@@ -37,10 +40,16 @@
   /** The teacher's pick per same-name row (#468): a student's key, NEW_STUDENT, or "" while open. */
   let picks = $state<string[]>([]);
   const NEW_STUDENT = "new";
+  /** What the shown list has already written; a new list starts over. */
+  let progress = newImportProgress();
 
   function received(contacts: Contact[], source: string) {
     error = "";
-    const plan = planImport(students, contacts);
+    progress = restartProgress(progress, contacts);
+    show(planCourseImport(contacts, students, progress), source);
+  }
+
+  function show(plan: ImportPlan, source: string) {
     picks = plan.ambiguous.map(() => "");
     pending = { plan, source };
   }
@@ -55,14 +64,21 @@
 
   async function apply() {
     if (!pending) return;
+    const { plan, source } = pending;
+    const chosen = picks.map((p) => (p === NEW_STUDENT ? null : p));
+    plan.ambiguous.forEach(({ contact }, i) => progress.picks.set(contact, chosen[i]));
     saving = true;
     error = "";
     try {
-      await applyPlan(resolveImport(pending.plan, picks.map((p) => (p === NEW_STUDENT ? null : p))));
+      await applyPlan(resolveImport(plan, chosen), progress);
       pending = null;
       onImported();
     } catch (err) {
-      error = failureText($t("lms.students.import.failed"), err);
+      // The rows already saved are in the course now: plan only the rest, so a retry creates nobody twice.
+      await refresh();
+      show(planCourseImport(plan.order, students, progress), source);
+      const saved = progress.added.size + progress.updated.size;
+      error = `${failureText($t("lms.students.import.failed"), err)} ${$t("lms.students.import.savedSoFar", { count: saved })}`;
     } finally {
       saving = false;
     }
@@ -119,8 +135,8 @@
         {/if}
         <p class="m-0 text-muted">{storedNote}</p>
         <div class="flex flex-wrap gap-2">
-          <Button size="sm" icon={faCheck} loading={saving} disabled={saving || unpicked || !(plan.add.length + plan.update.length + plan.ambiguous.length)} onClick={apply}>{$t("lms.students.import.apply")}</Button>
-          <Button size="sm" variant="text" severity="secondary" disabled={saving} onClick={() => (pending = null)}>{$t("common.cancel")}</Button>
+          <Button size="sm" icon={faCheck} loading={saving} disabled={saving || unpicked || !(error || plan.add.length + plan.update.length + plan.ambiguous.length)} onClick={apply}>{$t("lms.students.import.apply")}</Button>
+          <Button size="sm" variant="text" severity="secondary" disabled={saving} onClick={() => ((pending = null), (error = ""))}>{$t("common.cancel")}</Button>
         </div>
       </div>
     {/if}

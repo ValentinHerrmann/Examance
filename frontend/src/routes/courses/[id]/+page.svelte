@@ -16,7 +16,7 @@
   import StudentImport from "#lib/components/students/StudentImport.svelte";
   import type { CourseRecord, ExamRecord, StudentRecord } from "#lib/db/schema";
   import { courseSpan, courseYearsText } from "#lib/courses/rollover";
-  import { addTypedStudent, applyCourseImport, asListRow, classOrder, loadRoster, membersOf, type RosterData } from "#lib/courses/courseRoster";
+  import { addTypedStudent, applyCourseImport, asListRow, classOrder, loadRoster, membersOf, type ImportProgress, type RosterData } from "#lib/courses/courseRoster";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { examRepository } from "#lib/repositories/examRepository";
   import type { ImportPlan } from "#lib/students/classList";
@@ -90,7 +90,19 @@
     await goto("/courses");
   });
 
-  const importPlan = (plan: ImportPlan) => applyCourseImport(courseId, plan, members, key());
+  const importPlan = (plan: ImportPlan, progress: ImportProgress) => applyCourseImport(courseId, plan, members, key(), progress);
+
+  /** The reload after a failed import: another failure must not replace the page and lose the list; the retry works from the import's own progress. */
+  async function refreshRoster() {
+    const id = courseId;
+    const isStale = guard.begin();
+    try {
+      const roster = await loadRoster(key());
+      if (!isStale() && id === courseId) data = roster;
+    } catch (err) {
+      console.warn("Course not reloaded after a failed import", err);
+    }
+  }
   const addStudent = (row: StudentRecord) => addTypedStudent(courseId, row, members, key());
 
   $effect.pre(() => {
@@ -135,7 +147,7 @@
     <div class="mb-4 grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
       {#if !readonly}
         <div class="min-w-0 md:col-span-2 xl:col-span-1">
-          <StudentImport students={rows} apply={importPlan} intro={$t("courses.import.intro")} storedNote={$t("courses.import.storedNote")} onImported={reload} />
+          <StudentImport students={rows} apply={importPlan} refresh={refreshRoster} intro={$t("courses.import.intro")} storedNote={$t("courses.import.storedNote")} onImported={reload} />
         </div>
       {/if}
       <Card variant="bordered" title={$t("courses.detail.exams")}>
