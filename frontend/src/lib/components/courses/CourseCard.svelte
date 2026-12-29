@@ -46,7 +46,7 @@
       {#each shown as set (set.key)}
         <li>
           <a href={set.href} class="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm text-content no-underline hover:bg-surface-inset focus-visible:outline-2 pointer-coarse:min-h-11">
-            <span class="min-w-0 flex-1 truncate">{set.title || $t(`gradebook.types.${set.type ?? "other"}`)}{#if set.date}<span class="text-muted"> · {$fmt.date(set.date)}</span>{/if}</span>
+            <span class="min-w-0 flex-1 truncate">{set.title || $t(`gradebook.types.${set.type ?? "other"}`)}{#if set.date}<span class="text-muted">{` · ${$fmt.date(set.date)}`}</span>{/if}</span>
             <span class="shrink-0 text-xs text-muted">{$t("gradebook.openSets.graded", { done: set.graded, total: set.total })}</span>
             <Icon icon={faChevronRight} class="shrink-0 text-xs text-muted" />
           </a>
