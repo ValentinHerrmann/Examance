@@ -84,7 +84,9 @@ export function visibleTopics(access: SettingsAccess): VisibleTopic[] {
     const spec = specOf(id);
     return (!access.admin || !!spec.admin) && (spec.needs?.(access) ?? true);
   });
-  return SETTINGS_TOPICS.map((id) => ({ id, cards: shown.filter((card) => topicOf(card, access.admin) === id) })).filter((topic) => topic.cards.length > 0);
+  // A card moved here from another topic comes after the topic's own.
+  const inTopic = (id: SettingsTopicId, own: boolean) => shown.filter((card) => topicOf(card, access.admin) === id && (specOf(card).topic === id) === own);
+  return SETTINGS_TOPICS.map((id) => ({ id, cards: [...inTopic(id, true), ...inTopic(id, false)] })).filter((topic) => topic.cards.length > 0);
 }
 
 export interface SettingsTarget {

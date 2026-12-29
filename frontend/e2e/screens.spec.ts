@@ -15,7 +15,7 @@ for (const theme of THEMES) {
     const project = test.info().project.name;
     test.skip(!PROJECTS.includes(project), 'screens run on the review devices only');  // NOSONAR: conditional per-device skip, reason given
     await pinTheme(page, theme);
-    const examId = await seedWorkspace(page);
+    const examId = await seedWorkspace(page, { course: true });
     const shot = (name: string) => `test-results/screens/${project}/${theme}-${name}.png`;
 
     for (const route of mainRoutes(examId)) {

@@ -25,7 +25,7 @@ describe('settings topics', () => {
 
   it('shows an admin only the display, the sign-in and the account itself', () => {
     expect(visibleTopics(admin)).toEqual([
-      { id: 'display', cards: ['pen-input', 'language', 'theme'] },
+      { id: 'display', cards: ['language', 'theme', 'pen-input'] },
       { id: 'signIn', cards: ['security'] },
       { id: 'data', cards: ['account-data', 'delete-account'] },
     ]);

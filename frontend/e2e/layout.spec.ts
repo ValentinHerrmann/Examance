@@ -71,6 +71,10 @@ for (const theme of THEMES) {
       if (SLIVER_CHECKED.includes(projectName())) {
         expect.soft(m.mainV === 0 || m.mainV >= SLIVER_MIN, `${where}: .app-main scrolls by only ${m.mainV}px`).toBe(true);
       }
+      // The buttons of a course page once pushed its open tab out of a tablet's view.
+      if (route.name.startsWith('course-')) {
+        await expect.soft(page.locator('.app-main [aria-current="page"], .app-main [role=tab][aria-selected=true]').first(), `${where}: open tab in view`).toBeInViewport({ ratio: 0.95 });
+      }
     }
   });
 }
