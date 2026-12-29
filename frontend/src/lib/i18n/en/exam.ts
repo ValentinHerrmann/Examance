@@ -534,6 +534,7 @@ export const exam: Translations['exam'] = {
         gradedSimplexText: 'One-sided printing',
         gradedCreate: 'Create PDF',
         gradedRecreate: 'Create again',
+        gradedOutdated: 'Settings changed, create it again.',
         gradedBusy: 'Putting the graded papers together …',
         gradedPages: '{count} {count|page|pages}',
         gradedNone: 'No submission has a scan.',

@@ -532,6 +532,7 @@ export const exam = {
         gradedSimplexText: 'Einseitiger Druck',
         gradedCreate: 'PDF erstellen',
         gradedRecreate: 'Neu erstellen',
+        gradedOutdated: 'Einstellungen geändert, neu erstellen.',
         gradedBusy: 'Korrigierte Arbeiten werden zusammengestellt …',
         gradedPages: '{count} {count|Seite|Seiten}',
         gradedNone: 'Keine Abgabe hat einen Scan.',
