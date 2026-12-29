@@ -1,7 +1,7 @@
 # TeX Live (issue #341), installed in a throwaway stage so the final image gets only /opt/texlive.
 # Pinned to a dated snapshot of the TeX Live repository; upgrade by bumping both values together
 # (sha256 of that day's install-tl-unx.tar.gz). Packages: latex-texlive/packages.txt.
-FROM python@sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36 AS texlive
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS texlive
 ARG TL_SNAPSHOT=2026/11/23
 ARG TL_INSTALLER_SHA256=0ae16c4b38ed3877c7f126b3726f20ed1ad001751a556ad7b001485253016eb7
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -12,10 +12,9 @@ COPY latex-texlive/install.sh latex-texlive/packages.txt latex-texlive/profile.t
 RUN TL_SNAPSHOT=${TL_SNAPSHOT} TL_INSTALLER_SHA256=${TL_INSTALLER_SHA256} sh /tmp/latex-texlive/install.sh
 
 # Digest-pinned so rebuilds are reproducible and a retagged upstream image
-# cannot silently change what ships. Refresh the digest deliberately when
-# updating Python.
-# python:3.12-slim
-FROM python@sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36
+# cannot silently change what ships. Dependabot proposes new digests monthly
+# (issue #597); both stages use the same one.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
