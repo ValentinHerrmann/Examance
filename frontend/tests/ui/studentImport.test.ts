@@ -42,10 +42,13 @@ async function paste(text: string) {
   await fireEvent.click(button('lms.paste.apply'));
 }
 
-function open(extra: { onClose?: () => void; apply?: Apply } = {}) {
+function open(extra: { onClose?: () => void; apply?: Apply; refresh?: () => Promise<boolean> } = {}) {
   const onImported = vi.fn();
   const apply: Apply = (plan, progress) => applyCourseImport('c1', plan, members(), null, progress);
-  const refresh = async (): Promise<void> => view.rerender({ members: members() });
+  const refresh = async (): Promise<boolean> => {
+    await view.rerender({ members: members() });
+    return true;
+  };
   const view: { rerender: (props: object) => Promise<void> } = render(StudentImport, { props: { members: members(), apply, refresh, onImported, ...extra } });
   return { view, onImported };
 }
@@ -65,6 +68,21 @@ describe('StudentImport after a partial failure', () => {
     await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith({ add: 3, update: 0 }));
     expect(members().map((m) => m.student.studentName ?? '').sort((a, b) => a.localeCompare(b))).toEqual(['Berg, Anna', 'Muster, Max', 'Zett, Zoe']);
     expect(store.students.size).toBe(3);
+  });
+});
+
+describe('StudentImport when the course cannot be reloaded after a failure', () => {
+  it.each(['Berg, Anna\nMuster, Max', 'Muster, Max\nBerg, Anna\nZett, Zoe'])('creates nobody twice when a list is read again', async (again) => {
+    // The page keeps its old, empty roster.
+    const { onImported } = open({ refresh: async () => false, apply: (plan, progress) => applyCourseImport('c1', plan, [], null, progress) });
+    await paste('Berg, Anna\nMuster, Max');
+    store.failOnce = 'Muster, Max';
+    await fireEvent.click(button('lms.students.import.apply'));
+    await screen.findByRole('alert');
+    await paste(again);
+    await fireEvent.click(button('lms.students.import.apply'));
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalled());
+    expect(store.students.size).toBe(again.split('\n').length);
   });
 });
 

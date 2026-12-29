@@ -101,14 +101,17 @@
   const importPlan = (plan: ImportPlan, progress: ImportProgress) => applyCourseImport(courseId, plan, members, key(), progress);
 
   /** The reload after a failed import: another failure must not replace the page and lose the list; the retry works from the import's own progress. */
-  async function refreshRoster() {
+  async function refreshRoster(): Promise<boolean> {
     const id = courseId;
     const isStale = guard.begin();
     try {
       const roster = await loadRoster(key());
-      if (!isStale() && id === courseId) data = roster;
+      if (isStale() || id !== courseId) return false;
+      data = roster;
+      return true;
     } catch (err) {
       console.warn("Course not reloaded after a failed import", err);
+      return false;
     }
   }
   async function onImported(result: { add: number; update: number }) {

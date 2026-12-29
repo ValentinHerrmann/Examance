@@ -11,7 +11,7 @@
   import type { StudentRecord } from "#lib/db/schema";
   import type { Contact } from "#lib/lms/contacts";
   import { resolveImport, type ImportPlan } from "#lib/students/classList";
-  import { asListRow, importMismatches, newImportProgress, planCourseImport, restartProgress, type CourseMember, type ImportProgress } from "#lib/courses/courseRoster";
+  import { importMismatches, newImportProgress, planCourseImport, restartProgress, type CourseMember, type ImportProgress } from "#lib/courses/courseRoster";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { formatStudentName } from "#lib/utils/studentQr";
 
@@ -21,8 +21,8 @@
     onImported: (result: { add: number; update: number }) => void;
     /** Writes the plan (into a course, issue #374: exams take their students from a course) and notes each row in *progress*. */
     apply: (plan: ImportPlan, progress: ImportProgress) => Promise<void>;
-    /** Reloads `members` after a failed import without leaving the page; never throws. */
-    refresh: () => Promise<void>;
+    /** Reloads `members` after a failed import without leaving the page; never throws, false when it could not. */
+    refresh: () => Promise<boolean>;
     /** Shows the import as a dialog and closes it. */
     onClose?: () => void;
     /** A text, a preview, a save or an error is open: the page must keep the import mounted. */
@@ -48,10 +48,11 @@
   const NEW_STUDENT = "new";
   /** What the shown list has already written; a new list starts over. */
   let progress = newImportProgress();
+  /** The reload after a failure failed too: `members` lacks what was saved. */
+  let rosterBehind = false;
   let errorLine: HTMLElement | undefined = $state();
   let inlineRoot: HTMLElement | undefined = $state();
 
-  let students = $derived(members.map(asListRow));
   let mismatches = $derived(pending ? importMismatches(pending.plan, members, picks) : { missing: [], left: [] });
   const names = (list: readonly CourseMember[]) => list.map((m) => formatStudentName(m.student.studentName)).join(", ");
 
@@ -71,8 +72,8 @@
 
   function received(contacts: Contact[], source: string) {
     error = "";
-    progress = restartProgress(progress, contacts);
-    show(planCourseImport(contacts, students, progress), source);
+    progress = restartProgress(progress, contacts, rosterBehind);
+    show(planCourseImport(contacts, members, progress), source);
   }
 
   function show(plan: ImportPlan, source: string) {
@@ -102,8 +103,8 @@
       onImported({ add: progress.added.size, update: progress.updated.size });
     } catch (err) {
       // The rows already saved are in the course now: plan only the rest, so a retry creates nobody twice.
-      await refresh();
-      show(planCourseImport(plan.order, students, progress), source);
+      rosterBehind = !(await refresh());
+      show(planCourseImport(plan.order, members, progress), source);
       const saved = progress.added.size + progress.updated.size;
       error = `${failureText($t("lms.students.import.failed"), err)} ${$t("lms.students.import.savedSoFar", { count: saved })}`;
       // The button was disabled while saving, so the focus is gone: the reason takes it.

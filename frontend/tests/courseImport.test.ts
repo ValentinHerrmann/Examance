@@ -30,7 +30,7 @@ async function importTwice(contacts: Contact[], failAt: number, { reloaded = tru
   await expect(applyCourseImport('c1', resolveImport(plan, picks), before, null, progress)).rejects.toThrow('refused');
   const saved = progress.added.size + progress.updated.size;
   const now = reloaded ? members() : before;
-  const rest = planCourseImport(contacts, now.map(asListRow), progress);
+  const rest = planCourseImport(contacts, now, progress);
   failOn(0);
   await applyCourseImport('c1', rest, now, null, progress);
   return { saved, rest, progress };
@@ -88,7 +88,7 @@ describe('a class-list import repeated after a partial failure', () => {
     failOn(0);
     const again = list.map((c) => ({ ...c }));
     const next = restartProgress(progress, again);
-    await applyCourseImport('c1', planCourseImport(again, rows(), next), members(), null, next);
+    await applyCourseImport('c1', planCourseImport(again, members(), next), members(), null, next);
     expect(store.students.size).toBe(3);
     expect(names()).toEqual(['Berg, Anna', 'Muster, Max', 'Zett, Zoe']);
   });
