@@ -236,7 +236,7 @@
     <ExamPageHeader
       {examId}
       step="grade"
-      title={$t("scanning.verify.heading")}
+      title={$t("grading.start.title")}
       hint={$t("scanning.verify.description")}
       taskOpen={filled !== "next"}
       helpTopic="scanning"

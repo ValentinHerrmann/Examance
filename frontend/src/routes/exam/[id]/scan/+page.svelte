@@ -84,6 +84,8 @@
     recommendedMode: "parallel",
   });
   let monitor: PipelineMonitor | undefined = $state.raw();
+  /** Mirrors the monitor, which is no state of its own. */
+  let constrained = $state(false);
   let isProcessing = $state(false);
   /** True only while `ingestScans` runs; plain, as only `refreshUnmatched` reads it. */
   let ingesting = false;
@@ -182,7 +184,9 @@
     if (browser) {
       hwProfile = detectHardware();
       monitor = new PipelineMonitor(hwProfile);
+      constrained = monitor.inConstrainedMode;
       monitor.on("downgrade", () => {
+        constrained = true;
         statusText = translate("scanning.status.memoryDowngraded");
       });
       qrPool = new WorkerPool(spawnQrWorker, monitor);
@@ -530,7 +534,7 @@
   <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} onDownloadReport={uploadReport ? downloadReport : undefined} />
 
   <UploadStatus {isProcessing} {progress} {statusText}>
-    <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />
+    <HardwareProfileCard {hwProfile} inConstrainedMode={constrained} />
   </UploadStatus>
 
   {#if readError}

@@ -520,7 +520,7 @@ export const exam: Translations['exam'] = {
         unavailable: 'The exam\'s state could not be read; the ticks are not available right now.',
     },
     archive: {
-        title: 'Archive the exam',
+        title: 'Export',
         intro: 'Everything for your records in one place: the results overview sheet, all graded papers as one print PDF and, as you choose, everything else as a ZIP.',
         sheetTitle: 'Results overview sheet',
         sheetIntro: 'Exam details, grading key, statistics and every student\'s result as one PDF. The preview shows the state at the time of creation.',

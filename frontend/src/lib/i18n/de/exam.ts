@@ -518,7 +518,7 @@ export const exam = {
         unavailable: 'Der Stand der Prüfung konnte nicht gelesen werden; die Haken sind gerade nicht verfügbar.',
     },
     archive: {
-        title: 'Prüfung archivieren',
+        title: 'Export',
         intro: 'Alles für Ihre Unterlagen an einem Ort: das Übersichtsblatt der Ergebnisse, alle korrigierten Arbeiten als eine Druck-PDF und, nach Auswahl, alles Weitere als ZIP.',
         sheetTitle: 'Übersichtsblatt der Ergebnisse',
         sheetIntro: 'Prüfungsdaten, Notenschlüssel, Statistik und die Ergebnisse aller Schüler:innen als ein PDF. Die Vorschau zeigt den Stand beim Erstellen.',

@@ -150,7 +150,7 @@ export const grading: Translations['grading'] = {
         stay: 'Stay here',
     },
     start: {
-        title: 'Grading',
+        title: 'Digital grading',
         hint: 'Order: check multiple choice in the tab "Check MC" first, then grade exercise by exercise here, then look through every exam once more in the tab "Whole exams". Grading always goes through every exam in the same fixed order, graded ones included; start at the beginning or at the next ungraded exam. When grading by exercise you see only the exercise\'s part of the scan and no other points or grades. Publishing and objections follow in the step "Review".',
         graded: '{count} / {total} graded',
         gradedOf: '{reviewed} / {total} graded',
@@ -261,7 +261,7 @@ export const grading: Translations['grading'] = {
     },
     manual: {
         container: {
-            title: 'Paper grading: enter the points by hand',
+            title: 'Paper grading',
             subtitle: 'For exams you graded on paper: type in the points per exercise yourself or paste them from Excel. Scanning and grading on screen are not needed for this.',
             importButton: 'Import from Excel (Ctrl+V)',
             tabExerciseFirst: 'Exercise-first entry (all students per exercise)',
@@ -306,7 +306,6 @@ export const grading: Translations['grading'] = {
             pointsSuffix: '{points} pts',
         },
         roster: {
-            emptyState: 'No students in this exam yet. Add them on the Students page; pasting from Excel only fills in scores for students who already exist.',
             colNum: '#',
             colEmail: 'E-mail',
             colActions: 'Actions',

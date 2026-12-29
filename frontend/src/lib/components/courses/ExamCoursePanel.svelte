@@ -40,6 +40,12 @@
     }
   });
 
+  let picker: ReturnType<typeof CoursePicker> | undefined = $state();
+  /** Sends the teacher to the course selection, from the empty student list. */
+  export function focusPicker() {
+    picker?.focus();
+  }
+
   async function link(course: CourseRecord | null) {
     if (!course) return;
     busy = true;
@@ -63,7 +69,7 @@
     <InfoTip text={$t("courses.examPanel.body")} topic="courses" />
   {:else}
     <span class="text-sm font-semibold">{$t("courses.examPanel.none")}</span>
-    <CoursePicker compact emphasize class="min-w-48" value="" disabled={busy || disabled} onChange={link} />
+    <CoursePicker bind:this={picker} compact emphasize class="min-w-48" value="" disabled={busy || disabled} onChange={link} />
     <Button size="sm" variant="outlined" icon={actionIcons.add} disabled={busy || disabled} onClick={() => (creating = true)}>{$t("courses.newCourse")}</Button>
     <InfoTip text={$t("courses.examPanel.noneHint")} topic="courses" />
     {#if error}<p class="m-0 w-full text-sm text-danger-fg" role="alert">{error}</p>{/if}

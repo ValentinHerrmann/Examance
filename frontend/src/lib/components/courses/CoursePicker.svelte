@@ -41,6 +41,11 @@
   let shown = $derived(courses.filter((c) => !c.archivedAt || c.id === value));
   const label = (c: CourseRecord) => [c.title, courseYearsText(c)].filter(Boolean).join(" · ");
 
+  const selectId = $props.id();
+  export function focus() {
+    document.getElementById(selectId)?.focus();
+  }
+
   function changed(event: Event) {
     const id = (event.currentTarget as HTMLSelectElement).value;
     const course = courses.find((c) => c.id === id) ?? null;
@@ -49,14 +54,12 @@
   }
 </script>
 
-<Field label={$t("courses.picker.label")} hint={failed ? $t("courses.picker.failed") : undefined} info={$t("courses.picker.info")} {compact} class={className}>
-  {#snippet children({ id })}
-    <div class="flex min-w-0 flex-col gap-0.5">
-      <Select {id} size={compact ? "sm" : "md"} value={value ?? ""} onchange={changed} disabled={disabled || failed} class={emphasize && !value ? "border-primary! ring-1 ring-primary" : ""}>
-        <option value="">{$t("courses.picker.none")}</option>
-        {#each shown as c (c.id)}<option value={c.id}>{label(c)}</option>{/each}
-      </Select>
-      {#if value}<a class="self-start text-xs text-accent" href={courseHref(value)} target="_blank" rel="noopener">{$t("courses.picker.open")}</a>{/if}
-    </div>
-  {/snippet}
+<Field label={$t("courses.picker.label")} hint={failed ? $t("courses.picker.failed") : undefined} info={$t("courses.picker.info")} {compact} class={className} forId={selectId}>
+  <div class="flex min-w-0 flex-col gap-0.5">
+    <Select id={selectId} size={compact ? "sm" : "md"} value={value ?? ""} onchange={changed} disabled={disabled || failed} class={emphasize && !value ? "border-primary! ring-1 ring-primary" : ""}>
+      <option value="">{$t("courses.picker.none")}</option>
+      {#each shown as c (c.id)}<option value={c.id}>{label(c)}</option>{/each}
+    </Select>
+    {#if value}<a class="self-start text-xs text-accent" href={courseHref(value)} target="_blank" rel="noopener">{$t("courses.picker.open")}</a>{/if}
+  </div>
 </Field>

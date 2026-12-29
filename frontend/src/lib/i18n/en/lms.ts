@@ -6,6 +6,11 @@ export const lms: Translations['lms'] = {
         loadFailed: 'The students could not be loaded.',
         manage: 'Manage students',
         noneYet: 'This exam has no students yet. Pick its course on the Students page and take its students over.',
+        empty: {
+            title: 'No students in this exam yet',
+            text: 'A whole class comes from a course; single students are added by hand.',
+            chooseCourse: 'Choose a course',
+        },
         import: {
             sourceFile: 'File',
             sourcePaste: 'Paste',

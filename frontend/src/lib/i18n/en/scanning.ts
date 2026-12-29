@@ -2,7 +2,7 @@ import type { Translations } from '../types';
 
 export const scanning: Translations['scanning'] = {
     hardwareCard: {
-        title: 'Hardware Environment Profile',
+        title: 'Performance of this device',
         cpuCores: 'CPU Cores:',
         ramEstimate: 'RAM Estimate:',
         ramUnknown: 'unknown',
@@ -232,7 +232,7 @@ export const scanning: Translations['scanning'] = {
     splitGraded: 'This scan is already graded (annotations or entered scores). Remove the grading first, then it can be split.',
     splitError: 'Failed to split submission: {message}',
     splitSuccess: 'Split submission into 2 PDFs (Pages 1–{firstEnd} and Pages {secondStart}–{totalPages})!',
-    pageTitle: 'Scan Ingestion Pipeline',
+    pageTitle: 'Scans',
     check: {
         ai: {
             noNote: 'AI suggestion without a reason',
@@ -261,7 +261,6 @@ export const scanning: Translations['scanning'] = {
             undoMessage: 'The sure detections of this bulk mark ({count}) count as unreviewed again. Detections you have reviewed one by one since stay reviewed.',
             undoConfirm: 'Undo',
         },
-        heading: 'Check MC detections',
         description: 'Review automatically detected multiple choice answers and confirm uncertain readings. MC points are changed only here, not in grading.',
         rerunning: 'Re-running MC detection...',
         rerun: 'Re-run MC detection',

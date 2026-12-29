@@ -1,6 +1,6 @@
 <script lang="ts">
   import { failureText } from "#lib/utils/errorText";
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { Alert, Badge, Button, EmptyState, Card, SelectionToolbar } from "#lib/components/ui";
   import { Selection } from "#lib/utils/selection.svelte";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
@@ -28,11 +28,18 @@
     exam?: ExamRecord | null;
     /** The list's "add student" button, beside the order menu (list mode): single students for exceptions; whole classes come from the course. */
     onAdd?: () => void;
+    /** The actions of the empty list; its toolbar is left out until there is something to select or order. */
+    emptyActions?: Snippet;
     /** Takes the course value of exam-only fields again (list mode, the ↺ beside a changed value). */
     onResetOverride?: (row: StudentRecord, fields: SyncField[]) => void;
   }
 
-  let { examId, students = [], submissions = [], onRosterChanged = () => {}, exam = null, onAdd, onResetOverride }: Props = $props();
+  let { examId, students = [], submissions = [], onRosterChanged = () => {}, exam = null, onAdd, emptyActions, onResetOverride }: Props = $props();
+  let addSlot = $state<HTMLElement>();
+  /** For the page: the focus after the first student was added from the empty list. */
+  export function focusAdd() {
+    addSlot?.querySelector("button")?.focus();
+  }
   let showVersions = $derived(!!exam && hasSeveralVersions(exam));
 
   let submissionMap = $state.raw(new Map<string, SubmissionRecord>());
@@ -108,6 +115,7 @@
   <!-- One card for the list: selection, order and add in its head row, then the table. -->
   <Card variant="bordered" title={$t("lms.students.listTitle", { count: students.length })}>
     <div class="flex min-w-0 flex-col gap-3">
+      {#if students.length}
         <SelectionToolbar
           bare
           count={chosen.length}
@@ -124,12 +132,13 @@
           {/snippet}
           {#snippet end()}
             <StudentOrderMenu {students} onDone={onRosterChanged} />
-            {#if onAdd}<Button size="sm" icon={faPlus} onClick={onAdd}>{$t("lms.students.add.action")}</Button>{/if}
+            {#if onAdd}<span bind:this={addSlot} class="contents"><Button size="sm" variant="outlined" icon={faPlus} onClick={onAdd}>{$t("lms.students.add.action")}</Button></span>{/if}
           {/snippet}
         </SelectionToolbar>
+      {/if}
       {#if moveError}<Alert severity="danger">{moveError}</Alert>{/if}
       {#if students.length === 0}
-        <EmptyState title={$t("grading.manual.roster.emptyState")} />
+        <EmptyState title={$t("lms.students.empty.title")} description={$t("lms.students.empty.text")} actions={emptyActions} />
       {:else}
             <StudentListTable
               rows={students}

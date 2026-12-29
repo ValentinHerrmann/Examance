@@ -4,6 +4,11 @@ export const lms = {
         loadFailed: 'Die Schüler:innen konnten nicht geladen werden.',
         manage: 'Schüler:innen verwalten',
         noneYet: 'Diese Prüfung hat noch keine Schüler:innen. Wählen Sie auf der Seite Schüler:innen ihren Kurs und übernehmen Sie dessen Schüler:innen.',
+        empty: {
+            title: 'Noch keine Schüler:innen in dieser Prüfung',
+            text: 'Eine ganze Klasse kommt aus einem Kurs, einzelne Schüler:innen fügen Sie von Hand hinzu.',
+            chooseCourse: 'Kurs wählen',
+        },
         import: {
             sourceFile: 'Datei',
             sourcePaste: 'Einfügen',
