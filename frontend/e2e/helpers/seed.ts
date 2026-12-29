@@ -1,6 +1,7 @@
 /** Shared setup for the device-matrix specs (layout, a11y, screens): one signed-in account with one exercise and one exam, plus the list of routes worth checking. */
 import type { Page } from '@playwright/test';
 import { createExam, createExercise, currentExamId, exerciseBody, signInFirstTime, t } from './flows';
+import { SETTINGS_TOPICS, topicAnchor } from '../../src/lib/settings/sections';
 import { gotoDashboard, gotoExerciseLibrary, settleNavigation } from './nav';
 
 export type Theme = 'light' | 'dark';
@@ -87,7 +88,7 @@ export function mainRoutes(examId: string): RouteSpec[] {
     { name: 'dashboard', path: '/exams' },
     { name: 'exercises', path: '/exercises' },
     { name: 'analytics', path: '/analytics' },
-    { name: 'settings', path: '/settings' },
+    ...SETTINGS_TOPICS.map((id) => ({ name: `settings-${id}`, path: `/settings#${topicAnchor(id)}` })),
     { name: 'trash', path: '/trash' },
     { name: 'courses', path: '/courses' },
     ...(courseId ? courseRoutes(courseId) : []),

@@ -1,5 +1,6 @@
 <script lang="ts">
   /** When the Courses page suggests deleting students without a running course (issue #374); saves itself, empty means 24 months. */
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onDestroy, untrack } from "svelte";
   import { t, translate } from "#lib/i18n";
   import { capabilitiesStore, saveRosterReminder } from "#lib/stores/capabilities";
@@ -18,6 +19,7 @@
     message: () => translate("courses.form.failed"),
   });
   onDestroy(() => autosave.dispose());
+  useTopicPanel({ unsaved: () => ["error", "invalid"].includes($autosave.state) });
 </script>
 
 {#if $capabilitiesStore}

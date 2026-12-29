@@ -2,11 +2,20 @@ import type { Translations } from '../types';
 
 export const settings: Translations['settings'] = {
     pageTitle: 'Settings',
-    groups: {
-        general: 'General',
-        workspace: 'Workspace',
-        account: 'Account and privacy',
+    topic: 'Topic',
+    topics: {
+        features: 'Features',
+        grading: 'Grading and scans',
+        printing: 'LaTeX and printing',
+        storage: 'Storage and sharing',
+        courses: 'Courses',
+        display: 'Display',
+        signIn: 'Sign-in and security',
+        data: 'Data and privacy',
     },
+    unsaved: 'not saved',
+    unsavedIn: 'Not saved: {topics}',
+    layoutTemplatesHint: 'Layout templates are in the “Layout” step of each exam.',
     language: {
         heading: 'Language',
         description: 'Select the language of the user interface:',

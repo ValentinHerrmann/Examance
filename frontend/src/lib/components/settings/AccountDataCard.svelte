@@ -1,5 +1,6 @@
 <script lang="ts">
   // GDPR Art. 15/20: a machine-readable copy of what the server holds about the account. Student data is exported per student in the GDPR section, because only this browser can read it.
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { apiErrorMessage } from "#lib/api/client";
   import { accountExportFileName, exportAccountData } from "#lib/api/account";
   import { t } from "#lib/i18n";
@@ -15,6 +16,7 @@
 
   let busy = $state(false);
   let error = $state("");
+  useTopicPanel({ onLeave: () => (error = "") });
 
   async function download() {
     if (busy) return;

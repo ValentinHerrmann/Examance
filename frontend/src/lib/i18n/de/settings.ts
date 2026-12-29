@@ -1,10 +1,19 @@
 export const settings = {
     pageTitle: 'Einstellungen',
-    groups: {
-        general: 'Allgemein',
-        workspace: 'Arbeitsbereich',
-        account: 'Konto und Datenschutz',
+    topic: 'Thema',
+    topics: {
+        features: 'Funktionen',
+        grading: 'Korrektur und Scans',
+        printing: 'LaTeX und Druck',
+        storage: 'Speicher und Teilen',
+        courses: 'Kurse',
+        display: 'Darstellung',
+        signIn: 'Anmeldung und Sicherheit',
+        data: 'Daten und Datenschutz',
     },
+    unsaved: 'nicht gespeichert',
+    unsavedIn: 'Nicht gespeichert: {topics}',
+    layoutTemplatesHint: 'Vorlagen für das Layout finden Sie in jeder Prüfung im Schritt „Layout“.',
     language: {
         heading: 'Sprache',
         description: 'Sprache der Benutzeroberfläche auswählen:',

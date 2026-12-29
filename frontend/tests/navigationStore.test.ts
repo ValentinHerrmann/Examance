@@ -1,6 +1,29 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { isPublicPath, isUnlockPath, isGradeActivePath, studentLinkRepair, mayGuardLeave, resumeNavigation } from '../src/lib/stores/navigationStore';
+
+const guards = vi.hoisted(() => [] as ((nav: unknown) => void)[]);
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: (guard: (nav: unknown) => void) => guards.push(guard) }));
+
+import { isPublicPath, isUnlockPath, isGradeActivePath, studentLinkRepair, mayGuardLeave, registerNavigationGuard, resumeNavigation } from '../src/lib/stores/navigationStore';
+import { sessionStore } from '../src/lib/stores/session';
+
+describe('leave guard for unsaved changes', () => {
+  it('asks before another page, never for another anchor of the same page', () => {
+    registerNavigationGuard();
+    sessionStore.setDirty(true);
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const go = (from: string, to: string) => {
+      const cancel = vi.fn();
+      guards[0]({ cancel, from: { url: new URL(from, 'https://x.example') }, to: { url: new URL(to, 'https://x.example') } });
+      return cancel;
+    };
+    expect(go('/settings#topic-data', '/settings#topic-display')).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+    expect(go('/settings#topic-data', '/exams')).toHaveBeenCalled();
+    sessionStore.setDirty(false);
+    ask.mockRestore();
+  });
+});
 
 describe('navigationStore public path helpers', () => {
   it('identifies public paths correctly without an unlocked session', () => {

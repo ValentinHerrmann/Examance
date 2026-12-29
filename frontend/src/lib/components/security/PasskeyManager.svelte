@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import FactorCard from "./FactorCard.svelte";
   // Register and remove passkeys. A passkey without PRF signs in but cannot unlock data; "opens data" is read from the stored wraps, never from the registration-time `supports_prf` guess.
   import { untrack } from "svelte";
@@ -81,6 +82,7 @@
     }
   }
   let errorMsg = $state("");
+  useTopicPanel({ onLeave: () => { errorMsg = ""; noticeMsg = ""; } });
   let isWorking = $state(false);
   let confirmDialog: FactorConfirmDialog;
   const supported = isSupported();

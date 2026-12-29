@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Settings "AI agents (MCP)" (issue #361, docs/dev/agent_bridge.md): the connector download, client snippets (`ConnectorSnippets`) and the account's agent tokens with revoke (no confirmation, effective at once). */
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onMount } from "svelte";
   import { faDownload, faPlus, faRobot } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
@@ -17,6 +18,7 @@
   let list = $state.raw<AgentTokenList | null>(null);
   let loadError = $state("");
   let actionError = $state("");
+  useTopicPanel({ onLeave: () => (actionError = "") });
   let revoking = $state<string | null>(null);
   let bridgeAvailable = $state<boolean | null>(null);
   let dialog = $state<AgentTokenDialog>();

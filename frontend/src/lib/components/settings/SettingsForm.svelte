@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { STORAGE_MODES, type StorageMode } from "#lib/stores/storagePolicy";
   import { t, LOCALES, LOCALE_LABELS, type Locale, type TranslationKey } from "#lib/i18n";
   import { themePreference, setThemePreference, THEME_PREFERENCES } from "#lib/stores/theme";
@@ -55,6 +56,7 @@
   let drawnPages = $derived($capabilitiesStore?.previewDrawnPages !== false);
   let previewBusy = $state(false);
   let previewError = $state("");
+  useTopicPanel({ unsaved: () => !!previewError, onLeave: () => (previewError = "") });
 
   /** Gated: the tile switches only once the account saved the choice (the store follows the save). */
   async function setPreviewDrawn(next: boolean) {

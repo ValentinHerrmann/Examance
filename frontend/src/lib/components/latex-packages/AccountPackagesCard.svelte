@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { t, translate } from "#lib/i18n";
   import { Alert, Card, SaveStatus, Switch } from "#lib/components/ui";
@@ -65,6 +66,12 @@
 
   const autosave = createAutosave({ run: save });
   onDestroy(() => autosave.dispose());
+  useTopicPanel({
+    unsaved: () => !loadFailed && (!!error || ["error", "invalid"].includes($autosave.state)),
+    onLeave: () => {
+      if (!loadFailed) error = "";
+    },
+  });
 
   onMount(async () => {
     const [account, templateResult] = await Promise.allSettled([fetchAccountPackages(), getTemplatePackages()]);

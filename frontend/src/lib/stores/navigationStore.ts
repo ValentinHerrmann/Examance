@@ -8,7 +8,9 @@ import { toBase64url } from "#lib/crypto/aesGcm";
 
 /** Registers a navigation guard that warns about unsaved changes (sessionStore's isDirty flag). Call once at app init. */
 export function registerNavigationGuard(): void {
-  beforeNavigate(({ cancel }) => {
+  beforeNavigate(({ cancel, from, to }) => {
+    // Another anchor of the same page (settings topics) leaves nothing.
+    if (from && to && from.url.pathname === to.url.pathname && from.url.search === to.url.search && from.url.hash !== to.url.hash) return;
     const session = get(sessionStore);
     if (session.isDirty) {
       if (!confirm(translate("common.unsavedChangesConfirm"))) {

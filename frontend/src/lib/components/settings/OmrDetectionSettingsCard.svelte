@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onDestroy, untrack } from "svelte";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -92,6 +93,7 @@
 
   const autosave = createAutosave({ run: save });
   onDestroy(() => autosave.dispose());
+  useTopicPanel({ unsaved: () => ["error", "invalid"].includes($autosave.state), onLeave: () => (statusMsg = "") });
 
   function show(params: OmrDetectionParams) {
     draft = toDraft(params);

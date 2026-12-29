@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import FactorCard from "./FactorCard.svelte";
   /** The recovery code: not a sign-in factor, the last way back to the data. It is unrecoverable (server holds a wrap it cannot open), so only a replacement minted from the open vault is offered. */
   import { Alert, Button } from "#lib/components/ui";
@@ -19,6 +20,7 @@
   let { status, teacherId, onChanged }: Props = $props();
 
   let errorMsg = $state("");
+  useTopicPanel({ onLeave: () => (errorMsg = "") });
   let isWorking = $state(false);
   let freshCode: string | null = $state(null);
   let confirmDialog: FactorConfirmDialog;

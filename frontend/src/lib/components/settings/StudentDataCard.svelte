@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Settings "Student data" (GDPR Art. 15 and 17): loads every stored student and exports or erases one; each outcome shows in this card. */
+  import { useTopicPanel } from "#lib/settings/topicPanel.svelte";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import type { StudentRecord } from "#lib/db/schema";
@@ -20,6 +21,7 @@
   let loadError = $state("");
   let isErasing = $state(false);
   let notice = $state.raw<Notice | null>(null);
+  useTopicPanel({ onLeave: () => (notice = null) });
 
   onMount(async () => {
     await awaitSessionReady();
