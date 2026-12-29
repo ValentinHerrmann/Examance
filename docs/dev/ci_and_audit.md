@@ -4,6 +4,8 @@
 
 **Third-party actions are pinned to a full commit SHA** with the tag as a comment (`uses: docker/login-action@<sha> # v3.7.0`, SonarCloud S7637); GitHub's own `actions/*` keep their major tag. Downloads in Dockerfiles and scripts use `curl --proto '=https' --tlsv1.2` (S6506).
 
+**The backend's base image is pinned by tag and digest** (`python:3.12-slim@sha256:…`, both stages of `backend/Dockerfile`, issue #597), so a rebuild alone brings in no Debian security updates. Dependabot proposes the new digest monthly; by hand, take it from `docker buildx imagetools inspect python:3.12-slim` and change both `FROM` lines together. Keep the tag: without it Dependabot compares against `python:latest`. A new digest reinstalls TeX Live, so that build takes longer. Check the result with `trivy image --ignore-unfixed --severity CRITICAL,HIGH <image>`.
+
 The frontend `npm audit` gate is deliberately scoped to `--omit=dev`: the build toolchain (Vite / SvelteKit / Svelte) never ships to a browser, so a dev-server-only advisory must not block deploys. The full tree is still reported (non-blocking). `@sveltejs/kit` sits in `devDependencies` for that reason, as in the SvelteKit template.
 
 The `--omit=dev` tree is still not only shipped code: `@embedpdf/snippet`'s packages declare non-optional `svelte >=5` / `react` / `vue` peers, so npm counts Svelte (and its `devalue`) as "prod" although only the preact build is bundled.
