@@ -40,6 +40,8 @@
   const uid = $props.id();
   const bodyId = `expandable-card-${uid}`;
   let showPreview = $derived(!expanded && !!preview);
+  let rowTone = $derived(selected ? "bg-highlight" : "hover:bg-surface-sunken");
+  let closedCorners = $derived(expanded ? "" : "rounded-b-xl");
 
   let rowEl = $state<HTMLElement>();
   let titleEl = $state<HTMLElement>();
@@ -98,7 +100,7 @@
 
 <div class={row ? "" : "rounded-xl border border-line bg-surface-raised"}>
   <div
-    class="flex cursor-pointer items-start gap-2 px-3 transition-colors xl:gap-3 xl:px-4 {row ? `py-2 xl:py-2.5 ${selected ? 'bg-highlight' : 'hover:bg-surface-sunken'}` : `rounded-t-xl py-3 hover:bg-highlight xl:py-4 ${expanded ? '' : 'rounded-b-xl'}`}"
+    class="flex cursor-pointer items-start gap-2 px-3 transition-colors xl:gap-3 xl:px-4 {row ? `py-2 xl:py-2.5 ${rowTone}` : `rounded-t-xl py-3 hover:bg-highlight xl:py-4 ${closedCorners}`}"
     role="presentation"
     onclick={onToggle}
   >

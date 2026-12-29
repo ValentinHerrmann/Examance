@@ -26,9 +26,11 @@
   }
 
   let { count, hint = "", countText, total = 0, onSelectAll, selectAllLabel = "", reason = "", actions, end, bare = false, reveal = false }: Props = $props();
+
+  let frame = $derived(reveal ? "px-3 xl:px-4" : "rounded-md border border-line p-2");
 </script>
 
-<div class="flex flex-col gap-1 text-sm {bare ? '' : reveal ? 'px-3 xl:px-4' : 'rounded-md border border-line p-2'}">
+<div class="flex flex-col gap-1 text-sm {bare ? '' : frame}">
   <div class="flex flex-wrap items-center gap-2 {reveal ? 'min-h-8' : ''}" role="toolbar" aria-label={hint || selectAllLabel || countText || undefined}>
     {#if onSelectAll}
       <Checkbox
