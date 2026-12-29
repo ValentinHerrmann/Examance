@@ -11,8 +11,8 @@
       "key": "docs",
       "label": "Documentation",
       "color": "#3B82F6",
-      "files": 132,
-      "lines": 12037
+      "files": 282,
+      "lines": 22101
     },
     {
       "key": "backend_tests",
@@ -44,7 +44,7 @@
     }
   ],
   "total": {
-    "files": 2240,
-    "lines": 253122
+    "files": 2390,
+    "lines": 263186
   }
 }
