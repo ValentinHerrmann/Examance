@@ -61,10 +61,10 @@ export function nextStep(step: ExamStep, digitalGrading?: boolean, moduleOn?: Mo
     const steps = visibleExamSteps(moduleOn);
     const i = steps.findIndex((s) => s.step === step);
     if (i < 0) return null;
-    // The end of branch A (digital grading) skips branch B (paper grading) when they are alternatives.
+    // The end of branch A (digital grading) skips branch B (paper grading) when they are alternatives, except for an exam graded on paper, whose way is B.
     const branched = stepsBranch(moduleOn);
     let j = i + 1;
-    while (branched && j < steps.length && steps[i].branch === 'A' && steps[j].branch === 'B') j++;
+    while (branched && digitalGrading !== false && j < steps.length && steps[i].branch === 'A' && steps[j].branch === 'B') j++;
     // With paper grading (no scans) branch A is off: Print goes straight on to B.
     if (digitalGrading === false && steps[j]?.branch === 'A') {
         while (j < steps.length && steps[j].branch === 'A') j++;

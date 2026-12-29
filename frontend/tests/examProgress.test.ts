@@ -73,6 +73,13 @@ describe('paper grading (digitalGrading false)', () => {
     expect(nextStep('print')).toBe('scan');
   });
 
+  it('leads from the greyed-out scan branch to Paper grading, not past it', () => {
+    expect(nextStep('scan', false)).toBe('manual');
+    expect(nextStep('grade', false)).toBe('manual');
+    expect(nextStep('scan', true)).toBe('grade');
+    expect(nextStep('grade', true)).toBe('results');
+  });
+
   it('greys out the scan branch A, never the other steps', () => {
     const items = examNavItems('e1', '/exam/e1', false);
     expect(items).toHaveLength(EXAM_STEPS.length);
