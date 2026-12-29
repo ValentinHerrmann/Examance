@@ -51,6 +51,6 @@
   });
 </script>
 
-<section bind:this={section} aria-label={label} tabindex="-1" hidden={!open && !held} class="flex min-w-0 flex-col gap-4 outline-none">
+<section bind:this={section} aria-label={label} tabindex="-1" hidden={!open && !held} class="flex min-w-0 flex-col gap-4 focus-landing">
   {@render children()}
 </section>

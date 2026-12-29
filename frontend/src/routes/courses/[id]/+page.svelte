@@ -159,7 +159,7 @@
     {#if current.notes}<p class="mt-0 mb-4 text-sm whitespace-pre-line text-muted">{current.notes}</p>{/if}
 
     {#if imported}
-      <div bind:this={importedLine} tabindex="-1" class="mb-4 outline-none">
+      <div bind:this={importedLine} tabindex="-1" class="mb-4 focus-landing">
         <Alert severity="success" onDismiss={() => (imported = null)}>{$t("lms.students.import.done", imported)}</Alert>
       </div>
     {/if}

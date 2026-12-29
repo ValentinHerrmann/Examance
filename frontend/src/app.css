@@ -184,6 +184,11 @@ body {
   outline-offset: 2px;
 }
 
+/* A region that takes the focus only from code (after a topic change or a save), never by Tab: no ring around half the page. */
+.focus-landing:focus-visible {
+  outline: none;
+}
+
 /* Touch targets: coarse pointers (iPad, phones) get 44px on anything a finger
  * has to hit. Components add `pointer-coarse:min-h-11` where this element-level
  * rule does not reach (links styled as rows, custom controls). */

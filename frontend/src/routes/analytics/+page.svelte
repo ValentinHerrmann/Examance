@@ -262,7 +262,7 @@
     </Alert>
   {:else}
     {@const flaggedCount = exerciseStats.filter((e) => e.flaggedProblematic).length}
-    <div bind:this={content} tabindex="-1" class="min-w-0">
+    <div bind:this={content} tabindex="-1" class="min-w-0 focus-landing">
       <KpiSummaryBar
         examsCount={exams.length}
         {totalSubmissionsCount}
@@ -291,7 +291,7 @@
         </Card>
       {:else}
         <div class="flex min-w-0 flex-col gap-6">
-          <section id={QUALITY_ID} tabindex="-1" class="min-w-0">
+          <section id={QUALITY_ID} tabindex="-1" class="min-w-0 focus-landing">
             <ExerciseQualityTable
               {exerciseStats}
               {displayedExerciseStats}

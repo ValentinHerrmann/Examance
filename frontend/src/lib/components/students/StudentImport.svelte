@@ -184,7 +184,7 @@
         <p class="m-0 text-muted">{$t("courses.import.storedNote")}</p>
       </div>
     {/if}
-    {#if error}<p bind:this={errorLine} tabindex="-1" class="m-0 text-sm text-danger-fg outline-none" role="alert">{error}</p>{/if}
+    {#if error}<p bind:this={errorLine} tabindex="-1" class="m-0 text-sm text-danger-fg focus-landing" role="alert">{error}</p>{/if}
     {#if pending && !onClose}
       <div class="flex flex-wrap gap-2">
         {@render buttons("sm")}

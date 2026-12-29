@@ -68,7 +68,7 @@
     scrollToAnchor(card.id);
     if (!focus) return;
     card.tabIndex = -1;
-    card.classList.add("outline-none");
+    card.classList.add("focus-landing");
     card.focus({ preventScroll: true });
   }
 
