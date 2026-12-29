@@ -22,7 +22,7 @@ vi.mock('../../src/lib/repositories/studentRepository', () => ({ studentReposito
 vi.mock('../../src/lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn() }));
 
 const { default: StudentImport } = await import('../../src/lib/components/students/StudentImport.svelte');
-const { applyCourseImport, asListRow, membersOf } = await import('../../src/lib/courses/courseRoster');
+const { applyCourseImport, membersOf } = await import('../../src/lib/courses/courseRoster');
 type Apply = (plan: Parameters<typeof applyCourseImport>[1], progress: Parameters<typeof applyCourseImport>[4]) => Promise<void>;
 
 const members = () => membersOf('c1', { students: [...store.students.values()] as RosterStudentRecord[], enrolments: [...store.enrolments.values()] as EnrolmentRecord[] });
@@ -42,11 +42,11 @@ async function paste(text: string) {
   await fireEvent.click(button('lms.paste.apply'));
 }
 
-function open() {
+function open(extra: { onClose?: () => void; apply?: Apply } = {}) {
   const onImported = vi.fn();
   const apply: Apply = (plan, progress) => applyCourseImport('c1', plan, members(), null, progress);
-  const refresh = async (): Promise<void> => view.rerender({ students: members().map(asListRow) });
-  const view: { rerender: (props: object) => Promise<void> } = render(StudentImport, { props: { students: members().map(asListRow), apply, refresh, intro: '', storedNote: '', onImported } });
+  const refresh = async (): Promise<void> => view.rerender({ members: members() });
+  const view: { rerender: (props: object) => Promise<void> } = render(StudentImport, { props: { members: members(), apply, refresh, onImported, ...extra } });
   return { view, onImported };
 }
 
@@ -62,8 +62,69 @@ describe('StudentImport after a partial failure', () => {
     expect(onImported).not.toHaveBeenCalled();
 
     await fireEvent.click(button('lms.students.import.apply'));
-    await vi.waitFor(() => expect(onImported).toHaveBeenCalled());
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith({ add: 3, update: 0 }));
     expect(members().map((m) => m.student.studentName).sort()).toEqual(['Berg, Anna', 'Muster, Max', 'Zett, Zoe']);
     expect(store.students.size).toBe(3);
+  });
+});
+
+describe('StudentImport as a dialog', () => {
+  const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
+  const dialogTitle = () => screen.queryByRole('alertdialog', { name: translate('lms.students.import.discardTitle') });
+
+  it('closes at once while nothing was entered, with the focus on the dialog', async () => {
+    const onClose = vi.fn();
+    open({ onClose });
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+    await escape();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('asks before a pasted list is lost', async () => {
+    const onClose = vi.fn();
+    open({ onClose });
+    await paste('Berg, Anna');
+    await escape();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialogTitle()).toBeTruthy();
+    await fireEvent.click(button('lms.students.import.keepEditing'));
+    expect(dialogTitle()).toBeNull();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Berg, Anna');
+    await escape();
+    await fireEvent.click(button('lms.students.import.discard'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stays open while it saves', async () => {
+    const onClose = vi.fn();
+    let finish = () => {};
+    const { onImported } = open({ onClose, apply: () => new Promise((resolve) => (finish = resolve)) });
+    await paste('Berg, Anna');
+    await fireEvent.click(button('lms.students.import.apply'));
+    await escape();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialogTitle()).toBeNull();
+    finish();
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalled());
+  });
+
+  it('keeps the pasted text while another source is shown', async () => {
+    open({ onClose: vi.fn() });
+    await paste('Berg, Anna');
+    await fireEvent.click(screen.getByRole('tab', { name: translate('lms.students.import.sourceFile') }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await fireEvent.click(screen.getByRole('tab', { name: translate('lms.students.import.sourcePaste') }));
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Berg, Anna');
+  });
+
+  it('names who is missing from the list and who is on it although they left', async () => {
+    for (const [id, name, leftOn] of [['a', 'Berg, Anna'], ['m', 'Muster, Max'], ['z', 'Zett, Zoe', '2020-01-01']]) {
+      store.students.set(id, { id, studentName: name, stickerRaw: `${name}_${id}` });
+      store.enrolments.set(id, { id, courseId: 'c1', studentId: id, leftOn });
+    }
+    open({ onClose: vi.fn() });
+    await paste('Berg, Anna\nZett, Zoe');
+    expect(screen.getByText(translate('lms.students.import.missing', { count: 1, names: 'Muster, Max' }))).toBeTruthy();
+    expect(screen.getByText(translate('lms.students.import.left', { names: 'Zett, Zoe' }))).toBeTruthy();
   });
 });

@@ -11,7 +11,7 @@ vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, ros
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
 vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn() }));
 
-const { applyCourseImport, asListRow, membersOf, newImportProgress, planCourseImport, restartProgress } = await import('#lib/courses/courseRoster');
+const { applyCourseImport, asListRow, importMismatches, membersOf, newImportProgress, planCourseImport, restartProgress } = await import('#lib/courses/courseRoster');
 const { planImport, resolveImport } = await import('#lib/students/classList');
 
 const row = (name: string, extra: Partial<Contact> = {}): Contact => ({ name, id: null, email: null, source: 'list', ...extra });
@@ -97,5 +97,17 @@ describe('a class-list import repeated after a partial failure', () => {
     const twice = row('Berg, Anna', { id: '4711', source: 'mebis' });
     await importTwice([twice, { ...twice }, row('Zett, Zoe', { source: 'mebis' })], 3);
     expect(names()).toEqual(['Berg, Anna', 'Zett, Zoe']);
+  });
+});
+
+describe('importMismatches', () => {
+  it('counts same-name students as missing only once their row is decided', async () => {
+    const both = [row('Muster, Max'), row('Muster, Max')];
+    await applyCourseImport('c1', planImport([], both), [], null);
+    const [one, two] = members();
+    const plan = planImport(rows(), [row('Muster, Max')]);
+    expect(importMismatches(plan, members(), [''])).toEqual({ missing: [], left: [] });
+    expect(importMismatches(plan, members(), [one.student.id]).missing).toEqual([two]);
+    expect(importMismatches(plan, members(), ['new']).missing).toHaveLength(2);
   });
 });

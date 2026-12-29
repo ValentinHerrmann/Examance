@@ -45,6 +45,7 @@
   let history = $state.raw<CourseMember | null>(null);
   let confirm = $state.raw<{ kind: RosterAction; members: CourseMember[] } | null>(null);
   let busy = $state(false);
+  let anyLeft = $derived(members.some((m) => !isActive(m.enrolment)));
   let error = $state("");
 
   const key = () => get(sessionStore).sessionKey;
@@ -91,7 +92,7 @@
 <div class="flex min-w-0 flex-col gap-3">
   {#if error}<Alert severity="danger" onDismiss={() => (error = "")}>{error}</Alert>{/if}
   {#if members.length === 0}
-    <EmptyState icon={faUsers} level="h2" title={$t("courses.roster.emptyTitle")} description={$t("courses.roster.emptyBody")} />
+    <EmptyState icon={faUsers} level="h2" title={$t("courses.roster.emptyTitle")} />
   {:else}
     {#if !readonly}
       <SelectionToolbar bare count={chosen.length} total={members.length} onSelectAll={(on) => (on ? selection.set(members.map((m) => m.student.id)) : selection.clear())} selectAllLabel={$t("lms.students.selection", { count: 0 })} countText={$t("lms.students.selection", { count: chosen.length })}>
@@ -115,16 +116,18 @@
       onEdit={(row) => { const m = memberOf.get(row.pseudonymHmac); if (m) editing = [m]; }}
       rowClass={(row) => (isActive(memberOf.get(row.pseudonymHmac)?.enrolment ?? {}) ? "" : "text-muted")}
     >
-      {#snippet extraHead()}<th>{$t("courses.roster.colStatus")}</th>{/snippet}
+      {#snippet extraHead()}{#if anyLeft}<th>{$t("courses.roster.colStatus")}</th>{/if}{/snippet}
       {#snippet extraCells(row)}
         {@const m = memberOf.get(row.pseudonymHmac)}
-        <td class="whitespace-nowrap">
-          {#if !m || isActive(m.enrolment)}
-            <Badge severity="success" size="xs">{$t("courses.roster.active")}</Badge>
-          {:else}
-            <Badge severity="secondary" size="xs" title={m.enrolment.leftNote}>{$t("courses.roster.leftOn", { date: $fmt.date(m.enrolment.leftOn ?? "") })}</Badge>
-          {/if}
-        </td>
+        {#if anyLeft}
+          <td class="whitespace-nowrap">
+            {#if !m || isActive(m.enrolment)}
+              {$t("courses.roster.active")}
+            {:else}
+              <Badge severity="secondary" size="xs" title={m.enrolment.leftNote}>{$t("courses.roster.leftOn", { date: $fmt.date(m.enrolment.leftOn ?? "") })}</Badge>
+            {/if}
+          </td>
+        {/if}
       {/snippet}
       {#snippet rowActions(row)}
         {@const m = memberOf.get(row.pseudonymHmac)}

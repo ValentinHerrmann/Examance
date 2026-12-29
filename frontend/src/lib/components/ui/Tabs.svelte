@@ -36,6 +36,29 @@
 
   let list: HTMLElement | undefined = $state();
 
+  /** Brings the selected tab into the strip's visible part; only the strip scrolls, never the page (`scrollIntoView` would). */
+  function showSelected() {
+    const tab = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!list || !tab) return;
+    const strip = list.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    if (box.left < strip.left || box.width > strip.width) list.scrollLeft += box.left - strip.left;
+    else if (box.right > strip.right) list.scrollLeft += box.right - strip.right;
+  }
+
+  $effect(() => {
+    void [value, items.length];
+    showSelected();
+  });
+
+  // Turning a tablet or a button appearing beside the strip can cover the tab again.
+  $effect(() => {
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(showSelected);
+    observer.observe(list);
+    return () => observer.disconnect();
+  });
+
   function select(id: string) {
     value = id;
     onChange?.(id);

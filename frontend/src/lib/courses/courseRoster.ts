@@ -9,7 +9,7 @@ import { randomCode } from '#lib/utils/randomCode';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 import { newTrashGroup } from '#lib/trash/group';
 import { eraseRosterStudent } from '#lib/gdpr/rosterSubject';
-import { today } from './enrolment';
+import { isActive, today } from './enrolment';
 
 export interface CourseMember {
   enrolment: EnrolmentRecord;
@@ -133,6 +133,16 @@ export async function addTypedStudent(courseId: string, row: StudentRecord, memb
   const student = withRowFields(base, row);
   await rosterStudentRepository.save(student, key);
   await enrol(courseId, student, members, key);
+}
+
+/** Who a list leaves open, for the preview only: students in the course it does not name, and students who left but are on it. *picks* are the answers for `plan.ambiguous`; while one is open, its candidates count as neither. */
+export function importMismatches(plan: ImportPlan, members: readonly CourseMember[], picks: readonly string[]): { missing: CourseMember[]; left: CourseMember[] } {
+  const named = new Set([...plan.matched, ...picks]);
+  const open = new Set(plan.ambiguous.flatMap((a, i) => (picks[i] ? [] : a.students.map((s) => s.pseudonymHmac))));
+  return {
+    missing: members.filter((m) => isActive(m.enrolment) && !named.has(m.student.id) && !open.has(m.student.id)),
+    left: members.filter((m) => !isActive(m.enrolment) && named.has(m.student.id)),
+  };
 }
 
 /** What one list has written so far, kept over failed attempts so a retry creates nobody twice. */

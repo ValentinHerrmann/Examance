@@ -20,6 +20,8 @@ export interface ImportPlan {
   add: Contact[];
   /** Existing students and what the list changes on them (marked as listed too). */
   update: { student: StudentRecord; changes: Partial<StudentRecord> }[];
+  /** Keys of the existing students the list names, changed or not. */
+  matched: Set<string>;
   /** Existing students the list confirms without a change. */
   unchanged: number;
   /** Artemis usernames of matched students by pseudonym key; only course students store them (issue #387). */
@@ -35,6 +37,7 @@ const idField = (contact: Contact): 'mebisId' | 'artemisId' | null => ID_FIELD[c
 
 /** Adds what *contact* changes on *student* to *plan*. */
 function planMatch(plan: ImportPlan, student: StudentRecord, contact: Contact): void {
+  plan.matched.add(student.pseudonymHmac);
   if (contact.login) plan.logins.set(student.pseudonymHmac, contact.login);
   const changes: Partial<StudentRecord> = {};
   if (contact.email && contact.email !== student.email) changes.email = contact.email;
@@ -53,7 +56,7 @@ export function planImport(students: readonly StudentRecord[], contacts: readonl
   const settledIds = new Set([...decided.keys()].flatMap((c) => (c.id ? [contactIdKey(c.source, c.id)] : [])));
   const open = contacts.filter((c) => !decided.has(c) && !(c.id && settledIds.has(contactIdKey(c.source, c.id))));
   const { matches, ambiguous, unmatchedContacts } = matchContacts(students.filter((s) => !taken.has(s.pseudonymHmac)), open);
-  const plan: ImportPlan = { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update: [], unchanged: 0, logins: new Map(), ambiguous, order: contacts };
+  const plan: ImportPlan = { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update: [], matched: new Set(), unchanged: 0, logins: new Map(), ambiguous, order: contacts };
   for (const { student, contact } of matches) planMatch(plan, student, contact);
   for (const [contact, student] of decided) {
     if (student) planMatch(plan, student, contact);
@@ -71,7 +74,7 @@ function sortAdded(plan: ImportPlan): ImportPlan {
 
 /** The plan with the teacher's pick for each `ambiguous` row: *picks[i]* is the chosen student's `pseudonymHmac`, or null for a new student; a student picked twice counts once (the UI forbids it). */
 export function resolveImport(plan: ImportPlan, picks: readonly (string | null | undefined)[]): ImportPlan {
-  const next: ImportPlan = { ...plan, add: [...plan.add], update: [...plan.update], logins: new Map(plan.logins), ambiguous: [] };
+  const next: ImportPlan = { ...plan, add: [...plan.add], update: [...plan.update], matched: new Set(plan.matched), logins: new Map(plan.logins), ambiguous: [] };
   const taken = new Set<string>();
   plan.ambiguous.forEach(({ contact, students }, i) => {
     const student = students.find((s) => s.pseudonymHmac === picks[i] && !taken.has(s.pseudonymHmac));
