@@ -1,14 +1,20 @@
 ## What's Changed
-* Many fixes for rare edge cases of lost, overwritten, or wrongly deleted grading data in https://github.com/ValentinHerrmann/Examance/pull/447
-* When two devices change the same points, Examance asks which version to keep in https://github.com/ValentinHerrmann/Examance/pull/576
-* Points and marks written by an AI agent wait for your confirmation more reliably in https://github.com/ValentinHerrmann/Examance/pull/568
-* Wrong multiple-choice answers never score below 0 points in https://github.com/ValentinHerrmann/Examance/pull/447
-* Single grades in the gradebook are always whole grades (2.5 becomes 2, 2.7 becomes 3) in https://github.com/ValentinHerrmann/Examance/pull/515
-* Titles and exam headers print exactly as typed; LaTeX in them is now a switch per exam, so please check the preview before you print again in https://github.com/ValentinHerrmann/Examance/pull/447
-* Importing a backup brings back all course details, such as the grading scheme and seating plans, in https://github.com/ValentinHerrmann/Examance/pull/590
-* Send up to 250 result e-mails per day and continue a stopped class mail in https://github.com/ValentinHerrmann/Examance/pull/553
-* Changing your password or removing a sign-in factor signs out your other devices in https://github.com/ValentinHerrmann/Examance/pull/552
-* The server no longer logs single requests or IP addresses in https://github.com/ValentinHerrmann/Examance/pull/550
-* Better keyboard and screen-reader support in https://github.com/ValentinHerrmann/Examance/pull/506
 
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.7...0.11.0
+**In short:** Examance looks calmer and more modern, works better on tablets and phones, and imports class lists without creating duplicate students. German texts now use "du".
+
+### Highlights
+* **A softer, more modern look** in light and dark mode. The exam list, overview, results and grading pages are tidier and now fit tablets and phones by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/596
+* **Easier to find your way around:** settings are sorted by topic, each exam step has one main button, courses show the student list first, and exporting is simpler. **Importing a class list never creates the same student twice** by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/595
+* **More comfortable grading on tablets and phones:** the full exam title stays visible while you grade. Grades under "Grenzfälle" (borderline cases) are easier to read, and dark mode is much less blue. **German texts now address you as "du"** in the app, the guide and e-mails by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/600
+* **Less clutter and a new logo:** fewer coloured tags and boxes, plainer texts, and correct singular and plural by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/592
+
+### Security
+* **Security updates for the server's system software**, now refreshed every month (#597) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/598
+* **Security updates for the server's cache service** and the development tools by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/605
+
+### Behind the scenes (nothing changes for you)
+* New design and usability review tools for development by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/594
+* Routine update of 3 tools used to build and test Examance by @dependabot[bot] in https://github.com/ValentinHerrmann/Examance/pull/599
+
+
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.11.0...0.11.1
