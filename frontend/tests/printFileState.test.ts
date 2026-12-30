@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { printFilesState, printFileState } from '../src/lib/exam/printFileState';
+import { madeWithOtherSettings, printFilesState, printFileState } from '../src/lib/exam/printFileState';
 
 const facts = { inHand: false, outdated: false, marked: false, hadOlder: false };
 
@@ -19,5 +19,18 @@ describe('state of a print file', () => {
     expect(printFilesState(['current', 'missing'])).toBe('partly');
     expect(printFilesState(['current', 'stale', 'missing'])).toBe('stale');
     expect(printFilesState(['missing', 'missing'])).toBe('missing');
+  });
+});
+
+describe('madeWithOtherSettings', () => {
+  it('compares only the print settings of an imposed sheet, not its compile', () => {
+    const by = { settings: 'exam:impose:0' };
+    expect(madeWithOtherSettings('exam:impose:0:1:', 'exam:impose:0:2:', by)).toBe(false);
+    expect(madeWithOtherSettings('exam:impose:0:1:', 'exam:impose:2:1:', { settings: 'exam:impose:2' })).toBe(true);
+  });
+
+  it('counts another sticker choice, but not another content', () => {
+    expect(madeWithOtherSettings('qr:1:s1:keys', 'qr:1:s1:plain', { stamp: 's1' })).toBe(true);
+    expect(madeWithOtherSettings('qr:1:s1:keys', 'qr:1:s2:keys', { stamp: 's2' })).toBe(false);
   });
 });

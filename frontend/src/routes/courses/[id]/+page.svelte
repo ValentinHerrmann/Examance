@@ -21,6 +21,7 @@
   import { examRepository } from "#lib/repositories/examRepository";
   import type { ImportPlan } from "#lib/students/classList";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
+  import { askConfirm } from "#lib/stores/appDialogs";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { compareText } from "#lib/utils/listSort";
   import { courseHref, examHref, studentsHref } from "#lib/utils/links";
@@ -90,8 +91,11 @@
 
   const setArchived = (on: boolean) => act(async () => {
     if (!course) return;
+    // An archived course has no import, so a list still open there would be lost.
+    if (on && importActive && !(await askConfirm($t("lms.students.import.discardMessage"), { title: $t("lms.students.import.discardTitle"), confirmText: $t("lms.students.import.discard"), severity: "danger" }))) return;
     await courseRepository.update(course, (stored) => ({ ...stored, archivedAt: on ? new Date().toISOString() : null }), key());
     await reload();
+    importActive = false;
   });
 
   const removeCourse = () => act(async () => {
