@@ -6,7 +6,7 @@ import { get, writable } from 'svelte/store';
 import { translate } from '../../src/lib/i18n';
 import type { CourseRecord, EnrolmentRecord, RosterStudentRecord } from '../../src/lib/db/schema';
 
-const store = vi.hoisted(() => ({ course: { id: 'c1', title: '10a' } as unknown, students: [] as unknown[], enrolments: [] as unknown[], failOnce: '' }));
+const store = vi.hoisted(() => ({ course: { id: 'c1', title: '10a' } as unknown, students: [] as unknown[], enrolments: [] as unknown[], failOnce: '', hold: null as Promise<void> | null }));
 const put = (rows: unknown[], row: { id: string }) => [...rows.filter((r) => (r as { id: string }).id !== row.id), row];
 
 vi.mock('$app/state', () => ({ page: { params: { id: 'c1' }, url: new URL('https://example.test/courses/c1') } }));
@@ -21,6 +21,7 @@ vi.mock('../../src/lib/repositories/rosterRepository', () => ({
   rosterStudentRepository: {
     getAll: async () => store.students,
     save: async (s: RosterStudentRecord) => {
+      await store.hold;
       if (s.studentName === store.failOnce) {
         store.failOnce = '';
         throw new Error('offline');
@@ -40,7 +41,7 @@ const noButton = (key: Key) => expect(screen.queryByRole('button', { name: trans
 const pasteTab = () => screen.queryByRole('tab', { name: translate('lms.students.import.sourcePaste') });
 
 beforeEach(() => {
-  Object.assign(store, { course: { id: 'c1', title: '10a' }, students: [], enrolments: [], failOnce: '' });
+  Object.assign(store, { course: { id: 'c1', title: '10a' }, students: [], enrolments: [], failOnce: '', hold: null });
   document.body.innerHTML = '<div class="app-main"></div>';
 });
 afterEach(cleanup);
@@ -100,6 +101,23 @@ describe('course page: the class-list import', () => {
     await archive(true);
     await vi.waitFor(() => expect(pasteTab()).toBeNull());
     expect((store.course as CourseRecord).archivedAt).toBeTruthy();
+  });
+
+  it('locks archiving, deleting and the move while the list is saved (regression)', async () => {
+    let finish = () => {};
+    store.hold = new Promise((resolve) => (finish = resolve));
+    render(CoursePage);
+    await vi.waitFor(() => expect(pasteTab()).toBeTruthy());
+    await fireEvent.click(pasteTab()!);
+    await fireEvent.input(screen.getByRole('textbox'), { target: { value: 'Berg, Anna' } });
+    await fireEvent.click(button('lms.paste.apply'));
+    await fireEvent.click(button('lms.students.import.apply'));
+    await fireEvent.click(button('courses.detail.more'));
+    const items = () => (['archive', 'delete', 'rollover'] as const).map((k) => screen.getByRole<HTMLButtonElement>('menuitem', { name: translate(`courses.detail.${k}`) }));
+    expect(items().map((i) => i.disabled || i.getAttribute('aria-disabled') === 'true')).toEqual([true, true, true]);
+    finish();
+    await screen.findByText(translate('lms.students.import.done', { add: 1, update: 0 }));
+    expect(items().map((i) => i.disabled || i.getAttribute('aria-disabled') === 'true')).toEqual([false, false, false]);
   });
 
   it('is not offered in an archived course', async () => {

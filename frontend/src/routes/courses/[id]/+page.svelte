@@ -44,6 +44,9 @@
   let imported = $state<{ add: number; update: number } | null>(null);
   let importedLine: HTMLElement | undefined = $state();
   let busy = $state(false);
+  /** A class list is being written: archiving, deleting or moving the course now would not stop it. */
+  let savingImport = $state(false);
+  let menuLocked = $derived(busy || savingImport);
   let actionError = $state("");
   const guard = createLoadGuard();
 
@@ -106,7 +109,14 @@
     await goto("/courses");
   });
 
-  const importPlan = (plan: ImportPlan, progress: ImportProgress) => applyCourseImport(courseId, plan, members, key(), progress);
+  async function importPlan(plan: ImportPlan, progress: ImportProgress) {
+    savingImport = true;
+    try {
+      await applyCourseImport(courseId, plan, members, key(), progress);
+    } finally {
+      savingImport = false;
+    }
+  }
 
   /** The reload after a failed import: another failure must not replace the page and lose the list; the retry works from the import's own progress. */
   async function refreshRoster(): Promise<boolean> {
@@ -154,15 +164,15 @@
 >
   {#snippet actions()}
     <Menu label={$t("courses.detail.more")} icon={actionIcons.more} align="end">
-      <MenuItem icon={actionIcons.edit} disabled={busy} onSelect={() => (editing = true)}>{$t("courses.detail.edit")}</MenuItem>
+      <MenuItem icon={actionIcons.edit} disabled={menuLocked} onSelect={() => (editing = true)}>{$t("courses.detail.edit")}</MenuItem>
       <!-- A course over several school years ends with them (Oberstufe, issue #408): no next year to move into. -->
-      {#if !readonly && course && courseSpan(course) === 1}<MenuItem icon={faForward} disabled={busy} onSelect={() => (rolling = true)}>{$t("courses.detail.rollover")}</MenuItem>{/if}
+      {#if !readonly && course && courseSpan(course) === 1}<MenuItem icon={faForward} disabled={menuLocked} onSelect={() => (rolling = true)}>{$t("courses.detail.rollover")}</MenuItem>{/if}
       {#if readonly}
-        <MenuItem icon={actionIcons.unarchive} disabled={busy} onSelect={() => setArchived(false)}>{$t("courses.detail.unarchive")}</MenuItem>
+        <MenuItem icon={actionIcons.unarchive} disabled={menuLocked} onSelect={() => setArchived(false)}>{$t("courses.detail.unarchive")}</MenuItem>
       {:else}
-        <MenuItem icon={actionIcons.archive} disabled={busy} onSelect={() => setArchived(true)}>{$t("courses.detail.archive")}</MenuItem>
+        <MenuItem icon={actionIcons.archive} disabled={menuLocked} onSelect={() => setArchived(true)}>{$t("courses.detail.archive")}</MenuItem>
       {/if}
-      <MenuItem icon={actionIcons.delete} danger disabled={busy} onSelect={() => (deleting = true)}>{$t("courses.detail.delete")}</MenuItem>
+      <MenuItem icon={actionIcons.delete} danger disabled={menuLocked} onSelect={() => (deleting = true)}>{$t("courses.detail.delete")}</MenuItem>
     </Menu>
   {/snippet}
   {#snippet children(current)}
