@@ -20,6 +20,9 @@ services:
   redis:
     image: redis:8.2-alpine
     restart: unless-stopped
+    # As in deploy/docker-compose.deploy.yml: no bundled modules.
+    tmpfs:
+      - /usr/local/lib/redis/modules:ro,size=64k
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:

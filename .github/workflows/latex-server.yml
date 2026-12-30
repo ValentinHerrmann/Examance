@@ -82,5 +82,7 @@ jobs:
           test "$(stack exec -T latex cat /proc/1/comm)" = tini
           stack exec -T latex sh /app/latex-warmup/warmup.sh
           stack exec -T backend python -m app.cli --help >/dev/null
+          # No module loaded from a file; vector sets are built into Redis itself and have no path.
+          stack exec -T redis redis-cli --json module list | jq -e 'all(.[]; .path == "")'
           # The development stack starts the API the same way.
           SECRET_KEY=x POSTGRES_PASSWORD=x docker compose -f docker-compose.yml config --format json | jq -e '.services.backend.entrypoint == []'

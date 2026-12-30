@@ -10,7 +10,7 @@
 - `gosu` in every Postgres image (17 and 18 too) is built with an old Go version, so each Go standard library CVE is listed, critical ones included. The binary contains none of the affected functions; its maintainers rebuild only for findings that `govulncheck` confirms ([policy](https://github.com/tianon/gosu/blob/master/SECURITY.md)).
 - BusyBox (`wget`, `httpd`, crafted awk or shell scripts) and krb5 (`kadmind`): we run none of these on foreign input.
 
-**Redis stays on 8.2 for now**: it has long-term support (until September 2030) and writes the same snapshot format as 7.4 (RDB 12; loading was tested in both directions), so a rollback or an older PR on the shared preview still starts. 8.12 writes a newer format that 7.4 cannot read.
+**Redis stays on 8.2 for now**: it has long-term support (until September 2030) and writes the same snapshot format as 7.4 (RDB 12; loading was tested in both directions), so a rollback or an older PR on the shared preview still starts. 8.12 writes a newer format that 7.4 cannot read. The 8.x images load four bundled modules (search, JSON, time series, Bloom filters) at every start; an empty `tmpfs` over their directory in both compose files keeps them out, and `latex-server.yml` checks it. Vector sets are compiled into Redis 8 and cannot be left out this way. Their files stay in the image, so a scanner may still list them.
 
 The frontend `npm audit` gate is deliberately scoped to `--omit=dev`: the build toolchain (Vite / SvelteKit / Svelte) never ships to a browser, so a dev-server-only advisory must not block deploys. The full tree is still reported (non-blocking). `@sveltejs/kit` sits in `devDependencies` for that reason, as in the SvelteKit template.
 
