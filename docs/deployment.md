@@ -84,7 +84,7 @@ flowchart TB
   subgraph P["docker compose -p examance-prod"]
     PB["backend<br/>127.0.0.1:8000"]
     PD["db · postgres:16<br/>examance-prod_pg_data"]
-    PR2["redis:7"]
+    PR2["redis:8.2"]
     PC["retention-cron<br/>daily sweep"]
     PB --> PD
     PB --> PR2
@@ -94,7 +94,7 @@ flowchart TB
   subgraph V["docker compose -p examance-preview"]
     VB["backend<br/>127.0.0.1:8001"]
     VD["db · postgres:16<br/>examance-preview_pg_data"]
-    VR["redis:7"]
+    VR["redis:8.2"]
     VC["retention-cron<br/>daily sweep"]
     VB --> VD
     VB --> VR

@@ -69,9 +69,12 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.2-alpine
     restart: unless-stopped
     # Deliberately no `ports:` — rate-limit counters are internal state.
+    # Empty: the image would load search, JSON and other modules that Examance does not use.
+    tmpfs:
+      - /usr/local/lib/redis/modules:ro,size=64k
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

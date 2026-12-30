@@ -58,7 +58,7 @@ the placeholders below must be completed before this agreement is signed.
 | :--- | :--- | :--- | :--- |
 | Cloudflare, Inc. (Cloudflare Pages) | Hosting and delivery of the web interface | USA, with EU edge locations | EU–US Data Privacy Framework and/or SCCs — verify current status and record the transfer impact assessment |
 | *[Database hosting provider]* | PostgreSQL 16 — encrypted payloads at rest | *[country]* | *[none required if EU/EEA]* |
-| *[Cache hosting provider]* | Redis 7 — rate-limit counters | *[country]* | *[none required if EU/EEA]* |
+| *[Cache hosting provider]* | Redis 8 — rate-limit counters | *[country]* | *[none required if EU/EEA]* |
 | *[Mail (SMTP) provider]* | Delivery of account mails (registration confirmation, invitation, approval, rejection, password reset); sees the recipient address and the mail content | *[country]* | *[none required if EU/EEA]* |
 
 4.3 **Third-country transfers.** The web interface is delivered by a
