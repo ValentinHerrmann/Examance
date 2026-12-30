@@ -26,3 +26,9 @@ export function printFilesState(states: readonly PrintFileState[]): PrintFilesSt
   if (states.every((s) => s === "current")) return "current";
   return states.includes("current") ? "partly" : "missing";
 }
+
+/** Whether a file made for the current content no longer fits the print settings. *settings*: only the key's settings part counts, for a file whose key names its compile, not the content. */
+export function madeWithOtherSettings(made: string, wanted: string, by: { stamp: string } | { settings: string }): boolean {
+  if (made === wanted) return false;
+  return "settings" in by ? !made.startsWith(`${by.settings}:`) : made.includes(`:${by.stamp}`);
+}

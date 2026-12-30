@@ -8,6 +8,8 @@
     /** Accessible name; defaults to the visible `label`. */
     ariaLabel?: string | undefined;
     label?: string | undefined;
+    /** `sm`: a small label for tight bars. */
+    size?: "sm" | "base";
     onChange?: ((checked: boolean) => void) | undefined;
     /** For a state saved asynchronously: the click only asks, and the switch follows `checked` once the caller commits, so a failed save shows the old state (#472). Replaces `onChange`. */
     onRequest?: (checked: boolean) => void;
@@ -20,6 +22,7 @@
     id = undefined,
     ariaLabel = undefined,
     label = undefined,
+    size = "base",
     onChange = undefined,
     onRequest = undefined,
     class: className = "",
@@ -57,5 +60,5 @@
       ></span>
     </span>
   </button>
-  {#if label}<span class="text-base text-content">{label}</span>{/if}
+  {#if label}<span class="{size === 'sm' ? 'text-xs' : 'text-base'} text-content">{label}</span>{/if}
 </span>

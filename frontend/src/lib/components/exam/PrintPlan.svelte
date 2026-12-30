@@ -19,7 +19,7 @@
   import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser } from "@fortawesome/free-solid-svg-icons";
   import { downloadBlob } from "#lib/utils/download";
   import { createPrintFiles, type SavedFile } from "#lib/exam/printFiles.svelte";
-  import { printFilesState, printFileState, type PrintFileState } from "#lib/exam/printFileState";
+  import { madeWithOtherSettings, printFilesState, printFileState, type PrintFileState } from "#lib/exam/printFileState";
   import { printReadiness } from "#lib/exam/printReadiness";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
@@ -199,10 +199,10 @@
   /** The file held here was made for the current content, but the print settings (sticker choice, count) changed since. */
   function outdated(job: PrintJobId): boolean {
     const file = jobPdf[job];
-    if (!file || !stamps || file.key === fileKey(job)) return false;
-    // One version's imposed sheet names the compile, not the content: only its print settings are compared.
-    if (job === "exam" && !multi) return !file.key.startsWith(`${printFileKey("exam", booklet, stickers, "empty", print.bookletOffsetMm)}:`);
-    return file.key.includes(`:${stamps[job]}`);
+    if (!file || !stamps) return false;
+    // One version's imposed sheet names the compile, not the content.
+    const by = job === "exam" && !multi ? { settings: printFileKey("exam", booklet, stickers, "empty", print.bookletOffsetMm) } : { stamp: stamps[job] };
+    return madeWithOtherSettings(file.key, fileKey(job), by);
   }
 
   const marked = (job: PrintJobId) => !!stamps && printMadeValid(cs?.checks, job, stamps);

@@ -1,6 +1,6 @@
 export const about = {
     title: 'Examance kennenlernen',
-    subtitle: 'Die Poster zeigen, was Examance kann, wie die Oberfläche aussieht und wie Ihre Daten geschützt sind.',
+    subtitle: 'Die Poster zeigen, was Examance kann, wie die Oberfläche aussieht und wie deine Daten geschützt sind.',
     tabsLabel: 'Poster',
     posters: {
         info: {

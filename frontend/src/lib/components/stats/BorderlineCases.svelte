@@ -3,7 +3,7 @@
   import { fmt } from '#lib/utils/format';
   import { examHref, gradeHref } from '#lib/utils/links';
   import { moduleOn } from '#lib/modules/modules';
-  import { gradeColorVar, type BorderlineCase } from '#lib/analytics/gradingKey';
+  import { gradeColorVar, gradeTint, type BorderlineCase } from '#lib/analytics/gradingKey';
   import { Card } from '#lib/components/ui';
 
   interface Props {
@@ -59,6 +59,7 @@
           <ul class="m-0 list-none divide-y divide-line border-t border-line p-0">
             {#each group.items as c (c.submissionId + c.side)}
               {@const index = indexOf.get(c.submissionId) ?? 0}
+              {@const color = gradeColorVar(c.gradeIndex, c.gradeCount)}
               <li>
                 <a
                   href={$moduleOn('onscreen_grading') ? gradeHref(examId, { submissionId: c.submissionId }) : `${examHref(examId)}/manual`}
@@ -69,8 +70,8 @@
                   aria-label={$t('stats.borderline.openAria', { index })}
                 >
                   <span
-                    class="inline-flex justify-center rounded-md px-1 font-bold text-content"
-                    style="background-color: {gradeColorVar(c.gradeIndex, c.gradeCount)}">{c.grade}{group.mark}</span
+                    class="inline-flex justify-center rounded-md border-l-4 px-1 font-bold text-content"
+                    style="border-color: {color}; background-color: {gradeTint(color)}">{c.grade}{group.mark}</span
                   >
                   <span class="truncate text-muted">#{index}</span>
                   <span class="text-right text-content"

@@ -4,7 +4,7 @@ editLink: false
 
 # Infomaterial
 
-Foliensätze und Poster zu Examance, auf Deutsch, erstellt aus echten Screenshots der App mit erfundenen Demodaten; nur die Chats mit einem KI-Agenten sind nachgestellt. Jeder Link öffnet das PDF in Ihrem Browser, wo Sie es auch speichern oder drucken können. Alle Poster finden Sie auch in der App: „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.
+Foliensätze und Poster zu Examance, auf Deutsch, erstellt aus echten Screenshots der App mit erfundenen Demodaten; nur die Chats mit einem KI-Agenten sind nachgestellt. Jeder Link öffnet das PDF in deinem Browser, wo du es auch speichern oder drucken kannst. Alle Poster findest du auch in der App: „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.
 
 ## Für alle: die App auf einen Blick
 

@@ -1,4 +1,5 @@
 /** The course grade table's shared row model (docs/dev/gradebook.md "Visualisation"): the year's columns by date, each student's per-term and year averages, sorting and the cell descriptions, read alike by the table (md and up) and the phone cards. Pure. */
+import { gradeTint } from '#lib/analytics/gradingKey';
 import type { CourseMember } from '#lib/courses/courseRoster';
 import { isActive } from '#lib/courses/courseRoster';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
@@ -236,7 +237,7 @@ export function buildView(input: ViewInput): GradebookView {
 }
 
 /** A soft background in the grade colour; none without a counting value. */
-export const tintStyle = (v: number | null, scale: GradingScheme['scale']) => (v === null ? '' : `background-color: color-mix(in oklab, var(--color-grade-${gradeStep(v, scale)}) 22%, transparent)`);
+export const tintStyle = (v: number | null, scale: GradingScheme['scale']) => (v === null ? '' : 'background-color: ' + gradeTint(`var(--color-grade-${gradeStep(v, scale)})`));
 /** An average cell: the same 4px start edge everywhere (transparent without a value) so the columns line up, plus the tint. */
 export const edgeStyle = (v: number | null, scale: GradingScheme['scale']) => 'border-inline-start-color: ' + (v === null ? 'transparent' : `var(--color-grade-${gradeStep(v, scale)})`) + '; ' + tintStyle(v, scale);
 /** Text in the grade colour, darkened toward the text colour so light steps stay readable. */

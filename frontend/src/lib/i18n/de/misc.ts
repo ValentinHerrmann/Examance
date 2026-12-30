@@ -5,8 +5,8 @@ export const misc = {
         downloadBytes: '{loaded} von {total}',
         prepare: 'Wird entpackt…',
         prepareStep: 'Paket {step} von {steps} wird entpackt…',
-        engineUnavailable: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und für Ihr Konto ist die Kompilierung auf dem Server nicht freigeschaltet. Schließen Sie andere Tabs oder fragen Sie Ihre Administration nach der Server-Kompilierung.',
-        engineUnavailableNoServer: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und auf diesem Server ist die Server-Kompilierung nicht eingerichtet. Schließen Sie andere Tabs oder verwenden Sie ein Gerät mit mehr Arbeitsspeicher.',
+        engineUnavailable: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und für dein Konto ist die Kompilierung auf dem Server nicht freigeschaltet. Schließe andere Tabs oder frage deine Administration nach der Server-Kompilierung.',
+        engineUnavailableNoServer: 'Dieses Gerät hat nicht genug Arbeitsspeicher für die LaTeX-Vorschau im Browser, und auf diesem Server ist die Server-Kompilierung nicht eingerichtet. Schließe andere Tabs oder verwende ein Gerät mit mehr Arbeitsspeicher.',
         locationExercise: 'Aufgabe „{label}“, Zeile {line}',
         locationGenerated: 'Vom Programm erzeugter Rahmen (Kopf, Präambel), Zeile {line}',
         showLog: 'Vollständiges LaTeX-Log',
@@ -45,20 +45,20 @@ export const misc = {
         },
         aiButton: 'Prompt für KI-Chat erstellen',
         aiTitle: 'Prompt für einen KI-Chat: Fehler klären',
-        aiIntro: 'Kopieren Sie diesen Prompt und fügen Sie ihn in einen KI-Chat Ihrer Wahl ein (etwa ByLKI, ChatGPT, Claude oder Gemini). Er erklärt dem Chat, wie Examance das Dokument aufbaut, welche Vorlagenbefehle es gibt und was der Compiler gemeldet hat; der Chat antwortet auf Deutsch.',
+        aiIntro: 'Kopiere diesen Prompt und füge ihn in einen KI-Chat deiner Wahl ein (etwa ByLKI, ChatGPT, Claude oder Gemini). Er erklärt dem Chat, wie Examance das Dokument aufbaut, welche Vorlagenbefehle es gibt und was der Compiler gemeldet hat; der Chat antwortet auf Deutsch.',
         aiIncludeSource: 'Code der betroffenen Aufgabe mitsenden',
         aiIncludeSourceHint: 'Damit kann der Chat eine konkrete Korrektur vorschlagen. Der Prompt enthält dann den Aufgabentext, nie Schülerdaten.',
-        aiNotice: 'Examance sendet dabei nichts. Was Sie in einen KI-Chat einfügen, geht an dessen Anbieter.',
+        aiNotice: 'Examance sendet dabei nichts. Was du in einen KI-Chat einfügst, geht an dessen Anbieter.',
         aiPreview: 'Prompt',
         aiCopy: 'Prompt kopieren',
         aiCopied: 'Kopiert',
-        aiFailed: 'Kopieren nicht möglich (Zugriff auf die Zwischenablage verweigert). Markieren Sie den Prompt und kopieren Sie ihn von Hand.',
+        aiFailed: 'Kopieren nicht möglich (Zugriff auf die Zwischenablage verweigert). Markiere den Prompt und kopiere ihn von Hand.',
     },
 
     rejectedWrites: {
         heading: 'Änderungen vom Server abgelehnt',
         body: '{count} offline gespeicherte {count|Änderung|Änderungen} hat der Server beim Nachsenden abgelehnt; sie {count|wurde|wurden} verworfen. ' +
-            'Bitte prüfen Sie die betroffenen Daten und geben Sie sie bei Bedarf erneut ein.',
+            'Bitte prüfe die betroffenen Daten und gib sie bei Bedarf erneut ein.',
         affected: 'Betroffen: {affected}.',
         exam: '„{title}“ ({names})',
         reason: 'Grund: {message}',
@@ -67,7 +67,7 @@ export const misc = {
     vaultIntegrity: {
         heading: 'Achtung: Daten konnten nicht entschlüsselt werden',
         body: '{count} {count|Datensatz|Datensätze} ({kinds}) {count|konnte|konnten} mit dem aktuellen Schlüssel nicht gelesen werden.' +
-            'Sie werden hier leer angezeigt; das sind nicht Ihre Daten. Speichern ist für diese Datensätze gesperrt, ' +
+            'Sie werden hier leer angezeigt; das sind nicht deine Daten. Speichern ist für diese Datensätze gesperrt, ' +
             'damit die Originale nicht überschrieben werden.',
         action: 'Sitzung sperren und mit dem richtigen Schlüssel neu entsperren.',
         dismiss: 'Hinweis ausblenden',

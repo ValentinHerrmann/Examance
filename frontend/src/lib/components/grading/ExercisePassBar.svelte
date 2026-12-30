@@ -43,7 +43,7 @@
     <Badge severity="warning" size="xs"><Icon icon={faComments} class="mr-1" />{$t("grading.pass.objectionsBadge")}</Badge>
   {/if}
   {#if hasParts}
-    <Switch class="text-xs" checked={unit.partKey !== null} label={$t("grading.pass.partsSwitch")} onChange={setByPart} />
+    <Switch size="sm" checked={unit.partKey !== null} label={$t("grading.pass.partsSwitch")} onChange={setByPart} />
   {/if}
   <GradingViewSwitches pass />
 </div>

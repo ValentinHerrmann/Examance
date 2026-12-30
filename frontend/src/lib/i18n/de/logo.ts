@@ -7,7 +7,7 @@ export const logo = {
     formats: 'PNG, JPEG oder PDF, höchstens 2 MB. Es wird oben links auf der ersten Seite 9 mm hoch gedruckt; ein PDF bleibt gestochen scharf.',
     account: {
         heading: 'Logo für Prüfungen',
-        description: 'Dieses Logo steht oben links auf jeder Prüfung. Voreingestellt ist das MTG-Logo; Sie können ein eigenes hochladen (z. B. das Logo Ihrer Schule) oder kein Logo drucken. Einzelne Prüfungen können in ihren Prüfungsdaten ein eigenes oder gar kein Logo verwenden.',
+        description: 'Dieses Logo steht oben links auf jeder Prüfung. Voreingestellt ist das MTG-Logo; du kannst ein eigenes hochladen (z. B. das Logo deiner Schule) oder kein Logo drucken. Einzelne Prüfungen können in ihren Prüfungsdaten ein eigenes oder gar kein Logo verwenden.',
         useNone: 'Kein Logo',
         reset: 'Auf Standard (MTG) zurücksetzen',
         noneConfirm: 'Kein Logo verwenden? Prüfungen, die das Logo aus den Einstellungen verwenden, werden dann ohne Logo gesetzt.',
@@ -30,7 +30,7 @@ export const logo = {
         account: 'Aus den Einstellungen',
         none: 'Kein Logo',
         custom: 'Eigenes Logo',
-        accountText: 'Das Logo Ihres Kontos',
+        accountText: 'Das Logo deines Kontos',
         noneText: 'Kopfzeile ohne Bild',
         customText: 'Nur für diese Prüfung',
         noAccountLogo: 'In den Einstellungen ist „Kein Logo“ gewählt.',

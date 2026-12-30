@@ -126,36 +126,37 @@
   --grade-ink: #ffffff;
   --grade-share: 52%;
 
-  --color-surface-base: #16202a;
-  --color-surface-raised: #202d39;
-  --color-surface-sunken: #1b2732;
-  --color-surface-inset: #2a3a49;
-  --color-surface-track: #101921;
-  --color-surface-viewer: #10181f;
-  --color-surface-nav: #1e2b37;
-  --color-surface-bar: #1e2b37;
-  --color-table-head: #293b4b;
-  --color-stat-strip: #293b4b;
-  --color-control: #233545;
-  --color-control-line: #7a8fa3;
+  /* Greys keep only a hint of slate, so blue is left to links, buttons and what is selected (tests/darkTheme.test.ts). */
+  --color-surface-base: #1c1f23;
+  --color-surface-raised: #282c30;
+  --color-surface-sunken: #22262a;
+  --color-surface-inset: #33393e;
+  --color-surface-track: #15181b;
+  --color-surface-viewer: #15171a;
+  --color-surface-nav: #262a2e;
+  --color-surface-bar: #262a2e;
+  --color-table-head: #343a3f;
+  --color-stat-strip: #343a3f;
+  --color-control: #2e3439;
+  --color-control-line: #868d94;
 
-  --color-line: #2d4153;
-  --color-line-strong: #486075;
-  --color-line-hover: #5e6a78;
+  --color-line: #394046;
+  --color-line-strong: #585f65;
+  --color-line-hover: #65696e;
 
   --color-content: #f1f3f5;
-  --color-muted: #a9b8c7;
-  --color-subtle: #a9b8c7;
+  --color-muted: #b1b7bc;
+  --color-subtle: #b1b7bc;
 
-  --color-navbar: #283947;
+  --color-navbar: #32383d;
 
   --color-accent: #8bbae2;
   --color-primary: #65a1d6;
   --color-primary-contrast: #16191d;
   --color-focus: #7fb1dc;
 
-  --color-highlight: #2b4761;
-  --color-highlight-strong: #345675;
+  --color-highlight: #364656;
+  --color-highlight-strong: #425568;
   --color-on-highlight: #e4eef7;
 
   --color-disabled: #343a42;
