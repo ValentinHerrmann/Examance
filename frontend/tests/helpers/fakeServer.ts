@@ -1,10 +1,11 @@
 /**
- * In-memory backend for tests that need exams and exercises (always server-side, issue #47): `fakeApi.ts` behind a mock of
+ * In-memory backend for tests that need exams and exercises (always server-side, issue #47): `src/lib/demo/memoryApi.ts` behind a mock of
  * `lib/api/client`; unrouted calls answer 404. Install with
  *   vi.mock('../src/lib/api/client', async () => (await import('./helpers/fakeServer')).clientModule);
  */
 
-import { createFakeApi, type FakeResponse } from './fakeApi';
+import { createFakeApi, type FakeResponse } from '../../src/lib/demo/memoryApi';
+import { texTreeRoute } from './fakeTexTree';
 
 export class ApiError extends Error {
   constructor(
@@ -18,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-const fake = createFakeApi();
+const fake = createFakeApi({ texTree: texTreeRoute });
 
 export const fakeServer = {
   state: fake.state,

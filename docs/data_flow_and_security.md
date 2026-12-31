@@ -247,6 +247,10 @@ The browser reaches the API at the build's `PUBLIC_API_URL` (`frontend/src/lib/a
 
 A domain move keeps passkeys of the old domain usable on the new one through WebAuthn related origins: the old domain serves `/.well-known/webauthn` listing the new origin, the backend accepts the old RP ID only for ceremonies that ask for it (`WEBAUTHN_LEGACY_RP_IDS`), and the client then insists on a new passkey. Procedure: [Move to another domain](domain_move.md).
 
+### Demo without a backend (issue #608)
+
+The demo build has no server side: `fetch` answers `/api` in the tab, `connect-src` names no API, and the data key is random, is never wrapped or stored, and is lost with the tab. Data a visitor enters stays in memory. This code is only in demo builds; `scripts/build.mjs` checks both directions. Details: [dev/demo.md](dev/demo.md).
+
 ### Maintenance mode (issue #130)
 
 New sign-ins pause at the second maintenance reminder: the factor endpoints refuse a non-admin (`503 ERR_MAINTENANCE_LOGIN_BLOCKED`) before the pending token is spent, and `advance_sign_in` before a full session is minted; every check comes after a proven factor, so it reveals nothing about an address. Refresh tokens keep working, so open sessions survive. While a window is down, `get_teaching_teacher` answers `503 ERR_MAINTENANCE`, which freezes teaching writes for the maintenance backup (the client's offline queue replays them afterwards), and password, key-envelope, MFA, passkey and account changes answer `503 ERR_MAINTENANCE_ACCOUNT_PAUSED` (`require_not_frozen`, admins exempt), so a restore of that backup cannot silently revert them. **Presence**: the public status poll marks a signed-in teacher as online in the ephemeral store under a SHA-256 of the account id (90 s), plus "warned"/"ready" for the current window (2 h); admins see only counts. No IP, no timestamps per person beyond that window, nothing in the database. Maintenance backups (`maintenance-backups/`, restic tag `maintenance`) are plaintext dumps like `restore-safety/` and are deleted after `BACKUP_KEEP_MAINTENANCE_DAYS` (3 days by default). Details: `docs/dev/maintenance_mode.md`.

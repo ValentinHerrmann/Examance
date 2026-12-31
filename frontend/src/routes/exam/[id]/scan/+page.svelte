@@ -54,6 +54,7 @@
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
   import UploadStatus from "#lib/components/scanning/UploadStatus.svelte";
   import ScanDropZone from "#lib/components/scanning/ScanDropZone.svelte";
+  import SampleScans from "#lib/components/demo/SampleScans.svelte";
   import { Alert, Button, PageShell } from "#lib/components/ui";
   import UnmatchedScans from "#lib/components/scanning/UnmatchedScans.svelte";
   import MergeScansDialog from "#lib/components/scanning/MergeScansDialog.svelte";
@@ -518,6 +519,9 @@
 
   {#if omrBanner}
     <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
+  {/if}
+  {#if __IS_DEMO__}
+    <SampleScans {examId} scanned={scannedSubmissions.length} disabled={uploadDisabled} onFiles={handleFiles} />
   {/if}
   <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} onDownloadReport={uploadReport ? downloadReport : undefined} />
 

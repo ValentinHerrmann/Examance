@@ -123,7 +123,8 @@ const EXAM_TASKS: SampleExercise[] = [
   { name: 'Beweis', body: PROOF },
 ];
 
-const SUBJECT_TASKS: SampleExercise[] = [
+/** One task per lazy subject package. */
+export const SUBJECT_TASKS: SampleExercise[] = [
   { name: 'Chemie', body: String.raw`Gib die Reaktionsgleichung an und zeichne die Strukturformel von Wasser. \BE \BE
 \ce{2 H2 + O2 -> 2 H2O}\qquad \chemfig{H-\charge{90=\|}{O}-H}
 \Loesung{Knallgasreaktion}` },

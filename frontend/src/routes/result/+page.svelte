@@ -106,7 +106,7 @@
       sealed = res.sealed;
     } catch (err) {
       const kind = failureKind(err);
-      if (kind === "gone") return fail(translate("sharing.portal.notFound"), false);
+      if (kind === "gone") return fail(translate(__IS_DEMO__ ? "demo.result.notHere" : "sharing.portal.notFound"), false);
       reportStudentPageError("result", "open", err);
       return fail(failureMessage(kind, translate("sharing.portal.failed")), true);
     }

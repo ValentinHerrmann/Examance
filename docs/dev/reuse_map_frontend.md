@@ -249,6 +249,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - An exam's steps (icons, numbers, hidden modules) → `lib/exam/steps.ts`; the connector's student-data scopes → `bridge/scopes.ts` (kept equal to the backend by a test).
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
+- An API in memory for tests, e2e and the demo build → only `demo/memoryApi.ts` (#608, `docs/dev/demo.md`), never a second mock.
 - Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).
 - Sharing identical concurrent GETs → nothing to add: `api/client.ts` already merges a GET with the same path, headers and options while it is in flight (every caller gets its own copy; never cached after it settles; never for other methods) (#414).
 - API response and request shapes → the generated OpenAPI types: `api/schemas.ts` re-exports the ones in use (`ExamApi`, `ExamSummaryApi`, ...; add an alias there, or index `ApiSchemas`), never `any`. `api/schema.d.ts` is generated, never hand-edited: after an endpoint schema changes, run `npm run api:types` in `frontend/` (reads `docs/openapi.json`) and commit the result (#499).

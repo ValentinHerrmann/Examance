@@ -28,9 +28,16 @@ export function localFile(rel: string): Uint8Array {
   return new Uint8Array(fs.readFileSync(rel === 'examance/texmf.cnf' ? examanceCnf : path.join(TEXLIVE_ROOT, rel)));
 }
 
-export function localSource(): TreeSource {
+/** The local tree as a source; `onFile` hears every file asked for. */
+export function localSource(onFile: (rel: string) => void = () => {}): TreeSource {
   const manifest = localManifest();
-  return { manifest: async () => manifest, file: async (rel) => localFile(rel) };
+  return {
+    manifest: async () => manifest,
+    file: async (rel) => {
+      onFile(rel);
+      return localFile(rel);
+    },
+  };
 }
 
 /** The bundled LaTeX assets as engine inputs (`sty/x.sty` also as `x.sty`, as the worker mounts them). */

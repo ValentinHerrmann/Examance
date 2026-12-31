@@ -43,6 +43,7 @@ import { rubrics } from './rubrics';
 import { forks } from './forks';
 import { examSharing } from './examSharing';
 import { modules } from './modules';
+import { demo } from './demo';
 
 export const en: Translations = {
     common,
@@ -89,4 +90,5 @@ export const en: Translations = {
     forks,
     examSharing,
     modules,
+    demo,
 };

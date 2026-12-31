@@ -5,7 +5,9 @@
     "tests",
     "bridge",
     "e2e",
+    "e2e-demo",
     "playwright.config.ts",
+    "playwright.demo.config.ts",
     "vite.config.ts"
   ],
   "exclude": [

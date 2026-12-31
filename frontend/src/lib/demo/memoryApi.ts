@@ -1,12 +1,14 @@
-/** Stateful in-memory fake of the Examance API (`/api/v1`) for the vitest archive tests and the Playwright suite (frontend/CLAUDE.md, E2E). Framework-free (no vitest, Playwright or app imports); snake_case responses like the real API (`backend/app/schemas/*.py`), sealed blobs echoed. An unrouted request answers 404 and lands in `state.unhandled`, which fails the e2e test: extend this fake, not the app. */
+/** Stateful in-memory Examance API (`/api/v1`): the backend of the demo build (issue #608, docs/dev/demo.md) and the fake behind the vitest archive tests and the Playwright suite (frontend/CLAUDE.md, E2E). Framework-free (no vitest, Playwright or app imports); snake_case responses like the real API (`backend/app/schemas/*.py`), sealed blobs echoed. An unrouted request answers 404 and lands in `state.unhandled`, which fails the e2e test: extend this file, not the app. */
 
-import { texTreeRoute } from './fakeTexTree';
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows are loose JSON like the wire format; typing every table would copy the backend's schemas. */
 
 export type FakeStorageMode = 'all-server' | 'hybrid';
 
 export interface FakeApiOptions {
   /** The account's initial storage mode; `null` is an account that has not chosen one yet. Default `'all-server'`. */
   storageMode?: FakeStorageMode | null;
+  /** Answers `/texlive/…` and `/latex-assets/…` (path parts after `/api/v1`), e.g. `texTreeRoute` of `tests/helpers/fakeTexTree.ts`; without it both are unrouted. */
+  texTree?: (verb: string, parts: string[]) => FakeResponse | undefined;
 }
 
 export interface FakeResponse {
@@ -205,7 +207,7 @@ function compileAnswer(job: { latex: string; synctex: boolean } | undefined): Fa
 const now = (): string => new Date().toISOString();
 
 /** `\begin{Aufgabe}[N]` override, else `\BE`/`\Lmulti` 1, `\hBE` 0.5, `\qBE` 0.25 (`parse_exercise_score` in the backend). */
-function parseExerciseScore(latex: string | null | undefined): number {
+export function parseExerciseScore(latex: string | null | undefined): number {
   if (!latex) return 0;
   const override = /\\begin\{Aufgabe\}\[([\d.]+)\]/.exec(latex);
   if (override) {
@@ -1778,6 +1780,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.courses.delete(row.id);
     dropEnrolments((e) => e.course_id === row.id);
     dropNotes((n) => n.course_id === row.id);
+    for (const [id, item] of state.gradeItems) if (item.course_id === row.id) state.gradeItems.delete(id);
+    dropGrades((g) => !state.gradeItems.has(g.item_id));
     for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
     return noContent();
   }
@@ -1788,6 +1792,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
 
   function dropNotes(matches: (n: any) => boolean): void {
     for (const [id, n] of state.participationNotes) if (matches(n)) state.participationNotes.delete(id);
+  }
+
+  function dropGrades(matches: (g: any) => boolean): void {
+    for (const [id, g] of state.gradeEntries) if (matches(g)) state.gradeEntries.delete(id);
   }
 
   function coursesRoute(verb: string, parts: string[], payload: any): Handled {
@@ -1818,6 +1826,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (table === state.rosterStudents) {
       dropEnrolments((e) => e.student_id === id);
       dropNotes((n) => n.student_id === id);
+      dropGrades((g) => g.student_id === id);
     }
     return noContent();
   }
@@ -1901,6 +1910,17 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return noContent();
   }
 
+  /** No TeX engine here: every job answers the same blank three-page A4 PDF (the Layout step's sample, issue #272). */
+  function compileRoute(verb: string, parts: string[], payload: any): Handled {
+    if (parts[1] !== 'latex' || parts[2] !== 'jobs') return undefined;
+    if (verb === 'POST' && parts.length === 3) {
+      const id = uuid();
+      compileJobs.set(id, { latex: String(payload?.latex ?? ''), synctex: Boolean(payload?.return_synctex) });
+      return ok({ job_id: id });
+    }
+    return verb === 'GET' && parts.length === 4 ? compileAnswer(compileJobs.get(parts[3])) : undefined;
+  }
+
   function dispatch(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
     switch (parts[0]) {
       case 'auth':
@@ -1929,17 +1949,9 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return verb === 'GET' && parts[1] === 'template-packages' ? ok(TEMPLATE_PACKAGES) : undefined;
       case 'texlive':
       case 'latex-assets':
-        // The browser engine's tree and assets, only where a local TeX Live is installed (fakeTexTree.ts).
-        return texTreeRoute(verb, parts);
+        return opts.texTree?.(verb, parts);
       case 'compile':
-        // No TeX engine here: every job answers the same blank three-page A4 PDF (the Layout step's sample, issue #272).
-        if (parts[1] !== 'latex' || parts[2] !== 'jobs') return undefined;
-        if (verb === 'POST' && parts.length === 3) {
-          const id = uuid();
-          compileJobs.set(id, { latex: String(payload?.latex ?? ''), synctex: Boolean(payload?.return_synctex) });
-          return ok({ job_id: id });
-        }
-        return verb === 'GET' && parts.length === 4 ? compileAnswer(compileJobs.get(parts[3])) : undefined;
+        return compileRoute(verb, parts, payload);
       case 'shares':
         return sharesRoute(verb, parts, payload);
       case 'statistics':
@@ -1968,7 +1980,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   function handle(method: string, rawPath: string, body?: unknown): FakeResponse {
     const verb = method.toUpperCase();
     state.requests.push(`${verb} ${rawPath}`);
-    const url = new URL(rawPath, 'https://fake.invalid');
+    const url = new URL(rawPath, 'http://localhost');
     const parts = url.pathname.split('/').filter(Boolean);
     const handled = dispatch(verb, parts, url.searchParams, body ?? {});
     if (handled) return handled;

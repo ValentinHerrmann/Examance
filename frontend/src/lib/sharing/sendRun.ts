@@ -14,6 +14,7 @@ import { compareText } from '#lib/utils/listSort';
 import { randomCode } from '#lib/utils/randomCode';
 import { stickerRawOf } from '#lib/utils/studentQr';
 import { incompatibleStudents, sendsMessage, SHARE_CHANNELS, type Recipient, type ShareChannelId } from './channels';
+import { rememberResultLink, showResultLinks } from '#lib/demo/resultLinks';
 import { createDelivery, type ArtemisTarget, type DeliveryFile } from './delivery';
 import { DAY_MS } from './reviewItems';
 import { lookupHash, lookupSecret, newShareLink, openReviewPart, sealReviewPart, sealShare, shareUrl, unwrapShareKey, wrapShareKey, type ReviewItem, type ShareDocuments, type ShareFactor, type ShareHeader, type ShareLink } from './shareCrypto';
@@ -327,12 +328,14 @@ export async function openRun(options: SendOptions, context: { owner: ShareOwner
       const stored = await storeStudentShare({ owner: context.owner, request: options, studentKey: r.key, old, code, header, items: extra.items ?? (() => []), docs: { graded: pdf, solution: extra.solution }, threads: extra.threads ?? new Map(), name: r.name, warnings });
       if (!stored) return;
       const url = shareUrl(location.origin, stored.link);
+      if (__IS_DEMO__) rememberResultLink({ name: r.name, url, code });
       await delivery.deliverLink(r.student, r.key, r.name, url, options.includeCode ? code : null, stored.expiresAt);
       entries.push({ name: r.name, url, expiresAt: stored.expiresAt, ...(options.factor === 'code' && code ? { code } : {}) });
     },
     async finish(progress) {
       const missed = await delivery.finish((done, total) => progress('sending', done, total));
       warnings.push(...missed);
+      if (__IS_DEMO__) showResultLinks();
       entries.sort((a, b) => compareText(a.name, b.name));
       // Slips carry the links; on other channels only the codes, which must reach students apart from the link.
       const printed = options.channel === 'slips' || (options.factor === 'code' && !delivery.sendsPdf);

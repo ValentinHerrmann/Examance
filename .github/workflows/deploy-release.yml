@@ -27,6 +27,8 @@ env:
 jobs:
   version:
     name: Resolve version
+    # The demo's TeX files are a pre-release of their own (demo-tex-pack.yml), not a version of the app.
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'demo-tex-')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.resolve.outputs.version }}

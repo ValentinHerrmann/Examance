@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { TexEngine } from '../../src/lib/latex/engine/engine';
-import { LazyTree } from '../../src/lib/latex/engine/tree';
+import { LazyTree, type TreeSource } from '../../src/lib/latex/engine/tree';
 import { unpackEngine } from './localEngine.mts';
 import { assetInputs, localSource } from './localTree.mts';
 
@@ -14,9 +14,9 @@ export interface LocalCompile {
   errors: string[];
 }
 
-export async function openLocalCompiler() {
+export async function openLocalCompiler(source: TreeSource = localSource()) {
   const engineDir = process.env.ENGINE ?? unpackEngine(fs.mkdtempSync(path.join(os.tmpdir(), 'examance-engine-')));
-  const tree = await LazyTree.open(localSource(), false);
+  const tree = await LazyTree.open(source, false);
   const xetex = await WebAssembly.compile(fs.readFileSync(path.join(engineDir, 'xetex.wasm')));
   const xdvipdfmx = await WebAssembly.compile(fs.readFileSync(path.join(engineDir, 'xdvipdfmx.wasm')));
   const icuData = new Uint8Array(fs.readFileSync(path.join(engineDir, 'icudt78l.dat')));

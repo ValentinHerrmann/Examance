@@ -1,6 +1,7 @@
 /** Dexie IndexedDB instance, all BlindGrade local stores: exams, exercises, examExercises, students, submissions, auditLog (merged into .bgproj on export), exerciseResources. Only exam metadata and the exercise library are plaintext; student PII, scans, annotations and resources are ciphertext. */
 
 import { browser } from '$app/env';
+import { DEMO_TAB } from '#lib/demo/tab';
 import Dexie, { type IndexableType, type Table } from 'dexie';
 import type {
   GradeEntryRecord,
@@ -77,7 +78,7 @@ export class BlindGradeDB extends Dexie {
   participationNotes!: Table<ParticipationNoteRecord>;
 
   constructor() {
-    super('BlindGrade');
+    super(`BlindGrade${DEMO_TAB}`);
 
     this.version(1).stores({
       exams: 'id, teacherId, retentionUntil',

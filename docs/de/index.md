@@ -13,6 +13,9 @@ hero:
       text: Benutzerhandbuch
       link: /de/user/
     - theme: alt
+      text: Demo ausprobieren
+      link: https://demo.examance.de/
+    - theme: alt
       text: Server betreiben (Englisch)
       link: /hosting
     - theme: alt

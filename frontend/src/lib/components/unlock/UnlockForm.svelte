@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "#lib/i18n";
-  import { faBookOpen, faKey, faLightbulb, faUserPlus } from "@fortawesome/free-solid-svg-icons";
+  import { faBookOpen, faKey, faLightbulb, faPlay, faUserPlus } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Button, Card, Field, TextInput } from "#lib/components/ui";
   import OldAddressPasskey from "./OldAddressPasskey.svelte";
   import { showsOldAddressPasskey } from "#lib/domainMove";
@@ -123,5 +123,10 @@
     <Button href="/about" variant="outlined" severity="secondary" icon={faLightbulb}>
       {$t("about.headerLink")}
     </Button>
+    {#if __DEMO_URL__}
+      <Button href={__DEMO_URL__} variant="outlined" severity="secondary" icon={faPlay}>
+        {$t("demo.tryLink")}
+      </Button>
+    {/if}
   </div>
 </div>

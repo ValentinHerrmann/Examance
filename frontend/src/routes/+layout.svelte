@@ -64,6 +64,8 @@
   import MaintenanceNotice from "#lib/components/layout/MaintenanceNotice.svelte";
   import DomainMoveNotice from "#lib/components/layout/DomainMoveNotice.svelte";
   import PasskeyNudge from "#lib/components/layout/PasskeyNudge.svelte";
+  import DemoStrip from "#lib/components/demo/DemoStrip.svelte";
+  import DemoLoading from "#lib/components/demo/DemoLoading.svelte";
   import LocalLatexNotice from "#lib/components/settings/LocalLatexNotice.svelte";
   import DomainMoveHybridPanel from "#lib/components/layout/DomainMoveHybridPanel.svelte";
   import { onOldAddress } from "#lib/domainMove";
@@ -90,6 +92,8 @@
 
   let fileInput: HTMLInputElement | undefined = $state();
   let isInitializing = $state(true);
+  // The demo fills its memory with the example data first (issue #608).
+  let demoLoading = $state(__IS_DEMO__);
   let showFocusNav = false;
 
   // The storage-mode move dialog, opened from the banners below (interrupted move, stray results).
@@ -210,6 +214,8 @@
       const mode = get(sessionStore).mode;
       // Before routes read: the session must own this browser's workspace, and the account's storage mode comes from the server (lib/db/workspace.ts). Nothing here changes the mode.
       const workspace = await openWorkspace();
+      if (__IS_DEMO__) await (await import("#lib/demo/seed")).seedDemo();
+      demoLoading = false;
       // Before routes read results: rows still keyed by SHA-256 move to the keyed per-exam HMAC (issue #177).
       if (workspace.state === "ok") await runPseudonymRekey();
       // The local result count follows from the `ok` status (effect below), off the boot path.
@@ -365,6 +371,7 @@
     />
   {/if}
 
+  {#if __IS_DEMO__}<DemoStrip />{/if}
   <UpdateNotice />
   <MaintenanceNotice />
   <DomainMoveNotice />
@@ -442,7 +449,9 @@
     {/if}
 
     <main class="app-main">
-      {#if $workspaceStatusStore.state === "blocked" && page.url.pathname !== "/unlock"}
+      {#if demoLoading}
+        <DemoLoading />
+      {:else if $workspaceStatusStore.state === "blocked" && page.url.pathname !== "/unlock"}
         <!-- Routes stay unmounted: they would read a vault this session does not own. -->
         <PageShell width="medium" center>
           <WorkspaceBlocked reason={$workspaceStatusStore.reason} />

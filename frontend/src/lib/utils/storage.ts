@@ -1,5 +1,7 @@
 /** Safe wrappers around localStorage/sessionStorage: some browsers report `typeof localStorage === 'object'` but throw SecurityError on access (Firefox private mode, Safari ITP). Import from here, never the globals; they never throw. */
 
+import { IS_DEMO } from '#lib/demo/tab';
+
 function safeGet(store: Storage, key: string): string | null {
   try {
     return store.getItem(key);
@@ -24,13 +26,29 @@ function safeRemove(store: Storage, key: string): void {
   }
 }
 
+/** Preferences of the page itself; everything else a demo visitor does is forgotten with the tab (issue #608). */
+const DEMO_KEPT_KEYS = new Set(['bg_theme', 'bg_locale']);
+
+/** The demo's localStorage: in memory, so nothing stays behind and no other demo tab hears of it. */
+function demoStorage(real: Storage): Storage {
+  const memory = new Map<string, string>();
+  return {
+    get length() { return memory.size; },
+    key: (index) => [...memory.keys()][index] ?? null,
+    getItem: (key) => (DEMO_KEPT_KEYS.has(key) ? real.getItem(key) : (memory.get(key) ?? null)),
+    setItem: (key, value) => { if (DEMO_KEPT_KEYS.has(key)) real.setItem(key, value); else memory.set(key, value); },
+    removeItem: (key) => { if (DEMO_KEPT_KEYS.has(key)) real.removeItem(key); else memory.delete(key); },
+    clear: () => memory.clear(),
+  };
+}
+
 function probeStore(name: 'localStorage' | 'sessionStorage'): Storage | null {
   try {
     // In SSR / Node the global doesn't exist at all.
     const s = name === 'localStorage' ? localStorage : sessionStorage;
     // Probe with a harmless read to detect "defined but forbidden" contexts.
     s.getItem('__probe__');
-    return s;
+    return IS_DEMO && name === 'localStorage' ? demoStorage(s) : s;
   } catch {
     return null;
   }

@@ -11,6 +11,7 @@ import {
   sweepStaleTabKeys,
   wrapAvailable,
 } from '#lib/crypto/sessionWrap';
+import { DEMO_TAB } from '#lib/demo/tab';
 import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
 import { clearAccessExpiry } from '#lib/api/accessExpiry';
 
@@ -249,7 +250,7 @@ function initBroadcastChannel(
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null;
   if (!syncChannel) {
     try {
-      syncChannel = new BroadcastChannel('bg_session_sync');
+      syncChannel = new BroadcastChannel(`bg_session_sync${DEMO_TAB}`);
       syncChannel.onmessage = async (event) => {
         const data = event.data;
         if (!data || typeof data !== 'object') return;

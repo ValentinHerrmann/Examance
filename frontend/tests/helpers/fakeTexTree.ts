@@ -1,4 +1,4 @@
-/** The browser engine's server side for the fake API (`fakeApi.ts`): the TeX Live tree (`/texlive/index.json`, `/texlive/<path>`) from a local install and the bundled assets (`/latex-assets/…`) from `backend/latex-assets`, mirroring `backend/app/services/texlive_tree.py` and `latex_assets.py`. Only the e2e specs that run the real engine use it; without a local tree it answers nothing and those specs skip. */
+/** The browser engine's server side for the fake API (`src/lib/demo/memoryApi.ts`): the TeX Live tree (`/texlive/index.json`, `/texlive/<path>`) from a local install and the bundled assets (`/latex-assets/…`) from `backend/latex-assets`, mirroring `backend/app/services/texlive_tree.py` and `latex_assets.py`. Only the e2e specs that run the real engine use it; without a local tree it answers nothing and those specs skip. */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,6 +1,6 @@
-/** Answers the app's API from the in-memory fake (`tests/helpers/fakeApi.ts`), so no backend runs. The API is same-origin (`/api` on the app's own host, issue #198), so there is no CORS to imitate. Routed on the browser context so it survives reloads and new pages; never touches the app's CSP. */
+/** Answers the app's API from the in-memory fake (`src/lib/demo/memoryApi.ts`), so no backend runs. The API is same-origin (`/api` on the app's own host, issue #198), so there is no CORS to imitate. Routed on the browser context so it survives reloads and new pages; never touches the app's CSP. */
 import type { BrowserContext, Route } from '@playwright/test';
-import type { FakeApi } from '../../tests/helpers/fakeApi';
+import type { FakeApi } from '../../src/lib/demo/memoryApi';
 
 const API_PREFIX = '/api/v1';
 /** What the app's version probe (`GET /api/health`) reads; the dev build is `0.0.0-dev`, same major. */
