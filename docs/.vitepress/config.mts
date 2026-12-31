@@ -172,6 +172,7 @@ export default withMermaid(defineConfig({
           { text: 'Personal exam statistics', link: '/dev/statistics_snapshots' },
           { text: 'UI shell and overview lists', link: '/dev/ui_shell' },
           { text: 'Build and CSP', link: '/dev/build_and_csp' },
+          { text: 'Demo without a backend', link: '/dev/demo' },
           { text: 'CI and dependency audit', link: '/dev/ci_and_audit' },
           { text: 'One helper per job', link: '/dev/helper_consolidation' },
           { text: 'i18n terminology', link: '/dev/i18n_terminology' },

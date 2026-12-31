@@ -1,12 +1,14 @@
-/** Stateful in-memory fake of the Examance API (`/api/v1`) for the vitest archive tests and the Playwright suite (frontend/CLAUDE.md, E2E). Framework-free (no vitest, Playwright or app imports); snake_case responses like the real API (`backend/app/schemas/*.py`), sealed blobs echoed. An unrouted request answers 404 and lands in `state.unhandled`, which fails the e2e test: extend this fake, not the app. */
+/** Stateful in-memory Examance API (`/api/v1`): the backend of the demo build (issue #608, docs/dev/demo.md) and the fake behind the vitest archive tests and the Playwright suite (frontend/CLAUDE.md, E2E). Framework-free (no vitest, Playwright or app imports); snake_case responses like the real API (`backend/app/schemas/*.py`), sealed blobs echoed. An unrouted request answers 404 and lands in `state.unhandled`, which fails the e2e test: extend this file, not the app. */
 
-import { texTreeRoute } from './fakeTexTree';
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows are loose JSON like the wire format; typing every table would copy the backend's schemas. */
 
 export type FakeStorageMode = 'all-server' | 'hybrid';
 
 export interface FakeApiOptions {
   /** The account's initial storage mode; `null` is an account that has not chosen one yet. Default `'all-server'`. */
   storageMode?: FakeStorageMode | null;
+  /** Answers `/texlive/…` and `/latex-assets/…` (path parts after `/api/v1`), e.g. `texTreeRoute` of `tests/helpers/fakeTexTree.ts`; without it both are unrouted. */
+  texTree?: (verb: string, parts: string[]) => FakeResponse | undefined;
 }
 
 export interface FakeResponse {
@@ -204,8 +206,28 @@ function compileAnswer(job: { latex: string; synctex: boolean } | undefined): Fa
 
 const now = (): string => new Date().toISOString();
 
+/** `create_versions` / `replace_versions`: a body without versions is one version A holding the legacy `page_breaks`. */
+function versionsFrom(body: any, fallbackBreaks: unknown): any[] {
+  const list = Array.isArray(body.versions) && body.versions.length > 0
+    ? body.versions
+    : [{ id: uuid(), kind: 'group', label: 'A', order_index: 0, datum: null, page_breaks: fallbackBreaks ?? null }];
+  return list.map((v: any, idx: number) => ({
+    id: v.id ?? uuid(),
+    kind: v.kind ?? 'group',
+    label: v.label,
+    order_index: v.order_index ?? idx,
+    datum: v.datum ?? null,
+    page_breaks: v.page_breaks ?? null,
+  }));
+}
+
+/** `apply_page_code_rule`: two or more versions need page codes. */
+function applyPageCodeRule(exam: any): void {
+  if ((exam.versions ?? []).length >= 2) exam.page_codes = true;
+}
+
 /** `\begin{Aufgabe}[N]` override, else `\BE`/`\Lmulti` 1, `\hBE` 0.5, `\qBE` 0.25 (`parse_exercise_score` in the backend). */
-function parseExerciseScore(latex: string | null | undefined): number {
+export function parseExerciseScore(latex: string | null | undefined): number {
   if (!latex) return 0;
   const override = /\\begin\{Aufgabe\}\[([\d.]+)\]/.exec(latex);
   if (override) {
@@ -662,11 +684,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (action === 'latex-packages') return latexPackagesRoute(method, body);
     if (action === 'layout-templates') return layoutTemplatesRoute(method, body);
     if (action === 'logo') return logoRoute(method, parts, body);
-    if (method === 'PUT' && action === 'storage-mode') return setStorageMode(body);
-    if (method === 'PUT') {
-      const setting = accountSettingRoute(action, body);
-      if (setting) return setting;
-    }
+    if (method === 'PUT') return action === 'storage-mode' ? setStorageMode(body) : accountSettingRoute(action, body);
     if (method === 'POST' && action === 'purge-server-student-data') return purgeServerStudentData(body);
     return undefined;
   }
@@ -1061,26 +1079,6 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   const versionsOfExam = (exam: any): any[] => [...(exam.versions ?? [])].sort((a, b) => a.order_index - b.order_index);
   const defaultVersionId = (exam: any): string => versionsOfExam(exam)[0]?.id;
 
-  /** `create_versions` / `replace_versions`: a body without versions is one version A holding the legacy `page_breaks`. */
-  function versionsFrom(body: any, fallbackBreaks: unknown): any[] {
-    const list = Array.isArray(body.versions) && body.versions.length > 0
-      ? body.versions
-      : [{ id: uuid(), kind: 'group', label: 'A', order_index: 0, datum: null, page_breaks: fallbackBreaks ?? null }];
-    return list.map((v: any, idx: number) => ({
-      id: v.id ?? uuid(),
-      kind: v.kind ?? 'group',
-      label: v.label,
-      order_index: v.order_index ?? idx,
-      datum: v.datum ?? null,
-      page_breaks: v.page_breaks ?? null,
-    }));
-  }
-
-  /** `apply_page_code_rule`: two or more versions need page codes. */
-  function applyPageCodeRule(exam: any): void {
-    if ((exam.versions ?? []).length >= 2) exam.page_codes = true;
-  }
-
   function examResponse(exam: any) {
     const fallbackVersion = defaultVersionId(exam);
     const links = (state.links.get(exam.id) ?? [])
@@ -1227,19 +1225,25 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return created(examResponse(state.exams.get(id)));
   }
 
+  /** A PATCH's `versions`, or an older client's `page_breaks`, which is the first version's. */
+  function updateVersions(exam: any, versions: unknown, page_breaks: unknown): FakeResponse | undefined {
+    if (versions == null) {
+      if (page_breaks !== undefined) exam.versions = versionsOfExam(exam).map((v, idx) => (idx === 0 ? { ...v, page_breaks: page_breaks ?? null } : v));
+      return undefined;
+    }
+    if (!Array.isArray(versions) || versions.length === 0) return fail(400, 'An exam needs at least one version.', 'ERR_BAD_REQUEST');
+    exam.versions = versionsFrom({ versions }, null);
+    // A dropped version takes its links along.
+    const kept = new Set(exam.versions.map((v: any) => v.id));
+    state.links.set(exam.id, (state.links.get(exam.id) ?? []).filter((link) => !link.version_id || kept.has(link.version_id)));
+    return undefined;
+  }
+
   function updateExam(id: string, body: any): FakeResponse {
     const exam = state.exams.get(id)!;
     const { exercise_links, exercise_ids, exercises: _inline, mc_groups, archived, versions, page_breaks, ...fields } = body ?? {};
-    if (versions != null) {
-      if (!Array.isArray(versions) || versions.length === 0) return fail(400, 'An exam needs at least one version.', 'ERR_BAD_REQUEST');
-      exam.versions = versionsFrom({ versions }, null);
-      // A dropped version takes its links along.
-      const kept = new Set(exam.versions.map((v: any) => v.id));
-      state.links.set(id, (state.links.get(id) ?? []).filter((link) => !link.version_id || kept.has(link.version_id)));
-    } else if (page_breaks !== undefined) {
-      // An older client's `page_breaks` is the first version's.
-      exam.versions = versionsOfExam(exam).map((v, idx) => (idx === 0 ? { ...v, page_breaks: page_breaks ?? null } : v));
-    }
+    const refused = updateVersions(exam, versions, page_breaks);
+    if (refused) return refused;
     // Overview flags (issue #252): `archived` sets the date once, like the backend.
     if (archived != null) exam.archived_at = archived ? (exam.archived_at ?? now()) : null;
 
@@ -1613,32 +1617,49 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     }
     const exam = state.exams.get(id);
     if (!exam) return notFound('Exam not found');
-    if (!sub) {
-      if (method === 'GET') return ok(examResponse(exam));
-      if (method === 'PATCH') return updateExam(id, body);
-      if (method === 'DELETE') return deleteExam(id);
-      return undefined;
+    if (!sub) return oneExam(method, exam, body);
+    return examPart(method, exam, [sub, ...rest], query, body) ?? shareAndDeliveryStubs(method, sub, rest);
+  }
+
+  function oneExam(method: string, exam: any, body: any): Handled {
+    if (method === 'GET') return ok(examResponse(exam));
+    if (method === 'PATCH') return updateExam(exam.id, body);
+    return method === 'DELETE' ? deleteExam(exam.id) : undefined;
+  }
+
+  /** `/exams/{id}/<part>…` */
+  function examPart(method: string, exam: any, [part, ...rest]: string[], query: URLSearchParams, body: any): Handled {
+    const { id } = exam;
+    const list = method === 'GET' && rest.length === 0;
+    switch (part) {
+      case 'exercises':
+        return method === 'GET' ? ok(examResponse(exam).exercises) : undefined;
+      case 'duplicate':
+        return method === 'POST' ? duplicateExam(id, body) : undefined;
+      case 'logo':
+        return examLogo(method, rest, body);
+      case 'omr-template-pins':
+        return omrPins(method, id, rest, body);
+      case 'statistics':
+        return examStatistics(method, id, rest, body);
+      case 'students':
+        return students(method, id, rest, body);
+      case 'submissions':
+        return submissions(method, id, rest, query, body);
+      case 'pseudonyms':
+        return pseudonyms(method, id, rest, body);
+      case 'scores':
+        return list ? examScores(id) : undefined;
+      case 'grading-reviews':
+        return list ? gradingReviewsOf(id) : undefined;
+      default:
+        return undefined;
     }
-    if (sub === 'exercises' && method === 'GET') return ok(examResponse(exam).exercises);
-    if (sub === 'duplicate' && method === 'POST') return duplicateExam(id, body);
-    if (sub === 'logo') {
-      const logo = examLogo(method, rest, body);
-      if (logo) return logo;
-    }
-    if (sub === 'omr-template-pins') return omrPins(method, id, rest, body);
-    if (sub === 'statistics') {
-      const stats = examStatistics(method, id, rest, body);
-      if (stats) return stats;
-    }
-    if (sub === 'students') return students(method, id, rest, body);
-    if (sub === 'submissions') return submissions(method, id, rest, query, body);
-    if (sub === 'pseudonyms') return pseudonyms(method, id, rest, body);
-    if (sub === 'scores' && method === 'GET' && rest.length === 0) return examScores(id);
-    if (sub === 'grading-reviews' && method === 'GET' && rest.length === 0) {
-      const mine = new Set((state.submissions.get(id) ?? []).map((row) => row.id));
-      return ok([...state.gradingReviews.values()].filter((row) => mine.has(row.submission_id)));
-    }
-    return shareAndDeliveryStubs(method, sub, rest);
+  }
+
+  function gradingReviewsOf(examId: string): FakeResponse {
+    const mine = new Set((state.submissions.get(examId) ?? []).map((row) => row.id));
+    return ok([...state.gradingReviews.values()].filter((row) => mine.has(row.submission_id)));
   }
 
   /* ------------------------------------------------------------------------ */
@@ -1778,6 +1799,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.courses.delete(row.id);
     dropEnrolments((e) => e.course_id === row.id);
     dropNotes((n) => n.course_id === row.id);
+    for (const [id, item] of state.gradeItems) if (item.course_id === row.id) state.gradeItems.delete(id);
+    dropGrades((g) => !state.gradeItems.has(g.item_id));
     for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
     return noContent();
   }
@@ -1788,6 +1811,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
 
   function dropNotes(matches: (n: any) => boolean): void {
     for (const [id, n] of state.participationNotes) if (matches(n)) state.participationNotes.delete(id);
+  }
+
+  function dropGrades(matches: (g: any) => boolean): void {
+    for (const [id, g] of state.gradeEntries) if (matches(g)) state.gradeEntries.delete(id);
   }
 
   function coursesRoute(verb: string, parts: string[], payload: any): Handled {
@@ -1818,6 +1845,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (table === state.rosterStudents) {
       dropEnrolments((e) => e.student_id === id);
       dropNotes((n) => n.student_id === id);
+      dropGrades((g) => g.student_id === id);
     }
     return noContent();
   }
@@ -1901,6 +1929,17 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return noContent();
   }
 
+  /** No TeX engine here: every job answers the same blank three-page A4 PDF (the Layout step's sample, issue #272). */
+  function compileRoute(verb: string, parts: string[], payload: any): Handled {
+    if (parts[1] !== 'latex' || parts[2] !== 'jobs') return undefined;
+    if (verb === 'POST' && parts.length === 3) {
+      const id = uuid();
+      compileJobs.set(id, { latex: String(payload?.latex ?? ''), synctex: Boolean(payload?.return_synctex) });
+      return ok({ job_id: id });
+    }
+    return verb === 'GET' && parts.length === 4 ? compileAnswer(compileJobs.get(parts[3])) : undefined;
+  }
+
   function dispatch(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
     switch (parts[0]) {
       case 'auth':
@@ -1929,17 +1968,9 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return verb === 'GET' && parts[1] === 'template-packages' ? ok(TEMPLATE_PACKAGES) : undefined;
       case 'texlive':
       case 'latex-assets':
-        // The browser engine's tree and assets, only where a local TeX Live is installed (fakeTexTree.ts).
-        return texTreeRoute(verb, parts);
+        return opts.texTree?.(verb, parts);
       case 'compile':
-        // No TeX engine here: every job answers the same blank three-page A4 PDF (the Layout step's sample, issue #272).
-        if (parts[1] !== 'latex' || parts[2] !== 'jobs') return undefined;
-        if (verb === 'POST' && parts.length === 3) {
-          const id = uuid();
-          compileJobs.set(id, { latex: String(payload?.latex ?? ''), synctex: Boolean(payload?.return_synctex) });
-          return ok({ job_id: id });
-        }
-        return verb === 'GET' && parts.length === 4 ? compileAnswer(compileJobs.get(parts[3])) : undefined;
+        return compileRoute(verb, parts, payload);
       case 'shares':
         return sharesRoute(verb, parts, payload);
       case 'statistics':
@@ -1968,7 +1999,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   function handle(method: string, rawPath: string, body?: unknown): FakeResponse {
     const verb = method.toUpperCase();
     state.requests.push(`${verb} ${rawPath}`);
-    const url = new URL(rawPath, 'https://fake.invalid');
+    const url = new URL(rawPath, 'http://localhost');
     const parts = url.pathname.split('/').filter(Boolean);
     const handled = dispatch(verb, parts, url.searchParams, body ?? {});
     if (handled) return handled;

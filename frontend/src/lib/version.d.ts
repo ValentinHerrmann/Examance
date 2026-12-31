@@ -11,6 +11,12 @@ declare const __DOCS_URL__: string;
 declare const __DOMAIN_MOVE__: { from: string; fromApiUrl: string; to: string; redirectDate: string } | null;
 /** PUBLIC_API_URL as an origin, '' for the default `api.<frontend host>` (lib/api/origin.ts). */
 declare const __API_URL__: string;
+/** True only for `npm run build:demo` (issue #608, docs/dev/demo.md): no backend, everything in this tab's memory. */
+declare const __IS_DEMO__: boolean;
+/** PUBLIC_DEMO_URL, the demo's address the app links to, or ''. */
+declare const __DEMO_URL__: string;
+/** In a demo build PUBLIC_APP_URL, the real app the demo links to, or ''. */
+declare const __APP_URL__: string;
 
 /** Operator details for the legal pages, inlined from the build environment the same way (docs/hosting.md section 5.1); never committed. */
 interface ImportMetaEnv {

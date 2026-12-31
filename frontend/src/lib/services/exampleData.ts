@@ -39,11 +39,25 @@ export function withFreshRosterIds(text: string): string {
   return ids.reduce((acc: string, id: string) => acc.replaceAll(id, crypto.randomUUID()), text);
 }
 
-/** Loads the bundled payload with its scans and gives every exam, exercise, MC group, course and course student a fresh id. */
-async function loadPayload(): Promise<ResolvedPayload> {
+export interface ExampleDataOptions {
+  /** Keep the payload's own ids: only for a server nobody else uses (the demo, issue #608), so its pages keep their address. */
+  keepIds?: boolean;
+  /** Submissions left out, with their scores: papers whose scan is still to come. */
+  withoutSubmissions?: ReadonlySet<string>;
+}
+
+/** Drops papers and their scores; the students stay on the class list. */
+function dropSubmissions(raw: ArchivePayload, ids: ReadonlySet<string>): void {
+  raw.submissions = asList<{ id: string }>(raw.submissions).filter((row) => !ids.has(row.id)) as ArchivePayload['submissions'];
+  raw.exerciseScores = asList<{ submissionId: string }>(raw.exerciseScores).filter((row) => !ids.has(row.submissionId)) as ArchivePayload['exerciseScores'];
+}
+
+/** Loads the bundled payload with its scans and, unless told otherwise, gives every exam, exercise, MC group, course and course student a fresh id. */
+async function loadPayload({ keepIds = false, withoutSubmissions }: ExampleDataOptions): Promise<ResolvedPayload> {
   // Many accounts on one server import the same courses, students and grades, whose ids are global keys there.
-  const text = withFreshRosterIds(await (await fetchOk(`${BASE}/example.json`)).text());
-  const raw = decodeBinary(JSON.parse(text)) as ArchivePayload;
+  const bundled = await (await fetchOk(`${BASE}/example.json`)).text();
+  const raw = decodeBinary(JSON.parse(keepIds ? bundled : withFreshRosterIds(bundled))) as ArchivePayload;
+  if (withoutSubmissions) dropSubmissions(raw, withoutSubmissions);
   // Static reads of a few bundled scans, so they load in parallel.
   await Promise.all(
     asList<{ scanFile?: string; scanBytes?: Uint8Array }>(raw.submissions)
@@ -59,9 +73,11 @@ async function loadPayload(): Promise<ResolvedPayload> {
   const copy = (kind: 'exam' | 'exercise' | 'mcGroup', rows: unknown) => {
     for (const row of asList<{ id: string }>(rows)) decisions.set(row.id, { id: row.id, kind, choice: 'import-as-copy' });
   };
-  copy('exam', raw.exams);
-  copy('exercise', raw.exercises);
-  copy('mcGroup', raw.examMcGroups);
+  if (!keepIds) {
+    copy('exam', raw.exams);
+    copy('exercise', raw.exercises);
+    copy('mcGroup', raw.examMcGroups);
+  }
   // A copied exam's submissions, scores and reviews get fresh ids there too: they are global keys on the server.
   const { payload } = applyResolutions(raw, decisions);
 
@@ -72,9 +88,9 @@ async function loadPayload(): Promise<ResolvedPayload> {
 }
 
 /** Adds the example data to the open workspace. @throws when locked or the data cannot be loaded. */
-export async function addExampleData(): Promise<ImportResult> {
+export async function addExampleData(opts: ExampleDataOptions = {}): Promise<ImportResult> {
   if (!get(sessionStore).sessionKey) throw new Error(translate('workspace.archive.lockedCannotImport'));
-  const payload = await loadPayload();
+  const payload = await loadPayload(opts);
   const report = newReport('import', translate('dashboard.exampleData.reportName'));
   const { result, errors } = await collectHttpErrors(() => applyArchive(payload, undefined, { report }));
   report.problems.push(...describeHttpErrors(errors));

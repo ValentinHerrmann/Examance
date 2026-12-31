@@ -9,6 +9,7 @@ import { loadEnv } from 'vite';
 import wasm from 'vite-plugin-wasm';
 import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
+import { isDemoBuild } from './scripts/api-origins.mjs';
 import { computeDomainMove } from './scripts/domain-move.mjs';
 
 /** Serves `pdfjs-dist/wasm/` (JBIG2, OpenJPEG and ICC decoders plus their JS fallbacks) at the fixed, unhashed, same-origin path `/pdfjs/wasm/` that `lib/pdf/pdfjs.ts` passes to pdf.js as `wasmUrl`: pdf.js fetches them by file name, so `?url` imports (hashed) cannot work. */
@@ -109,6 +110,11 @@ function computeApiUrl(env: BuildEnv): string {
   return raw ? new URL(raw).origin : '';
 }
 
+/** A configured page address, or '' (which hides the links to it). */
+function pageUrl(raw: string | undefined): string {
+  return raw?.trim() ? new URL(raw.trim()).href : '';
+}
+
 export default defineConfig(({ mode }) => {
   const env: BuildEnv = { ...loadEnv(mode, import.meta.dirname, 'PUBLIC_'), ...process.env };
   return {
@@ -135,8 +141,13 @@ export default defineConfig(({ mode }) => {
       __RELEASE_NOTES__: JSON.stringify(readReleaseNotes()),
       __REPO_URL__: JSON.stringify(REPO_URL),
       __DOCS_URL__: JSON.stringify(computeDocsUrl(env)),
-      __DOMAIN_MOVE__: JSON.stringify(computeDomainMove(env, process.env.CF_PAGES_BRANCH)),
-      __API_URL__: JSON.stringify(computeApiUrl(env)),
+      // A demo build (issue #608) belongs to no address move and knows no API address at all.
+      __DOMAIN_MOVE__: JSON.stringify(isDemoBuild(env) ? null : computeDomainMove(env, process.env.CF_PAGES_BRANCH)),
+      __API_URL__: JSON.stringify(isDemoBuild(env) ? '' : computeApiUrl(env)),
+      __IS_DEMO__: JSON.stringify(isDemoBuild(env)),
+      // The demo and the real app link to each other (issue #608).
+      __DEMO_URL__: JSON.stringify(isDemoBuild(env) ? '' : pageUrl(env.PUBLIC_DEMO_URL)),
+      __APP_URL__: JSON.stringify(isDemoBuild(env) ? pageUrl(env.PUBLIC_APP_URL) : ''),
     },
     test: {
       // Vitest must only pick up unit tests: the Playwright specs under e2e/ are named *.spec.ts, which Vitest's default include pattern also matches.

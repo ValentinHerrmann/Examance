@@ -13,6 +13,9 @@ hero:
       text: User guide
       link: /user/
     - theme: alt
+      text: Try the demo
+      link: https://demo.examance.de/
+    - theme: alt
       text: Run a server
       link: /hosting
     - theme: alt

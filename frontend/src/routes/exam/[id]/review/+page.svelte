@@ -3,6 +3,7 @@
   import { moduleEnabled } from "#lib/modules/modules";
   // Share results with students (issues #207, #212, docs/dev/result_sharing.md): a guided page in four numbered steps (`SendSteps`, shared with criterion sheets), then the delivery status and the active links. Options that do not fit the chosen students are muted with the reason.
   import { page } from "$app/state";
+  import StudentLinks from "#lib/components/demo/StudentLinks.svelte";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { filledButton } from "#lib/exam/examProgress";
   import { onDestroy, untrack } from "svelte";
@@ -217,6 +218,7 @@
         {/snippet}
       </SendSteps>
     {/if}
+    {#if __IS_DEMO__}<StudentLinks />{/if}
   </div>
 </PageShell>
 

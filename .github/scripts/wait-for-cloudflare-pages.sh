@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Blocks until Cloudflare Pages has built <sha>, by polling its check run ("Cloudflare Pages:
-# <project>") with GITHUB_TOKEN, so no Cloudflare API token is needed.
+# <project>") with GITHUB_TOKEN, so no Cloudflare API token is needed. The documentation and demo
+# projects (names ending in -docs and -demo) build the same commits and must not decide a deploy.
 # Usage: wait-for-cloudflare-pages.sh <sha> [timeout-seconds]; needs GH_TOKEN (`checks: read`), GITHUB_REPOSITORY.
 set -euo pipefail
 
@@ -16,7 +17,8 @@ while :; do
   RUN=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?per_page=100" \
     --jq '[.check_runs[]
            | select(.app.slug == "cloudflare-workers-and-pages"
-                    and (.name | startswith("Cloudflare Pages")))]
+                    and (.name | startswith("Cloudflare Pages"))
+                    and (.name | test("-(docs|demo)$") | not))]
           | sort_by(.started_at) | last
           | select(. != null)
           | "\(.status) \(.conclusion) \(.details_url)"' 2>/dev/null || true)

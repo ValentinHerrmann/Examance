@@ -17,6 +17,15 @@ export function buildEnv() {
 }
 
 /**
+ * True for `npm run build:demo` (issue #608): a build without any API.
+ * @param {Record<string, string | undefined>} env
+ * @returns {boolean}
+ */
+export function isDemoBuild(env) {
+  return env.PUBLIC_DEMO === '1';
+}
+
+/**
  * The origin in PUBLIC_API_URL; throws a message that says what to set.
  * @param {Record<string, string | undefined>} env
  * @returns {string}
@@ -39,9 +48,10 @@ export function requireApiOrigin(env) {
 /**
  * @param {Record<string, string | undefined>} env
  * @param {string | undefined} branch Cloudflare Pages branch (`CF_PAGES_BRANCH`).
- * @returns {string} Space-separated CSP source list.
+ * @returns {string} Space-separated CSP source list; empty in a demo build, so the browser itself blocks any backend.
  */
 export function apiConnectSources(env, branch) {
+  if (isDemoBuild(env)) return '';
   const origins = new Set([requireApiOrigin(env)]);
   const move = computeDomainMove(env, branch);
   if (move?.fromApiUrl) origins.add(move.fromApiUrl);

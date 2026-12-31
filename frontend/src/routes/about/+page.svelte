@@ -6,7 +6,7 @@
   import { POSTERS, posterById, type PosterId } from "#lib/about/posters";
   import PdfEmbedViewer from "#lib/components/PdfEmbedViewer.svelte";
   import { Alert, Button, Card, PageHeader, PageShell, Tabs } from "#lib/components/ui";
-  import { faDownload, faUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
+  import { faDownload, faPlay, faUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 
   // Public page (issue #119): the posters bundled from docs/posters, served from our own origin.
   let poster = $derived(posterById(page.url.searchParams.get("poster")));
@@ -26,7 +26,13 @@
     title={$t("about.title")}
     subtitle={$t("about.subtitle")}
     back={$isUnlocked ? undefined : { href: "/unlock", label: $t("about.backToSignIn") }}
-  />
+  >
+    {#snippet actions()}
+      {#if __DEMO_URL__}
+        <Button href={__DEMO_URL__} icon={faPlay}>{$t("demo.tryLink")}</Button>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   {#if $locale !== "de"}
     <Alert severity="info" class="mb-4">{$t("about.germanOnly")}</Alert>

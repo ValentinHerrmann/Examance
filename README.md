@@ -7,6 +7,7 @@ Privacy-first anonymous exam grading. Teachers write LaTeX exams, print QR-coded
 <p align="center">
   <!-- Project -->
   <a href="https://examance.de/"><img alt="App" src="https://img.shields.io/badge/App-examance.de-2563eb?labelColor=1f2937&logo=pwa&logoColor=white&style=for-the-badge"></a>
+  <a href="https://demo.examance.de/"><img alt="Demo without an account" src="https://img.shields.io/badge/Demo-no_account-f59e0b?labelColor=1f2937&logo=googlechrome&logoColor=white&style=for-the-badge"></a>
   <a href="https://valentin-herrmann.com/examance/"><img alt="Info page" src="https://img.shields.io/badge/Info_Page-valentin--herrmann.com-0ea5e9?labelColor=1f2937&logo=googlechrome&logoColor=white&style=for-the-badge"></a>
   <a href="https://docs.examance.de/user/material"><img alt="Info material" src="https://img.shields.io/badge/Material-Slides_%26_Posters-8b5cf6?labelColor=1f2937&logo=googleslides&logoColor=white&style=for-the-badge"></a>
   <a href="https://docs.examance.de/user/"><img alt="User guide" src="https://img.shields.io/badge/User_Guide-docs.examance.de%2Fuser-10b981?labelColor=1f2937&logo=gitbook&logoColor=white&style=for-the-badge"></a>

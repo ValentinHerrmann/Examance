@@ -1,8 +1,8 @@
-/** Click-to-source (issue #347): a click on a word in the exercise editor's preview puts the LaTeX cursor on that word. The fake server answers a synced compile with a one-word PDF and SyncTeX pointing at the line that holds the word (`tests/helpers/fakeApi.ts`, `SYNC_WORD`). */
+/** Click-to-source (issue #347): a click on a word in the exercise editor's preview puts the LaTeX cursor on that word. The fake server answers a synced compile with a one-word PDF and SyncTeX pointing at the line that holds the word (`src/lib/demo/memoryApi.ts`, `SYNC_WORD`). */
 import { test, expect } from './helpers/guards';
 import { exerciseEditor, readCodeMirror, setCodeMirror, signInFirstTime, t } from './helpers/flows';
 import { gotoExerciseLibrary } from './helpers/nav';
-import { SYNC_WORD, SYNC_WORD_AT } from '../tests/helpers/fakeApi';
+import { SYNC_WORD, SYNC_WORD_AT } from '../src/lib/demo/memoryApi';
 
 test.describe('editor preview', () => {
   // The two-pane preview with its page images is the desktop layout; touch devices tap the same code path.

@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inlineScriptHashes, PLACEHOLDER } from '../scripts/generate-csp-headers.mjs';
-import { API_PLACEHOLDER, apiConnectSources, requireApiOrigin } from '../scripts/api-origins.mjs';
+import { fillTemplate, inlineScriptHashes, PLACEHOLDER, withNoIndex } from '../scripts/generate-csp-headers.mjs';
+import { API_PLACEHOLDER, apiConnectSources, isDemoBuild, requireApiOrigin } from '../scripts/api-origins.mjs';
 
 const headersTemplate = readFileSync(
   fileURLToPath(new URL('../static/_headers', import.meta.url)),
@@ -61,6 +61,16 @@ describe('CSP header generation', () => {
     expect(
       apiConnectSources({ PUBLIC_API_URL: 'https://api.examance.de', PUBLIC_DOMAIN_MOVE_FROM: 'old.example.org', PUBLIC_DOMAIN_MOVE_FROM_API_URL: 'https://api.old.example.org', PUBLIC_DOMAIN_MOVE_TO: 'https://examance.de' }, undefined),
     ).toBe('https://api.examance.de https://api.old.example.org');
+  });
+
+  it('names no API at all in the demo, whatever the environment says (issue #608)', () => {
+    const env = { PUBLIC_DEMO: '1', PUBLIC_API_URL: 'https://api.examance.de' };
+    expect(isDemoBuild(env)).toBe(true);
+    expect(isDemoBuild({ PUBLIC_API_URL: 'https://api.examance.de' })).toBe(false);
+    expect(apiConnectSources(env, 'release')).toBe('');
+    const headers = withNoIndex(fillTemplate(headersTemplate, ['sha256-x'], ''));
+    expect(headers).toContain("connect-src 'self' blob:;");
+    expect(headers).toMatch(/\/\*\n {2}X-Robots-Tag: noindex, nofollow\n$/);
   });
 
   it('stops a build without a usable API address and says what to set', () => {

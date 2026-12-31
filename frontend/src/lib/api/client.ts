@@ -4,6 +4,7 @@ import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { translate, translateOptional } from '#lib/i18n';
 import { apiUrl } from '#lib/api/origin';
+import { tellUser } from '#lib/stores/appDialogs';
 import { httpErrorStore } from '#lib/stores/httpErrorStore';
 import { loginLockout } from '#lib/stores/loginLockout';
 import { noteMaintenanceRevision, refreshMaintenance } from '#lib/stores/maintenanceStore';
@@ -153,6 +154,14 @@ async function refreshToken(): Promise<RefreshAnswer | null> {
   }
 }
 
+let demoNoticeOpen = false;
+
+function noteDemoUnavailable(): void {
+  if (demoNoticeOpen) return;
+  demoNoticeOpen = true;
+  void tellUser(translate('demo.unavailable.body'), { title: translate('demo.unavailable.title') }).finally(() => (demoNoticeOpen = false));
+}
+
 async function handleNonOkResponse(resp: Response, silentError?: boolean): Promise<never> {
   const err = await parseError(resp);
   if (err.status === 429 && err.retryAfterSeconds !== null) {
@@ -166,6 +175,11 @@ async function handleNonOkResponse(resp: Response, silentError?: boolean): Promi
   }
   // Account changes paused by maintenance: the form shows why; the notice catches up too.
   if (err.code === 'ERR_MAINTENANCE_ACCOUNT_PAUSED') void refreshMaintenance();
+  if (err.code === 'ERR_DEMO_UNAVAILABLE') {
+    // The demo has no server for this (issue #608): a plain notice, not an error, and not once per request of a batch.
+    noteDemoUnavailable();
+    throw err;
+  }
   if (!silentError) {
     httpErrorStore.showError(err.status, err.message, err.code);
   }

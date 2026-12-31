@@ -1,6 +1,7 @@
 /** Shared Playwright fixtures: import `test` and `expect` from here. Adds a pinned UI locale, the mocked `backend` (fresh fake API per test, unrouted requests fail), a guard failing on uncaught page errors or non-allowlisted `console.error`, and a `dialogs` recorder for the native dialogs of the archive flows. */
 import { test as base, expect, type Dialog, type Page } from '@playwright/test';
-import { createFakeApi, type FakeApi, type FakeStorageMode } from '../../tests/helpers/fakeApi';
+import { createFakeApi, type FakeApi, type FakeStorageMode } from '../../src/lib/demo/memoryApi';
+import { texTreeRoute } from '../../tests/helpers/fakeTexTree';
 import { installFakeBackend } from './backend';
 import { DEFAULT_LOCALE, type Locale } from './i18n';
 
@@ -127,12 +128,12 @@ export const test = base.extend<Fixtures>({
   // Automatic, so no test can reach a real (absent) backend. A route the fake lacks answers 404 and is listed here after the test body, so a gap in the mock reads as one and not as an app bug.
   backend: [
     async ({ context, storageMode }, use) => {
-      const api = createFakeApi({ storageMode });
+      const api = createFakeApi({ storageMode, texTree: texTreeRoute });
       await installFakeBackend(context, api);
       await use(api);
       expect(
         api.state.unhandled,
-        'requests the fake backend (tests/helpers/fakeApi.ts) has no route for; add a handler',
+        'requests the fake backend (src/lib/demo/memoryApi.ts) has no route for; add a handler',
       ).toEqual([]);
     },
     { auto: true },

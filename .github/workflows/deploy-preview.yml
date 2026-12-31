@@ -98,7 +98,7 @@ jobs:
               DEPLOYED_SHA=$(git rev-parse FETCH_HEAD)
               DEPLOYED=$(git show FETCH_HEAD:PREVIEW_VERSION 2>/dev/null || true)
               PAGES=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${DEPLOYED_SHA}/check-runs" \
-                --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages")]
+                --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages" and (.name | test("-(docs|demo)$") | not))]
                       | sort_by(.started_at) | last | .conclusion // empty' 2>/dev/null || true)
               if [ "${DEPLOYED% \[*}" = "$PREFIX" ] && [ "$PAGES" = "success" ] \
                  && git diff --quiet FETCH_HEAD HEAD -- frontend VERSION "${SHARED[@]}"; then

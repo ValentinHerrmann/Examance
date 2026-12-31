@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_PLACEHOLDER, apiConnectSources, buildEnv } from './api-origins.mjs';
+import { API_PLACEHOLDER, apiConnectSources, buildEnv, isDemoBuild } from './api-origins.mjs';
 import { frontendPathArg } from './cli-path.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,6 +61,29 @@ export function htmlFiles(dir) {
   return found;
 }
 
+/**
+ * The `_headers` template with its two placeholders filled.
+ * @param {string} template
+ * @param {string[]} hashes
+ * @param {string} connect
+ * @returns {string}
+ */
+export function fillTemplate(template, hashes, connect) {
+  return template
+    .replaceAll(PLACEHOLDER, hashes.map((hash) => `'${hash}'`).join(' '))
+    .replaceAll(connect ? API_PLACEHOLDER : ` ${API_PLACEHOLDER}`, connect)
+    .replaceAll(API_PLACEHOLDER, connect);
+}
+
+/**
+ * The demo's invented names and grades stay out of search results (issue #608).
+ * @param {string} headers
+ * @returns {string}
+ */
+export function withNoIndex(headers) {
+  return `${headers.trimEnd()}\n\n/*\n  X-Robots-Tag: noindex, nofollow\n`;
+}
+
 function main() {
   const buildDir = frontendPathArg(2, 'build');
   const headersPath = join(buildDir, '_headers');
@@ -100,15 +123,11 @@ function main() {
   }
 
   const sorted = [...hashes].sort((a, b) => Number(a > b) - Number(a < b));
-  const connect = apiConnectSources(buildEnv(), process.env.CF_PAGES_BRANCH);
-  writeFileSync(
-    headersPath,
-    template
-      .replaceAll(PLACEHOLDER, sorted.map((hash) => `'${hash}'`).join(' '))
-      .replaceAll(API_PLACEHOLDER, connect),
-    'utf-8'
-  );
-  console.log(`[CSP] connect-src API sources: ${connect}`);
+  const env = buildEnv();
+  const connect = apiConnectSources(env, process.env.CF_PAGES_BRANCH);
+  const resolved = fillTemplate(template, sorted, connect);
+  writeFileSync(headersPath, isDemoBuild(env) ? withNoIndex(resolved) : resolved, 'utf-8');
+  console.log(`[CSP] connect-src API sources: ${connect || 'none (demo build)'}`);
 
   console.log(
     `[CSP] Pinned ${sorted.length} inline script hash(es) from ${pages.length} HTML file(s):`

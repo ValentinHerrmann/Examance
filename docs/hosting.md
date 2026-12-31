@@ -243,6 +243,7 @@ Set them in the build environment or in `frontend/.env` (template: `frontend/.en
 | `VITE_LEGAL_NAME`, `VITE_LEGAL_STREET`, `VITE_LEGAL_POSTCODE_CITY`, `VITE_LEGAL_EMAIL`, optional `VITE_LEGAL_PHONE` | Operator details on the legal notice and privacy policy (`/legal/impressum`, `/legal/datenschutz`). They are built into the public pages, not stored in the repository. Without them both pages show marked placeholders and a "not configured" banner. Retention periods on the privacy page come from the backend at runtime. |
 | `BRIDGE_SIGNING_KEY` | **Required** unless `frontend/.bridge-signing-key` exists: the connector's Ed25519 signing key ([above](#connector-signing-key)). Optional `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS` lists old public keys during a key change. |
 | `PUBLIC_DOCS_URL` | Optional: base URL of this documentation site, for the footer's "Documentation" link and the in-app help's links to user-guide sections (default: `https://docs.examance.de/`). |
+| `PUBLIC_DEMO_URL` | Optional: address of a demo without an account ([how to host one](deployment.md#demo)). The sign-in and About pages link to it when set. |
 | `PUBLIC_DOMAIN_MOVE_FROM`, `PUBLIC_DOMAIN_MOVE_FROM_API_URL`, `PUBLIC_DOMAIN_MOVE_TO`, `PUBLIC_DOMAIN_MOVE_REDIRECT_DATE` | Only while moving to a new domain: the old frontend host, the API it keeps using until the redirect, the new origin and the day the old host starts forwarding ([Move to another domain](domain_move.md)). |
 
 ### 5.2 Serve

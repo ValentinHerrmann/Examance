@@ -142,7 +142,7 @@ sequenceDiagram
 
 Frontend and image are built from the same commit, the one the run was started for (`GITHUB_SHA`: the tag's commit, or the chosen branch's on a manual run; a re-run keeps it). `.github/scripts/publish-release.sh` puts `VERSION` and `RELEASE_NOTES.md` on top of it and force-pushes `release`, then records the two files on the current tip of `main`, whatever was merged meanwhile; run again, it changes nothing there. The commit on `main` carries `[skip ci]`; the one on `release` must **not**, or Cloudflare Pages skips the production build. To deploy an older version by hand, choose its tag under "Run workflow", not only its number.
 
-After pushing, both deploy workflows' `frontend` job waits for Cloudflare Pages to finish (`.github/scripts/wait-for-cloudflare-pages.sh`, polling the `Cloudflare Pages: <project>` check run Cloudflare posts on the pushed commit; 15 min timeout). A run is therefore green only once the frontend is live, and a failed Pages build fails the run. It uses the job's own `GITHUB_TOKEN` (`checks: read`) — no Cloudflare API token.
+After pushing, both deploy workflows' `frontend` job waits for Cloudflare Pages to finish (`.github/scripts/wait-for-cloudflare-pages.sh`, polling the `Cloudflare Pages: <project>` check run Cloudflare posts on the pushed commit; 15 min timeout; projects whose name ends in `-docs` or `-demo` are skipped, because they build the same commits). A run is therefore green only once the frontend is live, and a failed Pages build fails the run. It uses the job's own `GITHUB_TOKEN` (`checks: read`) — no Cloudflare API token.
 
 Both halves consume the same resolved version, which is what guarantees frontend and backend always ship the same number together.
 
@@ -259,6 +259,18 @@ One Pages project builds the frontend for both stacks. What each build variable 
 - **Custom domains for both environments** (Settings → Custom domains): `examance.de` for `release`, `preview.examance.de` for `preview`, plus the old `*.valentin-herrmann.com` domains until the end of the [domain move](#domain-move-to-examance-de). Each stack's `FRONTEND_URL` points at its domain, never at `*.pages.dev` ([why](hosting.md#_4-2-settings)).
 - Variables (Settings → Variables and Secrets), per environment: `PUBLIC_API_URL` (`https://api.examance.de` / `https://preview-api.examance.de`; without it the build fails, [why](hosting.md#_5-1-build)), for **both** environments the `VITE_LEGAL_*` operator details, since the legal pages are public on both stacks, and `BRIDGE_SIGNING_KEY` as an **encrypted** variable with a **different** key per environment (from `npm run bridge:keygen`; without it the build fails, [why](hosting.md#connector-signing-key)), so a preview connector never runs under a production launcher.
 - **Web Analytics, Rocket Loader and Email Obfuscation stay off**: they inject scripts after the build, which the Content Security Policy blocks ([troubleshooting](hosting.md#_5-3-troubleshooting-executing-inline-script-violates-content-security-policy)).
+
+### Demo without an account (issue #608) {#demo}
+
+`demo.examance.de` is the frontend with example data and no backend ([how it works](dev/demo.md)). It is a Pages project of its own, built from the same `release` branch:
+
+- Name ending in **`-demo`** (e.g. `examance-demo`), so the deploy workflows do not mistake its build for the app's.
+- Root directory `frontend/`, build command `npm run build:demo`, output `build/`, production branch `release`, no preview branches (or only `preview`, to look at a pull request's demo).
+- Custom domain `demo.examance.de`.
+- Variables: `PUBLIC_APP_URL=https://examance.de` (the "Go to Examance" link) and the `VITE_LEGAL_*` operator details. **No** `PUBLIC_API_URL` and no `BRIDGE_SIGNING_KEY`: the demo has neither a backend nor the agent connector.
+- On the **app's** project, set `PUBLIC_DEMO_URL=https://demo.examance.de`; without it the sign-in and About pages show no link.
+- The build downloads the TeX files named in `frontend/scripts/demo-tex.lock.json` from a GitHub pre-release. When the workflow **Demo TeX files** fails, commit the lock file it prints.
+- Search engines are told not to list it (`X-Robots-Tag: noindex`).
 
 ### Former BusyTeX mirror
 
