@@ -1,4 +1,4 @@
-// Builds the demo's TeX files (issue #608, docs/dev/demo.md): what the template, the example data and every lazy subject package read, plus the rest of each package touched, as one ZIP
+// Builds the demo's TeX files (issue #608, docs/dev/demo.md): what the template, the example data, the editor's snippets and every lazy subject package read, plus the rest of each package touched, as one ZIP
 // laid out like the API (`texlive/…`, `latex-assets/…`, each with its index.json).
 // Usage: npm run demo:tex-pack -- <out.zip>   or   npm run demo:tex-pack -- --tag   (prints the release tag, no TeX Live needed). Tree: TEXLIVE_ROOT.
 import { createHash } from 'node:crypto';
@@ -9,6 +9,7 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import { SHARED_EXERCISES } from '#lib/demo/sharedLibrary';
 import { extractSourceMap } from '#lib/latex/sourceMap';
 import { LAZY_PACKAGES } from '#lib/latex/packages';
+import { SUBJECT_SNIPPETS } from '#lib/latex/subjectSnippets';
 import { compareCodeUnits } from '#lib/utils/compare';
 import { openLocalCompiler } from './localCompile.mts';
 import { assetFiles, localFile, localManifest, localSource } from './localTree.mts';
@@ -22,6 +23,7 @@ const INPUTS = [
   '../docs/demo-instance/data/library.json',
   'scripts/latex-engine/demo-tex-pack.mts',
   'scripts/latex-engine/samples.ts',
+  'src/lib/latex/subjectSnippets.ts',
   'src/lib/latex/engine/templateFiles.json',
   'static/example-data/example.json',
 ];
@@ -39,9 +41,17 @@ function releaseTag(): string {
   return `demo-tex-${sha256([snapshot, ...parts].join('\n')).slice(0, 12)}`;
 }
 
-/** The package a tree file belongs to (`texmf-dist/tex/latex/listings/`); other kinds of files, such as fonts, stand alone. */
+/** The package or font family a tree file belongs to (`texmf-dist/tex/latex/listings/`, `texmf-dist/fonts/opentype/public/lm/`), so another option or a bold word finds its file too; anything else stands alone. */
 function packageDir(file: string): string | null {
-  return /^texmf-dist\/tex\/[^/]+\/[^/]+\//.exec(file)?.[0] ?? null;
+  return /^texmf-dist\/(?:tex\/[^/]+|fonts\/(?:opentype|type1|tfm)\/public)\/[^/]+\//.exec(file)?.[0] ?? null;
+}
+
+/** The editor's subject snippets, one document per subject. */
+function snippets(): SampleExercise[] {
+  return [...new Set(SUBJECT_SNIPPETS.map((macro) => macro.category))].map((category) => ({
+    name: `Bausteine ${category}`,
+    body: SUBJECT_SNIPPETS.filter((macro) => macro.category === category).map((macro) => macro.preview).join('\n\n'),
+  }));
 }
 
 function exercises(): SampleExercise[] {
@@ -50,6 +60,7 @@ function exercises(): SampleExercise[] {
     ...example.exercises.map((ex) => ({ name: ex.name ?? '', body: ex.latexBody })),
     ...SHARED_EXERCISES.map((ex) => ({ name: ex.name, body: ex.latex })),
     ...SUBJECT_TASKS,
+    ...snippets(),
     // Triggers of the packages no sample task uses still load them.
     { name: 'Pakete', body: LAZY_PACKAGES.map((lazy) => `% ${lazy.triggers[0]}`).join('\n') },
   ];

@@ -83,7 +83,12 @@ test('brings a deleted exam back from the trash', async ({ page }) => {
 
 test('compiles LaTeX without a server', async ({ page }) => {
   await open(page, `${EXAM}/scan`);
-  // The scan page compiles the exam for its MC template; without TeX files it says that this failed.
-  await page.waitForTimeout(3000);
-  await expect(page.getByText('OMR-Vorlage konnte nicht')).toHaveCount(0);
+  // The scan page compiles the exam for its MC template and says when that worked.
+  await expect(page.getByText('OMR-Vorlage wurde automatisch vorbereitet.')).toBeVisible({ timeout: 60_000 });
+
+  await open(page, '/exercises?view=shared');
+  await page.getByRole('button', { name: 'Türme von Hanoi' }).click();
+  await page.getByRole('button', { name: 'Vorschau' }).click();
+  await page.getByRole('button', { name: 'Kompilieren' }).click();
+  await expect(page.getByRole('dialog').locator('canvas, img, embedpdf-container').first()).toBeVisible({ timeout: 60_000 });
 });
