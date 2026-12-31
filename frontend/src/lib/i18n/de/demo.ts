@@ -16,10 +16,6 @@ export const demo = {
         use: 'Beispielscans einlesen',
         download: 'Beispielscans herunterladen',
     },
-    privacy: {
-        heading: 'Diese Demo',
-        text: 'Diese Website ist eine Demo ohne Konto und ohne Server von Examance. Alle Personen und Noten darin sind erfunden. Was Sie eingeben oder hochladen, verarbeitet nur Ihr Browser; es wird nicht übertragen und ist nach dem Neuladen oder Schließen des Tabs nicht mehr zugänglich. Im Browser bleiben nur Sprache, Darstellung und zwischengespeicherte Programmdateien; Reste geänderter Prüfungen und Aufgaben löscht die Demo beim nächsten Aufruf. Für die Auslieferung der Website gilt Abschnitt 2; Abschnitt 1 und die Abschnitte ab 10 gelten ebenfalls. Die übrigen Abschnitte beschreiben Examance mit Konto.',
-    },
     result: {
         title: 'So sehen deine Schüler:innen ihr Ergebnis',
         body: 'Öffne einen der Links, die du gerade erstellt hast.',

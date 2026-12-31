@@ -35,6 +35,10 @@ export const legal = {
         pageTitle: 'Datenschutzerklärung · Examance',
         title: 'Datenschutzerklärung',
         subtitle: 'Informationen nach Art. 13 DSGVO',
+        demo: {
+            heading: 'Diese Demo',
+            text: 'Diese Website ist eine Demo ohne Konto und ohne Server von Examance. Alle Personen und Noten darin sind erfunden. Was Sie eingeben oder hochladen, verarbeitet nur Ihr Browser; es wird nicht übertragen und ist nach dem Neuladen oder Schließen des Tabs nicht mehr zugänglich. Im Browser bleiben nur Sprache, Darstellung und zwischengespeicherte Programmdateien; Reste geänderter Prüfungen und Aufgaben löscht die Demo beim nächsten Aufruf. Für die Auslieferung der Website gilt Abschnitt 2; Abschnitt 1 und die Abschnitte ab 10 gelten ebenfalls. Die übrigen Abschnitte beschreiben Examance mit Konto.',
+        },
         section1: {
             heading: '1. Verantwortlicher',
             text: 'Verantwortlich für die Verarbeitung personenbezogener Daten auf dieser Website und dem zugehörigen Server ist:',

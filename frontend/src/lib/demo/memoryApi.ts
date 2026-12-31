@@ -206,6 +206,26 @@ function compileAnswer(job: { latex: string; synctex: boolean } | undefined): Fa
 
 const now = (): string => new Date().toISOString();
 
+/** `create_versions` / `replace_versions`: a body without versions is one version A holding the legacy `page_breaks`. */
+function versionsFrom(body: any, fallbackBreaks: unknown): any[] {
+  const list = Array.isArray(body.versions) && body.versions.length > 0
+    ? body.versions
+    : [{ id: uuid(), kind: 'group', label: 'A', order_index: 0, datum: null, page_breaks: fallbackBreaks ?? null }];
+  return list.map((v: any, idx: number) => ({
+    id: v.id ?? uuid(),
+    kind: v.kind ?? 'group',
+    label: v.label,
+    order_index: v.order_index ?? idx,
+    datum: v.datum ?? null,
+    page_breaks: v.page_breaks ?? null,
+  }));
+}
+
+/** `apply_page_code_rule`: two or more versions need page codes. */
+function applyPageCodeRule(exam: any): void {
+  if ((exam.versions ?? []).length >= 2) exam.page_codes = true;
+}
+
 /** `\begin{Aufgabe}[N]` override, else `\BE`/`\Lmulti` 1, `\hBE` 0.5, `\qBE` 0.25 (`parse_exercise_score` in the backend). */
 export function parseExerciseScore(latex: string | null | undefined): number {
   if (!latex) return 0;
@@ -664,11 +684,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (action === 'latex-packages') return latexPackagesRoute(method, body);
     if (action === 'layout-templates') return layoutTemplatesRoute(method, body);
     if (action === 'logo') return logoRoute(method, parts, body);
-    if (method === 'PUT' && action === 'storage-mode') return setStorageMode(body);
-    if (method === 'PUT') {
-      const setting = accountSettingRoute(action, body);
-      if (setting) return setting;
-    }
+    if (method === 'PUT') return action === 'storage-mode' ? setStorageMode(body) : accountSettingRoute(action, body);
     if (method === 'POST' && action === 'purge-server-student-data') return purgeServerStudentData(body);
     return undefined;
   }
@@ -1063,26 +1079,6 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   const versionsOfExam = (exam: any): any[] => [...(exam.versions ?? [])].sort((a, b) => a.order_index - b.order_index);
   const defaultVersionId = (exam: any): string => versionsOfExam(exam)[0]?.id;
 
-  /** `create_versions` / `replace_versions`: a body without versions is one version A holding the legacy `page_breaks`. */
-  function versionsFrom(body: any, fallbackBreaks: unknown): any[] {
-    const list = Array.isArray(body.versions) && body.versions.length > 0
-      ? body.versions
-      : [{ id: uuid(), kind: 'group', label: 'A', order_index: 0, datum: null, page_breaks: fallbackBreaks ?? null }];
-    return list.map((v: any, idx: number) => ({
-      id: v.id ?? uuid(),
-      kind: v.kind ?? 'group',
-      label: v.label,
-      order_index: v.order_index ?? idx,
-      datum: v.datum ?? null,
-      page_breaks: v.page_breaks ?? null,
-    }));
-  }
-
-  /** `apply_page_code_rule`: two or more versions need page codes. */
-  function applyPageCodeRule(exam: any): void {
-    if ((exam.versions ?? []).length >= 2) exam.page_codes = true;
-  }
-
   function examResponse(exam: any) {
     const fallbackVersion = defaultVersionId(exam);
     const links = (state.links.get(exam.id) ?? [])
@@ -1229,19 +1225,25 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return created(examResponse(state.exams.get(id)));
   }
 
+  /** A PATCH's `versions`, or an older client's `page_breaks`, which is the first version's. */
+  function updateVersions(exam: any, versions: unknown, page_breaks: unknown): FakeResponse | undefined {
+    if (versions == null) {
+      if (page_breaks !== undefined) exam.versions = versionsOfExam(exam).map((v, idx) => (idx === 0 ? { ...v, page_breaks: page_breaks ?? null } : v));
+      return undefined;
+    }
+    if (!Array.isArray(versions) || versions.length === 0) return fail(400, 'An exam needs at least one version.', 'ERR_BAD_REQUEST');
+    exam.versions = versionsFrom({ versions }, null);
+    // A dropped version takes its links along.
+    const kept = new Set(exam.versions.map((v: any) => v.id));
+    state.links.set(exam.id, (state.links.get(exam.id) ?? []).filter((link) => !link.version_id || kept.has(link.version_id)));
+    return undefined;
+  }
+
   function updateExam(id: string, body: any): FakeResponse {
     const exam = state.exams.get(id)!;
     const { exercise_links, exercise_ids, exercises: _inline, mc_groups, archived, versions, page_breaks, ...fields } = body ?? {};
-    if (versions != null) {
-      if (!Array.isArray(versions) || versions.length === 0) return fail(400, 'An exam needs at least one version.', 'ERR_BAD_REQUEST');
-      exam.versions = versionsFrom({ versions }, null);
-      // A dropped version takes its links along.
-      const kept = new Set(exam.versions.map((v: any) => v.id));
-      state.links.set(id, (state.links.get(id) ?? []).filter((link) => !link.version_id || kept.has(link.version_id)));
-    } else if (page_breaks !== undefined) {
-      // An older client's `page_breaks` is the first version's.
-      exam.versions = versionsOfExam(exam).map((v, idx) => (idx === 0 ? { ...v, page_breaks: page_breaks ?? null } : v));
-    }
+    const refused = updateVersions(exam, versions, page_breaks);
+    if (refused) return refused;
     // Overview flags (issue #252): `archived` sets the date once, like the backend.
     if (archived != null) exam.archived_at = archived ? (exam.archived_at ?? now()) : null;
 
@@ -1615,32 +1617,49 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     }
     const exam = state.exams.get(id);
     if (!exam) return notFound('Exam not found');
-    if (!sub) {
-      if (method === 'GET') return ok(examResponse(exam));
-      if (method === 'PATCH') return updateExam(id, body);
-      if (method === 'DELETE') return deleteExam(id);
-      return undefined;
+    if (!sub) return oneExam(method, exam, body);
+    return examPart(method, exam, [sub, ...rest], query, body) ?? shareAndDeliveryStubs(method, sub, rest);
+  }
+
+  function oneExam(method: string, exam: any, body: any): Handled {
+    if (method === 'GET') return ok(examResponse(exam));
+    if (method === 'PATCH') return updateExam(exam.id, body);
+    return method === 'DELETE' ? deleteExam(exam.id) : undefined;
+  }
+
+  /** `/exams/{id}/<part>…` */
+  function examPart(method: string, exam: any, [part, ...rest]: string[], query: URLSearchParams, body: any): Handled {
+    const { id } = exam;
+    const list = method === 'GET' && rest.length === 0;
+    switch (part) {
+      case 'exercises':
+        return method === 'GET' ? ok(examResponse(exam).exercises) : undefined;
+      case 'duplicate':
+        return method === 'POST' ? duplicateExam(id, body) : undefined;
+      case 'logo':
+        return examLogo(method, rest, body);
+      case 'omr-template-pins':
+        return omrPins(method, id, rest, body);
+      case 'statistics':
+        return examStatistics(method, id, rest, body);
+      case 'students':
+        return students(method, id, rest, body);
+      case 'submissions':
+        return submissions(method, id, rest, query, body);
+      case 'pseudonyms':
+        return pseudonyms(method, id, rest, body);
+      case 'scores':
+        return list ? examScores(id) : undefined;
+      case 'grading-reviews':
+        return list ? gradingReviewsOf(id) : undefined;
+      default:
+        return undefined;
     }
-    if (sub === 'exercises' && method === 'GET') return ok(examResponse(exam).exercises);
-    if (sub === 'duplicate' && method === 'POST') return duplicateExam(id, body);
-    if (sub === 'logo') {
-      const logo = examLogo(method, rest, body);
-      if (logo) return logo;
-    }
-    if (sub === 'omr-template-pins') return omrPins(method, id, rest, body);
-    if (sub === 'statistics') {
-      const stats = examStatistics(method, id, rest, body);
-      if (stats) return stats;
-    }
-    if (sub === 'students') return students(method, id, rest, body);
-    if (sub === 'submissions') return submissions(method, id, rest, query, body);
-    if (sub === 'pseudonyms') return pseudonyms(method, id, rest, body);
-    if (sub === 'scores' && method === 'GET' && rest.length === 0) return examScores(id);
-    if (sub === 'grading-reviews' && method === 'GET' && rest.length === 0) {
-      const mine = new Set((state.submissions.get(id) ?? []).map((row) => row.id));
-      return ok([...state.gradingReviews.values()].filter((row) => mine.has(row.submission_id)));
-    }
-    return shareAndDeliveryStubs(method, sub, rest);
+  }
+
+  function gradingReviewsOf(examId: string): FakeResponse {
+    const mine = new Set((state.submissions.get(examId) ?? []).map((row) => row.id));
+    return ok([...state.gradingReviews.values()].filter((row) => mine.has(row.submission_id)));
   }
 
   /* ------------------------------------------------------------------------ */

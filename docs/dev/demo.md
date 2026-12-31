@@ -41,6 +41,6 @@ A page that calls a new endpoint works in the demo only if the demo answers it. 
 LaTeX compiles in the browser. The engine normally reads TeX Live from the API; the demo reads the same paths below `/demo-tex/`.
 
 - The files are one ZIP on a GitHub **pre-release** named `demo-tex-<hash>`. Git holds only `scripts/demo-tex.lock.json` with its address and SHA-256; a download with another hash fails the build.
-- `npm run demo:tex-pack -- <out.zip>` builds it: every template sample, example exercise, shared exercise, subject snippet and subject package is compiled on a local TeX Live, and what the engine reads goes in, plus the rest of each package and font family it touched. A package outside the pack gives the usual "File not found" error.
+- `npm run demo:tex-pack` builds it (`frontend/demo-tex.zip`): every template sample, example exercise, shared exercise, subject snippet and subject package is compiled on a local TeX Live, and what the engine reads goes in, plus the rest of each package and font family it touched. A package outside the pack gives the usual "File not found" error.
 - The hash covers the inputs (TeX Live snapshot, package list, template, example data, scripts). When one changes, the workflow **Demo TeX files** publishes a new pack and stays red until the lock it prints is committed. A published pack is never replaced; delete one only when no deployed version names it.
-- `DEMO_TEX_PACK=<zip> npm run build:demo` uses a local pack instead.
+- `DEMO_TEX_PACK=demo-tex.zip npm run build:demo` uses a local pack instead.

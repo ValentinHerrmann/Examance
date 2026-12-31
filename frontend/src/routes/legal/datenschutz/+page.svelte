@@ -18,8 +18,8 @@
 
 <LegalPage title={$t("legal.datenschutz.title")} subtitle={$t("legal.datenschutz.subtitle")}>
   {#if __IS_DEMO__}
-    <h2>{$t("demo.privacy.heading")}</h2>
-    <p>{$t("demo.privacy.text")}</p>
+    <h2>{$t("legal.datenschutz.demo.heading")}</h2>
+    <p>{$t("legal.datenschutz.demo.text")}</p>
   {/if}
 
   <h2>{$t("legal.datenschutz.section1.heading")}</h2>

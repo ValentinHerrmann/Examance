@@ -96,13 +96,13 @@ jobs:
 
       - name: Build the pack
         if: steps.tag.outputs.exists == 'false'
-        run: cd frontend && npm run demo:tex-pack -- "$RUNNER_TEMP/demo-tex.zip"
+        run: cd frontend && npm run demo:tex-pack
       - name: Hand the pack to the publishing job
         if: steps.tag.outputs.exists == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: demo-tex
-          path: ${{ runner.temp }}/demo-tex.zip
+          path: frontend/demo-tex.zip
           retention-days: 1
 
   # Only this job may write, and it runs none of the repository's code or dependencies.

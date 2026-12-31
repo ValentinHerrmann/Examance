@@ -11,11 +11,15 @@ const TYPES = /** @type {Record<string, string>} */ ({
   '.svg': 'image/svg+xml', '.png': 'image/png', '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.woff2': 'font/woff2',
 });
 const csp = /Content-Security-Policy: (.*)/.exec(fs.readFileSync(path.join(root, '_headers'), 'utf8'))?.[1] ?? '';
-const files = new Set(/** @type {string[]} */ (fs.readdirSync(root, { recursive: true })).filter((file) => fs.statSync(path.join(root, file)).isFile()));
+/** URL path to file: a request only picks from this list, it never becomes a path itself. */
+const files = new Map(/** @type {string[]} */ (fs.readdirSync(root, { recursive: true })).map((file) => [`/${file}`, path.join(root, file)]));
+
+for (const [url, file] of files) if (!fs.statSync(file).isFile()) files.delete(url);
+const app = path.join(root, 'index.html');
 
 http.createServer((req, res) => {
-  const asked = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname).slice(1);
-  const file = files.has(asked) ? asked : 'index.html';
+  const asked = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+  const file = files.get(asked) ?? app;
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': csp });
-  fs.createReadStream(path.join(root, file)).pipe(res);
+  fs.createReadStream(file).pipe(res);
 }).listen(port, () => console.log(`[demo] http://localhost:${port}`));

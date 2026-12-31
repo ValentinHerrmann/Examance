@@ -224,6 +224,7 @@ frontend/.svelte-kit
 frontend/static/agent/
 # TeX files of the demo build (issue #608), fetched by scripts/fetch-demo-tex.mjs.
 frontend/static/demo-tex/
+frontend/demo-tex.zip
 # The connector signing key (`npm run bridge:keygen`); a secret, never committed.
 frontend/.bridge-signing-key
 latex-sample-project

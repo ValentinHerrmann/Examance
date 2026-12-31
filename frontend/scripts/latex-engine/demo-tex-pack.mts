@@ -1,6 +1,6 @@
 // Builds the demo's TeX files (issue #608, docs/dev/demo.md): what the template, the example data, the editor's snippets and every lazy subject package read, plus the rest of each package touched, as one ZIP
 // laid out like the API (`texlive/…`, `latex-assets/…`, each with its index.json).
-// Usage: npm run demo:tex-pack -- <out.zip>   or   npm run demo:tex-pack -- --tag   (prints the release tag, no TeX Live needed). Tree: TEXLIVE_ROOT.
+// Usage: npm run demo:tex-pack   (writes demo-tex.zip here)   or   npm run demo:tex-pack -- --tag   (prints the release tag, no TeX Live needed). Tree: TEXLIVE_ROOT.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,11 +81,11 @@ async function recordFiles(): Promise<Set<string>> {
   return read;
 }
 
-const arg = process.argv[2];
-if (arg === '--tag') {
+const OUT = 'demo-tex.zip';
+
+if (process.argv[2] === '--tag') {
   console.log(releaseTag());
 } else {
-  if (!arg) throw new Error('usage: demo-tex-pack.mts <out.zip> | --tag');
   const read = await recordFiles();
   const dirs = new Set([...read].map(packageDir).filter((dir) => dir !== null));
   const all = localManifest().files;
@@ -98,6 +98,6 @@ if (arg === '--tag') {
   for (const { path: file, content } of assets) zip[`latex-assets/${file}`] = content;
   zip['latex-assets/index.json'] = json({ files: assets.map(({ path: file, content }) => ({ path: file, sha256: sha256(content) })) });
   const bytes = zipSync(zip, { level: 9 });
-  fs.writeFileSync(arg, bytes);
-  console.log(`${arg}: ${read.size} files read, ${kept.length} packed, ${(kept.reduce((sum, file) => sum + all[file], 0) / 2 ** 20).toFixed(1)} MiB, zipped ${(bytes.length / 2 ** 20).toFixed(1)} MiB, sha256 ${sha256(bytes)}`);
+  fs.writeFileSync(OUT, bytes);
+  console.log(`${OUT}: ${read.size} files read, ${kept.length} packed, ${(kept.reduce((sum, file) => sum + all[file], 0) / 2 ** 20).toFixed(1)} MiB, zipped ${(bytes.length / 2 ** 20).toFixed(1)} MiB, sha256 ${sha256(bytes)}`);
 }

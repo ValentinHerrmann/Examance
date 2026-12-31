@@ -32,6 +32,14 @@ const NO_REVIEW: Review = {
 
 const reviewClosed = () => fail(409, 'Objections are closed for this result.', 'ERR_REVIEW_CLOSED');
 
+function resealed(review: Review | null, seal: Create['review']): Review | null {
+  if (!review || !seal) return review;
+  const next = { ...review };
+  if (seal.objection_ct_b64) Object.assign(next, { objection_iv_b64: seal.objection_iv_b64, objection_ct_b64: seal.objection_ct_b64 });
+  if (seal.reply_ct_b64) Object.assign(next, { reply_iv_b64: seal.reply_iv_b64, reply_ct_b64: seal.reply_ct_b64 });
+  return next;
+}
+
 export interface DemoShares {
   route: DemoRoute;
   /** Students of an exam whose objection waits for an answer (the exam sidebar's badge). */
@@ -58,14 +66,6 @@ export function createShares(): DemoShares {
   function reviewChanged(kept: Share, seen: Create['review']): boolean {
     if (!kept.review) return false;
     return kept.review.submitted_at !== (seen?.submitted_at ?? null) || kept.review.replied_at !== (seen?.replied_at ?? null);
-  }
-
-  function resealed(review: Review | null, seal: Create['review']): Review | null {
-    if (!review || !seal) return review;
-    const next = { ...review };
-    if (seal.objection_ct_b64) Object.assign(next, { objection_iv_b64: seal.objection_iv_b64, objection_ct_b64: seal.objection_ct_b64 });
-    if (seal.reply_ct_b64) Object.assign(next, { reply_iv_b64: seal.reply_iv_b64, reply_ct_b64: seal.reply_ct_b64 });
-    return next;
   }
 
   /** Sent again under its own id the link stays; any other link of the student stops working. */
@@ -129,7 +129,7 @@ export function createShares(): DemoShares {
     if (!id && verb === 'POST') return create(owner, body as Create);
     if (verb === 'DELETE' && !action) return revoke(owner, id, query.get('student_key'));
     const share = shares.get(id ?? '');
-    if (!share || share.owner !== owner) return notFound('Share not found.');
+    if (share?.owner !== owner) return notFound('Share not found.');
     if (action === 'content' && verb === 'PUT') {
       Object.assign(share, { iv: body.iv_b64, ciphertext: body.ciphertext_b64 });
       Object.assign(share.out, { size: base64Bytes(body.ciphertext_b64).length, content_updated_at: now() });
@@ -169,7 +169,7 @@ export function createShares(): DemoShares {
 
   function sheetSharesOfStudent({ verb, parts }: DemoRequest) {
     if (parts[1] !== 'students' || verb !== 'DELETE') return undefined;
-    for (const s of [...shares.values()]) if (s.owner.startsWith('course:') && s.out.student_key === parts[2]) shares.delete(s.out.id);
+    for (const s of shares.values()) if (s.owner.startsWith('course:') && s.out.student_key === parts[2]) shares.delete(s.out.id);
     return noContent();
   }
 

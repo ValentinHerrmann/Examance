@@ -17,10 +17,6 @@ export const demo: Translations['demo'] = {
         use: 'Import sample scans',
         download: 'Download sample scans',
     },
-    privacy: {
-        heading: 'This demo',
-        text: 'This website is a demo without an account and without an Examance server. All people and grades in it are invented. What you enter or upload is processed by your browser only; it is not transmitted, and it is no longer accessible after you reload or close the tab. Only the language, the appearance and cached program files stay in the browser; the demo deletes remains of changed exams and exercises the next time it is opened. Section 2 applies to the delivery of the website; section 1 and the sections from 10 on apply as well. The other sections describe Examance with an account.',
-    },
     result: {
         title: 'How your students see their result',
         body: 'Open one of the links you just made.',
